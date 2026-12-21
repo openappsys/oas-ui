@@ -1507,4 +1507,20 @@ describe('OASSplitter forced-colors 高对比兜底', () => {
     expect(block, '手柄 outline 兜底').toMatch(/\.splitter\s*\{[^}]*outline:\s*1px solid/)
     expect(block, '内缩 outline（不用 border，避免手柄/面板位移）').toMatch(/outline-offset:\s*-1px/)
   })
+
+  describe('T82 幽灵拖拽回归（pointercancel 收尾）', () => {
+    it('拖拽 pointercancel 后落盘并停止跟随（与松手一致的收尾）', () => {
+      const el = mount()
+      el.setAttribute('percent', '50')
+      Object.defineProperty(el, 'clientWidth', { value: 1000, configurable: true })
+      const splitter = el.shadowRoot!.querySelector('[part="splitter"]')!
+      splitter.dispatchEvent(pointer('pointerdown', 500))
+      document.dispatchEvent(pointer('pointermove', 600))
+      expect(Number(el.getAttribute('percent'))).toBe(60)
+      document.dispatchEvent(pointer('pointercancel', 600))
+      expect(el.hasAttribute('dragging'), 'cancel 后拖拽态清理').toBe(false)
+      document.dispatchEvent(pointer('pointermove', 800))
+      expect(Number(el.getAttribute('percent')), '幽灵拖拽：cancel 后不得再位移').toBe(60)
+    })
+  })
 })

@@ -619,6 +619,7 @@ export class OASSplitter extends OASElement {
     this.onCleanup(() => {
       document.removeEventListener('pointermove', this.onDrag)
       document.removeEventListener('pointerup', this.endDrag)
+      document.removeEventListener('pointercancel', this.endDrag)
       this.observer?.disconnect()
       this.observer = null
     })
@@ -866,6 +867,9 @@ export class OASSplitter extends OASElement {
     if (this.collapsedPanels.has(index)) this.setCollapsed(index, false)
     document.addEventListener('pointermove', this.onDrag)
     document.addEventListener('pointerup', this.endDrag)
+    // 触摸被系统抢占只有 pointercancel：cancel 与松手同一收尾（落盘 + 清理 + flushPersist），
+    // 对齐 slider/color-picker 先例
+    document.addEventListener('pointercancel', this.endDrag)
   }
 
   private onDrag = (e: PointerEvent): void => {
@@ -918,6 +922,7 @@ export class OASSplitter extends OASElement {
     this.removeAttribute('dragging')
     document.removeEventListener('pointermove', this.onDrag)
     document.removeEventListener('pointerup', this.endDrag)
+    document.removeEventListener('pointercancel', this.endDrag)
     // 松手立即落盘（拖拽期间只合并调度，pointerup 前不产生逐帧同步写）
     this.flushPersist()
   }

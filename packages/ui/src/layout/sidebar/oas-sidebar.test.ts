@@ -4156,4 +4156,32 @@ describe('OASSidebar flyout visualViewport 可视带', () => {
     expect(flyout.style.left).toBe('68px')
     expect(flyout.style.top).toBe('250px')
   })
+
+  describe('T82 幽灵拖拽回归（pointercancel 收尾）', () => {
+    it('rail 拖拽 pointercancel 后不再跟随指针', () => {
+      stubMatchMedia(false)
+      const el = mount({ resizable: '', width: '240px' })
+      Object.defineProperty(el, 'getBoundingClientRect', {
+        value: () => ({
+          width: 240,
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          right: 240,
+          bottom: 600,
+          height: 600,
+          toJSON: () => ({}),
+        }),
+        configurable: true,
+      })
+      const rail = el.shadowRoot!.querySelector<HTMLElement>('[part="rail"]')!
+      rail.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 100, button: 0 }))
+      document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 160 }))
+      expect(el.getAttribute('width')).toBe('300px')
+      document.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, clientX: 160 }))
+      document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 500 }))
+      expect(el.getAttribute('width'), '幽灵拖拽：cancel 后不得再变宽').toBe('300px')
+    })
+  })
 })

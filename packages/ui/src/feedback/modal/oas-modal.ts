@@ -913,6 +913,7 @@ export class OASModal extends OASElement {
     document.removeEventListener('keydown', this.onDocumentKey)
     document.removeEventListener('pointermove', this.onDrag)
     document.removeEventListener('pointerup', this.endDrag)
+    document.removeEventListener('pointercancel', this.endDrag)
     if (this.triggerEl) {
       this.triggerEl.removeEventListener('click', this.onTriggerClick)
       this.triggerEl = null
@@ -1022,6 +1023,10 @@ export class OASModal extends OASElement {
     this.portalSession?.forwardVars()
     document.addEventListener('pointermove', this.onDrag)
     document.addEventListener('pointerup', this.endDrag)
+    // 触摸被系统手势抢占/捕获丢失时只有 pointercancel（无 pointerup）：漏挂会把拖拽监听
+    // 悬挂到组件销毁——无按键移动鼠标弹窗持续幽灵跟随。cancel 复用 endDrag 收尾（幂等守卫
+    // + 末态补钳保持当前钳制位置，无松手副作用），对齐 slider/color-picker 先例
+    document.addEventListener('pointercancel', this.endDrag)
   }
 
   /** P16 拖拽钳制：把候选坐标夹在视口内（可视带压缩时夹在可视带 8px 边距内，杜绝拖进键盘下方） */
@@ -1072,6 +1077,7 @@ export class OASModal extends OASElement {
     this.portalSession?.forwardVars()
     document.removeEventListener('pointermove', this.onDrag)
     document.removeEventListener('pointerup', this.endDrag)
+    document.removeEventListener('pointercancel', this.endDrag)
     // 末态补钳：拖拽中的钳制用 pointermove 时刻的实时宽高，松手后内容/样式后 settle
     // 宽度可能微增几个像素，右/下边缘随之越出视口——按最终实际rect补钳一次兜底
     // （无布局环境 rect 全 0，补钳无意义且会误归零，跳过）

@@ -462,6 +462,159 @@ describe('OASSlider', () => {
     })
   })
 
+  describe('观察器生命周期（断连清理与重连恢复）', () => {
+    class TrackedMO extends MutationObserver {
+      static instances: TrackedMO[] = []
+      targets: Node[] = []
+      disconnectCalls = 0
+      active = false
+
+      constructor(callback: MutationCallback) {
+        super(callback)
+        TrackedMO.instances.push(this)
+      }
+
+      override observe(target: Node, options?: MutationObserverInit): void {
+        this.active = true
+        this.targets.push(target)
+        super.observe(target, options)
+      }
+
+      override disconnect(): void {
+        this.active = false
+        this.disconnectCalls++
+        super.disconnect()
+      }
+    }
+
+    class TrackedRO {
+      static instances: TrackedRO[] = []
+      targets: Element[] = []
+      disconnectCalls = 0
+      active = false
+      private cb: ResizeObserverCallback
+
+      constructor(callback: ResizeObserverCallback) {
+        this.cb = callback
+        TrackedRO.instances.push(this)
+      }
+
+      observe(target: Element): void {
+        this.active = true
+        this.targets.push(target)
+      }
+
+      unobserve(target: Element): void {
+        this.targets = this.targets.filter((t) => t !== target)
+      }
+
+      disconnect(): void {
+        this.active = false
+        this.disconnectCalls++
+      }
+
+      trigger(): void {
+        if (this.active) this.cb([], this as unknown as ResizeObserver)
+      }
+    }
+
+    beforeEach(() => {
+      TrackedMO.instances = []
+      TrackedRO.instances = []
+      vi.stubGlobal('MutationObserver', TrackedMO)
+      vi.stubGlobal('ResizeObserver', TrackedRO)
+    })
+
+    afterEach(() => {
+      document.body.innerHTML = ''
+      vi.unstubAllGlobals()
+    })
+
+    function sliderObservers(el: OASSlider): { mos: TrackedMO[]; ros: TrackedRO[] } {
+      const wrap = el.shadowRoot!.querySelector<HTMLElement>('[part="track-wrap"]')!
+      return {
+        // 过滤掉 OASFormElement 外部 label 的文档级共享 observer，只统计观察本宿主的 thumbObserver
+        mos: TrackedMO.instances.filter((m) => m.targets.includes(el)),
+        ros: TrackedRO.instances.filter((r) => r.targets.includes(wrap)),
+      }
+    }
+
+    it('挂载后 el.remove() 断开连接：thumbObserver 与 trackObserver 均调用 disconnect 并释放引用', () => {
+      const el = mount({ value: '30' })
+      const host = el as unknown as { thumbObserver: MutationObserver | null; trackObserver: ResizeObserver | null }
+      const { mos, ros } = sliderObservers(el)
+      expect(mos).toHaveLength(1)
+      expect(ros).toHaveLength(1)
+      const [mo] = mos
+      const [ro] = ros
+      expect(mo!.disconnectCalls).toBe(0)
+      expect(ro!.disconnectCalls).toBe(0)
+      expect(host.thumbObserver).toBe(mo)
+      expect(host.trackObserver).toBe(ro)
+
+      el.remove()
+      expect(mo!.disconnectCalls, '断连时 thumbObserver.disconnect 被调用').toBe(1)
+      expect(ro!.disconnectCalls, '断连时 trackObserver.disconnect 被调用').toBe(1)
+      expect(mo!.active).toBe(false)
+      expect(ro!.active).toBe(false)
+      expect(host.thumbObserver, '断连后释放 thumbObserver 引用').toBeNull()
+      expect(host.trackObserver, '断连后释放 trackObserver 引用').toBeNull()
+    })
+
+    it('document.body.appendChild(el) 重连（含多轮摘挂）后重新 observe，各自仅 1 个活跃实例不叠加', () => {
+      const el = mount({ value: '30' })
+      const wrap = el.shadowRoot!.querySelector<HTMLElement>('[part="track-wrap"]')!
+      const initial = sliderObservers(el)
+      expect(initial.mos.filter((m) => m.active)).toHaveLength(1)
+      expect(initial.ros.filter((r) => r.active)).toHaveLength(1)
+
+      for (let cycle = 1; cycle <= 2; cycle++) {
+        el.remove()
+        const detached = sliderObservers(el)
+        expect(
+          detached.mos.filter((m) => m.active),
+          `第 ${cycle} 轮断连后无活跃 thumbObserver`,
+        ).toHaveLength(0)
+        expect(
+          detached.ros.filter((r) => r.active),
+          `第 ${cycle} 轮断连后无活跃 trackObserver`,
+        ).toHaveLength(0)
+
+        document.body.appendChild(el)
+        const reconnected = sliderObservers(el)
+        const activeMOs = reconnected.mos.filter((m) => m.active)
+        const activeROs = reconnected.ros.filter((r) => r.active)
+        expect(activeMOs, `第 ${cycle} 轮重连后恰好 1 个活跃 thumbObserver`).toHaveLength(1)
+        expect(activeROs, `第 ${cycle} 轮重连后恰好 1 个活跃 trackObserver`).toHaveLength(1)
+        expect(activeMOs[0]!.targets.at(-1)).toBe(el)
+        expect(activeROs[0]!.targets.at(-1)).toBe(wrap)
+      }
+    })
+
+    it('重连后修改 light DOM 子节点，thumbObserver 驱动 syncThumbContent 与轨道 RO 驱动 syncOverlay', async () => {
+      const el = mount({ value: '30' })
+      el.remove()
+      document.body.appendChild(el)
+      await new Promise((r) => setTimeout(r))
+      const syncThumbSpy = vi.spyOn(el as unknown as { syncThumbContent: () => void }, 'syncThumbContent')
+      const syncOverlaySpy = vi.spyOn(el as unknown as { syncOverlay: () => void }, 'syncOverlay')
+
+      el.innerHTML = '<template slot="custom-thumb"><span class="reconnected-glyph">◆</span></template>'
+      await new Promise((r) => setTimeout(r))
+
+      expect(syncThumbSpy, '重连后 light DOM 变更触发 syncThumbContent').toHaveBeenCalled()
+      const content = thumbEl(el, 'value').querySelector<HTMLElement>('.thumb-content')!
+      expect(content.textContent).toContain('◆')
+      expect(el.hasAttribute('data-custom-thumb')).toBe(true)
+
+      const { ros } = sliderObservers(el)
+      const activeRO = ros.find((r) => r.active)!
+      syncOverlaySpy.mockClear()
+      activeRO.trigger()
+      expect(syncOverlaySpy, '重连后轨道尺寸变化触发 syncOverlay').toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe('show-tooltip 值气泡', () => {
     it('气泡显示当前值并随受控 value 更新', () => {
       const el = mount({ 'show-tooltip': '', value: '40' })

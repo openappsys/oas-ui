@@ -740,12 +740,14 @@ export class OASDrawer extends OASElement {
     document.addEventListener('pointerdown', onDocPointerDown, true)
     this.onCleanup(() => document.removeEventListener('pointerdown', onDocPointerDown, true))
 
-    // 拖拽中的全局 move/up 兜底清理（start 时按需注册，断开时保险移除）
+    // 拖拽中的全局 move/up/cancel 兜底清理（start 时按需注册，断开时保险移除）
     this.onCleanup(() => {
       document.removeEventListener('pointermove', this.onSwipeMove)
       document.removeEventListener('pointerup', this.endSwipe)
+      document.removeEventListener('pointercancel', this.cancelSwipe)
       document.removeEventListener('pointermove', this.onRailDrag)
       document.removeEventListener('pointerup', this.endRailDrag)
+      document.removeEventListener('pointercancel', this.endRailDrag)
     })
   }
 
@@ -1520,6 +1522,9 @@ export class OASDrawer extends OASElement {
     this.panel?.setAttribute('data-resizing', '')
     document.addEventListener('pointermove', this.onRailDrag)
     document.addEventListener('pointerup', this.endRailDrag, { once: true })
+    // 触摸被系统抢占只有 pointercancel（无 pointerup）：cancel 复用 endRailDrag 收尾
+    // （保留当前尺寸 + 摘 data-resizing + 派发 oas-resize），并成对摘除 pointerup 一次性监听
+    document.addEventListener('pointercancel', this.endRailDrag)
   }
 
   private onRailDrag = (e: PointerEvent): void => {
@@ -1539,6 +1544,9 @@ export class OASDrawer extends OASElement {
     this.railDragging = false
     this.panel?.removeAttribute('data-resizing')
     document.removeEventListener('pointermove', this.onRailDrag)
+    // 成对摘除：cancel 触发时 pointerup 的 once 监听残留（反之亦然）
+    document.removeEventListener('pointerup', this.endRailDrag)
+    document.removeEventListener('pointercancel', this.endRailDrag)
     this.emit('resize', { size: this.currentDimensionPx() })
   }
 
@@ -1615,6 +1623,8 @@ export class OASDrawer extends OASElement {
     this.panel?.setAttribute('data-swiping', '')
     document.addEventListener('pointermove', this.onSwipeMove)
     document.addEventListener('pointerup', this.endSwipe, { once: true })
+    // 触摸被系统手势抢占只有 pointercancel：走 cancelSwipe（回弹取消，不做阈值判定防误关）
+    document.addEventListener('pointercancel', this.cancelSwipe)
   }
 
   private onSwipeMove = (e: PointerEvent): void => {
@@ -1638,6 +1648,8 @@ export class OASDrawer extends OASElement {
     const panel = this.panel
     this.panel?.removeAttribute('data-swiping')
     document.removeEventListener('pointermove', this.onSwipeMove)
+    // 成对摘除：pointerup 触发时 cancelSwipe 监听残留摘除
+    document.removeEventListener('pointercancel', this.cancelSwipe)
     const moved = this.swipeMoved
     const dim = this.currentDimensionPx() || 320
     const dt = Math.max(1, performance.now() - this.swipeStartTime)
@@ -1651,6 +1663,17 @@ export class OASDrawer extends OASElement {
     panel?.style.removeProperty('transform')
     const p = this.getAttr('placement', 'right')
     if ((p === 'bottom' || p === 'top') && this.hasAttr('snap-points')) this.snapToNearest(moved)
+  }
+
+  /** pointercancel（触摸被系统手势抢占）：回弹取消——不做阈值判定（防系统手势误关抽屉）、不吸附 */
+  private cancelSwipe = (): void => {
+    if (!this.swiping) return
+    this.swiping = false
+    this.panel?.removeAttribute('data-swiping')
+    document.removeEventListener('pointermove', this.onSwipeMove)
+    // 成对摘除：cancel 触发时 pointerup 的 once 监听残留摘除
+    document.removeEventListener('pointerup', this.endSwipe)
+    this.panel?.style.removeProperty('transform')
   }
 
   /** 解析吸附点：≤1 为视口比例，>1 为像素 */

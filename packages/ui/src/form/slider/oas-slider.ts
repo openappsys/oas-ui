@@ -773,6 +773,8 @@ export class OASSlider extends OASFormElement {
   private marksKey = ''
   private debounceTimer: ReturnType<typeof setTimeout> | null = null
   private thumbObserver: MutationObserver | null = null
+  /** 轨道尺寸观察器（随断连断开释放，重连幂等重挂） */
+  private trackObserver: ResizeObserver | null = null
   /** 拖动中（用于拖动时显示值气泡，不依赖 show-tooltip） */
   private dragging = false
   /** 垂直拖动中的 pointerId（pointer 接管拖动的存活标记；null = 未在拖） */
@@ -899,19 +901,10 @@ export class OASSlider extends OASFormElement {
       this.syncOverlay()
     })
 
-    // 自定义滑块内容（light DOM 插槽/模板）变化 → 重同步
-    this.thumbObserver = new MutationObserver(() => {
-      this.syncThumbContent()
-      this.syncOverlay()
-    })
-    this.thumbObserver.observe(this, { childList: true })
-    // 轨道尺寸变化（响应式/折叠）→ 重算自定义滑块像素位置
-    if (wrap && typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(() => this.syncOverlay())
-      ro.observe(wrap)
-      this.onCleanup(() => ro.disconnect())
-    }
-    // 防抖计时器随断开清理（observer 随元素同生命周期，断开不失效）
+    // 自定义滑块内容变化与轨道尺寸变化统一走幂等观察器绑定（内部注册断连清理）；
+    // 重连由 onReconnect() 重挂，不重复调用 bind() 以免叠加 shadow 子节点匿名监听
+    this.bindObservers(wrap)
+    // 防抖计时器随断开清理
     this.onCleanup(() => this.cancelDebounce())
     // 读数 scrub 的 window 级监听随断连清理 + 复位 scrub 状态——否则断连重连后 numScrub
     // 残留（beginNumScrub 早退守卫恒真）会让读数 scrub 永久失效（无孤儿监听/无悬挂态）
@@ -920,6 +913,42 @@ export class OASSlider extends OASFormElement {
       this.finishNumScrubListeners()
     })
     this.ensureLegacySlots()
+  }
+
+  /**
+   * 观察器幂等绑定（首连 bind 与重连 onReconnect 共用）：先断开旧实例再重挂，
+   * 保证任意时刻各自仅 1 个活跃观察器。
+   * 基类 disconnectedCallback 执行并清空 cleanupFns，故清理注册放在本方法内——
+   * 每次连接周期只进一次（首连 bind / 重连 onReconnect），重连后重新登记且不叠注册。
+   */
+  private bindObservers(wrap: HTMLElement | null): void {
+    this.unbindObservers()
+    // 自定义滑块内容（light DOM 插槽/模板）变化 → 重同步
+    this.thumbObserver = new MutationObserver(() => {
+      this.syncThumbContent()
+      this.syncOverlay()
+    })
+    this.thumbObserver.observe(this, { childList: true })
+    // 轨道尺寸变化（响应式/折叠）→ 重算自定义滑块像素位置
+    if (wrap && typeof ResizeObserver !== 'undefined') {
+      this.trackObserver = new ResizeObserver(() => this.syncOverlay())
+      this.trackObserver.observe(wrap)
+    }
+    this.onCleanup(() => this.unbindObservers())
+  }
+
+  /** 断开全部观察器并清空引用（幂等；断连时释放回调闭包对宿主的强引用） */
+  private unbindObservers(): void {
+    this.thumbObserver?.disconnect()
+    this.thumbObserver = null
+    this.trackObserver?.disconnect()
+    this.trackObserver = null
+  }
+
+  /** 断开重连（路由摘挂 / KeepAlive / re-parent）：shadow 子节点上的匿名监听仍在，只需重挂观察器 */
+  protected override onReconnect(): void {
+    const wrap = this.shadow.querySelector<HTMLElement>('[part="track-wrap"]')
+    this.bindObservers(wrap)
   }
 
   protected override render(): void {

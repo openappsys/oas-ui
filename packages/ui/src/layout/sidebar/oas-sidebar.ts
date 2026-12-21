@@ -1262,6 +1262,7 @@ export class OASSidebar extends OASElement {
     document.removeEventListener('pointerdown', this.handleDocPointerDown, true)
     document.removeEventListener('pointermove', this.onRailDrag)
     document.removeEventListener('pointerup', this.endRailDrag)
+    document.removeEventListener('pointercancel', this.endRailDrag)
     window.removeEventListener('scroll', this.handleViewportScrollResize, true)
     window.removeEventListener('resize', this.handleViewportScrollResize)
     this.mq?.removeEventListener('change', this.mqListener)
@@ -1461,6 +1462,9 @@ export class OASSidebar extends OASElement {
     this.setAttribute('data-resizing', '')
     document.addEventListener('pointermove', this.onRailDrag)
     document.addEventListener('pointerup', this.endRailDrag, { once: true })
+    // 触摸被系统抢占只有 pointercancel：cancel 复用 endRailDrag 收尾（保留当前宽度 + 派发
+    // oas-resize），并成对摘除 pointerup 一次性监听
+    document.addEventListener('pointercancel', this.endRailDrag)
   }
 
   private onRailDrag = (e: PointerEvent): void => {
@@ -1476,6 +1480,9 @@ export class OASSidebar extends OASElement {
     this.railDragging = false
     this.removeAttribute('data-resizing')
     document.removeEventListener('pointermove', this.onRailDrag)
+    // 成对摘除：cancel 触发时 pointerup 的 once 监听残留摘除
+    document.removeEventListener('pointerup', this.endRailDrag)
+    document.removeEventListener('pointercancel', this.endRailDrag)
     this.emit('resize', { width: this.currentWidthPx() })
   }
 

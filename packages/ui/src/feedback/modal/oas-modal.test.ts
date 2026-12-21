@@ -4560,4 +4560,25 @@ describe('OASModal 全屏切换与 resize 竞争（fullscreenElement 先翻转�
       winRemoveSpy.mockRestore()
     }
   })
+
+  describe('T82 幽灵拖拽回归（pointercancel 收尾）', () => {
+    it('拖拽中 pointercancel 后停止跟随（无 pointerup 的幽灵拖拽）', async () => {
+      const el = mount({ visible: '', draggable: '' })
+      await Promise.resolve()
+      const dialog = rootOf(el).querySelector<HTMLElement>('.dialog')!
+      rootOf(el)
+        .querySelector('.header')!
+        .dispatchEvent(pointer('pointerdown', 0, 0))
+      expect(el.hasAttribute('dragging')).toBe(true)
+      document.dispatchEvent(pointer('pointermove', 60, 30))
+      expect(dialog.style.left).toBe('60px')
+      // 触摸被系统手势抢占：pointercancel（此后不会再来 pointerup）
+      document.dispatchEvent(pointer('pointercancel', 60, 30))
+      expect(el.hasAttribute('dragging'), 'cancel 后拖拽态清理').toBe(false)
+      // 用户无按键移动鼠标（buttons: 0 的真实指针移动）：弹窗不得再跟随
+      document.dispatchEvent(pointer('pointermove', 300, 200))
+      expect(dialog.style.left, '幽灵拖拽：cancel 后不得再位移').toBe('60px')
+      expect(dialog.style.top, '幽灵拖拽：cancel 后不得再位移').toBe('30px')
+    })
+  })
 })

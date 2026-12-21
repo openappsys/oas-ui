@@ -82,6 +82,10 @@ export class TableColumnSettingsController implements ReactiveController {
     this.thead.addEventListener('pointerdown', this.onPointerDown)
     this.thead.addEventListener('pointermove', this.onPointerMove)
     this.thead.addEventListener('pointerup', this.onPointerUp)
+    // 触摸列宽拖拽被系统手势抢占（pointercancel）/捕获丢失（lostpointercapture）时收尾：
+    // 宽度中间值已由 onPointerMove 实时落盘，cancel 收尾只清拖拽态（不重复提交）
+    this.thead.addEventListener('pointercancel', this.onPointerCancel)
+    this.thead.addEventListener('lostpointercapture', this.onPointerCancel)
     this.thead.addEventListener('keydown', this.onTheadKeydown)
     // 双击列缘 → 内容自适应列宽（2.5.7 单指针非拖拽替代）
     this.thead.addEventListener('dblclick', this.onTheadDblClick)
@@ -97,6 +101,8 @@ export class TableColumnSettingsController implements ReactiveController {
     this.thead.removeEventListener('pointerdown', this.onPointerDown)
     this.thead.removeEventListener('pointermove', this.onPointerMove)
     this.thead.removeEventListener('pointerup', this.onPointerUp)
+    this.thead.removeEventListener('pointercancel', this.onPointerCancel)
+    this.thead.removeEventListener('lostpointercapture', this.onPointerCancel)
     this.thead.removeEventListener('keydown', this.onTheadKeydown)
     this.thead.removeEventListener('dblclick', this.onTheadDblClick)
     if (this.resizeRefocusRaf) {
@@ -331,6 +337,13 @@ export class TableColumnSettingsController implements ReactiveController {
     this.resizeState = null
     this.hostEl.removeAttribute('data-col-resizing')
     if (width > 0) this.hostEl.setColumnWidth(key, width)
+  }
+
+  /** pointercancel / lostpointercapture 收尾：宽度中间值已由 move 实时落盘，只清拖拽态 */
+  private onPointerCancel = (): void => {
+    if (!this.resizeState) return
+    this.resizeState = null
+    this.hostEl.removeAttribute('data-col-resizing')
   }
 
   private parseWidth(th: HTMLElement): number {

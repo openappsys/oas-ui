@@ -3000,4 +3000,35 @@ describe('OASDrawer 全屏切换与 resize 竞争（fullscreenElement 先翻转�
       winRemoveSpy.mockRestore()
     }
   })
+
+  describe('T82 幽灵拖拽回归（pointercancel 收尾）', () => {
+    it('rail 拖拽 pointercancel 后不再跟随指针（resize 保留当前值）', () => {
+      const el = mount({ visible: '', resizable: '', width: '400px' })
+      const rail = rootOf(el).querySelector('[part="rail"]')!
+      rail.dispatchEvent(new PointerEvent('pointerdown', { clientX: 500, button: 0, bubbles: true }))
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 300 }))
+      expect(el.getAttribute('width')).toBe('600px')
+      // 触摸被系统手势抢占：pointercancel（pointerup 的 once 监听不得残留）
+      document.dispatchEvent(new PointerEvent('pointercancel', { clientX: 300, bubbles: true }))
+      expect(el.getAttribute('width'), 'cancel 保留当前尺寸').toBe('600px')
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 100 }))
+      expect(el.getAttribute('width'), '幽灵拖拽：cancel 后不得再变宽').toBe('600px')
+    })
+
+    it('swipe 拖拽 pointercancel 回弹取消（不误触发关闭、不吸附）', () => {
+      const el = mount({ visible: '', placement: 'bottom', swipeable: '', width: '400' })
+      const handle = rootOf(el).querySelector<HTMLElement>('[part="handle"]')!
+      let closed = false
+      el.addEventListener('oas-close', () => {
+        closed = true
+      })
+      handle.dispatchEvent(new PointerEvent('pointerdown', { clientX: 0, clientY: 100, button: 0, bubbles: true }))
+      // 关闭方向大幅位移（超 35% 阈值——pointerup 本会关闭）
+      document.dispatchEvent(new PointerEvent('pointermove', { clientY: 300, bubbles: true }))
+      document.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }))
+      expect(closed, 'cancel 不误触发 swipe 关闭').toBe(false)
+      expect(el.hasAttribute('visible')).toBe(true)
+      expect(panel(el).style.transform, 'cancel 回弹清除位移').toBe('')
+    })
+  })
 })

@@ -4634,4 +4634,48 @@ describe('OASTable RTL 展开钮镜像', () => {
     expect(css).toMatch(/\.toggle\s*\{[^}]*direction:\s*ltr/)
     expect(css).toMatch(/\.toggle\s*\{[^}]*unicode-bidi:\s*isolate/)
   })
+
+  describe('T82 幽灵拖拽回归（列宽拖拽 pointercancel 收尾）', () => {
+    it('列宽拖拽 pointercancel 后停止跟随且清拖拽态（宽度中间值已实时落盘）', () => {
+      const el = mount()
+      const th = el.shadowRoot!.querySelectorAll<HTMLElement>('th[data-key]')[1]!
+      // happy-dom 无布局：stub 列头 rect（右缘 100 → 热区 [92,100]，clientX=95 命中）
+      Object.defineProperty(th, 'getBoundingClientRect', {
+        value: () => ({
+          width: 100,
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          right: 100,
+          bottom: 40,
+          height: 40,
+          toJSON: () => ({}),
+        }),
+        configurable: true,
+      })
+      const thead = el.shadowRoot!.querySelector('thead')!
+      // pointerdown 以 th 为 target（inResizeZone 读 e.target.closest('th[data-key]')）；
+      // setPointerCapture 后 move/cancel 重定向到 th、经冒泡被 thead 上的监听接收
+      th.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 95, button: 0 }))
+      expect(el.hasAttribute('data-col-resizing'), '前置：进入列宽拖拽态').toBe(true)
+      th.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 120 }))
+      // 拖拽中实时写 th.style.width（startWidth+25；columns 落盘在 pointerup）
+      expect(th.style.width, '前置：拖拽中实时调宽').toBe('125px')
+      th.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, clientX: 120 }))
+      expect(el.hasAttribute('data-col-resizing'), 'cancel 后拖拽态清理').toBe(false)
+      // cancel 后指针移动不得再驱动调宽：重渲染可能重建 th/thead——重新获取活引用再派发
+      const thAfter = el.shadowRoot!.querySelectorAll<HTMLElement>('th[data-key]')[1]!
+      const theadAfter = el.shadowRoot!.querySelector('thead')!
+      const w0 = thAfter.style.width
+      theadAfter.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 300 }))
+      expect(thAfter.style.width, '幽灵拖拽：cancel 后不得再变宽').toBe(w0)
+      // cancel 收尾复位 resizeState：可重新开始新一轮拖拽（不残留旧拖拽上下文）
+      thAfter.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 95, button: 0 }))
+      expect(el.hasAttribute('data-col-resizing'), 'cancel 后可重新进入拖拽态').toBe(true)
+      thAfter.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 110 }))
+      const thFinal = el.shadowRoot!.querySelectorAll<HTMLElement>('th[data-key]')[1]!
+      expect(thFinal.style.width, '新拖拽从当前宽度重新起算').toBe(`${Number.parseInt(w0, 10) + 15}px`)
+    })
+  })
 })
