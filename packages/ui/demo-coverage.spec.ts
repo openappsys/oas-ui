@@ -928,14 +928,20 @@ const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
   tree: [
     ['oas-tree[checkable] [role="treeitem"] input[type="checkbox"]', 'click', '勾选节点（非全选行）→ oas-check'],
     ['oas-tree[check-all] .check-all-check', 'click', '点全选行 → oas-check-all'],
+    // #tree-dnd 可见行依次为 grp-1 / item-1 / item-2 / grp-2（[part="row"] 与 [role="treeitem"] 同一节点）：
+    // 固定 nth(0)→nth(1) 须锁定无祖先关系的根节点 grp-1、grp-2，避开「父节点拖向子节点」被防成环守卫拒绝
     [
-      'oas-tree[draggable] [role="treeitem"]',
+      'oas-tree[draggable] [role="treeitem"]:is([data-key="grp-1"], [data-key="grp-2"])',
       'dragfull',
-      '拖拽节点完整生命周期 → dragstart/dragover/dragleave/drop/dragend',
+      '拖根节点 grp-1 到 grp-2（避开父子成环守卫）→ dragstart/dragover/dragleave/drop/dragend',
     ],
 
     ['oas-tree[lazy] [part="toggle"]', 'click', '展开未加载节点（dir-a）→ oas-load'],
-    ['oas-tree[draggable] [part="row"]', 'dragto', '拖第 1 行到第 2 行 → oas-node-drop'],
+    [
+      'oas-tree[draggable] [part="row"]:is([data-key="grp-1"], [data-key="grp-2"])',
+      'dragto',
+      '拖根节点 grp-1 到 grp-2（避开父子成环守卫）→ oas-node-drop',
+    ],
     [
       '#tree-lazy-fail [part="row"][data-key="fail"] [part="toggle"]',
       'click',
