@@ -1,5 +1,5 @@
 ---
-description: 移动端触觉反馈（haptics 属性、档位、全局开关、reduced-motion 与设备门控）、视口高度单位（vh / svh / dvh 的差异、字面量双声明与 @supports 门控两种回退写法、浏览器下限）与移动端形态组件（Ⓜ）标识说明：12 个移动端形态组件清单，以及 cart / sku / submit-bar 等双端通用组件不标识的界定。
+description: 移动端触觉反馈（haptics 属性、档位、全局开关、reduced-motion 与设备门控）、视口高度单位（vh / svh / dvh 的差异、字面量双声明与 @supports 门控两种回退写法、浏览器下限）与移动端形态组件（Ⓜ）标识说明：10 个移动端形态组件清单，以及 cart / sku / submit-bar 等双端通用组件不标识的界定。
 ---
 
 # 移动端适配：触觉反馈与视口单位
@@ -9,6 +9,8 @@ description: 移动端触觉反馈（haptics 属性、档位、全局开关、re
 ## 移动端形态组件（`Ⓜ`）
 
 文档站用 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span> 标识**移动端形态组件**：为移动端 / H5 交互惯例设计，推荐在移动端场景使用；桌面端可正常渲染，但通常有更合适的桌面替代件。标识见组件总览页图例与侧栏。
+
+**`Ⓜ` 不等于「仅限移动端」**：`safe-area` / `status-bar` 依赖 `env(safe-area-inset-*)`（桌面端无刘海与手势区插入量），基本只在移动宿主有意义；其余 8 个在桌面端均支持鼠标与物理键盘（如 `pull-refresh` 鼠标拖拽、`swipe-cell` 拖拽与 Tab 聚焦展开、`picker` 滚轮与方向键、`number-keyboard` 物理键盘输入），标注 `Ⓜ` 是因为其主形态为移动端交互惯例、桌面端通常有更顺手的替代件（刷新按钮、侧边栏、行内 hover 操作、Select/Cascader、Modal/Drawer、锚定 Popover 等），而非桌面端不可用。
 
 | 组件 | 一句话定位 |
 | --- | --- |

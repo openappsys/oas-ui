@@ -1,5 +1,5 @@
 ---
-description: "Mobile haptics (the haptics attribute, levels, global switch, reduced-motion and device gating), viewport height units (vh / svh / dvh differences, the literal double declaration and the @supports gate as the two fallback forms, and the browser floor), and the Ⓜ legend for mobile-oriented components: the 12-component list, plus why dual-platform components such as cart / sku / submit-bar are not marked."
+description: "Mobile haptics (the haptics attribute, levels, global switch, reduced-motion and device gating), viewport height units (vh / svh / dvh differences, the literal double declaration and the @supports gate as the two fallback forms, and the browser floor), and the Ⓜ legend for mobile-oriented components: the 10-component list, plus why dual-platform components such as cart / sku / submit-bar are not marked."
 ---
 
 # Mobile adaptation: haptics and viewport units
@@ -9,6 +9,8 @@ Two "feel" differences on mobile browsers deserve their own page: **can it vibra
 ## Mobile-oriented components (Ⓜ)
 
 The docs site marks **mobile-oriented components** with <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>: they are designed around mobile / H5 interaction conventions and are recommended for mobile scenarios. They still render on desktop, but desktop alternatives usually fit better. See the legend on the component overview page and in the sidebar.
+
+`Ⓜ` does **not** mean mobile-only. `safe-area` / `status-bar` depend on `env(safe-area-inset-*)` (desktop has no notch or gesture-area insets) and are practically mobile-host-only, while the other eight fully support mouse and physical keyboard on desktop — `pull-refresh` drags with a mouse, `swipe-cell` opens via drag or Tab focus, `picker` works with the scroll wheel and arrow keys, `number-keyboard` accepts physical-keyboard input. They carry `Ⓜ` because their primary form follows mobile interaction conventions with more idiomatic desktop alternatives (a refresh button, a sidebar, inline hover actions, Select/Cascader, Modal/Drawer, an anchored Popover), not because they are unusable on desktop.
 
 | Component | One-line positioning |
 | --- | --- |
