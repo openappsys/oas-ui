@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(watermark)：修复动态修改 `text` 水印文字不更新与跨 DPR 屏幕不重绘的问题**：`textBackground()` 的 canvas 平铺缓存键此前仅含 `[options, resolved]`（宽高/旋转/字号/字体与解析色），漏了 `text` 本体与 `devicePixelRatio`——运行时把 `text="机密A"` 改为 `text="机密B"` 时缓存键不变，直接复用旧 `tileUrl` 导致水印永远停留在首次文字，窗口跨不同缩放屏拖拽亦不重新按 DPR 绘制；现将 `text` 与 `dpr` 纳入缓存键（与 `imageBackground` 口径一致），文字变更即时重绘、同参重复 `update()` 仍命中缓存零冗余绘制，并补动态改字与 DPR 变化回归单测
+
 - **fix(tree)：修复节点拖拽可落入自身后代导致宿主更新数据后子树成环消失的问题**：此前 `oas-tree` 拖拽仅拦截 `dragKey === dropKey`（自身），把父节点拖到其子/孙节点（`before` / `after` / `inner`）仍会派发 `oas-node-dragover` 与 `oas-node-drop`——按文档契约由宿主移动 `data` 后，被拖子树挂到自身后代下，从根数组不可达而在界面整体消失；现于 `guardDrop()` 基于既有 `parentIndex` 沿父链上溯（O(深度)，带异常数据步数上限），内置拒绝拖入自身与任意后代（优先于 `allowDrop`，根空白落点不受影响），拒绝时不派发事件、不显示插入线；中英 `tree.md` 补明防成环契约并补回归单测
 
 - **fix(statistic)：修复非数值 `value` 直出 `NaN` / `∞` 与越界 `precision` 抛 `RangeError` 崩溃**：`formatNumber()` 此前直接 `Number(value)` 传入 `Intl.NumberFormat`——`value="abc"` / `NaN` / `±Infinity` 会渲染出 `"NaN"` 或 `"∞"`，`precision="200"` 等越界值触发未捕获 `RangeError: minimumFractionDigits value is out of range`；现对齐 `number-animation` 契约：`value` 非有限数回落 `0`，`precision` 夹取为 `0~20` 整数，非法输入零异常；中英 `statistic.md` 补明容错口径并补边界单测

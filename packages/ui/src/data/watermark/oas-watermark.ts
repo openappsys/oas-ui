@@ -529,7 +529,7 @@ export class OASWatermark extends OASElement {
     this.syncTamperGuard()
   }
 
-  /** 文字背景：canvas 主路径（缓存 + DPR + 解析色入签名）；无 canvas 回退 SVG data-uri */
+  /** 文字背景：canvas 主路径（文字 + 绘制参数 + DPR + 解析色入签名）；无 canvas 回退 SVG data-uri */
   private textBackground(text: string, options: WatermarkTextOptions, colorCss: string, layer: HTMLElement): string {
     if (!canvasAvailable()) {
       const uri = textTileDataUri(text, options)
@@ -543,9 +543,10 @@ export class OASWatermark extends OASElement {
     } catch {
       resolved = ''
     }
-    const key = JSON.stringify([options, resolved])
+    const dpr = devicePixelRatioOf()
+    const key = JSON.stringify([text, options, resolved, dpr])
     if (key !== this.tileKey || !this.tileUrl) {
-      const canvas = textTileCanvas(text, { ...options, color: resolved || undefined }, devicePixelRatioOf())
+      const canvas = textTileCanvas(text, { ...options, color: resolved || undefined }, dpr)
       if (!canvas) {
         // canvas 中途不可用（极端环境）：回退 SVG，保证不空白
         this.tileKey = ''

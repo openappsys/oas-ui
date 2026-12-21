@@ -26,6 +26,71 @@ function styleOf(el: OASWatermark): string {
   return layerOf(el).getAttribute('style') ?? ''
 }
 
+interface MockTileCanvas {
+  canvas: HTMLCanvasElement
+  texts: string[]
+  scales: Array<[number, number]>
+}
+
+/** 注入最小 2d canvas mock：记录每次绘制的文字、DPR scale 与 toDataURL 调用次数 */
+function installCanvasMock(initialDpr = 1) {
+  const originalGetContext = HTMLCanvasElement.prototype.getContext
+  const originalToDataURL = HTMLCanvasElement.prototype.toDataURL
+  const originalDpr = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio')
+  const tiles: MockTileCanvas[] = []
+  let dataUrlCalls = 0
+
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string) {
+    if (type !== '2d') return null
+    const tile: MockTileCanvas = { canvas: this, texts: [], scales: [] }
+    return {
+      scale: (x: number, y: number) => {
+        // 只收录实际开始绘制的 tile 画布，排除 canvasAvailable() 的探测画布
+        if (!tiles.includes(tile)) tiles.push(tile)
+        tile.scales.push([x, y])
+      },
+      save() {},
+      restore() {},
+      translate() {},
+      rotate() {},
+      fillText: (text: string) => {
+        tile.texts.push(text)
+      },
+      font: '',
+      fillStyle: '',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+    } as unknown as CanvasRenderingContext2D
+  } as unknown as typeof HTMLCanvasElement.prototype.getContext
+
+  HTMLCanvasElement.prototype.toDataURL = function () {
+    dataUrlCalls += 1
+    return `data:image/png;base64,MOCK_${dataUrlCalls}`
+  } as unknown as typeof HTMLCanvasElement.prototype.toDataURL
+
+  const setDpr = (dpr: number) => {
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: dpr })
+  }
+  setDpr(initialDpr)
+
+  return {
+    tiles,
+    get dataUrlCalls() {
+      return dataUrlCalls
+    },
+    setDpr,
+    restore() {
+      HTMLCanvasElement.prototype.getContext = originalGetContext
+      HTMLCanvasElement.prototype.toDataURL = originalToDataURL
+      if (originalDpr) {
+        Object.defineProperty(window, 'devicePixelRatio', originalDpr)
+      } else {
+        delete (window as { devicePixelRatio?: number }).devicePixelRatio
+      }
+    },
+  }
+}
+
 describe('OASWatermark', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -316,6 +381,68 @@ describe('OASWatermark', () => {
   it('textTileCanvas 在环境无 2d 上下文时返回 null（SSR/测试环境优雅降级）', () => {
     expect(textTileCanvas('x')).toBeNull()
     expect(textTileCanvas('')).toBeNull()
+  })
+
+  describe('canvas tile 缓存键（文字与 DPR）', () => {
+    let mock: ReturnType<typeof installCanvasMock>
+
+    beforeEach(() => {
+      mock = installCanvasMock(1)
+    })
+
+    afterEach(() => {
+      mock.restore()
+    })
+
+    it('text 变化触发 canvas 重绘并更新背景，同参 update 命中缓存不重绘', () => {
+      const el = mount({ text: '机密A', width: '120', height: '60' })
+      const initialBg = layerOf(el).style.backgroundImage
+      expect(initialBg).toContain('data:image/png;base64,MOCK_')
+      expect(mock.tiles.at(-1)?.texts).toEqual(['机密A'])
+      expect(mock.dataUrlCalls).toBe(1)
+
+      // 同参重复 update：命中缓存，不重复重绘
+      el.requestUpdate()
+      expect(mock.dataUrlCalls).toBe(1)
+      expect(layerOf(el).style.backgroundImage).toBe(initialBg)
+
+      // 宽高/旋转/字号/颜色不变，仅改 text：必须重绘且背景更新
+      el.setAttribute('text', '机密B')
+      expect(mock.dataUrlCalls).toBe(2)
+      expect(mock.tiles.at(-1)?.texts).toEqual(['机密B'])
+      const updatedBg = layerOf(el).style.backgroundImage
+      expect(updatedBg).not.toBe(initialBg)
+      expect(updatedBg).toContain('data:image/png;base64,MOCK_')
+
+      // 改回初始 text：再次重绘，背景与 机密B 不同
+      el.setAttribute('text', '机密A')
+      expect(mock.dataUrlCalls).toBe(3)
+      expect(mock.tiles.at(-1)?.texts).toEqual(['机密A'])
+      expect(layerOf(el).style.backgroundImage).not.toBe(updatedBg)
+
+      el.requestUpdate()
+      expect(mock.dataUrlCalls).toBe(3)
+    })
+
+    it('devicePixelRatio 从 1 变为 2 后触发 update：按新 DPR 重绘，canvas 尺寸翻倍', () => {
+      const el = mount({ text: '高清', width: '120', height: '60' })
+      const first = mock.tiles.at(-1)!
+      expect(first.canvas.width).toBe(120)
+      expect(first.canvas.height).toBe(60)
+      expect(first.scales).toEqual([[1, 1]])
+      expect(mock.dataUrlCalls).toBe(1)
+
+      mock.setDpr(2)
+      el.requestUpdate()
+
+      expect(mock.dataUrlCalls).toBe(2)
+      const second = mock.tiles.at(-1)!
+      expect(second).not.toBe(first)
+      expect(second.canvas.width).toBe(240)
+      expect(second.canvas.height).toBe(120)
+      expect(second.scales).toEqual([[2, 2]])
+      expect(second.texts).toEqual(['高清'])
+    })
   })
 
   it('grayscale 属性进 observedAttributes', () => {
