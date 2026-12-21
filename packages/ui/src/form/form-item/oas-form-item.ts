@@ -56,6 +56,7 @@ const STYLE = `
 }
 /* 错误提示收纳在 control 内（slot 之后），label 在左侧时错误仍位于控件下方 */
 .error-text {
+  margin-top: var(--oas-space-1);
   color: var(--oas-color-danger);
   font-size: var(--oas-font-size-sm);
   line-height: 1.4;
@@ -78,12 +79,14 @@ const STYLE = `
 /* 警告提示（warning severity）：与错误同位置、同字号，颜色走 warning 文字安全档；
    role="status"（polite）弱播报一档，不置 aria-invalid、不阻断校验/提交 */
 .warning-text {
+  margin-top: var(--oas-space-1);
   color: var(--oas-color-warning-text, var(--oas-color-warning));
   font-size: var(--oas-font-size-sm);
   line-height: 1.4;
 }
 /* 静态帮助文案（help 属性）：常驻控件下方、与校验错误独立并存 */
 .help-text {
+  margin-top: var(--oas-space-1);
   color: var(--oas-color-text-secondary);
   font-size: var(--oas-font-size-sm);
   line-height: 1.4;
