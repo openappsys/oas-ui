@@ -358,8 +358,13 @@ oas-float-button [slot='action'] {
    不改 sidebar.ts（text/link 是面包屑 JSON-LD 与 llms 生成器的解析源，零侵入）；
    href$= 同时覆盖中文 /components/... 与英文 /en/components/... 路由。
    颜色走 VitePress 明暗主题 token：0.75em 小字用 text-2 保 WCAG AA ≥4.5:1
-   （text-3 白底约 3.0:1 / 暗底约 3.2:1，小字不达标，浏览器实测对比度抓到）；
-   RTL 用逻辑属性 margin-inline-start。 */
+   （text-3 白底约 3.0:1 / 暗底约 3.2:1，小字不达标）；RTL 用逻辑属性
+   margin-inline-start。
+   字体显式指定单色符号字体栈：Ⓜ（U+24C2）不在正文/中文字体内，默认字体栈里
+   emoji 字体排在符号字体之前，部分 Chromium 内核回退命中 Segoe UI Emoji 彩色
+   字体——彩色字形忽略 CSS color，Ⓜ 变蓝色 metro 图标、不随明暗主题；符号字体
+   栈（Segoe UI Symbol / Noto Sans Symbols 2 / Apple Symbols）保证字形恒为单色
+   可染色，sans-serif 兜底。 */
 .VPSidebarItem a[href$='/components/safe-area'] .text::after,
 .VPSidebarItem a[href$='/components/status-bar'] .text::after,
 .VPSidebarItem a[href$='/components/pull-refresh'] .text::after,
@@ -373,6 +378,7 @@ oas-float-button [slot='action'] {
 .VPSidebarItem a[href$='/components/search-bar'] .text::after,
 .VPSidebarItem a[href$='/components/goods-action'] .text::after {
   content: 'Ⓜ';
+  font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Apple Symbols', sans-serif;
   margin-inline-start: 4px;
   font-size: 0.75em;
   line-height: 1;
@@ -380,8 +386,8 @@ oas-float-button [slot='action'] {
 }
 
 /* markdown 正文里的内联徽标（总览页 / 指南页用 <span class="mobile-badge">Ⓜ</span>），
-   样式口径与侧栏 ::after 一致（缩小字号 + 次要文字色；0.75em 小字用 text-2
-   保 WCAG AA ≥4.5:1），vertical-align 微调基线。 */
+   样式口径与侧栏 ::after 一致（缩小字号 + 次要文字色保 WCAG AA ≥4.5:1 + 单色
+   符号字体栈防彩色 emoji 回退），vertical-align 微调基线。 */
 .mobile-badge {
   display: inline-block;
   margin-inline-start: 2px;
@@ -390,4 +396,5 @@ oas-float-button [slot='action'] {
   color: var(--vp-c-text-2);
   font-style: normal;
   vertical-align: 0.08em;
+  font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Apple Symbols', sans-serif;
 }
