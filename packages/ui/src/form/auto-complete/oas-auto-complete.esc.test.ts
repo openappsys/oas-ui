@@ -87,6 +87,24 @@ describe('OASAutoComplete Esc capture 补听（T81：WebKit/Safari 点击 input 
     expect(input(el).getAttribute('aria-expanded')).toBe('false')
   })
 
+  it('焦点被其他可聚焦元素接管时不消费 Esc（T81 回归：后开上层浮层抢焦点场景）', () => {
+    const el = mount()
+    type(el, 'a')
+    expect(input(el).getAttribute('aria-expanded')).toBe('true')
+
+    // 模拟上层浮层/其他可聚焦元素接管焦点（modal B 打开后聚焦自身 dialog）
+    const other = document.createElement('button')
+    other.textContent = '上层浮层'
+    document.body.appendChild(other)
+    other.focus()
+    expect(document.activeElement).toBe(other)
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.dispatchEvent(ev)
+    expect(ev.defaultPrevented, '焦点已被接管：不消费 Esc（交由 overlay-stack/宿主处理）').toBe(false)
+    expect(input(el).getAttribute('aria-expanded'), '面板保持展开').toBe('true')
+    expect(document.activeElement, '焦点不抢回 trigger').toBe(other)
+  })
+
   it('断连清理：el.remove() 后已断开实例的 handleDocTabKey 不再被调用（无断连监听泄漏核实）', () => {
     const el = mount()
     type(el, 'a')

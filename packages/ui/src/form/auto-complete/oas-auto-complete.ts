@@ -1290,6 +1290,10 @@ export class OASAutoComplete extends OASFormElement {
       const portalHost = this.portalSession?.host
       if (portalHost && path.some((n) => n instanceof Node && portalHost.contains(n))) return
       if (!this.openState) return
+      // 仅接管「焦点悬空在 body/documentElement」的 WebKit 点击未聚焦形态；
+      // 焦点已被上层浮层/其他可聚焦元素接管（如后开的 modal B）时放行，交由 overlay-stack / 宿主处理
+      const active = document.activeElement
+      if (active && active !== document.body && active !== document.documentElement) return
       e.preventDefault()
       e.stopPropagation()
       this.renderDropdown(false)

@@ -2705,6 +2705,9 @@ describe('Esc capture 补听（T81：WebKit/Safari 点击 trigger 不移动焦�
     const el = mount({ value: '2026-08-09' })
     trigger(el).click()
     expect(expanded(el), '前置：非受控展开').toBe('true')
+    // happy-dom 的 click 会聚焦（对齐 chromium）；显式 blur 复现 WebKit「点击不聚焦、焦点悬空 body」形态
+    document.body.setAttribute('tabindex', '-1')
+    document.body.focus()
     const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     document.body.dispatchEvent(ev)
     expect(ev.defaultPrevented, 'capture 补听必须消费 Esc（防穿透到底层 modal）').toBe(true)
@@ -2751,5 +2754,24 @@ describe('Esc capture 补听（T81：WebKit/Safari 点击 trigger 不移动焦�
     expect(expanded(el), '前置：非受控展开').toBe('true')
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
     expect(expanded(el)).toBe('false')
+  })
+
+  it('焦点被其他可聚焦元素接管时不消费 Esc（T81 回归：后开上层浮层抢焦点场景）', () => {
+    const el = mount({ value: '2026-08-09' })
+    trigger(el).click()
+    expect(expanded(el), '前置：非受控展开').toBe('true')
+    expect(expanded(el), '前置：非受控展开').toBe('true')
+
+    // 模拟上层浮层/其他可聚焦元素接管焦点（modal B 打开后聚焦自身 dialog）
+    const other = document.createElement('button')
+    other.textContent = '上层浮层'
+    document.body.appendChild(other)
+    other.focus()
+    expect(document.activeElement, '前置：焦点已被接管').toBe(other)
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.dispatchEvent(ev)
+    expect(ev.defaultPrevented, '焦点已被接管：不消费 Esc（交由 overlay-stack/宿主处理）').toBe(false)
+    expect(expanded(el), '面板保持展开').toBe('true')
+    expect(document.activeElement, '焦点不抢回 trigger').toBe(other)
   })
 })

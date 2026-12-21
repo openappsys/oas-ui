@@ -104,3 +104,77 @@ test('安全/T81：modal 内 oas-select 焦点悬空时 Esc 只关下拉不关�
   expect(modalVisible, '底层模态框不得被穿透关闭').toBe(true)
   expect(errors, 'console/pageerror 零告警').toEqual([])
 })
+
+test('安全/T81 回归：modal A 内 select 展开 → 打开 modal B → Esc 只关 B（A 的 select 不抢焦点不误关）', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+
+  await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(
+    () => customElements.get('oas-select') != null && customElements.get('oas-modal') != null,
+    undefined,
+    {
+      timeout: 15_000,
+    },
+  )
+
+  // modal A（visible）内嵌 select
+  await page.evaluate(() => {
+    const modalA = document.createElement('oas-modal')
+    modalA.id = 't81r-modal-a'
+    modalA.setAttribute('visible', '')
+    const sel = document.createElement('oas-select')
+    sel.id = 't81r-select-a'
+    modalA.appendChild(sel)
+    document.body.appendChild(modalA)
+  })
+
+  const selTrigger = page.locator('#t81r-select-a .trigger')
+  await selTrigger.waitFor({ state: 'attached', timeout: 15_000 })
+  await selTrigger.click({ force: true })
+  await expect(selTrigger, '前置：A 的 select 面板展开').toHaveAttribute('aria-expanded', 'true', { timeout: 10_000 })
+
+  // 打开 modal B（自动聚焦自身 dialog——把焦点从 A 侧移走）
+  await page.evaluate(() => {
+    const modalB = document.createElement('oas-modal')
+    modalB.id = 't81r-modal-b'
+    modalB.setAttribute('visible', '')
+    const p = document.createElement('p')
+    p.textContent = '上层确认框'
+    modalB.appendChild(p)
+    document.body.appendChild(modalB)
+  })
+  await page.waitForFunction(
+    () => document.querySelector('#t81r-modal-b')?.shadowRoot?.querySelector('.dialog') != null,
+    undefined,
+    {
+      timeout: 10_000,
+    },
+  )
+  // 对齐 modal 打开后聚焦自身的真实行为
+  await page.evaluate(() => {
+    const dlg = document.querySelector('#t81r-modal-b')!.shadowRoot!.querySelector<HTMLElement>('.dialog')
+    dlg?.focus()
+  })
+
+  await page.keyboard.press('Escape')
+  const r = await page.evaluate(() => ({
+    bVisible: document.querySelector('#t81r-modal-b')!.hasAttribute('visible'),
+    aVisible: document.querySelector('#t81r-modal-a')!.hasAttribute('visible'),
+    aSelectOpen: document.querySelector('#t81r-select-a .trigger')!.getAttribute('aria-expanded'),
+    active:
+      document.activeElement === document.body
+        ? 'BODY'
+        : document.activeElement?.id || document.activeElement?.tagName || '',
+  }))
+  expect(r.bVisible, '栈顶 modal B 关闭').toBe(false)
+  expect(r.aVisible, 'modal A 保持').toBe(true)
+  expect(r.aSelectOpen, 'A 的 select 面板保持展开（Esc 归 modal B，A 不误收）').toBe('true')
+  expect(r.aSelectOpen === 'true' && r.active !== '#t81r-select-a', 'A 的 select 不抢焦点').toBe(true)
+  expect(errors, 'console/pageerror 零告警').toEqual([])
+})

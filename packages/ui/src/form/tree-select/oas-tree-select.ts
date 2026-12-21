@@ -1435,6 +1435,10 @@ export class OASTreeSelect extends OASFormElement {
       const path = e.composedPath()
       if (path.includes(this) || (this.portalSession && path.includes(this.portalSession.host))) return
       if (!this.openState) return
+      // 仅接管「焦点悬空在 body/documentElement」的 WebKit 点击未聚焦形态；
+      // 焦点已被上层浮层/其他可聚焦元素接管（如后开的 modal B）时放行，交由 overlay-stack / 宿主处理
+      const active = document.activeElement
+      if (active && active !== document.body && active !== document.documentElement) return
       e.preventDefault()
       e.stopPropagation()
       this.setOpen(false)

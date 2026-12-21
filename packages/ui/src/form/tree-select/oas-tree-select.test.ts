@@ -2282,4 +2282,22 @@ describe('Esc capture 补听（T81：WebKit/Safari 点击 trigger 不移动焦�
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
     expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
   })
+
+  it('焦点被其他可聚焦元素接管时不消费 Esc（T81 回归：后开上层浮层抢焦点场景）', () => {
+    const el = mount()
+    expand(el)
+    expect(trigger(el).getAttribute('aria-expanded'), '前置：非受控展开').toBe('true')
+
+    // 模拟上层浮层/其他可聚焦元素接管焦点（modal B 打开后聚焦自身 dialog）
+    const other = document.createElement('button')
+    other.textContent = '上层浮层'
+    document.body.appendChild(other)
+    other.focus()
+    expect(document.activeElement, '前置：焦点已被接管').toBe(other)
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.dispatchEvent(ev)
+    expect(ev.defaultPrevented, '焦点已被接管：不消费 Esc（交由 overlay-stack/宿主处理）').toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded'), '面板保持展开').toBe('true')
+    expect(document.activeElement, '焦点不抢回 trigger').toBe(other)
+  })
 })
