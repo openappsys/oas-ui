@@ -412,6 +412,8 @@ export const zhHant: LocaleMessages = {
   'chart.radar': '雷達圖',
   'chart.polar-area': '極座標面積圖',
   'chart.horizontal-bar': '橫向條形圖',
+  'chart.gauge': '儀表板',
+  'chart.funnel': '漏斗圖',
   'chart.empty': '暫無資料',
   // code（程式碼塊）
   'code.copy': '複製',

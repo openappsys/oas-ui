@@ -1,10 +1,10 @@
 ---
-description: 自研 SVG 图表组件（零第三方图表引擎），支持折线 / 柱状 / 横向条形 / 饼图 / 面积 / 环形 / 堆叠柱状 / 雷达 / 极坐标面积九型，外加系列级组合图与双轴。
+description: 自研 SVG 图表组件（零第三方图表引擎），支持折线 / 柱状 / 横向条形 / 饼图 / 面积 / 环形 / 堆叠柱状 / 雷达 / 极坐标面积 / 指针仪表盘 / 转化漏斗十一型，外加系列级组合图与双轴、常驻数据标签。
 ---
 
 # Chart 图表
 
-自研 SVG 图表组件（零第三方图表引擎），支持折线 / 柱状 / 横向条形 / 饼图 / 面积 / 环形 / 堆叠柱状 / 雷达 / 极坐标面积九型，外加系列级组合图与双轴。数据更新自动重绘，`prefers-reduced-motion` 时关闭动画；`options.tooltip` 可选开启内置悬停浮层（默认只用原生 `<title>`）。
+自研 SVG 图表组件（零第三方图表引擎），支持折线 / 柱状 / 横向条形 / 饼图 / 面积 / 环形 / 堆叠柱状 / 雷达 / 极坐标面积 / 指针仪表盘 / 转化漏斗十一型，外加系列级组合图与双轴、常驻数据标签。数据更新自动重绘，`prefers-reduced-motion` 时关闭动画；`options.tooltip` 可选开启内置悬停浮层（默认只用原生 `<title>`）。
 
 ## 折线图
 
@@ -184,9 +184,89 @@ chart.addEventListener('oas-chart-tooltip', (e) => {
 ```
 
 - **默认零浮层**：`options.tooltip` 缺省 `false`，只有原生 `<title>` 悬停提示，shadow 内**不创建任何浮层节点**。开启后组件建**单例浮层**（`part="tooltip"`，反色 token `--oas-tooltip-bg` / `--oas-tooltip-color`，暗色自动可读）；数据重绘与页面滚动立即隐藏，断开连接销毁。
-- **文案**：缺省为 `系列名 · 分类: 值`，饼图/环形图追加占比（如 `份额 · 研发: 35 (35%)`）；`tooltipFormatter` 覆盖，返回串按**纯文本**写入浮层（不解析 HTML）。函数无法用 attribute 表达——`tooltipFormatter` **只有 property 通道**。
-- **接管**：显示内置浮层前先派发 `oas-chart-tooltip`（`detail` 即上下文 `{ label, value, seriesName?, seriesIndex, percent? }`，`percent` 仅饼系提供）；宿主 `preventDefault()` 后组件不渲染默认浮层，由宿主自行呈现。
-- **覆盖范围**：折线/面积数据点、柱、横向条、堆叠段、饼/环扇区、雷达顶点、极区扇区。浮层是 pointer 视觉增强，读屏可达名仍是容器 `aria-label`，数值仍在原生 `<title>` 中。
+- **文案**：缺省为 `系列名 · 分类: 值`，饼图/环形图/漏斗图追加占比（如 `份额 · 研发: 35 (35%)`、漏斗为相对首阶段的转化率）；`tooltipFormatter` 覆盖，返回串按**纯文本**写入浮层（不解析 HTML）。函数无法用 attribute 表达——`tooltipFormatter` **只有 property 通道**。
+- **接管**：显示内置浮层前先派发 `oas-chart-tooltip`（`detail` 即上下文 `{ label, value, seriesName?, seriesIndex, percent? }`，`percent` 由饼系与漏斗提供）；宿主 `preventDefault()` 后组件不渲染默认浮层，由宿主自行呈现。
+- **覆盖范围**：折线/面积数据点、柱、横向条、堆叠段、饼/环扇区、雷达顶点、极区扇区、仪表盘数值弧/指针/轴心、漏斗各层。浮层是 pointer 视觉增强，读屏可达名仍是容器 `aria-label`，数值仍在原生 `<title>` 中。
+
+## 常驻数据标签
+
+<DemoBlock title="折线图数据标签（开关）">
+  <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px">
+    <oas-button id="chart-label-line-on" size="small">折线开标签</oas-button>
+    <oas-button id="chart-label-line-off" size="small">折线关标签</oas-button>
+  </div>
+  <div style="width: 100%">
+    <oas-chart id="chart-label-line" type="line" options='{"label":true}' data='{"labels":["一月","二月","三月","四月","五月"],"series":[{"name":"销量","data":[1200,3600,2200,2750,3100]}]}'></oas-chart>
+  </div>
+</DemoBlock>
+
+<DemoBlock title="柱状图数据标签（含 inside 位置）">
+  <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px">
+    <oas-button id="chart-label-bar-inside" size="small">柱状 inside</oas-button>
+  </div>
+  <div style="width: 100%">
+    <oas-chart id="chart-label-bar" type="bar" options='{"label":true}' data='[{"label":"北京","value":86},{"label":"上海","value":92},{"label":"广州","value":65}]'></oas-chart>
+  </div>
+</DemoBlock>
+
+`options.label` 开启常驻数据标签（**九型缺省关闭**，未开启时既有渲染零变化；**仪表盘弧心读数与漏斗阶段标签缺省显示**，显式 `label: false` / `{ "show": false }` 关闭——gauge 同时隐藏弧心数值与分类标题）：
+
+- **开关**：`label: true` 等价 `{ "show": true }`；`label: false` / `{ "show": false }` 关闭。
+- **文案**：默认为生效 `locale` 的千分位数值（`Intl.NumberFormat`，最多 2 位小数，如 `3,600` / `44.16`）；饼图 / 环形图 / 漏斗图追加占比 `(xx%)`（漏斗口径为相对首阶段的转化率）。`labelFormatter` property 可完全自定义（见下）。
+- **缺省位置**（`position` 可覆盖，仅接受该图型支持的枚举）：
+  - 折线 / 面积 / 雷达：点上方 8px（`top`，贴轴顶自动下夹不裁切），支持 `bottom`（点下方）；
+  - 柱状 / 堆叠柱状 / 组合图的柱系列：柱顶外侧 4px（`top`），支持 `inside`（柱内顶部、对比色文字；柱高不足自动回退外侧）；
+  - 横向条形图：条右端外侧 4px（`right`），支持 `inside`（条内右端；条宽不足回退外侧；右缘留白按默认数值文案自动加大，不越出 viewBox；自定义 `labelFormatter` 的长文案由宿主控制长度）；
+  - 饼图 / 环形图 / 极坐标面积图：扇区中角外侧 10px（`outside`，按左右半区自动选文字锚向），支持 `inside`（扇区质心，环图在环带中线）；角跨度 < 15° 的过小扇区自动跳过防叠字；
+  - 漏斗图：宽梯形放内部居中、窄梯形放右侧（自动），`inside` / `outside` 可强制（inside 放不下仍回退外侧）。
+- **防叠字**：折线 / 面积 / 雷达 / 柱类密集点按估算文本盒做确定性贪心碰撞抽稀（首个候选必保留）；漏斗各层标签（含外侧）同走碰撞抽稀，阶段数过多（层间中距 ≤ 16px，层高 12px 起）时自动抽稀；不支持解析 HTML——标签为纯文本，防注入。
+- **组合图**只给柱系列常驻标签（线系列读数与柱顶叠加，保持图面干净）。
+
+<DemoBlock title="labelFormatter（JS property 通道）">
+  <div style="width: 100%">
+    <oas-chart id="chart-label-format" type="bar" options='{"label":true}' data='[{"label":"一月","value":3600},{"label":"二月","value":44.16}]'></oas-chart>
+  </div>
+</DemoBlock>
+
+```js
+const chart = document.querySelector('oas-chart')
+chart.labelFormatter = (ctx) => `${ctx.label}：${ctx.value} 元` // 纯文本，不解析 HTML
+chart.labelFormatter = null // 恢复默认数值文案
+```
+
+`labelFormatter` 与 `tooltipFormatter` 完全同协议：返回串按**纯文本**写入标签；返回非字符串或抛错时回退默认数值文案、不中断渲染。函数无法用 attribute 表达，只有 property 通道；赋值后常驻标签立即重绘（仪表盘弧心数值同样生效）。
+
+## 指针仪表盘（gauge）
+
+<DemoBlock title="季度达成率（67.92 / 0–100）">
+  <div style="width: 100%">
+    <oas-chart id="chart-gauge" type="gauge" options='{"max":100,"tooltip":true}' data='[{"label":"达成率","value":67.92}]'></oas-chart>
+  </div>
+</DemoBlock>
+
+`type="gauge"` 渲染 180° 上半圆指针仪表盘，用于单值读数（取 `series[0].data[0]`，标题取 `labels[0]`）：
+
+- **量程**：`options.min`（默认 0）.. `options.max`（默认 100）；非有限或 `max <= min` 时整体回退 0–100，值越界夹取到量程内。
+- **构成**：底部轨道弧 + 数值弧（从左端扫到当前比例角）+ 4 等分刻度线与刻度值（min / 25% / 50% / 75% / max，走生效 locale 格式化）+ 指针与轴心 + 弧心下方大号数值与分类标题。
+- **配色**：`options.colors[0]` 覆盖数值弧 / 指针 / 轴心，缺省 primary token。
+- **弧心数值**：默认显示（读数本体）；`label: false` 或 `{ "show": false }` 同时隐藏弧心数值与分类标题；`labelFormatter` 可自定义弧心文案。
+- **无障碍与悬停**：容器 `aria-label` 缺省为「仪表盘: 标题」（i18n 16 语言）；数值弧、指针与轴心带原生 `<title>`，`options.tooltip` 开启后 hover 出浮层并派发 `oas-chart-tooltip`（同其它图型）。读数本体不做入场动画。
+
+## 转化漏斗图（funnel）
+
+<DemoBlock title="招聘转化漏斗（7 级）">
+  <div style="width: 100%">
+    <oas-chart id="chart-funnel" type="funnel" options='{"tooltip":true}' data='{"labels":["简历投递","初筛通过","笔试","一面","二面","offer 发放","入职"],"series":[{"name":"招聘","data":[1200,800,420,240,140,80,64]}]}'></oas-chart>
+  </div>
+</DemoBlock>
+
+`type="funnel"` 渲染纵向转化漏斗（单系列多阶段，取 `series[0]`，与饼图/环图同一数据心智）：
+
+- **布局**：自上而下按数据顺序居中排布梯形，相邻阶段顶/底宽衔接（第 i 层顶部展示第 i 阶段宽、底部展示第 i+1 阶段宽，边界宽度严格相等）、宽度按 `value / max` 等比（首层顶宽 = 首阶段自身宽，降序数据即满宽起步）；0 值阶段给最小 2px 细条。
+- **边界值**：负值夹 0；0 值阶段给最小 2px 可见细条；全 0 不画（不出图形）。
+- **配色**：按阶段循环 8 色 token（与饼系同序），`options.colors[i]` 按阶段覆盖；层间 1px 底色描边分隔。
+- **文案与事件**：常驻标签显示 `阶段 数值 (转化率%)`（转化率 = 相对首阶段的整数百分比，首阶段为 0 时不给）；原生 `<title>` 同口径；`options.tooltip` 开启后 hover 每层出浮层，`ctx.percent` 为相对首阶段的转化率（如 `入职: 64 (5%)`）。
+- **标签布局边界**：外侧标签锚点越出 viewBox 右缘时自动夹回右缘并改左对齐（anchor end，不再裁切）；阶段数过多（层间中距 ≤ 16px，层高 12px 起）时标签走碰撞抽稀防叠字；超长分类名或自定义 `labelFormatter` 的长文案可能被 viewBox 裁切——宿主用 `labelFormatter` 控制标签长度。
 
 ## 空数据
 
@@ -262,6 +342,22 @@ onMounted(() => {
       localeChart?.setAttribute('locale', tag)
     })
   }
+  // 常驻数据标签：按钮切换 options.label（开关 / inside 演示）
+  const labelLine = document.getElementById('chart-label-line')
+  document.getElementById('chart-label-line-on')?.addEventListener('click', () => {
+    labelLine?.setAttribute('options', '{"label":true}')
+  })
+  document.getElementById('chart-label-line-off')?.addEventListener('click', () => {
+    labelLine?.setAttribute('options', '{}')
+  })
+  document.getElementById('chart-label-bar-inside')?.addEventListener('click', () => {
+    document.getElementById('chart-label-bar')?.setAttribute('options', '{"label":{"show":true,"position":"inside"}}')
+  })
+  // labelFormatter property 通道：升级守卫同 tooltipFormatter（升级前赋值会遮蔽 setter）
+  const labelFormat = document.getElementById('chart-label-format')
+  onUpgraded(labelFormat, () => {
+    if (labelFormat) labelFormat.labelFormatter = (ctx) => `${ctx.label}：${ctx.value} 元`
+  })
 })
 </script>
 
@@ -276,14 +372,15 @@ onMounted(() => {
 | `aria-label` | 图表描述（缺省按类型走 locale） | — | — |
 | `data` | 数据。数组单系列 `[{label, value}]` 或对象多系列 `{labels, series:[{name, data, type?, yAxisIndex?}]}`（系列级 `type` / `yAxisIndex` 用于组合图与双轴） | `unknown` | — |
 | `locale` | 刻度与轴文本格式化的生效 locale：自身属性 > config-provider > 全局 locale（非法标签安全回落，不抛错）。小数分隔符等形态随之；运行时切换属性或全局 locale 均即时重绘 | — | — |
-| `options` | 配置：`smooth`（平滑）、`colors`（系列配色）、`showLegend`、`gradient`（面积图垂直渐变填充，默认 false）、`max`（radar 全局量程）、`radarShape`（radar 网格 `polygon`/`circle`，默认 polygon）、`xLabelRotate`（x 轴分类标签旋转角度 0–90，默认 0 = 水平 + 按宽度自动抽稀；>0 斜排/竖排，仍按旋转后投影抽稀兜底）、`yAxis`（双轴数组，第 2 项存在且两侧均有 yAxisIndex 绑定系列才启用双轴，缺侧按单轴）、`tooltip`（opt-in 内置悬停浮层，默认 false = 只用原生 `<title>`、shadow 内零浮层节点） | `unknown` | — |
+| `options` | 配置：`smooth`（平滑）、`colors`（系列配色）、`showLegend`、`gradient`（面积图垂直渐变填充，默认 false）、`max`（radar 全局量程 / gauge 量程上限，默认 100）、`min`（gauge 量程下限，默认 0；max <= min 时量程整体回退 0–100）、`radarShape`（radar 网格 `polygon`/`circle`，默认 polygon）、`xLabelRotate`（x 轴分类标签旋转角度 0–90，默认 0 = 水平 + 按宽度自动抽稀；>0 斜排/竖排，仍按旋转后投影抽稀兜底）、`yAxis`（双轴数组，第 2 项存在且两侧均有 yAxisIndex 绑定系列才启用双轴，缺侧按单轴）、`label`（常驻数据标签：true 等价 { show: true }；九型缺省关闭零漂移，gauge 弧心读数与漏斗阶段标签缺省显示——显式 false/{show:false} 关闭，gauge 同时隐藏数值与标题；position 按图型选位）、`tooltip`（opt-in 内置悬停浮层，默认 false = 只用原生 `<title>`、shadow 内零浮层节点；`oas-chart-tooltip` 的 `ctx.percent` 由饼系与漏斗提供） | `unknown` | — |
 | `portal` | 自定义悬停浮层挂载：默认 on——显示时浮层 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。变量/主题经设施转发 | `string` | `on` |
-| `type` | 图表类型：`line` / `bar` / `horizontal-bar` / `pie` / `area` / `donut` / `stacked-bar` / `radar` / `polar-area`（组合图不设 type 值，用系列级 `series.type` 覆盖；横向条数值轴在底部、分类标签贴左缘，不参与组合图与双轴） | `ChartType` | `line` |
+| `type` | 图表类型：`line` / `bar` / `horizontal-bar` / `pie` / `area` / `donut` / `stacked-bar` / `radar` / `polar-area` / `gauge` / `funnel`（组合图不设 type 值，用系列级 `series.type` 覆盖；横向条数值轴在底部、分类标签贴左缘，不参与组合图与双轴；gauge 为单值读数的 180° 指针仪表盘；funnel 为纵向转化漏斗） | `ChartType` | `line` |
 
 #### Property（JS property；是否写回 attribute 见各行说明）
 
 | Property | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
+| `labelFormatter` | 自定义常驻数据标签文案：`(ctx: { label, value, seriesName?, seriesIndex, percent? }) => string`（ctx 带真实系列信息），返回串按纯文本写入标签（不解析 HTML）；置 null 恢复默认数值文案（locale 千分位，饼/环/漏斗追加占比）。与 tooltipFormatter 同协议：非函数置 null、返回非字符串或抛错回退默认；仅在标签开启（含 gauge 弧心读数与漏斗标签缺省显示）时被调用——惰性求值。函数无法用 attribute 表达，只有 property 通道，赋值即重绘 | `((ctx: ChartTooltipContext) => string) \| null` | — |
 | `tooltipFormatter` | 自定义悬停文案：`(ctx: { label, value, seriesName?, seriesIndex, percent? }) => string`，返回串按纯文本写入浮层；置 null 恢复默认文案。函数无法用 attribute 表达，只有 property 通道 | `((ctx: ChartTooltipContext) => string) \| null` | — |
 
 #### 事件
@@ -303,6 +400,9 @@ onMounted(() => {
 
 ### 边界
 
+- 常驻数据标签（`options.label`）九型缺省关闭——未开启时既有九型 SVG 输出逐字节零漂移；仪表盘弧心读数与漏斗阶段标签缺省显示，显式 `label: false` / `{ "show": false }` 关闭（gauge 同时隐藏弧心数值与分类标题）；开启后为纯文本数值（不解析 HTML，防注入），密集点按估算文本盒做确定性贪心碰撞抽稀（首个候选必保留），折线点贴轴顶时基线下夹不裁切；`labelFormatter` 与 `tooltipFormatter` 同协议（非函数置 null、返回非字符串或抛错回退默认文案），且仅在标签开启时被调用（惰性求值），函数只有 property 通道
+- 指针仪表盘（`type="gauge"`）为单值读数：只取 `series[0].data[0]` 与 `labels[0]`，多值对比请用条形 / 雷达图；不引入多指针 / 多环嵌套；量程 `min`（默认 0）/ `max`（默认 100）非有限或 `max <= min` 时回退 0–100，值越界夹取；读数本体不做入场动画
+- 转化漏斗图（`type="funnel"`）取 `series[0]` 单系列：负值夹 0、0 值给 2px 细条、全 0 不画；`percent` 为相对首阶段的整数转化率（首阶段为 0 时全部不给）；不做横向漏斗与金字塔变体
 - 数据更新重绘 SVG（同 qrcode 模式），节点不重建
 - 空/非法数据 → 空态占位
 - 每个数据点带原生 `<title>` 悬停提示；`options.tooltip` 缺省 `false` 时 shadow 内零浮层节点（孤儿浮层为 0）。开启后为单例浮层（`part="tooltip"`），数据重绘/页面滚动隐藏、断开连接销毁——仍无孤儿节点

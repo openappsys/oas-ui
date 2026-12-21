@@ -333,6 +333,8 @@ export const th: LocaleMessages = {
   'chart.radar': 'แผนภูมิเรดาร์',
   'chart.polar-area': 'แผนภูมิพื้นที่เชิงขั้ว',
   'chart.horizontal-bar': 'แผนภูมิแท่งแนวนอน',
+  'chart.gauge': 'แผนภูมิเกจ',
+  'chart.funnel': 'แผนภูมิกรวย',
   'chart.empty': 'ไม่มีข้อมูล',
   'code.copy': 'คัดลอก',
   'code.copied': 'คัดลอกแล้ว',

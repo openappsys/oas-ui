@@ -37253,6 +37253,14 @@
                 "text": "((ctx: ChartTooltipContext) => string) | null"
               },
               "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "labelFormatter",
+              "type": {
+                "text": "((ctx: ChartTooltipContext) => string) | null"
+              },
+              "privacy": "public"
             }
           ],
           "cssProperties": [

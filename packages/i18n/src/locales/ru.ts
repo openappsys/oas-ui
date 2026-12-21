@@ -413,6 +413,8 @@ export const ru: LocaleMessages = {
   'chart.radar': 'Лепестковая диаграмма',
   'chart.polar-area': 'Полярная диаграмма',
   'chart.horizontal-bar': 'Горизонтальная столбчатая диаграмма',
+  'chart.gauge': 'Спидометр',
+  'chart.funnel': 'Воронка',
   'chart.empty': 'Нет данных',
   // code (блок кода)
   'code.copy': 'Копировать',

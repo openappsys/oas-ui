@@ -25,6 +25,19 @@
 
 ---
 
+## 未发布：oas-chart 常驻数据标签与仪表盘 / 漏斗图扩展
+
+- 目标：为统计看板、报表与进度汇报场景补齐三项 `oas-chart` 能力——① 数据点常驻数值标签；② 指针式半圆仪表盘（`type="gauge"`）；③ 纵向转化漏斗图（`type="funnel"`）。全部复用现有自研 SVG 渲染、`options` 配置、`locale` 格式化与 `options.tooltip` 浮层通道，零第三方依赖，既有九型默认渲染零漂移。
+- 形态：
+  1. **常驻数据标签 `options.label`**：支持 `boolean` 或 `{ show?: boolean; position?: 'top' | 'bottom' | 'right' | 'inside' | 'outside' }`（`label: true` 等价 `{ show: true }`，九型缺省 `false` 保持既有输出字节不变；**gauge 弧心读数与漏斗阶段标签缺省显示，显式 `label: false` / `{ show: false }` 关闭——gauge 同时隐藏弧心数值与分类标题**）；缺省按图型选位（折线/面积/雷达点上方、柱顶外侧、横向条右端、饼/环/漏斗外侧或内部、仪表盘弧心数值）；新增 property `labelFormatter`（与 `tooltipFormatter` 同协议，返回纯文本，异常回退默认数值文案，仅在标签开启时被调用——惰性求值）；数值文本走生效 `locale` 的 `Intl.NumberFormat` 千分位与最多 2 位小数；折线/面积/柱状密集点按估算盒宽做轻量碰撞抽稀防叠字，漏斗各层标签同走碰撞抽稀并在越出 viewBox 右缘时夹取改锚。
+  2. **指针仪表盘 `type="gauge"`**：单值读数（取 `series[0].data[0]`，标题取 `labels[0]`）；180° 上半圆弧轨道 + 数值弧 + 刻度线/刻度值 + 指针与轴心 + 弧心数值与标题；量程走 `options.min`（新增，默认 0）与 `options.max`（默认 100，`max <= min` 回退 0–100），数值越界夹取到量程；配色取 `options.colors?.[0]`（缺省 primary token）；支持 `options.tooltip` 与 `labelFormatter`。
+  3. **转化漏斗图 `type="funnel"`**：单系列多阶段（取 `series[0]`，与 pie/donut 同心智），自上而下按数据顺序居中排布梯形，相邻阶段顶/底宽衔接、宽度按 `value / max` 等比（负值夹 0）；逐阶段循环 token 配色（`options.colors` 可覆盖）、1px 底色描边分隔；原生 `<title>` 与 `options.tooltip` 携带阶段名、数值与相对首阶段转化率。
+  4. **工程与可访问性**：纯几何与标签布局算法抽为 `data/chart/chart-geometry.ts` 纯函数模块（SSR 快照逐字节确定，不依赖模块级随机/自增 id）；i18n 16 语言补 `chart.gauge` / `chart.funnel` 缺省 `aria-label`；SVG 钉死 `direction: ltr`，`prefers-reduced-motion` 关动画，`forced-colors` 与既有九型同口径（系统色强制映射，tooltip 描边兜底已覆盖）。
+- 边界与不做项：不做斜线/纹理图案填充（常规看板用纯色 token 即可，避免 SVG pattern 跨实例 id 与对比度复杂度）；不做 Excel 式跨行竖排合并网格（归 `oas-table` / `oas-gantt` 组合）；`label` 不解析 HTML（纯文本防注入）；不为仪表盘引入多指针/多环嵌套（多值对比用既有条形/雷达图）。
+- 验收：纯函数与组件单测（含缺省关闭零漂移、碰撞抽稀、formatter 异常回退、XSS 转义、gauge 越界夹取、漏斗零值/单级/多级衔接、locale 切换）；`chart.spec.ts` 三引擎 e2e 全绿 + 5175 亮/暗 3x 截图复核；`perf:size` 全量入口链与 CDN 预算内零上调；`api:check` / `docs:check` / `llms:check` / `ssr:check` / `qa:audit:check` 全绿。
+
+---
+
 ## 未发布：locale 解析全库统一与 tabs destroy 暂存签名修复
 
 - 形态：① **locale 解析单口收敛**：`shared/element-locale.ts` 抽出纯候选解析 `resolveLocaleCandidates`（下划线归一 + BCP 47 规范化 + Intl 支持度校验），`relative-time`、`calendar/date-grid.resolveLocale`（calendar / date-picker / time-picker / gantt / resource / scheduler / statistic / number-animation 共用）、`oas-chart`（新增 `locale` 属性）与 `oas-input-number`（新增 `locale` 属性：Intl 显示、缺省小数分隔符与键入解析同源；数字归一经同源 `Intl.NumberFormat` 反向映射覆盖 `fa` / `ar-EG` 等非拉丁数字；聚焦未编辑失焦不重解析旧文本、编辑态按首次键入 locale 解析；分隔符与数字映射按 locale 键控 64 条 FIFO 缓存，消除 SSR 水合漂移与跨请求污染）全部委托统一实现；消除下划线别名（`zh_CN` / `de_DE`）误弃与非法/不支持标签直传 `Intl` 抛 `RangeError` 或静默漂移；② **`oas-chart` `locale` 属性**：自身 > `config-provider` > 全局，运行时切换即时重绘刻度小数分隔符（刻度轴恒 `useGrouping: false` 设计不变）；③ **`<oas-tabs>` `destroy` / `lazy` 暂存插槽感知**：`panelSlotChild` 同时查 live 子节点与 `stash` Fragment，`slotCloneEqual` 逐等比对恢复插槽与按钮克隆——纯切换零整排重建、插槽标签/图标不回落为 `label` 属性，暂存期间改写则精确重建刷新；④ **Next fixture 与测试跨版本稳健性**：Next 16 fixture `middleware.ts` → `proxy.ts` 消除弃用告警；`oas-table` 瑞士千分位断言改为对照平台 `Intl.NumberFormat` 输出，消除 Node 22 与 Node 24/26 的 CLDR 标点差异误红；⑤ `@oas-ui/core` README 子路径清单补全。

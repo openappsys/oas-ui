@@ -848,3 +848,122 @@ test('chart tooltip（opt-in）：默认零浮层节点；真实 hover 可见与
   expect(takeover.visible, 'preventDefault 接管后不显示内置浮层').toBe('false')
   expect(takeover.log, '接管读数非空（detail 有 label/value）').toMatch(/= \d+/)
 })
+
+// 回归：常驻数据标签 / gauge 仪表盘 / funnel 漏斗（文档页 demo 实测，桌面默认工程）
+// 机制在单测锁定（几何坐标/抽稀/夹取），此处固化「文档页真实渲染产出」的回归面。
+
+test('chart 常驻数据标签：label demo 渲染 data-label 文本节点，默认图表零标签（零漂移面）', async ({ page }) => {
+  await page.goto('/components/chart.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-chart')
+  const r = await page.evaluate(() => {
+    const line = document.getElementById('chart-label-line')
+    const lineLabels = line?.shadowRoot?.querySelectorAll('text.data-label')
+    const plainLine = document.querySelector('oas-chart[type="line"]:not([id])')
+    const plainLabels = plainLine?.shadowRoot?.querySelectorAll('text.data-label')
+    return {
+      demoExists: !!line,
+      labelCount: lineLabels ? lineLabels.length : 0,
+      firstText: lineLabels?.item(0)?.textContent ?? '',
+      plainLabelCount: plainLabels ? plainLabels.length : 0,
+      gaugeOrFunnelOnPlain: !!plainLine?.shadowRoot?.querySelector('.gauge-track, .funnel-layer'),
+    }
+  })
+  expect(r.demoExists, '文档页存在 label 开关 demo').toBe(true)
+  expect(r.labelCount, '折线 label 开启后渲染数据标签').toBe(5)
+  expect(r.firstText, '标签文案为千分位数值').toBe('1,200')
+  expect(r.plainLabelCount, '未开 label 的默认图表零标签节点').toBe(0)
+  expect(r.gaugeOrFunnelOnPlain, '默认图表无 gauge/funnel 节点').toBe(false)
+})
+
+test('chart gauge 仪表盘：轨道/数值弧/指针/轴心/5 档刻度齐全，aria 拼接标题', async ({ page }) => {
+  await page.goto('/components/chart.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-chart')
+  const r = await page.evaluate(() => {
+    const el = document.getElementById('chart-gauge')
+    const svg = el?.shadowRoot?.querySelector('svg')
+    const wrapper = el?.shadowRoot?.querySelector('[part="wrapper"]')
+    const arc = svg?.querySelector('path.gauge-arc')
+    return {
+      track: svg?.querySelectorAll('path.gauge-track').length ?? 0,
+      arc: arc ? 1 : 0,
+      needle: svg?.querySelectorAll('line.gauge-needle').length ?? 0,
+      hub: svg?.querySelectorAll('circle.gauge-hub').length ?? 0,
+      ticks: svg?.querySelectorAll('line.gauge-tick').length ?? 0,
+      tickTexts: svg
+        ? [...svg.querySelectorAll('text.axis-text')].map((t) => t.textContent).filter((s) => s !== '达成率')
+        : [],
+      aria: wrapper?.getAttribute('aria-label') ?? '',
+      valueText: svg?.querySelector('text.gauge-value')?.textContent ?? '',
+      arcTitle: arc?.querySelector('title')?.textContent ?? '',
+      datumAttrs: arc?.hasAttribute('data-chart-datum') === true,
+    }
+  })
+  expect(r.track, '轨道弧存在').toBe(1)
+  expect(r.arc, '数值弧存在').toBe(1)
+  expect(r.needle, '指针存在').toBe(1)
+  expect(r.hub, '轴心存在').toBe(1)
+  expect(r.ticks, '4 等分 5 档刻度线').toBe(5)
+  expect(r.tickTexts, '刻度值 0..100').toEqual(['0', '25', '50', '75', '100'])
+  expect(r.aria, '缺省 aria 走 i18n 并拼接标题').toBe('仪表盘: 达成率')
+  expect(r.valueText, '弧心数值千分位格式化').toBe('67.92')
+  expect(r.arcTitle, '数值弧原生 title（标题: 值）').toBe('达成率: 67.92')
+  expect(r.datumAttrs, 'options.tooltip 开启时弧带 datum 元数据').toBe(true)
+})
+
+test('chart funnel 漏斗：7 层梯形衔接、title 与 datum 元数据带首阶段转化率', async ({ page }) => {
+  await page.goto('/components/chart.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-chart')
+  const r = await page.evaluate(() => {
+    const el = document.getElementById('chart-funnel')
+    const svg = el?.shadowRoot?.querySelector('svg')
+    const layers = svg ? [...svg.querySelectorAll('path.funnel-layer')] : []
+    return {
+      layers: layers.length,
+      firstTitle: layers[0]?.querySelector('title')?.textContent ?? '',
+      lastTitle: layers[layers.length - 1]?.querySelector('title')?.textContent ?? '',
+      allDatum: layers.length > 0 && layers.every((p) => p.hasAttribute('data-chart-datum')),
+      percents: layers.map((p) => p.getAttribute('data-tip-percent')),
+      labels: svg?.querySelectorAll('text.data-label').length ?? 0,
+    }
+  })
+  expect(r.layers, '7 级招聘漏斗渲染 7 层').toBe(7)
+  expect(r.firstTitle, '首阶段 title（转化率 100%）').toBe('简历投递: 1200 (100%)')
+  expect(r.lastTitle, '末阶段 title（相对首阶段 5%）').toBe('入职: 64 (5%)')
+  expect(r.allDatum, '每层带 datum 元数据（hover 浮层可用）').toBe(true)
+  expect(r.percents[0], '首阶段 percent = 100').toBe('100')
+  expect(r.labels, '常驻标签逐阶段显示').toBe(7)
+})
+
+test('chart 饼图标签象限回归：动态创建 pie（label 开启），标签 y 与扇区中角 sin 符号一致（屏幕角非镜像）', async ({
+  page,
+}) => {
+  await page.goto('/components/chart.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-chart')
+  const r = await page.evaluate(() => {
+    const el = document.createElement('oas-chart')
+    el.setAttribute('type', 'pie')
+    el.setAttribute('options', '{"label":true}')
+    el.setAttribute('data', '[{"label":"a","value":40},{"label":"b","value":35},{"label":"c","value":25}]')
+    document.body.appendChild(el)
+    const svg = el.shadowRoot ? el.shadowRoot.querySelector('svg') : null
+    const labels = svg ? [...svg.querySelectorAll('text.data-label')] : []
+    const out = labels.map((t) => ({
+      x: Number(t.getAttribute('x')),
+      yText: Number(t.getAttribute('y')) - 4,
+      anchor: t.getAttribute('text-anchor'),
+    }))
+    el.remove()
+    return out
+  })
+  // 40/35/25 → mid 屏幕角 -18°（右上）/ 117°（左下）/ 225°（左上）；r+10 = 126 外推
+  expect(r.length, '三个扇区标签').toBe(3)
+  expect(r[0]!.yText, 'S1（-18°）在中线上方').toBeLessThan(140)
+  expect(r[1]!.yText, 'S2（117°）在中线下方').toBeGreaterThan(140)
+  expect(r[2]!.yText, 'S3（225°）在中线上方').toBeLessThan(140)
+  expect(Math.abs(r[0]!.yText - 140 + 38.9), 'S1 外推半径差 < 1px').toBeLessThan(1)
+  expect(Math.abs(r[1]!.yText - 140 - 112.3), 'S2 外推半径差 < 1px').toBeLessThan(1)
+  expect(Math.abs(r[2]!.yText - 140 + 89.1), 'S3 外推半径差 < 1px').toBeLessThan(1)
+  expect(r[0]!.anchor, 'S1 右半区 start').toBe('start')
+  expect(r[1]!.anchor, 'S2 左半区 end').toBe('end')
+  expect(r[2]!.anchor, 'S3 左半区 end').toBe('end')
+})

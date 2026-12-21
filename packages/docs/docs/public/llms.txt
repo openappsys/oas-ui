@@ -225,7 +225,7 @@
 - [Barrage 弹幕](https://oas-ui.dev/components/barrage): 流式弹幕：每条弹幕占一个轨道、从右向左匀速漂过；同一轨道按「前一条完全进场 + 最小间距」排期，避免追尾重叠；max-active 控制同屏密度，超出的进入队列。
 - [Card 卡片](https://oas-ui.dev/components/card): 用于承载一组相关内容的信息容器。
 - [Carousel 轮播](https://oas-ui.dev/components/carousel): 用于在同一可视区域循环展示多屏内容，支持手动切换与自动播放。
-- [Chart 图表](https://oas-ui.dev/components/chart): 自研 SVG 图表组件（零第三方图表引擎），支持折线 / 柱状 / 横向条形 / 饼图 / 面积 / 环形 / 堆叠柱状 / 雷达 / 极坐标面积九型，外加系列级组合图与双轴。
+- [Chart 图表](https://oas-ui.dev/components/chart): 自研 SVG 图表组件（零第三方图表引擎），支持折线 / 柱状 / 横向条形 / 饼图 / 面积 / 环形 / 堆叠柱状 / 雷达 / 极坐标面积 / 指针仪表盘 / 转化漏斗十一型，外加系列级组合图与双轴、常驻数据标签。
 - [Code 代码块](https://oas-ui.dev/components/code): 代码块组件（自研正则 token 高亮，零第三方高亮引擎），支持常见语言基础着色、行号与复制按钮。
 - [Collapse 折叠面板](https://oas-ui.dev/components/collapse): 用于将内容收纳在可折叠的面板中，聚焦关键信息。
 - [Collapsible 折叠面板](https://oas-ui.dev/components/collapsible): 单面板自折叠原语：无容器、自管开合的独立折叠块。

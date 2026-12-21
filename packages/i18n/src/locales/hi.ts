@@ -409,6 +409,8 @@ export const hi: LocaleMessages = {
   'chart.radar': 'रडार चार्ट',
   'chart.polar-area': 'पोलर एरिया चार्ट',
   'chart.horizontal-bar': 'क्षैतिज बार चार्ट',
+  'chart.gauge': 'गेज चार्ट',
+  'chart.funnel': 'फ़नल चार्ट',
   'chart.empty': 'कोई डेटा नहीं',
   // code (कोड ब्लॉक)
   'code.copy': 'कॉपी करें',

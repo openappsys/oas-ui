@@ -413,6 +413,8 @@ export const de: LocaleMessages = {
   'chart.radar': 'Netzdiagramm',
   'chart.polar-area': 'Polardiagramm',
   'chart.horizontal-bar': 'Horizontales Balkendiagramm',
+  'chart.gauge': 'Messdiagramm',
+  'chart.funnel': 'Trichterdiagramm',
   'chart.empty': 'Keine Daten',
   // code (Codeblock)
   'code.copy': 'Kopieren',

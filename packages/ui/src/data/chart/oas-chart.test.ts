@@ -1836,3 +1836,676 @@ describe('OASChart visualViewport offset（可视带推移）', () => {
     expect(tip.style.left, 'left 初值 20 < 带左缘 40 → 夹到 44').toBe('44px')
   })
 })
+
+// ==================== 常驻数据标签（options.label + labelFormatter） ====================
+
+describe('OASChart 常驻数据标签（options.label）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  const labelOf = (el: OASChart): SVGTextElement[] =>
+    [...svgOf(el).querySelectorAll('text.data-label')] as SVGTextElement[]
+
+  it('零漂移：九型默认（未开 label）渲染零标签节点；options="{}" 与无 options 的 SVG 逐字节一致', () => {
+    const types = ['line', 'bar', 'pie', 'area', 'donut', 'stacked-bar', 'radar', 'polar-area', 'horizontal-bar']
+    for (const type of types) {
+      const el = mount({ type, data: SINGLE })
+      expect(labelOf(el).length, `${type} 默认无 data-label 节点`).toBe(0)
+      expect(svgOf(el).querySelectorAll('.gauge-track, .funnel-layer').length, `${type} 无 gauge/funnel 节点`).toBe(0)
+    }
+    for (const type of types) {
+      const plain = mount({ type, data: MULTI })
+      const withEmpty = mount({ type, data: MULTI, options: '{}' })
+      expect(svgOf(withEmpty).innerHTML === svgOf(plain).innerHTML, `${type} options="{}" 零漂移`).toBe(true)
+    }
+  })
+
+  it('line 默认 position top：点上方 8px、anchor middle；点贴轴顶时基线夹到 12 不裁切', () => {
+    const el = mount({ type: 'line', data: SINGLE, options: '{"label":true}' })
+    const labels = labelOf(el)
+    expect(labels.length).toBe(3)
+    const dots = [...svgOf(el).querySelectorAll<SVGCircleElement>('circle.dot')]
+    labels.forEach((t, i) => {
+      const cx = Number(dots[i]!.getAttribute('cx'))
+      const cy = Number(dots[i]!.getAttribute('cy'))
+      expect(Number(t.getAttribute('x'))).toBeCloseTo(cx, 1)
+      expect(Number(t.getAttribute('y')), `点 ${i} 上方 8px（贴顶夹 12）`).toBe(Math.max(cy - 8, 12))
+      expect(t.getAttribute('text-anchor')).toBe('middle')
+      expect(t.textContent, '默认文案为千分位数值（无分类名）').toBe(String(i === 0 ? '10' : i === 1 ? '20' : '15'))
+    })
+  })
+
+  it('line position bottom：基线在点下方 18px', () => {
+    const el = mount({ type: 'line', data: SINGLE, options: '{"label":{"show":true,"position":"bottom"}}' })
+    const labels = labelOf(el)
+    const dots = [...svgOf(el).querySelectorAll<SVGCircleElement>('circle.dot')]
+    labels.forEach((t, i) => {
+      expect(Number(t.getAttribute('y'))).toBeCloseTo(Number(dots[i]!.getAttribute('cy')) + 18, 1)
+    })
+  })
+
+  it('line 不支持的 position（right）回退默认 top', () => {
+    const el = mount({ type: 'line', data: SINGLE, options: '{"label":{"show":true,"position":"right"}}' })
+    const labels = labelOf(el)
+    const dots = [...svgOf(el).querySelectorAll<SVGCircleElement>('circle.dot')]
+    expect(Number(labels[0]!.getAttribute('y'))).toBe(Math.max(Number(dots[0]!.getAttribute('cy')) - 8, 12))
+  })
+
+  it('line 千分位：3600 → 3,600；label:false 与缺省一致（零标签）', () => {
+    const el = mount({ type: 'line', data: '[{"label":"a","value":3600}]', options: '{"label":true}' })
+    expect(labelOf(el)[0]!.textContent).toBe('3,600')
+    const off = mount({ type: 'line', data: SINGLE, options: '{"label":false}' })
+    expect(labelOf(off).length).toBe(0)
+  })
+
+  it('密集点贪心抽稀：36 点只保留不相交盒，首个点必保留', () => {
+    const labels = Array.from({ length: 36 }, (_, i) => `d${i + 1}`)
+    const el = mount({
+      type: 'line',
+      data: JSON.stringify({ labels, series: [{ name: 'S', data: labels.map((_, i) => 1000 + i * 7) }] }),
+      options: '{"label":true}',
+    })
+    const kept = labelOf(el)
+    expect(kept.length, '36 点抽稀后显著减少').toBeLessThan(36)
+    expect(kept.length, '仍保留可读的若干标签').toBeGreaterThan(4)
+    // 第一个候选必保留（贪心从首个开始）
+    const first = kept[0]!
+    const firstDot = svgOf(el).querySelectorAll<SVGCircleElement>('circle.dot')[0]!
+    expect(Number(first.getAttribute('x'))).toBeCloseTo(Number(firstDot.getAttribute('cx')), 1)
+  })
+
+  it('labelFormatter（property 通道）覆盖常驻文案并收到 ctx；置 null 恢复默认；改属性即重绘', () => {
+    const el = mount({ type: 'line', data: SINGLE, options: '{"label":true}' })
+    expect(labelOf(el)[0]!.textContent).toBe('10')
+    el.labelFormatter = (ctx) => `${ctx.label}=${ctx.value}pt`
+    expect(labelOf(el)[0]!.textContent, '改 labelFormatter 触发重绘').toBe('一月=10pt')
+    el.labelFormatter = null
+    expect(labelOf(el)[0]!.textContent, '置 null 恢复默认文案').toBe('10')
+    expect(el.labelFormatter, 'getter 返回 null').toBeNull()
+  })
+
+  it('labelFormatter 异常 / 非字符串返回回退默认文案；返回值纯文本转义防 XSS', () => {
+    const el = mount({ type: 'line', data: SINGLE, options: '{"label":true}' })
+    el.labelFormatter = () => {
+      throw new Error('boom')
+    }
+    expect(labelOf(el)[0]!.textContent).toBe('10')
+    el.labelFormatter = (): string => 42 as unknown as string
+    expect(labelOf(el)[0]!.textContent, '非字符串回退默认').toBe('10')
+    const evil = '<img src=x onerror=alert(1)>'
+    el.labelFormatter = () => evil
+    const t = labelOf(el)[0]!
+    expect(t.textContent).toBe(evil)
+    expect(svgOf(el).innerHTML.includes('<img'), '返回串经 escapeText，不注入元素').toBe(false)
+  })
+
+  it('bar 默认 top：柱顶外侧 4px；inside 放柱内顶部（对比色类）；矮柱回退外侧', () => {
+    const el = mount({ type: 'bar', data: SINGLE, options: '{"label":true}' })
+    const bars = [...svgOf(el).querySelectorAll<SVGRectElement>('rect.bar')]
+    const labels = labelOf(el)
+    expect(labels.length).toBe(3)
+    labels.forEach((t, i) => {
+      expect(Number(t.getAttribute('y'))).toBeCloseTo(Number(bars[i]!.getAttribute('y')) - 4, 1)
+      expect(t.getAttribute('text-anchor')).toBe('middle')
+    })
+    const inside = mount({ type: 'bar', data: SINGLE, options: '{"label":{"show":true,"position":"inside"}}' })
+    const inLabels = labelOf(inside)
+    inLabels.forEach((t, i) => {
+      const bar = svgOf(inside).querySelectorAll<SVGRectElement>('rect.bar')[i]!
+      expect(Number(t.getAttribute('y'))).toBeCloseTo(Number(bar.getAttribute('y')) + 14, 1)
+    })
+    // 矮柱（值 1 → 高 11.7 < 20）inside 回退外侧
+    const short = mount({
+      type: 'bar',
+      data: '[{"label":"a","value":1},{"label":"b","value":20}]',
+      options: '{"label":{"show":true,"position":"inside"}}',
+    })
+    const shortBars = [...svgOf(short).querySelectorAll<SVGRectElement>('rect.bar')]
+    const shortLabels = labelOf(short)
+    expect(Number(shortLabels[0]!.getAttribute('y'))).toBeCloseTo(Number(shortBars[0]!.getAttribute('y')) - 4, 1)
+    expect(Number(shortLabels[1]!.getAttribute('y'))).toBeCloseTo(Number(shortBars[1]!.getAttribute('y')) + 14, 1)
+  })
+
+  it('bar inside 类走对比色 token（on-shape 用 bg token）', () => {
+    const el = mount({ type: 'bar', data: SINGLE, options: '{"label":{"show":true,"position":"inside"}}' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/\.data-label\.on-shape\s*\{[^}]*var\(--oas-color-bg\)/)
+    expect(labelOf(el)[0]!.getAttribute('class')).toContain('on-shape')
+  })
+
+  it('horizontal-bar 默认 right：条右端外侧 4px、anchor start；右缘不越出 viewBox（padR 动态加大）', () => {
+    const el = mount({ type: 'horizontal-bar', data: SINGLE, options: '{"label":true}' })
+    const bars = [...svgOf(el).querySelectorAll<SVGRectElement>('rect.bar')]
+    const labels = labelOf(el)
+    expect(labels.length).toBe(3)
+    labels.forEach((t, i) => {
+      const rightEdge = Number(bars[i]!.getAttribute('x')) + Number(bars[i]!.getAttribute('width'))
+      expect(Number(t.getAttribute('x'))).toBeCloseTo(rightEdge + 4, 1)
+      expect(t.getAttribute('text-anchor')).toBe('start')
+      // 文本锚点不得越出 viewBox 右缘（padR 已按标签估宽动态加大）
+      expect(Number(t.getAttribute('x'))).toBeLessThanOrEqual(518)
+    })
+  })
+
+  it('horizontal-bar inside：条内右端 anchor end；窄条回退外侧', () => {
+    const el = mount({ type: 'horizontal-bar', data: SINGLE, options: '{"label":{"show":true,"position":"inside"}}' })
+    const bars = [...svgOf(el).querySelectorAll<SVGRectElement>('rect.bar')]
+    const labels = labelOf(el)
+    labels.forEach((t, i) => {
+      const rightEdge = Number(bars[i]!.getAttribute('x')) + Number(bars[i]!.getAttribute('width'))
+      expect(Number(t.getAttribute('x'))).toBeCloseTo(rightEdge - 4, 1)
+      expect(t.getAttribute('text-anchor')).toBe('end')
+    })
+    const narrow = mount({
+      type: 'horizontal-bar',
+      data: '[{"label":"a","value":1},{"label":"b","value":100}]',
+      options: '{"label":{"show":true,"position":"inside"}}',
+    })
+    const nb = svgOf(narrow).querySelector<SVGRectElement>('rect.bar')!
+    const nl = labelOf(narrow)[0]!
+    const rightEdge = Number(nb.getAttribute('x')) + Number(nb.getAttribute('width'))
+    expect(Number(nl.getAttribute('x')), '窄条 inside 回退外侧').toBeCloseTo(rightEdge + 4, 1)
+    expect(nl.getAttribute('text-anchor')).toBe('start')
+  })
+
+  it('pie 默认 outside：扇区中角外侧 10px、anchor 按左右半区；文案追加占比', () => {
+    const el = mount({ type: 'pie', data: SINGLE, options: '{"label":true}' })
+    const labels = labelOf(el)
+    expect(labels.map((t) => t.textContent)).toEqual(['10 (22%)', '20 (44%)', '15 (33%)'])
+    const anchors = labels.map((t) => t.getAttribute('text-anchor'))
+    expect(anchors[0]).toBe('start')
+    expect(anchors[1]).toBe('start')
+    expect(anchors[2], '左半区 end').toBe('end')
+    labels.forEach((t, i) => {
+      // 外推点距圆心 = r + 10 = 126
+      const x = Number(t.getAttribute('x'))
+      const y = Number(t.getAttribute('y'))
+      const dist = Math.hypot(x - 260, y - 4 - 140)
+      expect(dist, `扇区 ${i} 标签在 r+10 处`).toBeCloseTo(126, 0)
+    })
+  })
+
+  it('pie 过小扇区跳过 outside 标签（防叠字）；inside 放扇区质心', () => {
+    const small = mount({
+      type: 'pie',
+      data: '[{"label":"a","value":1},{"label":"b","value":40},{"label":"c","value":40}]',
+      options: '{"label":true}',
+    })
+    expect(labelOf(small).length, 'sweep < 15° 的扇区跳过').toBe(2)
+    const inside = mount({ type: 'pie', data: SINGLE, options: '{"label":{"show":true,"position":"inside"}}' })
+    const labels = labelOf(inside)
+    expect(labels.length).toBe(3)
+    const dist = Math.hypot(Number(labels[0]!.getAttribute('x')) - 260, Number(labels[0]!.getAttribute('y')) - 4 - 140)
+    expect(dist, '质心在 0.6r = 69.6 附近').toBeCloseTo(69.6, 0)
+  })
+
+  it('donut inside 质心在环带中线（(ir+r)/2 ≈ 94）；polar-area outside 不带占比', () => {
+    const donut = mount({ type: 'donut', data: SINGLE, options: '{"label":{"show":true,"position":"inside"}}' })
+    const labels = labelOf(donut)
+    const dist = Math.hypot(Number(labels[0]!.getAttribute('x')) - 260, Number(labels[0]!.getAttribute('y')) - 4 - 140)
+    expect(dist).toBeCloseTo(94, 0)
+    const polar = mount({ type: 'polar-area', data: SINGLE, options: '{"label":true}' })
+    expect(labelOf(polar).map((t) => t.textContent)).toEqual(['10', '20', '15'])
+  })
+
+  it('pie 标签纵向象限：标签 y 与扇区中角 sin 符号一致（屏幕角，非镜像）', () => {
+    const el = mount({
+      type: 'pie',
+      options: '{"label":true}',
+      data: '[{"label":"a","value":40},{"label":"b","value":35},{"label":"c","value":25}]',
+    })
+    const labels = labelOf(el)
+    expect(labels.length).toBe(3)
+    // mid 屏幕角：S1 -18°（右上，sin<0）、S2 117°（左下，sin>0）、S3 225°（左上，sin<0）
+    const offsets = labels.map((t) => Number(t.getAttribute('y')) - 4 - 140)
+    expect(offsets[0], 'S1 中线上方').toBeLessThan(0)
+    expect(Math.sign(offsets[1]!), 'S2 中线下方（sin>0）').toBe(1)
+    expect(offsets[2], 'S3 中线上方').toBeLessThan(0)
+    // 精确值（r+10 = 126 外推）：126·sin(mid)
+    expect(offsets[0]).toBeCloseTo(-38.9, 0)
+    expect(offsets[1]).toBeCloseTo(112.3, 0)
+    expect(offsets[2]).toBeCloseTo(-89.1, 0)
+    // inside 同走屏幕角（扇区质心也在真实方位）
+    const inside = mount({
+      type: 'pie',
+      options: '{"label":{"show":true,"position":"inside"}}',
+      data: '[{"label":"a","value":40},{"label":"b","value":35},{"label":"c","value":25}]',
+    })
+    const iOff = Number(labelOf(inside)[0]!.getAttribute('y')) - 4 - 140
+    expect(iOff, 'inside：S1 质心在中线上方').toBeLessThan(0)
+    expect(iOff).toBeCloseTo(69.6 * Math.sin((-18 * Math.PI) / 180), 0)
+  })
+
+  it('labelFormatter ctx 带真实系列信息（多系列 seriesIndex/seriesName）', () => {
+    const el = mount({ type: 'line', data: MULTI, options: '{"label":true}' })
+    const seen: Array<Record<string, unknown>> = []
+    el.labelFormatter = (ctx) => {
+      seen.push({ ...ctx })
+      return 'X'
+    }
+    expect(labelOf(el).map((t) => t.textContent)).toEqual(['X', 'X', 'X', 'X', 'X', 'X'])
+    expect(seen).toEqual([
+      { label: '一月', value: 10, seriesIndex: 0, seriesName: 'A' },
+      { label: '二月', value: 20, seriesIndex: 0, seriesName: 'A' },
+      { label: '三月', value: 15, seriesIndex: 0, seriesName: 'A' },
+      { label: '一月', value: 5, seriesIndex: 1, seriesName: 'B' },
+      { label: '二月', value: 8, seriesIndex: 1, seriesName: 'B' },
+      { label: '三月', value: 12, seriesIndex: 1, seriesName: 'B' },
+    ])
+  })
+
+  it('惰性求值：label 未开启时不调用宿主 formatter；开启后逐标签调用', () => {
+    const el = mount({ type: 'line', data: SINGLE })
+    let calls = 0
+    el.labelFormatter = () => {
+      calls++
+      return 'F'
+    }
+    expect(labelOf(el).length, '未开启无标签').toBe(0)
+    expect(calls, '未开启 formatter 零调用').toBe(0)
+    el.setAttribute('options', '{"label":true}')
+    expect(labelOf(el).length, '开启后 3 标签').toBe(3)
+    expect(calls, '开启后每标签一次调用').toBe(3)
+    expect(labelOf(el)[0]!.textContent).toBe('F')
+  })
+
+  it('stacked-bar 段顶标签 + combo bar 系列标签', () => {
+    const stacked = mount({ type: 'stacked-bar', data: MULTI, options: '{"label":true}' })
+    expect(labelOf(stacked).length, '6 段标签全部保留（垂直错位 + 水平间距足够，不触发抽稀）').toBe(6)
+    const combo = mount({
+      type: 'bar',
+      options: '{"label":true}',
+      data: JSON.stringify({
+        labels: ['a', 'b'],
+        series: [
+          { name: 'S', data: [1, 2] },
+          { name: 'L', data: [3, 4], type: 'line' },
+        ],
+      }),
+    })
+    // bar 系列有标签（线系列无），1 值矮柱顶部标签存在
+    expect(labelOf(combo).length).toBe(2)
+  })
+
+  it('radar 默认 top：顶点上方 8px', () => {
+    const el = mount({ type: 'radar', data: SINGLE, options: '{"max":20,"label":true}' })
+    const labels = labelOf(el)
+    expect(labels.length).toBe(3)
+    const dots = [...svgOf(el).querySelectorAll<SVGCircleElement>('circle.dot')]
+    expect(Number(labels[0]!.getAttribute('y'))).toBeCloseTo(Number(dots[0]!.getAttribute('cy')) - 8, 1)
+  })
+})
+
+// ==================== 指针仪表盘（type="gauge"） ====================
+
+describe('OASChart 指针仪表盘（type="gauge"）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  const GAUGE = JSON.stringify([{ label: '达成率', value: 67.92 }])
+
+  it('渲染轨道弧 / 数值弧 / 5 档刻度线与刻度值 / 指针 / 轴心 / 弧心数值与标题', () => {
+    const el = mount({ type: 'gauge', data: GAUGE })
+    const svg = svgOf(el)
+    expect(svg.querySelectorAll('path.gauge-track').length).toBe(1)
+    expect(svg.querySelectorAll('path.gauge-arc').length).toBe(1)
+    expect(svg.querySelectorAll('line.gauge-tick').length).toBe(5)
+    const axisTexts = [...svg.querySelectorAll('text.axis-text')].map((t) => t.textContent ?? '')
+    expect(
+      axisTexts.filter((s) => s !== '达成率'),
+      '刻度值 0..100（标题除外，无 gauge-tick-text 死类）',
+    ).toEqual(['0', '25', '50', '75', '100'])
+    expect(axisTexts, '分类标题走 axis-text token').toContain('达成率')
+    expect(svg.innerHTML.includes('gauge-tick-text'), '不渲染 gauge-tick-text 死类').toBe(false)
+    expect(svg.querySelectorAll('line.gauge-needle').length).toBe(1)
+    expect(svg.querySelectorAll('circle.gauge-hub').length).toBe(1)
+    const value = svg.querySelector('text.gauge-value')!
+    expect(value.textContent, '弧心数值按 locale 千分位格式化').toBe('67.92')
+    const titleTexts = [...svg.querySelectorAll('text.axis-text')].map((t) => t.textContent)
+    expect(titleTexts, '分类标题（axis-text token）').toContain('达成率')
+  })
+
+  it('指针黄金串（等宽圆头指针线）与轴心 hover 元数据', () => {
+    const el = mount({ type: 'gauge', data: GAUGE, options: '{"tooltip":true}' })
+    const svg = svgOf(el)
+    const needle = svg.querySelector('line.gauge-needle')!
+    expect(needle.getAttribute('x1'), '尾点（轴后 12）').toBe('253.6')
+    expect(needle.getAttribute('y1')).toBe('234.1')
+    expect(needle.getAttribute('x2'), '针尖（r-30）').toBe('333.7')
+    expect(needle.getAttribute('y2')).toBe('107.3')
+    const hub = svg.querySelector('circle.gauge-hub')!
+    expect(hub.querySelector('title')!.textContent, '轴心 title 与弧/针同口径').toBe('达成率: 67.92')
+    expect(hub.hasAttribute('data-chart-datum'), '轴心带 datum 元数据（无 hover 死区）').toBe(true)
+  })
+
+  it('数值弧从 180° 左端扫到比例角（67.92 → 122.3° 短弧）；满量程不越界', () => {
+    const el = mount({ type: 'gauge', data: GAUGE })
+    const d = svgOf(el).querySelector('path.gauge-arc')!.getAttribute('d')!
+    expect(d.startsWith('M 92.0 224.0'), '起点在 180° 左端').toBe(true)
+    expect(d).toContain('A 168 168 0 0 1')
+    const full = mount({ type: 'gauge', data: '[{"label":"a","value":120}]' })
+    const fd = svgOf(full).querySelector('path.gauge-arc')!.getAttribute('d')!
+    expect(fd, '越界夹取到 max：半圆整弧到右端 428').toBe('M 92.0 224.0 A 168 168 0 0 1 428.0 224.0')
+  })
+
+  it('越界夹取：负值归 min（无数值弧）；min/max 量程（75/50..100 → 比例 0.5 顶点）', () => {
+    const neg = mount({ type: 'gauge', data: '[{"label":"a","value":-5}]' })
+    expect(svgOf(neg).querySelector('path.gauge-arc'), 'ratio 0 不渲染弧（round-cap 零长圆点）').toBeNull()
+    const scaled = mount({ type: 'gauge', data: '[{"label":"a","value":75}]', options: '{"min":50,"max":100}' })
+    const d = svgOf(scaled).querySelector('path.gauge-arc')!.getAttribute('d')!
+    expect(d, '比例 0.5 → 弧到顶点 (260, 56)').toBe('M 92.0 224.0 A 168 168 0 0 1 260.0 56.0')
+  })
+
+  it('max 非有限或 max <= min 回退 0..100', () => {
+    const el = mount({ type: 'gauge', data: '[{"label":"a","value":50}]', options: '{"max":10,"min":100}' })
+    const d = svgOf(el).querySelector('path.gauge-arc')!.getAttribute('d')!
+    expect(d, '回退 0..100：50 → 比例 0.5 顶点').toBe('M 92.0 224.0 A 168 168 0 0 1 260.0 56.0')
+    const bad = mount({ type: 'gauge', data: '[{"label":"a","value":50}]', options: '{"max":null}' })
+    expect(svgOf(bad).querySelector('path.gauge-arc')).toBeInstanceOf(SVGPathElement)
+  })
+
+  it('aria-label 缺省走 i18n 并拼接标题；自定义属性优先', () => {
+    const el = mount({ type: 'gauge', data: GAUGE })
+    expect(wrapperOf(el).getAttribute('aria-label')).toBe('仪表盘: 达成率')
+    const bare = mount({ type: 'gauge', data: '[{"label":"","value":10}]' })
+    expect(wrapperOf(bare).getAttribute('aria-label'), '空标题不拼接').toBe('仪表盘')
+    const custom = mount({ type: 'gauge', data: GAUGE, 'aria-label': '自定义' })
+    expect(wrapperOf(custom).getAttribute('aria-label')).toBe('自定义')
+  })
+
+  it('label:false / {show:false} 隐藏弧心数值与分类标题；labelFormatter 自定义弧心文案并收到标题/值 ctx', () => {
+    const off = mount({ type: 'gauge', data: GAUGE, options: '{"label":false}' })
+    expect(svgOf(off).querySelector('text.gauge-value')).toBeNull()
+    // 分类标题（axis-text）同步隐藏：axis-text 仅剩 5 个刻度值（不含「达成率」）
+    const offTitles = [...svgOf(off).querySelectorAll('text.axis-text')].map((t) => t.textContent)
+    expect(offTitles, '分类标题随 label:false 隐藏').not.toContain('达成率')
+    expect(offTitles.length, '刻度值不受影响').toBe(5)
+    const off2 = mount({ type: 'gauge', data: GAUGE, options: '{"label":{"show":false}}' })
+    expect(svgOf(off2).querySelector('text.gauge-value')).toBeNull()
+    // 惰性求值：label 关闭时宿主 formatter 零调用
+    let calls = 0
+    off.labelFormatter = () => {
+      calls++
+      return 'F'
+    }
+    expect(calls, 'label:false 下 formatter 零调用').toBe(0)
+    // 开启（缺省显示）：formatter 收到标题/值 ctx
+    const seen: Array<Record<string, unknown>> = []
+    const el = mount({ type: 'gauge', data: GAUGE })
+    el.labelFormatter = (ctx) => {
+      seen.push({ ...ctx })
+      return `达标 ${ctx.value}%`
+    }
+    expect(svgOf(el).querySelector('text.gauge-value')!.textContent).toBe('达标 67.92%')
+    expect(seen, 'gauge ctx：标题/值/系列下标 0/无名系列不注入').toEqual([
+      { label: '达成率', value: 67.92, seriesIndex: 0 },
+    ])
+  })
+
+  it('配色：options.colors[0] 覆盖数值弧与指针（color 内联 style）；缺省走 primary（c0）', () => {
+    const el = mount({ type: 'gauge', data: GAUGE, options: '{"colors":["#123456"]}' })
+    expect(svgOf(el).querySelector('path.gauge-arc')!.getAttribute('style')).toContain('color:#123456')
+    expect(svgOf(el).querySelector('line.gauge-needle')!.getAttribute('style')).toContain('color:#123456')
+    const plain = mount({ type: 'gauge', data: GAUGE })
+    expect(svgOf(plain).querySelector('path.gauge-arc')!.getAttribute('class')).toContain('c0')
+  })
+
+  it('title 与 datumAttrs：options.tooltip 开启时 hover 出浮层并派发 oas-chart-tooltip', () => {
+    const el = mount({ type: 'gauge', data: GAUGE, options: '{"tooltip":true}' })
+    const arc = svgOf(el).querySelector('path.gauge-arc')!
+    expect(arc.querySelector('title')!.textContent).toBe('达成率: 67.92')
+    expect(arc.hasAttribute('data-chart-datum')).toBe(true)
+    const needle = svgOf(el).querySelector('line.gauge-needle')!
+    expect(needle.querySelector('title')!.textContent).toBe('达成率: 67.92')
+    const tip = tipOf(el)!
+    hover(arc)
+    expect(tip.getAttribute('data-visible')).toBe('true')
+    expect(tip.textContent).toBe('达成率: 67.92')
+    // 事件派发
+    const seen: unknown[] = []
+    el.addEventListener('oas-chart-tooltip', (e) => seen.push((e as CustomEvent).detail))
+    hover(needle)
+    expect(seen.length).toBe(1)
+  })
+
+  it('RTL 不镜像：dir=rtl 下渲染产出与 LTR 逐字节一致', () => {
+    const ltr = mount({ type: 'gauge', data: GAUGE })
+    const ltrHtml = svgOf(ltr).innerHTML
+    ltr.remove()
+    document.documentElement.setAttribute('dir', 'rtl')
+    const rtl = mount({ type: 'gauge', data: GAUGE })
+    expect(svgOf(rtl).innerHTML).toBe(ltrHtml)
+  })
+})
+
+// ==================== 转化漏斗图（type="funnel"） ====================
+
+describe('OASChart 转化漏斗图（type="funnel"）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  const labelOf = (el: OASChart): SVGTextElement[] =>
+    [...svgOf(el).querySelectorAll('text.data-label')] as SVGTextElement[]
+
+  const FUNNEL = JSON.stringify({
+    labels: ['简历', '初筛', '面试', '录用'],
+    series: [{ name: '招聘', data: [200, 100, 50, 10] }],
+  })
+
+  it('渲染 4 层梯形（相邻层边界宽度衔接）；首层满宽、末层自身宽收尾', () => {
+    const el = mount({ type: 'funnel', data: FUNNEL })
+    const layers = [...svgOf(el).querySelectorAll<SVGPathElement>('path.funnel-layer')]
+    expect(layers.length).toBe(4)
+    const ws = layers.map((p) => {
+      const nums = (p.getAttribute('d') ?? '').match(/-?\d+(\.\d+)?/g)?.map(Number) ?? []
+      return nums
+    })
+    // layer0: M 40 20 L 380 20（顶宽 340，cx=210 居中）
+    expect(ws[0]![0]).toBeCloseTo(40, 1)
+    expect(ws[0]![2]).toBeCloseTo(380, 1)
+    // layer0 底部两 x 与 layer1 顶部两 x 一致（衔接；注意底部序为右→左、顶部序为左→右）
+    const bottom0 = [ws[0]![4], ws[0]![6]]
+    const top1 = [ws[1]![0], ws[1]![2]]
+    expect(top1[0]).toBeCloseTo(bottom0[1]!, 1)
+    expect(top1[1]).toBeCloseTo(bottom0[0]!, 1)
+    const bottom1 = [ws[1]![4], ws[1]![6]]
+    const top2 = [ws[2]![0], ws[2]![2]]
+    expect(top2[0]).toBeCloseTo(bottom1[1]!, 1)
+    expect(top2[1]).toBeCloseTo(bottom1[0]!, 1)
+    // 末层顶宽 = 底宽（自身 17）
+    expect(Math.abs(ws[3]![2]! - ws[3]![0]!)).toBeCloseTo(Math.abs(ws[3]![6]! - ws[3]![4]!), 1)
+  })
+
+  it('0 值阶段给最小 2px 细条；全 0 返回空图形；单层矩形', () => {
+    const zero = mount({
+      type: 'funnel',
+      data: JSON.stringify({ labels: ['a', 'b', 'c'], series: [{ name: 'S', data: [100, 0, 50] }] }),
+    })
+    const layers = [...svgOf(zero).querySelectorAll<SVGPathElement>('path.funnel-layer')]
+    const nums = (layers[1]!.getAttribute('d') ?? '').match(/-?\d+(\.\d+)?/g)?.map(Number) ?? []
+    expect(nums[2]! - nums[0]!, '0 值层宽 = 2px').toBeCloseTo(2, 1)
+    const allZero = mount({
+      type: 'funnel',
+      data: JSON.stringify({ labels: ['a', 'b'], series: [{ name: 'S', data: [0, 0] }] }),
+    })
+    expect(svgOf(allZero).innerHTML, '全 0 不画').toBe('')
+    const single = mount({
+      type: 'funnel',
+      data: JSON.stringify({ labels: ['a'], series: [{ name: 'S', data: [80] }] }),
+    })
+    const sl = svgOf(single).querySelector<SVGPathElement>('path.funnel-layer')!
+    const sn = (sl.getAttribute('d') ?? '').match(/-?\d+(\.\d+)?/g)?.map(Number) ?? []
+    expect(sn[2]! - sn[0]!, '单层顶宽 = 340').toBeCloseTo(340, 1)
+    expect(Math.abs(sn[6]! - sn[4]!), '单层底宽 = 340（矩形）').toBeCloseTo(340, 1)
+  })
+
+  it('title 与 tooltip ctx：percent 为相对首阶段的整数转化率；首阶段 0 不给 percent', () => {
+    const el = mount({ type: 'funnel', data: FUNNEL, options: '{"tooltip":true}' })
+    const titles = [...svgOf(el).querySelectorAll('path.funnel-layer title')].map((t) => t.textContent)
+    expect(titles).toEqual(['简历: 200 (100%)', '初筛: 100 (50%)', '面试: 50 (25%)', '录用: 10 (5%)'])
+    const el2 = mount({
+      type: 'funnel',
+      options: '{"tooltip":true}',
+      data: JSON.stringify({ labels: ['a', 'b'], series: [{ name: 'S', data: [0, 5] }] }),
+    })
+    const seen: Array<Record<string, unknown>> = []
+    el2.addEventListener('oas-chart-tooltip', (e) => seen.push((e as CustomEvent).detail as Record<string, unknown>))
+    const layer = svgOf(el2).querySelector('.funnel-layer[data-chart-datum]')!
+    layer.dispatchEvent(new Event('pointerover', { bubbles: true }))
+    expect(seen[0]!.label).toBe('a')
+    expect('percent' in seen[0]!, '首阶段为 0 时不给 percent').toBe(false)
+  })
+
+  it('datumAttrs 完整（label/value/seriesName）；配色按阶段循环 c0..，1px 底色描边', () => {
+    const el = mount({ type: 'funnel', data: FUNNEL, options: '{"tooltip":true}' })
+    const first = svgOf(el).querySelector<SVGPathElement>('path.funnel-layer')!
+    expect(first.getAttribute('data-tip-label')).toBe('简历')
+    expect(first.getAttribute('data-tip-value')).toBe('200')
+    expect(first.getAttribute('data-tip-series')).toBe('招聘')
+    expect(first.getAttribute('data-tip-series-index')).toBe('0')
+    const classes = [...svgOf(el).querySelectorAll('path.funnel-layer')].map((p) => p.getAttribute('class'))
+    expect(classes[0]).toContain('c0')
+    expect(classes[3]).toContain('c3')
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/\.funnel-layer\s*\{[^}]*var\(--oas-color-bg\)/)
+  })
+
+  it('options.colors 按阶段覆盖；label 显示「标签 数值 (xx%)」：宽层 inside 居中、窄层外侧', () => {
+    const el = mount({ type: 'funnel', data: FUNNEL, options: '{"colors":["#111","#222","#333","#444"]}' })
+    const layers = [...svgOf(el).querySelectorAll('path.funnel-layer')]
+    expect(layers[0]!.getAttribute('style')).toContain('color:#111')
+    expect(layers[3]!.getAttribute('style')).toContain('color:#444')
+    const labels = [...svgOf(el).querySelectorAll('text.data-label')]
+    expect(labels.length).toBe(4)
+    expect(labels[0]!.textContent).toBe('简历 200 (100%)')
+    expect(labels[0]!.getAttribute('text-anchor'), '宽层 inside 居中').toBe('middle')
+    expect(Number(labels[0]!.getAttribute('x'))).toBeCloseTo(210, 1)
+    expect(labels[3]!.getAttribute('text-anchor'), '窄层外侧').toBe('start')
+    expect(Number(labels[3]!.getAttribute('x')), '外侧锚在梯形右缘 + 8').toBeCloseTo(226.5, 1)
+  })
+
+  it('强制 position outside / inside；inside 放不下回退外侧；label:false 隐藏全部标签', () => {
+    const outside = mount({ type: 'funnel', data: FUNNEL, options: '{"label":{"show":true,"position":"outside"}}' })
+    const anchors = [...svgOf(outside).querySelectorAll('text.data-label')].map((t) => t.getAttribute('text-anchor'))
+    expect(anchors.every((a) => a === 'start')).toBe(true)
+    const inside = mount({ type: 'funnel', data: FUNNEL, options: '{"label":{"show":true,"position":"inside"}}' })
+    const insideAnchors = [...svgOf(inside).querySelectorAll('text.data-label')].map((t) =>
+      t.getAttribute('text-anchor'),
+    )
+    expect(insideAnchors[0]).toBe('middle')
+    expect(insideAnchors[3], '末层 17px 放不下 → 回退外侧').toBe('start')
+    const off = mount({ type: 'funnel', data: FUNNEL, options: '{"label":false}' })
+    expect(svgOf(off).querySelectorAll('text.data-label').length).toBe(0)
+    // 惰性求值：label 关闭时宿主 formatter 零调用
+    let calls = 0
+    off.labelFormatter = () => {
+      calls++
+      return 'F'
+    }
+    expect(calls, 'label:false 下 formatter 零调用').toBe(0)
+  })
+
+  it('funnel labelFormatter ctx：带 seriesName 与首阶段转化率 percent（首层 100%）', () => {
+    const el = mount({ type: 'funnel', data: FUNNEL, options: '{"label":true}' })
+    const seen: Array<Record<string, unknown>> = []
+    el.labelFormatter = (ctx) => {
+      seen.push({ ...ctx })
+      return `${ctx.label}·${ctx.percent}`
+    }
+    const texts = labelOf(el).map((t) => t.textContent)
+    expect(texts, 'formatter 逐层生效（200/100/50/10 → round 相对首阶段）').toEqual([
+      '简历·100',
+      '初筛·50',
+      '面试·25',
+      '录用·5',
+    ])
+    expect(seen.length).toBe(4)
+    expect(seen[0], '首层 ctx（seriesName + percent 100）').toEqual({
+      label: '简历',
+      value: 200,
+      seriesIndex: 0,
+      seriesName: '招聘',
+      percent: 100,
+    })
+    expect(seen[3], '末层 ctx（percent 5）').toEqual({
+      label: '录用',
+      value: 10,
+      seriesIndex: 0,
+      seriesName: '招聘',
+      percent: 5,
+    })
+  })
+
+  it('funnel 标签抽稀：多层窄梯形外侧标签过碰撞抽稀（层多不叠字）', () => {
+    const labels = Array.from({ length: 16 }, (_, i) => `阶段${i + 1}`)
+    const values = labels.map((_, i) => 1600 - i * 95)
+    const el = mount({
+      type: 'funnel',
+      options: '{"label":true}',
+      data: JSON.stringify({ labels, series: [{ name: 'S', data: values }] }),
+    })
+    const n = labelOf(el).length
+    expect(n, '16 层外侧标签（层中距 15.25 < 盒高+间距）必须抽稀').toBeLessThan(16)
+    expect(n, '仍保留若干标签').toBeGreaterThan(4)
+    // 保留的标签相互不叠字（垂直距 ≥ 盒高 + 间距）
+    const ys = labelOf(el)
+      .map((t) => Number(t.getAttribute('y')))
+      .sort((a, b) => a - b)
+    for (let i = 1; i < ys.length; i++) {
+      expect(ys[i]! - ys[i - 1]!, '相邻保留标签不叠').toBeGreaterThanOrEqual(14)
+    }
+  })
+
+  it('funnel 外侧标签右缘夹取：超宽文本锚点夹回右缘并改 anchor end', () => {
+    const el = mount({
+      type: 'funnel',
+      options: '{"label":{"show":true,"position":"outside"}}',
+      data: JSON.stringify({
+        labels: ['超长阶段名称用于撑爆右侧留白的测试标签'],
+        series: [{ name: 'S', data: [100] }],
+      }),
+    })
+    const t = labelOf(el)[0]!
+    expect(t.getAttribute('text-anchor'), '被夹改 end').toBe('end')
+    expect(Number(t.getAttribute('x')), '锚点夹到右缘 W-4').toBe(516)
+  })
+
+  it('负值夹 0；aria-label 缺省走 i18n（漏斗图）；RTL 逐字节一致', () => {
+    const el = mount({ type: 'funnel', data: FUNNEL })
+    expect(wrapperOf(el).getAttribute('aria-label')).toBe('漏斗图')
+    const neg = mount({
+      type: 'funnel',
+      data: JSON.stringify({ labels: ['a', 'b'], series: [{ name: 'S', data: [100, -5] }] }),
+    })
+    const layers = [...svgOf(neg).querySelectorAll<SVGPathElement>('path.funnel-layer')]
+    const nums = (layers[1]!.getAttribute('d') ?? '').match(/-?\d+(\.\d+)?/g)?.map(Number) ?? []
+    expect(nums[2]! - nums[0]!, '负值夹 0 → 2px 细条').toBeCloseTo(2, 1)
+    const ltr = mount({ type: 'funnel', data: FUNNEL })
+    const ltrHtml = svgOf(ltr).innerHTML
+    ltr.remove()
+    document.documentElement.setAttribute('dir', 'rtl')
+    const rtl = mount({ type: 'funnel', data: FUNNEL })
+    expect(svgOf(rtl).innerHTML).toBe(ltrHtml)
+  })
+})

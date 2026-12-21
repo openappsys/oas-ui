@@ -139,6 +139,8 @@ export const dataMessages: Partial<LocaleMessages> = {
   'chart.radar': '雷达图',
   'chart.polar-area': '极坐标面积图',
   'chart.horizontal-bar': '横向条形图',
+  'chart.gauge': '仪表盘',
+  'chart.funnel': '漏斗图',
   'chart.empty': '暂无数据',
   'code.copy': '复制',
   'code.copied': '已复制',

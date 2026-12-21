@@ -409,6 +409,8 @@ export const he: LocaleMessages = {
   'chart.radar': 'תרשים מכ"ם',
   'chart.polar-area': 'תרשים שטח קוטבי',
   'chart.horizontal-bar': 'תרשים עמודות אופקי',
+  'chart.gauge': 'תרשים מד',
+  'chart.funnel': 'תרשים משפך',
   'chart.empty': 'אין נתונים',
   // code (בלוק קוד)
   'code.copy': 'העתק',

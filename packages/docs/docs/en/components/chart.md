@@ -1,10 +1,10 @@
 ---
-description: A self-developed SVG chart component (no third-party chart engine) supporting line / bar / horizontal-bar / pie / area / donut / stacked-bar / radar / polar-area, plus series-level combo and dual…
+description: A self-developed SVG chart component (no third-party chart engine) supporting line / bar / horizontal-bar / pie / area / donut / stacked-bar / radar / polar-area / gauge / funnel, plus series-level combo, dual axis, and persistent data labels.
 ---
 
 # Chart
 
-A self-developed SVG chart component (no third-party chart engine) supporting line / bar / horizontal-bar / pie / area / donut / stacked-bar / radar / polar-area, plus series-level combo and dual axis. Data updates redraw automatically, and animations are disabled under `prefers-reduced-motion`; `options.tooltip` optionally enables the built-in hover overlay (the native `<title>` is used by default).
+A self-developed SVG chart component (no third-party chart engine) supporting line / bar / horizontal-bar / pie / area / donut / stacked-bar / radar / polar-area / gauge / funnel, plus series-level combo, dual axis, and persistent data labels. Data updates redraw automatically, and animations are disabled under `prefers-reduced-motion`; `options.tooltip` optionally enables the built-in hover overlay (the native `<title>` is used by default).
 
 ## Line Chart
 
@@ -184,9 +184,89 @@ chart.addEventListener('oas-chart-tooltip', (e) => {
 ```
 
 - **Zero overlay by default**: `options.tooltip` defaults to `false`, so only the native `<title>` is used and **no overlay node is created** inside the shadow root. When enabled the component creates a **singleton overlay** (`part="tooltip"`, inverse tokens `--oas-tooltip-bg` / `--oas-tooltip-color`, readable in dark mode); it hides on data redraw and page scroll, and is destroyed on disconnect.
-- **Text**: defaults to `seriesName · label: value`, with the percentage appended for pie/donut (e.g. `Share · R&D: 35 (35%)`); `tooltipFormatter` overrides it and its return value is written as **plain text** (never parsed as HTML). A function cannot be expressed in an attribute — `tooltipFormatter` is **property-only**.
-- **Takeover**: `oas-chart-tooltip` is dispatched before the built-in overlay is shown (`detail` is the context `{ label, value, seriesName?, seriesIndex, percent? }`; `percent` is provided by the pie family only). Calling `preventDefault()` suppresses the built-in overlay so the host can render its own.
-- **Coverage**: line/area dots, bars, horizontal bars, stacked segments, pie/donut sectors, radar vertices, polar sectors. The overlay is a pointer-only visual enhancement: the accessible name is still the container `aria-label` and values remain in the native `<title>`.
+- **Text**: defaults to `seriesName · label: value`, with the percentage appended for pie/donut/funnel (e.g. `Share · R&D: 35 (35%)`; the funnel uses conversion relative to the first stage); `tooltipFormatter` overrides it and its return value is written as **plain text** (never parsed as HTML). A function cannot be expressed in an attribute — `tooltipFormatter` is **property-only**.
+- **Takeover**: `oas-chart-tooltip` is dispatched before the built-in overlay is shown (`detail` is the context `{ label, value, seriesName?, seriesIndex, percent? }`; `percent` is provided by the pie family and the funnel). Calling `preventDefault()` suppresses the built-in overlay so the host can render its own.
+- **Coverage**: line/area dots, bars, horizontal bars, stacked segments, pie/donut sectors, radar vertices, polar sectors, the gauge value arc/needle/hub, and every funnel layer. The overlay is a pointer-only visual enhancement: the accessible name is still the container `aria-label` and values remain in the native `<title>`.
+
+## Persistent Data Labels
+
+<DemoBlock title="Line chart data labels (toggle)">
+  <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px">
+    <oas-button id="chart-label-line-on" size="small">Line: labels on</oas-button>
+    <oas-button id="chart-label-line-off" size="small">Line: labels off</oas-button>
+  </div>
+  <div style="width: 100%">
+    <oas-chart id="chart-label-line" type="line" options='{"label":true}' data='{"labels":["Jan","Feb","Mar","Apr","May"],"series":[{"name":"Sales","data":[1200,3600,2200,2750,3100]}]}'></oas-chart>
+  </div>
+</DemoBlock>
+
+<DemoBlock title="Bar chart data labels (with inside position)">
+  <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px">
+    <oas-button id="chart-label-bar-inside" size="small">Bar: inside</oas-button>
+  </div>
+  <div style="width: 100%">
+    <oas-chart id="chart-label-bar" type="bar" options='{"label":true}' data='[{"label":"Beijing","value":86},{"label":"Shanghai","value":92},{"label":"Guangzhou","value":65}]'></oas-chart>
+  </div>
+</DemoBlock>
+
+`options.label` enables persistent data labels (**off by default on the nine classic types** — existing rendering is unchanged; the **gauge center reading and funnel stage labels show by default**, turn them off explicitly with `label: false` / `{ "show": false }` — the gauge hides both the center value and the category title):
+
+- **Toggle**: `label: true` equals `{ "show": true }`; `label: false` / `{ "show": false }` turns them off.
+- **Text**: defaults to the locale-aware grouped number (`Intl.NumberFormat`, up to 2 decimals, e.g. `3,600` / `44.16`); pie / donut / funnel append `(xx%)` (funnel uses conversion relative to the first stage). The `labelFormatter` property can fully customize it (see below).
+- **Default positions** (`position` overrides; only that chart's supported values are honored):
+  - Line / area / radar: 8px above the point (`top`, clamped down at the axis top to avoid clipping); `bottom` supported;
+  - Bar / stacked-bar / combo bar series: 4px above the bar top (`top`); `inside` supported (contrast text inside the top of the bar; falls back to outside when the bar is too short);
+  - Horizontal bar: 4px right of the bar end (`right`); `inside` supported (inside the right end; falls back when the bar is too narrow; right padding grows with the default number text so it never overflows the viewBox; long custom `labelFormatter` output is the host's responsibility to keep short);
+  - Pie / donut / polar area: 10px outside the sector mid-angle (`outside`, anchor chosen by left/right half), `inside` supported (sector centroid; donut uses the ring band middle); sectors under 15° are skipped to avoid pile-ups;
+  - Funnel: wide layers label inside centered, narrow layers on the right (automatic); `inside` / `outside` can be forced (inside still falls back when it does not fit).
+- **Anti-overlap**: dense points on line / area / radar / bars are thinned with a deterministic greedy collision pass over estimated text boxes (the first candidate is always kept); funnel layer labels (outside included) go through the same collision pass and are thinned automatically when stages pile up (layer spacing ≤ 16px center-to-center, from a 12px layer height on); labels are plain text and never parsed as HTML (injection-safe).
+- **Combo** renders labels for bar series only (line readings would pile onto the bar tops).
+
+<DemoBlock title="labelFormatter (JS property channel)">
+  <div style="width: 100%">
+    <oas-chart id="chart-label-format" type="bar" options='{"label":true}' data='[{"label":"Jan","value":3600},{"label":"Feb","value":44.16}]'></oas-chart>
+  </div>
+</DemoBlock>
+
+```js
+const chart = document.querySelector('oas-chart')
+chart.labelFormatter = (ctx) => `${ctx.label}: ${ctx.value} USD` // plain text, never parsed as HTML
+chart.labelFormatter = null // restore the default number text
+```
+
+`labelFormatter` shares the exact contract with `tooltipFormatter`: the return value is written as **plain text**; a non-string return or a throw falls back to the default number text without breaking rendering. A function cannot be expressed in an attribute — property-only; assigning redraws persistent labels immediately (including the gauge center reading).
+
+## Gauge
+
+<DemoBlock title="Quarterly achievement (67.92 / 0–100)">
+  <div style="width: 100%">
+    <oas-chart id="chart-gauge" type="gauge" options='{"max":100,"tooltip":true}' data='[{"label":"Achievement","value":67.92}]'></oas-chart>
+  </div>
+</DemoBlock>
+
+`type="gauge"` renders a 180° semi-circular gauge for a single-value reading (takes `series[0].data[0]`, title from `labels[0]`):
+
+- **Scale**: `options.min` (default 0) .. `options.max` (default 100); non-finite values or `max <= min` fall back to 0–100 as a whole; out-of-range values are clamped.
+- **Parts**: bottom track arc + value arc (sweeping from the left end to the current ratio) + 4-division tick lines and tick values (min / 25% / 50% / 75% / max, locale-formatted) + needle with hub + large center value and category title under the arc center.
+- **Color**: `options.colors[0]` overrides the value arc / needle / hub; defaults to the primary token.
+- **Center value**: shown by default (the reading itself); `label: false` or `{ "show": false }` hides both the center value and the category title; `labelFormatter` customizes the text.
+- **Accessibility & hover**: the container `aria-label` defaults to "Gauge chart: title" (16 locales); the value arc, needle and hub carry native `<title>`; with `options.tooltip` on, hovering shows the overlay and dispatches `oas-chart-tooltip` (same as other charts). The reading itself has no entrance animation.
+
+## Funnel Chart
+
+<DemoBlock title="Hiring funnel (7 stages)">
+  <div style="width: 100%">
+    <oas-chart id="chart-funnel" type="funnel" options='{"tooltip":true}' data='{"labels":["Applications","Screening","Test","Interview 1","Interview 2","Offer","Onboarded"],"series":[{"name":"Hiring","data":[1200,800,420,240,140,80,64]}]}'></oas-chart>
+  </div>
+</DemoBlock>
+
+`type="funnel"` renders a vertical conversion funnel (single series, takes `series[0]` — same data shape as pie/donut):
+
+- **Layout**: trapezoid layers centered top-to-bottom in data order, adjacent stage edges joined (layer i shows stage i's width on top and stage i+1's on the bottom — edges strictly equal), widths proportional to `value / max` (the first layer's top width = the first stage's own width; descending data starts full-width); zero-value stages render as a minimal visible 2px strip.
+- **Edge values**: negatives clamp to 0; zero-value stages render as a minimal visible 2px strip; all-zero draws nothing.
+- **Colors**: 8 token colors cycle per stage (same order as the pie family), `options.colors[i]` overrides per stage; 1px background-color stroke separates layers.
+- **Text & events**: persistent labels show `stage value (conversion%)` (conversion = integer percent relative to the first stage; omitted entirely when the first stage is 0); native `<title>` uses the same text; with `options.tooltip` on, hovering a layer shows the overlay and `ctx.percent` is the conversion relative to the first stage (e.g. `Onboarded: 64 (5%)`).
+- **Label layout boundaries**: an outside label whose anchor would overflow the viewBox right edge is clamped back to the edge and right-aligned (anchor end, no clipping); when stages pile up (layer spacing ≤ 16px center-to-center, from a 12px layer height on) labels go through the collision pass to avoid pile-ups; very long category names or long `labelFormatter` output may be clipped by the viewBox — control label length via `labelFormatter`.
 
 ## Empty Data
 
@@ -263,6 +343,23 @@ onMounted(() => {
       localeChart?.setAttribute('locale', tag)
     })
   }
+  // Persistent data labels: buttons toggle options.label (on/off / inside demo)
+  const labelLine = document.getElementById('chart-label-line')
+  document.getElementById('chart-label-line-on')?.addEventListener('click', () => {
+    labelLine?.setAttribute('options', '{"label":true}')
+  })
+  document.getElementById('chart-label-line-off')?.addEventListener('click', () => {
+    labelLine?.setAttribute('options', '{}')
+  })
+  document.getElementById('chart-label-bar-inside')?.addEventListener('click', () => {
+    document.getElementById('chart-label-bar')?.setAttribute('options', '{"label":{"show":true,"position":"inside"}}')
+  })
+  // labelFormatter property channel: same upgrade guard as tooltipFormatter
+  // (assigning before upgrade creates an own property that shadows the setter)
+  const labelFormat = document.getElementById('chart-label-format')
+  onUpgraded(labelFormat, () => {
+    if (labelFormat) labelFormat.labelFormatter = (ctx) => `${ctx.label}: ${ctx.value} USD`
+  })
 })
 </script>
 
@@ -277,14 +374,15 @@ onMounted(() => {
 | `aria-label` | Chart description (falls back to locale by type) | — | — |
 | `data` | Data. Array single-series `[{label, value}]` or object multi-series `{labels, series:[{name, data, type?, yAxisIndex?}]}` (series-level `type` / `yAxisIndex` for combo and dual-axis) | `unknown` | — |
 | `locale` | Effective locale for tick and axis-text formatting: element attribute > config-provider > global locale (invalid tags fall back safely, never throws). Shapes such as decimal separators follow it; runtime attribute or global locale switches re-render immediately | — | — |
-| `options` | Config: `smooth` (smoothing), `colors` (series palette), `showLegend`, `gradient` (area-chart vertical gradient fill, default false), `max` (radar global scale), `radarShape` (radar grid `polygon`/`circle`, default polygon), `xLabelRotate` (x-axis category label rotation 0–90, default 0 = horizontal + width-based auto-thinning; >0 slants/verticals the labels, still thinned by rotated footprint as a backstop), `yAxis` (dual-axis array; dual axis requires the second entry AND series bound on both sides via yAxisIndex, otherwise single axis), `tooltip` (opt-in built-in hover overlay, default false = native `<title>` only, no overlay node in the shadow root) | `unknown` | — |
+| `options` | Config: `smooth` (smoothing), `colors` (series palette), `showLegend`, `gradient` (area-chart vertical gradient fill, default false), `max` (radar global scale / gauge scale top, default 100), `min` (gauge scale floor, default 0; the whole scale falls back to 0–100 when max <= min), `radarShape` (radar grid `polygon`/`circle`, default polygon), `xLabelRotate` (x-axis category label rotation 0–90, default 0 = horizontal + width-based auto-thinning; >0 slants/verticals the labels, still thinned by rotated footprint as a backstop), `yAxis` (dual-axis array; dual axis requires the second entry AND series bound on both sides via yAxisIndex, otherwise single axis), `label` (persistent data labels: true equals { show: true }; off by default on the nine classic types with zero drift, while the gauge center reading and funnel stage labels show by default — turn them off explicitly with false/{show:false}, the gauge hides both the value and the title; position is chosen per chart), `tooltip` (opt-in built-in hover overlay, default false = native `<title>` only, no overlay node in the shadow root; `ctx.percent` of `oas-chart-tooltip` is provided by the pie family and the funnel) | `unknown` | — |
 | `portal` | Custom hover tooltip mounting: default on — the tooltip portals to a body-level host when shown (escapes containing-block capture); off keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
-| `type` | Chart type: `line` / `bar` / `horizontal-bar` / `pie` / `area` / `donut` / `stacked-bar` / `radar` / `polar-area` (combo has no type value — override per series via `series.type`; horizontal bars put the value axis at the bottom with category labels on the left edge and do not take part in combo or dual axis) | `ChartType` | `line` |
+| `type` | Chart type: `line` / `bar` / `horizontal-bar` / `pie` / `area` / `donut` / `stacked-bar` / `radar` / `polar-area` / `gauge` / `funnel` (combo has no type value — override per series via `series.type`; horizontal bars put the value axis at the bottom with category labels on the left edge and do not take part in combo or dual axis; gauge is a 180° needle gauge for a single-value reading; funnel is a vertical conversion funnel) | `ChartType` | `line` |
 
 #### Property (JS property; see each row for attribute reflection)
 
 | Property | Description | Type | Default |
 | --- | --- | --- | --- |
+| `labelFormatter` | Custom persistent data label text: `(ctx: { label, value, seriesName?, seriesIndex, percent? }) => string` (ctx carries real series info); the string is written as plain text (never parsed as HTML). Set null to restore the default number text (locale-grouped, pie/donut/funnel append the percentage). Same contract as tooltipFormatter: non-function sets null; non-string return or throw falls back to the default. Only invoked when labels are enabled (including the gauge center reading and funnel labels, which show by default) — lazy evaluation. A function cannot be expressed in an attribute, so this is property-only; assigning redraws immediately | `((ctx: ChartTooltipContext) => string) \| null` | — |
 | `tooltipFormatter` | Custom hover text: `(ctx: { label, value, seriesName?, seriesIndex, percent? }) => string`; the string is written as plain text. Set null to restore the default text. A function cannot be expressed in an attribute, so this is property-only | `((ctx: ChartTooltipContext) => string) \| null` | — |
 
 #### Events
@@ -304,6 +402,9 @@ onMounted(() => {
 
 ### Boundaries
 
+- Persistent data labels (`options.label`) are off by default on the nine classic types — with them off, the existing nine chart types' SVG output is byte-for-byte unchanged; the gauge center value and funnel stage labels show by default, turned off explicitly with `label: false` / `{ "show": false }` (the gauge hides both the center value and the category title); when on, labels are plain text (never parsed as HTML, injection-safe), dense points are thinned with a deterministic greedy collision pass (first candidate always kept), and line labels clamp down at the axis top instead of clipping; `labelFormatter` shares the contract with `tooltipFormatter` (non-function sets null; non-string return or throw falls back to the default text) and is only invoked when labels are enabled (lazy evaluation), property-only
+- The gauge (`type="gauge"`) is a single-value reading: only `series[0].data[0]` and `labels[0]` are used — use bar / radar charts for multi-value comparisons; no multi-needle / multi-ring nesting; the scale `min` (default 0) / `max` (default 100) falls back to 0–100 when non-finite or `max <= min`, values clamp to range; the reading itself has no entrance animation
+- The funnel (`type="funnel"`) takes a single `series[0]`: negatives clamp to 0, zero values render a 2px strip, all-zero draws nothing; `percent` is the integer conversion relative to the first stage (omitted everywhere when the first stage is 0); no horizontal funnel or pyramid variants
 - Data updates redraw the SVG (same pattern as qrcode), without rebuilding nodes
 - Empty / invalid data → empty state placeholder
 - Every data point carries a native `<title>` hover hint; with the default `options.tooltip: false` the shadow root holds zero overlay nodes (zero orphaned overlays). When enabled it is a singleton overlay (`part="tooltip"`) that hides on data redraw / page scroll and is destroyed on disconnect — still no orphans

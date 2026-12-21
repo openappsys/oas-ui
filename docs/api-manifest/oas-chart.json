@@ -46,6 +46,11 @@
       "name": "tooltipFormatter",
       "type": "((ctx: ChartTooltipContext) => string) | null",
       "api": true
+    },
+    {
+      "name": "labelFormatter",
+      "type": "((ctx: ChartTooltipContext) => string) | null",
+      "api": true
     }
   ],
   "methods": [],

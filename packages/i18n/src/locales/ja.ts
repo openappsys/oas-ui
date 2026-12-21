@@ -413,6 +413,8 @@ export const ja: LocaleMessages = {
   'chart.radar': 'レーダーチャート',
   'chart.polar-area': 'ポーラーエリアチャート',
   'chart.horizontal-bar': '横棒グラフ',
+  'chart.gauge': 'ゲージチャート',
+  'chart.funnel': 'ファネルチャート',
   'chart.empty': 'データなし',
   // code（コードブロック）
   'code.copy': 'コピー',

@@ -413,6 +413,8 @@ export const ar: LocaleMessages = {
   'chart.radar': 'مخطط راداري',
   'chart.polar-area': 'مخطط المساحة القطبية',
   'chart.horizontal-bar': 'مخطط أعمدة أفقي',
+  'chart.gauge': 'مخطط القياس',
+  'chart.funnel': 'مخطط القمع',
   'chart.empty': 'لا توجد بيانات',
   // code (كتلة تعليمات برمجية)
   'code.copy': 'نسخ',

@@ -413,6 +413,8 @@ export const ko: LocaleMessages = {
   'chart.radar': '레이더 차트',
   'chart.polar-area': '극좌표 영역 차트',
   'chart.horizontal-bar': '가로 막대 차트',
+  'chart.gauge': '게이지 차트',
+  'chart.funnel': '퍼널 차트',
   'chart.empty': '데이터 없음',
   // code（코드 블록）
   'code.copy': '복사',

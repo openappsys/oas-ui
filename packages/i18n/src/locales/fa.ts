@@ -410,6 +410,8 @@ export const fa: LocaleMessages = {
   'chart.radar': 'نمودار راداری',
   'chart.polar-area': 'نمودار مساحتی قطبی',
   'chart.horizontal-bar': 'نمودار میله‌ای افقی',
+  'chart.gauge': 'نمودار گیج',
+  'chart.funnel': 'نمودار قیف',
   'chart.empty': 'داده‌ای وجود ندارد',
   // code (بلوک کد)
   'code.copy': 'کپی',

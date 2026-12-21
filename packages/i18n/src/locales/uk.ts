@@ -409,6 +409,8 @@ export const uk: LocaleMessages = {
   'chart.radar': 'Радарна діаграма',
   'chart.polar-area': 'Полярна діаграма',
   'chart.horizontal-bar': 'Горизонтальна стовпчикова діаграма',
+  'chart.gauge': 'Спідометр',
+  'chart.funnel': 'Воронка',
   'chart.empty': 'Немає даних',
   // code (блок коду)
   'code.copy': 'Копіювати',

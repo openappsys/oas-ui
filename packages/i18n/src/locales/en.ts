@@ -351,6 +351,8 @@ export const en: LocaleMessages = {
   'chart.radar': 'Radar chart',
   'chart.polar-area': 'Polar area chart',
   'chart.horizontal-bar': 'Horizontal bar chart',
+  'chart.gauge': 'Gauge chart',
+  'chart.funnel': 'Funnel chart',
   'chart.empty': 'No data',
   'code.copy': 'Copy',
   'code.copied': 'Copied',

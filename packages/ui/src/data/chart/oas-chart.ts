@@ -5,9 +5,36 @@ import { resolveDirection } from '../../shared/direction.js'
 import { resolveElementLocale } from '../../shared/element-locale.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { formatTick, niceTicks, type ChartTicks } from './ticks.js'
+import {
+  formatChartValue,
+  estimateLabelWidth,
+  normalizeLabelOptions,
+  thinLabelBoxes,
+  gaugeRatio,
+  gaugeAngleDeg,
+  polarPoint,
+  gaugeArcPath,
+  gaugeScaleTicks,
+  gaugeNeedleLine,
+  funnelLayers,
+  type ChartLabelOptions,
+  type ChartLabelPosition,
+} from './chart-geometry.js'
+
+export type { ChartLabelOptions, ChartLabelPosition }
 
 export type ChartType =
-  'line' | 'bar' | 'pie' | 'area' | 'donut' | 'stacked-bar' | 'radar' | 'polar-area' | 'horizontal-bar'
+  | 'line'
+  | 'bar'
+  | 'pie'
+  | 'area'
+  | 'donut'
+  | 'stacked-bar'
+  | 'radar'
+  | 'polar-area'
+  | 'horizontal-bar'
+  | 'gauge'
+  | 'funnel'
 
 export interface ChartDatum {
   label: string
@@ -63,6 +90,14 @@ export interface ChartOptions {
    * 同时抬高绘图区为标签腾出底部留白。非法/非数字按 0，超范围夹到 0–90。
    */
   xLabelRotate?: number
+  /** gauge 量程下限（默认 0；有限数才收；max <= min 时量程整体回退 0..100） */
+  min?: number
+  /**
+   * 常驻数据标签：`true` 等价 `{ show: true }`；缺省/`false` 关闭（既有输出零漂移）。
+   * `position` 缺省按图型选位（折线/面积/雷达点上方、柱顶外侧、横向条右端、饼/环外侧、
+   * 漏斗自动内外），仅接受该图型支持的枚举值，非法/不支持值回退缺省。
+   */
+  label?: boolean | ChartLabelOptions
   /**
    * opt-in 自定义悬停浮层（默认 false）：关闭时只用原生 `<title>`（零浮层节点）；
    * 开启后在 shadow 内建单例浮层（`part="tooltip"`），并在 hover 数据图元时派发
@@ -88,6 +123,20 @@ const SWATCH_CLASSES = ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7']
 
 /** 环形图镂空比例（内半径 = 外半径 × 该值） */
 const DONUT_HOLE_RATIO = 0.62
+/** 饼系 inside 标签的质心半径比例（pie：0.6r；donut 用环带中线 (ir+r)/2；polar 用扇区半径中线） */
+const SECTOR_LABEL_INNER_RATIO = 0.6
+/** 扇区常驻标签的最小角跨度（度）：过小扇区跳过防叠字 */
+const SECTOR_LABEL_MIN_SWEEP = 15
+/** gauge 半圆几何（viewBox 内）：圆心与半径 */
+const GAUGE_CX = 260
+const GAUGE_CY = 224
+const GAUGE_R = 168
+/** 漏斗绘图区：梯形居中于 x=210、满宽 340（右侧预留 140px 放外侧标签），纵向 20..260 */
+const FUNNEL_CX = 210
+const FUNNEL_MAX_W = 340
+const FUNNEL_TOP_Y = 20
+const FUNNEL_BOTTOM_Y = 260
+const FUNNEL_GAP = 4
 
 const STYLE = `
 :host {
@@ -216,6 +265,53 @@ svg {
   border-radius: 50%;
   background: currentColor;
 }
+/* ===== 常驻数据标签（options.label）：纯文本数值，anchor/位置由渲染按方位给出 ===== */
+.data-label {
+  fill: var(--oas-color-text-primary);
+  font-size: 12px;
+}
+/* 数据标签落在色块内部（柱内 / 条内 inside）：对比文字走 bg token（暗色自动可读） */
+.data-label.on-shape {
+  fill: var(--oas-color-bg);
+}
+/* ===== 指针仪表盘（type="gauge"）：180° 上半圆轨道 + 数值弧 + 指针 + 弧心读数 ===== */
+.gauge-track {
+  fill: none;
+  stroke: var(--oas-color-bg-hover);
+  stroke-width: 14;
+  stroke-linecap: round;
+}
+.gauge-arc {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 14;
+  stroke-linecap: round;
+}
+.gauge-tick {
+  stroke: var(--oas-color-border);
+}
+.gauge-value {
+  fill: var(--oas-color-text-primary);
+  font-size: 24px;
+  font-weight: 600;
+}
+.gauge-needle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.gauge-hub {
+  fill: currentColor;
+  stroke: var(--oas-color-bg);
+  stroke-width: 1.5;
+}
+/* ===== 转化漏斗图（type="funnel"）：纵向梯形层，1px 底色描边分隔（与饼系同口径） ===== */
+.funnel-layer {
+  fill: currentColor;
+  stroke: var(--oas-color-bg);
+  stroke-width: 1;
+}
 /* 空态 */
 .empty {
   box-sizing: border-box;
@@ -315,18 +411,21 @@ const HB_TICK_DY = 16
  * oas-chart —— 自研 SVG 图表（零第三方引擎）。
  *
  * 属性（kebab-case）：
- * - `type`：line / bar / pie / area / donut / stacked-bar / radar / polar-area / horizontal-bar，默认 line
+ * - `type`：line / bar / pie / area / donut / stacked-bar / radar / polar-area / horizontal-bar /
+ *   gauge / funnel，默认 line
  * - `data`：JSON 字符串（数组单系列 `[{label,value}]` 或对象多系列
  *   `{labels:[...], series:[{name,data:[...]}]}`），property `data` 优先
- * - `options`：JSON 字符串（smooth / colors / showLegend / gradient / max / radarShape / xLabelRotate / yAxis / tooltip）
+ * - `options`：JSON 字符串（smooth / colors / showLegend / gradient / max / min / radarShape /
+ *   xLabelRotate / yAxis / tooltip / label）
  * - `locale`：刻度与轴文本格式化的生效 locale（自身 > config-provider > 全局，非法标签安全回落）
- * - property 通道：`tooltipFormatter`（函数，JSON 无法表达，只能走 JS）
+ * - property 通道：`tooltipFormatter` / `labelFormatter`（函数，JSON 无法表达，只能走 JS）
  *
- * 渲染：SVG path/rect/circle 手写折线/柱状/横向条/饼图/面积/环形/堆叠柱状/雷达/极区；坐标轴刻度 + 网格线；
- * 每个数据点带原生 `<title>` 悬停显示数值（`options.tooltip` 开启后叠加内置浮层）；
+ * 渲染：SVG path/rect/circle 手写折线/柱状/横向条/饼图/面积/环形/堆叠柱状/雷达/极区/仪表盘/漏斗；
+ * 坐标轴刻度 + 网格线；每个数据点带原生 `<title>` 悬停显示数值（`options.tooltip` 开启后叠加
+ * 内置浮层）；`options.label` 开启常驻数据标签（纯文本、按图型选位、贪心碰撞抽稀）；
  * 数据更新整体重绘（qrcode 同模式）。
  * 颜色只用 token（primary/success/warning/danger 系列，可 options.colors 覆盖）。
- * ARIA：容器 role="img" + aria-label（组件属性优先，缺省按类型走 i18n）。
+ * ARIA：容器 role="img" + aria-label（组件属性优先，缺省按类型走 i18n；gauge 拼接标题）。
  * 空态：无/非法数据 → 空态占位。
  */
 export class OASChart extends OASElement {
@@ -387,6 +486,8 @@ export class OASChart extends OASElement {
   private tooltipEl: HTMLElement | null = null
   /** 宿主自定义文案函数（property 通道；JSON 表达不了函数，attribute 无此能力） */
   private formatterFn: ((ctx: ChartTooltipContext) => string) | null = null
+  /** 常驻数据标签自定义文案函数（property 通道，与 tooltipFormatter 同协议） */
+  private labelFormatterFn: ((ctx: ChartTooltipContext) => string) | null = null
 
   get data(): unknown {
     return this.dataProp
@@ -419,6 +520,23 @@ export class OASChart extends OASElement {
     this.formatterFn = typeof fn === 'function' ? fn : null
     // 文案在 hover 时才求值：无需重绘 SVG，收起当前浮层避免残留旧文案
     this.hideTooltip()
+  }
+
+  /**
+   * @apiProperty 自定义常驻数据标签文案：`el.labelFormatter = (ctx) => string`，返回串按纯文本
+   * 写入 SVG 标签（不解析 HTML，防注入）；置 null 恢复默认数值文案（locale 千分位，饼/环/漏斗
+   * 追加占比）。与 `tooltipFormatter` 完全同协议：非函数置 null、返回非字符串或抛错回退默认文案
+   * 且不中断渲染。常驻标签是渲染期静态输出——赋值后若标签处于显示状态即触发 `update()` 重绘
+   * （gauge 弧心数值缺省显示，同样即时生效）。函数无法用 attribute 表达，只有 property 通道。
+   */
+  get labelFormatter(): ((ctx: ChartTooltipContext) => string) | null {
+    return this.labelFormatterFn
+  }
+
+  set labelFormatter(fn: ((ctx: ChartTooltipContext) => string) | null) {
+    this.labelFormatterFn = typeof fn === 'function' ? fn : null
+    // 常驻标签随渲染静态输出：改文案必须重绘（未连接时由首连渲染自然应用）
+    if (this.isConnected) this.update()
   }
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
@@ -490,8 +608,8 @@ export class OASChart extends OASElement {
     const data = this.resolveData()
     const options = this.resolveOptions()
 
-    // aria-label：组件属性优先，缺省按类型走 i18n
-    wrapper.setAttribute('aria-label', this.getAttribute('aria-label') ?? this.t(`chart.${type}`))
+    // aria-label：组件属性优先，缺省按类型走 i18n（gauge 拼接分类标题）
+    wrapper.setAttribute('aria-label', this.getAttribute('aria-label') ?? this.defaultAria(type, data))
 
     // 浮层生命周期：重绘先收起（旧图形即将被替换）；开启才建单例、关闭即销毁（默认零浮层节点）
     this.hideTooltip()
@@ -522,8 +640,20 @@ export class OASChart extends OASElement {
     this.renderLegend(legend, data, options)
   }
 
-  /** 渲染主体图形（line/bar/pie/area/donut/stacked-bar/radar/polar-area/horizontal-bar 九型 + combo 系列级混排） */
+  /** 缺省 aria：按类型走 i18n；gauge 单值读数带标题时拼接 `: 标题`（与弧心读数呼应） */
+  private defaultAria(type: ChartType, data: ChartData | null): string {
+    const base = this.t(`chart.${type}`)
+    if (type === 'gauge') {
+      const title = data?.labels[0] ?? ''
+      if (title) return `${base}: ${title}`
+    }
+    return base
+  }
+
+  /** 渲染主体图形（九型 + gauge / funnel + combo 系列级混排） */
   private renderBody(type: ChartType, data: ChartData, options: ChartOptions): string {
+    if (type === 'gauge') return this.renderGauge(data, options)
+    if (type === 'funnel') return this.renderFunnel(data, options)
     if (type === 'pie') return this.renderPie(data, options)
     if (type === 'donut') return this.renderDonut(data, options)
     if (type === 'stacked-bar') return this.renderStackedBars(data, options)
@@ -617,6 +747,14 @@ export class OASChart extends OASElement {
     }
 
     // 系列多边形：填充（半透明）+ 描边 + 顶点 title
+    const labelPts: Array<{
+      x: number
+      y: number
+      label: string
+      value: number
+      seriesIndex: number
+      seriesName?: string
+    }> = []
     data.series.forEach((series, si) => {
       const cls = SWATCH_CLASSES[si % SWATCH_CLASSES.length]!
       const color = options.colors?.[si]
@@ -629,9 +767,17 @@ export class OASChart extends OASElement {
       pts.forEach((p, k) => {
         const label = this.datumLabel(data.labels[k] ?? '', series.data[k] ?? 0)
         out += `<circle class="dot ${cls} animate" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5"${style}${this.datumAttrs(options, data.labels[k] ?? '', series.data[k] ?? 0, si, series.name)}><title>${this.escapeAttr(label)}</title></circle>`
+        labelPts.push({
+          x: p.x,
+          y: p.y,
+          label: data.labels[k] ?? '',
+          value: Number(series.data[k]) || 0,
+          seriesIndex: si,
+          seriesName: series.name,
+        })
       })
     })
-    return out
+    return out + this.renderDotLabels(options, labelPts)
   }
 
   /**
@@ -715,6 +861,14 @@ export class OASChart extends OASElement {
     const stepX = n > 1 ? plotW / (n - 1) : plotW / 2
     const xAt = (i: number): number => plotL + (n > 1 ? i * stepX : stepX)
 
+    const labelPts: Array<{
+      x: number
+      y: number
+      label: string
+      value: number
+      seriesIndex: number
+      seriesName?: string
+    }> = []
     data.series.forEach((series, si) => {
       const cls = SWATCH_CLASSES[si % SWATCH_CLASSES.length]!
       const color = options.colors?.[si]
@@ -727,9 +881,17 @@ export class OASChart extends OASElement {
       pts.forEach((p, i) => {
         const label = this.datumLabel(data.labels[i] ?? '', series.data[i] ?? 0)
         out += `<circle class="dot ${cls} animate" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5"${this.colorStyle(color)}${this.datumAttrs(options, data.labels[i] ?? '', series.data[i] ?? 0, si, series.name)}><title>${this.escapeAttr(label)}</title></circle>`
+        labelPts.push({
+          x: p.x,
+          y: p.y,
+          label: data.labels[i] ?? '',
+          value: Number(series.data[i]) || 0,
+          seriesIndex: si,
+          seriesName: series.name,
+        })
       })
     })
-    return out
+    return out + this.renderDotLabels(options, labelPts)
   }
 
   /** 面积图：折线 + 闭合到基线的半透明填充（多系列叠加显示） */
@@ -749,6 +911,14 @@ export class OASChart extends OASElement {
     const xAt = (i: number): number => plotL + (n > 1 ? i * stepX : stepX)
     const baseY = PAD.t + plotH
 
+    const labelPts: Array<{
+      x: number
+      y: number
+      label: string
+      value: number
+      seriesIndex: number
+      seriesName?: string
+    }> = []
     data.series.forEach((series, si) => {
       const cls = SWATCH_CLASSES[si % SWATCH_CLASSES.length]!
       const color = options.colors?.[si]
@@ -774,9 +944,17 @@ export class OASChart extends OASElement {
       pts.forEach((p, i) => {
         const label = this.datumLabel(data.labels[i] ?? '', series.data[i] ?? 0)
         out += `<circle class="dot ${cls} animate" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5"${this.colorStyle(color)}${this.datumAttrs(options, data.labels[i] ?? '', series.data[i] ?? 0, si, series.name)}><title>${this.escapeAttr(label)}</title></circle>`
+        labelPts.push({
+          x: p.x,
+          y: p.y,
+          label: data.labels[i] ?? '',
+          value: Number(series.data[i]) || 0,
+          seriesIndex: si,
+          seriesName: series.name,
+        })
       })
     })
-    return defs + out
+    return defs + out + this.renderDotLabels(options, labelPts)
   }
 
   /** combo 判定：顶层型 ∈ 直角坐标系三型，且任一系列覆盖为不同有效型（无覆盖走纯型渲染，零回归） */
@@ -835,6 +1013,16 @@ export class OASChart extends OASElement {
     const barW = m > 1 ? (bandW * 0.72) / m : bandW * 0.45
     // 柱组整体居中于 band（组中心 = 折线/面积点所在的 band 中心），而非首系列贴左
     const offset = (bandW - (m * barW + (m - 1) * gap)) / 2
+    const barLabels: Array<{
+      x: number
+      width: number
+      topY: number
+      height: number
+      label: string
+      value: number
+      seriesIndex: number
+      seriesName?: string
+    }> = []
     barSeries.forEach(({ series, si }, bi) => {
       const cls = SWATCH_CLASSES[si % SWATCH_CLASSES.length]!
       const color = options.colors?.[si]
@@ -845,10 +1033,20 @@ export class OASChart extends OASElement {
         const y = baseY - h
         const label = this.datumLabel(data.labels[i] ?? '', v)
         out += `<rect class="bar ${cls} animate" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, barW).toFixed(1)}" height="${h.toFixed(1)}" rx="2"${this.colorStyle(color)}${this.datumAttrs(options, data.labels[i] ?? '', v, si, series.name)}><title>${this.escapeAttr(label)}</title></rect>`
+        barLabels.push({
+          x,
+          width: barW,
+          topY: y,
+          height: h,
+          label: data.labels[i] ?? '',
+          value: Number(v) || 0,
+          seriesIndex: si,
+          seriesName: series.name,
+        })
       })
     })
 
-    // area 层（含描边）→ line 层
+    // area 层（含描边）→ line 层（combo 只给 bar 系列常驻标签——柱顶读数是主读数，线系列标签会与柱顶叠加）
     overlay.forEach(({ series, si, t }) => {
       const cls = SWATCH_CLASSES[si % SWATCH_CLASSES.length]!
       const color = options.colors?.[si]
@@ -868,7 +1066,7 @@ export class OASChart extends OASElement {
         out += `<circle class="dot ${cls} animate" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5"${this.colorStyle(color)}${this.datumAttrs(options, data.labels[i] ?? '', series.data[i] ?? 0, si, series.name)}><title>${this.escapeAttr(label)}</title></circle>`
       })
     })
-    return out
+    return out + this.renderBarLabels(options, barLabels)
   }
 
   /** 柱状图：网格 + 分组柱 rect + x 分类 + title */
@@ -886,6 +1084,16 @@ export class OASChart extends OASElement {
     // 柱组整体居中于 band（组中心 = 分类轴标签/折线点所在的 band 中心），而非首系列贴左
     const offset = (bandW - (m * barW + (m - 1) * gap)) / 2
 
+    const barLabels: Array<{
+      x: number
+      width: number
+      topY: number
+      height: number
+      label: string
+      value: number
+      seriesIndex: number
+      seriesName?: string
+    }> = []
     data.series.forEach((series, si) => {
       const cls = SWATCH_CLASSES[si % SWATCH_CLASSES.length]!
       const color = options.colors?.[si]
@@ -896,9 +1104,19 @@ export class OASChart extends OASElement {
         const y = PAD.t + plotH - h
         const label = this.datumLabel(data.labels[i] ?? '', v)
         out += `<rect class="bar ${cls} animate" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, barW).toFixed(1)}" height="${h.toFixed(1)}" rx="2"${this.colorStyle(color)}${this.datumAttrs(options, data.labels[i] ?? '', v, si, series.name)}><title>${this.escapeAttr(label)}</title></rect>`
+        barLabels.push({
+          x,
+          width: barW,
+          topY: y,
+          height: h,
+          label: data.labels[i] ?? '',
+          value: Number(v) || 0,
+          seriesIndex: si,
+          seriesName: series.name,
+        })
       })
     })
-    return out
+    return out + this.renderBarLabels(options, barLabels)
   }
 
   /**
@@ -920,11 +1138,21 @@ export class OASChart extends OASElement {
     const labels = ticks.values.map((v) => formatTick(v, ticks.step, locale))
 
     // 左留白 = 分类标签列宽（按实际标签宽推导，长标签不被裁切）；
-    // 右留白至少容纳末刻度标签的半宽（末刻度居中于绘图区右端）
-    const catGutter = data.labels.reduce((mx, s) => Math.max(mx, this.estimateLabelWidth(s)), 0) + TICK_GAP + TICK_EDGE
+    // 右留白至少容纳末刻度标签的半宽（末刻度居中于绘图区右端）。
+    // 常驻标签开启（外侧位置）时再按数值标签估宽加大右留白——文本盒不越出 viewBox 右缘。
+    const catGutter = data.labels.reduce((mx, s) => Math.max(mx, estimateLabelWidth(s)), 0) + TICK_GAP + TICK_EDGE
     const plotL = Math.max(PAD.r, catGutter)
-    const lastTickW = this.estimateLabelWidth(labels[labels.length - 1] ?? '')
-    const padR = Math.max(PAD.r, lastTickW / 2 + TICK_EDGE)
+    const lastTickW = estimateLabelWidth(labels[labels.length - 1] ?? '')
+    let padR = Math.max(PAD.r, lastTickW / 2 + TICK_EDGE)
+    if (this.labelEnabled(options)) {
+      const locale = this.tickLocale()
+      const maxNumW = data.series.reduce(
+        (mx, s) =>
+          s.data.reduce((m2, v) => Math.max(m2, estimateLabelWidth(formatChartValue(Number(v) || 0, locale))), mx),
+        0,
+      )
+      padR = Math.max(padR, TICK_GAP + maxNumW + TICK_EDGE)
+    }
     const plotW = Math.max(1, W - plotL - padR)
 
     // 竖网格线 + 底部刻度（刻度文字在轴基线下方，text-anchor=middle 对齐网格线）
@@ -944,6 +1172,15 @@ export class OASChart extends OASElement {
     // 条组整体居中于分类带（与竖条「柱组居中于 band」同口径）
     const offset = (band - (m * barH + (m - 1) * gap)) / 2
 
+    const barLabels: Array<{
+      right: number
+      centerY: number
+      width: number
+      label: string
+      value: number
+      seriesIndex: number
+      seriesName?: string
+    }> = []
     data.series.forEach((series, si) => {
       const cls = SWATCH_CLASSES[si % SWATCH_CLASSES.length]!
       const color = options.colors?.[si]
@@ -953,9 +1190,18 @@ export class OASChart extends OASElement {
         const y = plotT + i * band + offset + si * (barH + gap)
         const label = this.datumLabel(data.labels[i] ?? '', v)
         out += `<rect class="bar horizontal ${cls} animate" x="${plotL.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, barH).toFixed(1)}" rx="2"${this.colorStyle(color)}${this.datumAttrs(options, data.labels[i] ?? '', v, si, series.name)}><title>${this.escapeAttr(label)}</title></rect>`
+        barLabels.push({
+          right: plotL + w,
+          centerY: y + barH / 2,
+          width: w,
+          label: data.labels[i] ?? '',
+          value: v,
+          seriesIndex: si,
+          seriesName: series.name,
+        })
       })
     })
-    return out
+    return out + this.renderHorizontalLabels(options, barLabels)
   }
 
   /**
@@ -999,6 +1245,17 @@ export class OASChart extends OASElement {
     let out = this.renderGrid(ticks, plotH, { padL: plotL, padR: xLabel.padR, leftLabels: labels })
     out += this.renderXLabels(data.labels, plotL, plotW, 'middle', xLabel)
 
+    const segLabels: Array<{
+      x: number
+      width: number
+      topY: number
+      height: number
+      label: string
+      value: number
+      seriesIndex: number
+      seriesName?: string
+    }> = []
+
     data.labels.forEach((_, i) => {
       let acc = 0
       data.series.forEach((series, si) => {
@@ -1010,10 +1267,20 @@ export class OASChart extends OASElement {
         const x = plotL + i * bandW + (bandW - barW) / 2
         const title = this.datumLabel(data.labels[i] ?? '', v)
         out += `<rect class="bar ${cls} animate" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, barW).toFixed(1)}" height="${h.toFixed(1)}" rx="2"${this.colorStyle(color)}${this.datumAttrs(options, data.labels[i] ?? '', v, si, series.name)}><title>${this.escapeAttr(title)}</title></rect>`
+        segLabels.push({
+          x,
+          width: barW,
+          topY: y,
+          height: h,
+          label: data.labels[i] ?? '',
+          value: v,
+          seriesIndex: si,
+          seriesName: series.name,
+        })
         acc += h
       })
     })
-    return out
+    return out + this.renderBarLabels(options, segLabels)
   }
 
   /** 饼图：每数据一段扇区 path + 百分比 title */
@@ -1027,6 +1294,7 @@ export class OASChart extends OASElement {
     const r = Math.min(W, H) / 2 - 24
 
     let out = ''
+    let labels = ''
     let angle = -90
     values.forEach((raw, i) => {
       const v = Math.max(0, raw)
@@ -1043,9 +1311,22 @@ export class OASChart extends OASElement {
       const percent = Math.round((v / total) * 100)
       const label = `${this.datumLabel(data.labels[i] ?? '', v)} (${percent}%)`
       out += `<path class="slice ${cls} animate" d="M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z"${this.colorStyle(color)}${this.datumAttrs(options, data.labels[i] ?? '', v, 0, data.series[0]?.name, percent)}><title>${this.escapeAttr(label)}</title></path>`
+      labels += this.sectorLabel(
+        options,
+        data.labels[i] ?? '',
+        v,
+        percent,
+        cx,
+        cy,
+        r,
+        angle + sweep / 2,
+        sweep,
+        r * SECTOR_LABEL_INNER_RATIO,
+        data.series[0]?.name,
+      )
       angle += sweep
     })
-    return out
+    return out + labels
   }
 
   /** 环形图：饼图镂空（内半径 = 外半径 × DONUT_HOLE_RATIO），每段环带 arc + 百分比 title */
@@ -1060,6 +1341,7 @@ export class OASChart extends OASElement {
     const ir = r * DONUT_HOLE_RATIO
 
     let out = ''
+    let labels = ''
     let angle = -90
     values.forEach((raw, i) => {
       const v = Math.max(0, raw)
@@ -1080,9 +1362,22 @@ export class OASChart extends OASElement {
       const percent = Math.round((v / total) * 100)
       const label = `${this.datumLabel(data.labels[i] ?? '', v)} (${percent}%)`
       out += `<path class="slice ${cls} animate" d="M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L ${ix1.toFixed(1)} ${iy1.toFixed(1)} A ${ir} ${ir} 0 ${large} 0 ${ix2.toFixed(1)} ${iy2.toFixed(1)} Z"${this.colorStyle(color)}${this.datumAttrs(options, data.labels[i] ?? '', v, 0, data.series[0]?.name, percent)}><title>${this.escapeAttr(label)}</title></path>`
+      labels += this.sectorLabel(
+        options,
+        data.labels[i] ?? '',
+        v,
+        percent,
+        cx,
+        cy,
+        r,
+        angle + sweep / 2,
+        sweep,
+        (ir + r) / 2,
+        data.series[0]?.name,
+      )
       angle += sweep
     })
-    return out
+    return out + labels
   }
 
   /**
@@ -1108,6 +1403,7 @@ export class OASChart extends OASElement {
     const n = values.length
     const sweep = 360 / n
     let angle = -90
+    let labels = ''
     values.forEach((raw, i) => {
       const v = Math.max(0, Number(raw) || 0)
       const ri = (v / maxV) * r
@@ -1115,6 +1411,20 @@ export class OASChart extends OASElement {
       const color = options.colors?.[i]
       const label = this.datumLabel(data.labels[i] ?? '', v)
       const tip = this.datumAttrs(options, data.labels[i] ?? '', v, 0, data.series[0]?.name)
+      // 极区不带占比（半径是量级刻度不是份额）
+      labels += this.sectorLabel(
+        options,
+        data.labels[i] ?? '',
+        v,
+        undefined,
+        cx,
+        cy,
+        ri,
+        angle + sweep / 2,
+        sweep,
+        ri * 0.5,
+        data.series[0]?.name,
+      )
       // 单分类（整圆）：SVG arc 起止点重合会被规范省略，改用 <circle> 才画得出来
       if (n === 1) {
         out += `<circle class="slice ${cls} animate" cx="${cx}" cy="${cy}" r="${ri.toFixed(1)}"${this.colorStyle(color)}${tip}><title>${this.escapeAttr(label)}</title></circle>`
@@ -1131,7 +1441,47 @@ export class OASChart extends OASElement {
       out += `<path class="slice ${cls} animate" d="M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${ri.toFixed(1)} ${ri.toFixed(1)} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z"${this.colorStyle(color)}${tip}><title>${this.escapeAttr(label)}</title></path>`
       angle += sweep
     })
-    return out
+    return out + labels
+  }
+
+  /**
+   * 扇区常驻标签（pie / donut / polar-area 共用）：
+   * - `show: false` 或扇区角跨度过小时跳过（防叠字）；
+   * - 缺省 outside：扇区中角外推 10px，按左右半区定 text-anchor（正上/正下 middle）；
+   * - `position: 'inside'`：放在扇区质心（insideR 由调用方按图型给出：pie 0.6r、donut 环带中线、polar 半径中线）。
+   * 坐标用屏幕角公式（x = cx + r·cos，y = cy + r·sin，与扇区 path 同一坐标语义）——
+   * 误用数学角 polarPoint（y = cy − r·sin）会把所有标签关于水平中线镜像（5175 实测实证）。
+   * 标签文本走 labelText（formatter 优先，纯文本转义）。
+   */
+  private sectorLabel(
+    options: ChartOptions,
+    label: string,
+    value: number,
+    percent: number | undefined,
+    cx: number,
+    cy: number,
+    r: number,
+    midDeg: number,
+    sweepDeg: number,
+    insideR: number,
+    seriesName?: string,
+  ): string {
+    if (!this.labelEnabled(options)) return ''
+    if (sweepDeg < SECTOR_LABEL_MIN_SWEEP) return ''
+    const text = this.labelText(label, value, percent, 0, seriesName)
+    const pos: ChartLabelPosition = this.labelOptOf(options).position === 'inside' ? 'inside' : 'outside'
+    const rad = (midDeg * Math.PI) / 180
+    const cosx = Math.cos(rad)
+    const sinx = Math.sin(rad)
+    if (pos === 'inside') {
+      const x = cx + insideR * cosx
+      const y = cy + insideR * sinx
+      return `<text class="data-label" x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle">${this.escapeText(text)}</text>`
+    }
+    const x = cx + (r + 10) * cosx
+    const y = cy + (r + 10) * sinx
+    const anchor = cosx > 0.2 ? 'start' : cosx < -0.2 ? 'end' : 'middle'
+    return `<text class="data-label" x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="${anchor}">${this.escapeText(text)}</text>`
   }
 
   /**
@@ -1275,21 +1625,314 @@ export class OASChart extends OASElement {
     return out
   }
 
-  /** 标签宽估算（user 单位，axis-label 12px）：CJK 12；宽拉丁字形按实测上界偏保守取，避免低估叠字/裁切 */
+  /** 标签宽估算（user 单位，axis-label 12px）：纯函数实现抽在 chart-geometry（组件复用同一口径） */
   private estimateLabelWidth(s: string): number {
-    let w = 0
-    for (const ch of s) {
-      const cp = ch.codePointAt(0) ?? 0
-      if (cp >= 0x2e80) w += 12
-      else if (ch === ' ' || ch === '\t') w += 4
-      else if (ch === 'M' || ch === 'W' || ch === '@' || ch === '%') w += 12
-      else if (ch === 'm' || ch === 'w') w += 10.5
-      else if (ch >= 'A' && ch <= 'Z') w += 8.3
-      else if (ch >= '0' && ch <= '9') w += 7.4
-      else if (ch === '-' || ch === '.' || ch === ':' || ch === '/') w += 4.5
-      else w += 6.6
+    return estimateLabelWidth(s)
+  }
+
+  // ==================== 常驻数据标签（options.label / labelFormatter） ====================
+
+  /** 九型常驻标签开关：`options.label.show === true` 才显示（缺省/boolean false 关闭）——
+   *  既有九型在未开 label 时 SVG 输出逐字节零漂移。 */
+  private labelEnabled(options: ChartOptions): boolean {
+    return this.labelOptOf(options).show === true
+  }
+
+  /** gauge / funnel 标签开关：缺省显示（读数本体 / 漏斗阶段标签），显式 `show: false` 关闭 */
+  private labelShowing(options: ChartOptions): boolean {
+    return this.labelOptOf(options).show !== false
+  }
+
+  /** `options.label` 的对象形态（boolean 通道无 position；normalize 后恒为对象，此为类型收窄） */
+  private labelOptOf(options: ChartOptions): ChartLabelOptions {
+    return options.label && typeof options.label === 'object' ? options.label : {}
+  }
+
+  /**
+   * 常驻标签文案：labelFormatter 优先（与 tooltip 同协议：非字符串/抛错回退默认，不中断渲染；
+   * ctx 携带真实 seriesIndex/seriesName）；缺省 = locale 千分位数值（`maximumFractionDigits: 2`），
+   * `percent` 给定时追加 `(xx%)`，`withName` 时前置分类名（漏斗 `标签 数值 (xx%)` 口径）。
+   * 调用方必须先判标签开关再调本方法（惰性求值：未开启标签不得调用宿主 formatter）。
+   */
+  private labelText(
+    label: string,
+    value: number,
+    percent?: number,
+    seriesIndex = 0,
+    seriesName?: string,
+    withName = false,
+  ): string {
+    if (this.labelFormatterFn) {
+      try {
+        const ctx: ChartTooltipContext = { label, value, seriesIndex }
+        if (seriesName) ctx.seriesName = seriesName
+        if (percent != null) ctx.percent = percent
+        const out: unknown = this.labelFormatterFn(ctx)
+        if (typeof out === 'string') return out
+      } catch {
+        /* 宿主 formatter 异常不影响渲染：回退默认文案 */
+      }
     }
-    return w
+    const num = formatChartValue(value, this.tickLocale())
+    const body = percent != null ? `${num} (${percent}%)` : num
+    return withName && label ? `${label} ${body}` : body
+  }
+
+  /**
+   * 点状标签（line / area / radar）：点上方 8px（贴轴顶夹到 12 不裁切）或下方 18px，
+   * anchor middle；候选盒跨系列统一走确定性贪心碰撞抽稀（首个候选必保留）。
+   * 仅消费 top/bottom 枚举，其余 position 回退 top。
+   * 候选只带几何与数据（不含成品文案）：开关判定通过后才调 labelText 算文案（惰性求值）。
+   */
+  private renderDotLabels(
+    options: ChartOptions,
+    points: Array<{ x: number; y: number; label: string; value: number; seriesIndex: number; seriesName?: string }>,
+  ): string {
+    if (!this.labelEnabled(options) || points.length === 0) return ''
+    const pos: ChartLabelPosition = this.labelOptOf(options).position === 'bottom' ? 'bottom' : 'top'
+    const boxes = points.map((p, index) => {
+      const text = this.labelText(p.label, p.value, undefined, p.seriesIndex, p.seriesName)
+      return {
+        index,
+        cx: p.x,
+        baseline: pos === 'top' ? Math.max(p.y - 8, 12) : p.y + 18,
+        width: estimateLabelWidth(text),
+        anchor: 'middle' as const,
+        text,
+      }
+    })
+    return thinLabelBoxes(boxes)
+      .map(
+        (b) =>
+          `<text class="data-label" x="${b.cx.toFixed(1)}" y="${b.baseline.toFixed(1)}" text-anchor="middle">${this.escapeText(b.text)}</text>`,
+      )
+      .join('')
+  }
+
+  /**
+   * 柱状标签（bar / stacked-bar / combo bar 系列）：柱顶外侧 4px（贴轴顶夹 12），
+   * `position: 'inside'` 放柱内顶部（对比色文字），柱高不足 20 回退外侧；anchor middle + 贪心抽稀。
+   * 候选只带几何与数据，开关判定通过后才算文案（惰性求值）。
+   */
+  private renderBarLabels(
+    options: ChartOptions,
+    bars: Array<{
+      x: number
+      width: number
+      topY: number
+      height: number
+      label: string
+      value: number
+      seriesIndex: number
+      seriesName?: string
+    }>,
+  ): string {
+    if (!this.labelEnabled(options) || bars.length === 0) return ''
+    const wantInside = this.labelOptOf(options).position === 'inside'
+    const boxes = bars.map((b, index) => {
+      const text = this.labelText(b.label, b.value, undefined, b.seriesIndex, b.seriesName)
+      const inside = wantInside && b.height >= 20
+      return {
+        index,
+        cx: b.x + b.width / 2,
+        baseline: inside ? b.topY + 14 : Math.max(b.topY - 4, 12),
+        width: estimateLabelWidth(text),
+        anchor: 'middle' as const,
+        inside,
+        text,
+      }
+    })
+    return thinLabelBoxes(boxes)
+      .map((b) => {
+        const cls = b.inside ? 'data-label on-shape' : 'data-label'
+        return `<text class="${cls}" x="${b.cx.toFixed(1)}" y="${b.baseline.toFixed(1)}" text-anchor="middle">${this.escapeText(b.text)}</text>`
+      })
+      .join('')
+  }
+
+  /**
+   * 横向条标签（horizontal-bar）：缺省条右端外侧 4px（anchor start）；
+   * `position: 'inside'` 放条内右端（anchor end、对比色文字），条宽不足（< 文本宽 + 12）回退外侧。
+   * 右缘越界由 renderHorizontalBars 的 padR 动态加大兜底（默认数值文案不越出 viewBox）。
+   * 候选只带几何与数据，开关判定通过后才算文案（惰性求值）。
+   */
+  private renderHorizontalLabels(
+    options: ChartOptions,
+    bars: Array<{
+      right: number
+      centerY: number
+      width: number
+      label: string
+      value: number
+      seriesIndex: number
+      seriesName?: string
+    }>,
+  ): string {
+    if (!this.labelEnabled(options) || bars.length === 0) return ''
+    const wantInside = this.labelOptOf(options).position === 'inside'
+    const boxes = bars.map((b, index) => {
+      const text = this.labelText(b.label, b.value, undefined, b.seriesIndex, b.seriesName)
+      const w = estimateLabelWidth(text)
+      const inside = wantInside && b.width >= w + 12
+      return {
+        index,
+        cx: inside ? b.right - 4 : b.right + 4,
+        baseline: b.centerY + 4,
+        width: w,
+        anchor: (inside ? 'end' : 'start') as 'end' | 'start',
+        inside,
+        text,
+      }
+    })
+    return thinLabelBoxes(boxes)
+      .map((b) => {
+        const cls = b.inside ? 'data-label on-shape' : 'data-label'
+        return `<text class="${cls}" x="${b.cx.toFixed(1)}" y="${b.baseline.toFixed(1)}" text-anchor="${b.anchor}">${this.escapeText(b.text)}</text>`
+      })
+      .join('')
+  }
+
+  // ==================== 指针仪表盘（type="gauge"） ====================
+
+  /**
+   * 指针仪表盘：单值读数（`series[0].data[0]`，标题取 `labels[0]`）。
+   * 180° 上半圆轨道 + 数值弧（从 180° 左端扫到比例角）+ 4 等分刻度（min/25%/50%/75%/max）+
+   * 指针与轴心 + 弧心下方大号数值（缺省显示，`label: false` 隐藏）与分类标题。
+   * 量程 `options.min`（默认 0）.. `options.max`（默认 100；非有限或 max<=min 回退 0..100），
+   * 值越界夹取；配色 `options.colors[0]` 缺省 primary；无入场动画（读数本体，不随动画闪动）。
+   */
+  private renderGauge(data: ChartData, options: ChartOptions): string {
+    const title = data.labels[0] ?? ''
+    const series = data.series[0]
+    const rawValue = Number(series?.data[0])
+    const value = Number.isFinite(rawValue) ? rawValue : 0
+    let min = typeof options.min === 'number' && Number.isFinite(options.min) ? options.min : 0
+    let max = typeof options.max === 'number' && Number.isFinite(options.max) ? options.max : 100
+    if (!(max > min)) {
+      min = 0
+      max = 100
+    }
+    const ratio = gaugeRatio(value, min, max)
+    const cx = GAUGE_CX
+    const cy = GAUGE_CY
+    const r = GAUGE_R
+    const cls = SWATCH_CLASSES[0]!
+    const style = this.colorStyle(options.colors?.[0])
+    const tip = this.datumLabel(title, value)
+    const attrs = this.datumAttrs(options, title, value, 0, series?.name)
+    const locale = this.tickLocale()
+
+    let out = ''
+    // 底部轨道弧（满量程 180°）
+    out += `<path class="gauge-track" d="${gaugeArcPath(cx, cy, r, 1)}"></path>`
+    // 数值弧：比例 0 时不渲染（零长子路径配 round linecap 会被画成圆点）
+    const arc = gaugeArcPath(cx, cy, r, ratio)
+    if (arc)
+      out += `<path class="gauge-arc ${cls}" d="${arc}"${style}${attrs}><title>${this.escapeAttr(tip)}</title></path>`
+    // 刻度线 + 刻度值（4 等分 5 档）
+    const step = (max - min) / 4
+    for (const t of gaugeScaleTicks(min, max)) {
+      const angle = gaugeAngleDeg(t.ratio)
+      const p1 = polarPoint(cx, cy, r + 6, angle)
+      const p2 = polarPoint(cx, cy, r + 14, angle)
+      out += `<line class="gauge-tick" x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}"></line>`
+      const tp = polarPoint(cx, cy, r + 30, angle)
+      const anchor = t.ratio === 0 ? 'end' : t.ratio === 1 ? 'start' : 'middle'
+      out += `<text class="axis-text" x="${tp.x.toFixed(1)}" y="${(tp.y + 4).toFixed(1)}" text-anchor="${anchor}">${this.escapeText(formatTick(t.value, step, locale))}</text>`
+    }
+    // 指针 + 轴心（title 与 datumAttrs 同数值弧，hover 读数一致；轴心不再是悬停死区）
+    const tail = gaugeNeedleLine(cx, cy, r - 30, 12, ratio)
+    out += `<line class="gauge-needle ${cls}" x1="${tail.x1.toFixed(1)}" y1="${tail.y1.toFixed(1)}" x2="${tail.x2.toFixed(1)}" y2="${tail.y2.toFixed(1)}"${style}${attrs}><title>${this.escapeAttr(tip)}</title></line>`
+    out += `<circle class="gauge-hub ${cls}" cx="${cx}" cy="${cy}" r="6"${style}${attrs}><title>${this.escapeAttr(tip)}</title></circle>`
+    // 弧心读数（缺省显示；label: false / {show:false} 隐藏数值与标题）+ 分类标题
+    if (this.labelShowing(options)) {
+      out += `<text class="gauge-value" x="${cx}" y="${cy + 34}" text-anchor="middle">${this.escapeText(this.labelText(title, value, undefined, 0, series?.name))}</text>`
+      if (title) {
+        out += `<text class="axis-text" x="${cx}" y="${cy + 50}" text-anchor="middle">${this.escapeText(title)}</text>`
+      }
+    }
+    return out
+  }
+
+  // ==================== 转化漏斗图（type="funnel"） ====================
+
+  /**
+   * 转化漏斗图：单系列多阶段（取 `series[0]`，与 pie/donut 同心智），自上而下按数据顺序居中
+   * 排布梯形；第 i 层顶部展示第 i 阶段宽、底部展示第 i+1 阶段宽（末层底宽 = 自身宽收尾），
+   * 相邻层边界宽度严格相等自然衔接；首层顶宽 = 首阶段自身宽（降序数据即满宽起步）；负值夹 0，
+   * 0 值给最小 2px 可见细条；全 0 不画。
+   * 逐阶段循环 token 配色（options.colors 可覆盖）、1px 底色描边分隔；`<title>` 与 tooltip 的
+   * `percent` 均为相对首阶段的整数转化率（首阶段为 0 时不给）。
+   * 标签缺省显示 `标签 数值 (xx%)`：宽梯形（≥ 文本估宽 + 16）放内部居中，窄梯形放右侧；
+   * `position: 'inside' | 'outside'` 可强制（inside 放不下仍回退外侧防溢出）。
+   */
+  private renderFunnel(data: ChartData, options: ChartOptions): string {
+    const series = data.series[0]
+    const values = (series?.data ?? []).map((v) => {
+      const n = Number(v)
+      return Number.isFinite(n) ? Math.max(0, n) : 0
+    })
+    const n = values.length
+    const max = Math.max(0, ...values)
+    if (n === 0 || max <= 0) return ''
+
+    const layers = funnelLayers(values, FUNNEL_MAX_W, { topY: FUNNEL_TOP_Y, bottomY: FUNNEL_BOTTOM_Y, gap: FUNNEL_GAP })
+    const first = values[0]!
+    const showLabel = this.labelShowing(options)
+    const forced = this.labelOptOf(options).position
+    let out = ''
+    // 标签候选统一收集（几何与文案先在开关判定内算好），末尾过贪心碰撞抽稀（层多防叠字）
+    const labelBoxes: Array<{
+      index: number
+      cx: number
+      baseline: number
+      width: number
+      anchor: 'start' | 'middle' | 'end'
+      text: string
+    }> = []
+    layers.forEach((layer, i) => {
+      const v = values[i]!
+      const x1 = FUNNEL_CX - layer.topW / 2
+      const x2 = FUNNEL_CX + layer.topW / 2
+      const x3 = FUNNEL_CX + layer.bottomW / 2
+      const x4 = FUNNEL_CX - layer.bottomW / 2
+      const cls = SWATCH_CLASSES[i % SWATCH_CLASSES.length]!
+      const color = options.colors?.[i]
+      const percent = first > 0 ? Math.round((v / first) * 100) : undefined
+      const name = data.labels[i] ?? ''
+      const tip = percent != null ? `${this.datumLabel(name, v)} (${percent}%)` : this.datumLabel(name, v)
+      const d = `M ${x1.toFixed(1)} ${layer.topY.toFixed(1)} L ${x2.toFixed(1)} ${layer.topY.toFixed(1)} L ${x3.toFixed(1)} ${layer.bottomY.toFixed(1)} L ${x4.toFixed(1)} ${layer.bottomY.toFixed(1)} Z`
+      out += `<path class="funnel-layer ${cls}" d="${d}"${this.colorStyle(color)}${this.datumAttrs(options, name, v, 0, series?.name, percent)}><title>${this.escapeAttr(tip)}</title></path>`
+      if (showLabel) {
+        const text = this.labelText(name, v, percent, 0, series?.name, true)
+        const textW = estimateLabelWidth(text)
+        // 自动：宽层内部居中、窄层右侧；强制 outside 直接外侧；强制 inside 放不下仍回退外侧（防溢出）
+        const fitsInside = layer.topW >= textW + 16
+        const inside = forced !== 'outside' && fitsInside
+        const baseline = (layer.topY + layer.bottomY) / 2 + 4
+        if (inside) {
+          labelBoxes.push({ index: i, cx: FUNNEL_CX, baseline, width: textW, anchor: 'middle', text })
+        } else {
+          // 外侧标签右缘夹取：ax + 文本宽越出 viewBox（W-4）时锚点夹回右缘并改 anchor end
+          let ax = FUNNEL_CX + Math.max(layer.topW, layer.bottomW) / 2 + 8
+          let anchor: 'start' | 'end' = 'start'
+          if (ax + textW > W - 4) {
+            anchor = 'end'
+            ax = W - 4
+          }
+          labelBoxes.push({ index: i, cx: ax, baseline, width: textW, anchor, text })
+        }
+      }
+    })
+    return (
+      out +
+      thinLabelBoxes(labelBoxes)
+        .map(
+          (b) =>
+            `<text class="data-label" x="${b.cx.toFixed(1)}" y="${b.baseline.toFixed(1)}" text-anchor="${b.anchor}">${this.escapeText(b.text)}</text>`,
+        )
+        .join('')
+    )
   }
 
   private renderLegend(legend: HTMLElement, data: ChartData, options: ChartOptions): void {
@@ -1609,6 +2252,11 @@ export class OASChart extends OASElement {
     if (typeof obj.showLegend === 'boolean') out.showLegend = obj.showLegend
     if (typeof obj.gradient === 'boolean') out.gradient = obj.gradient
     if (typeof obj.max === 'number' && Number.isFinite(obj.max)) out.max = obj.max
+    // gauge 量程下限：有限数才收（负值合法；max <= min 的回退在 renderGauge 内统一处理）
+    if (typeof obj.min === 'number' && Number.isFinite(obj.min)) out.min = obj.min
+    // 常驻数据标签：boolean 等价 { show }，对象只收合法字段；未设置保持 undefined（零漂移）
+    const label = normalizeLabelOptions(obj.label)
+    if (label) out.label = label
     if (typeof obj.xLabelRotate === 'number' && Number.isFinite(obj.xLabelRotate)) out.xLabelRotate = obj.xLabelRotate
     if (obj.radarShape === 'circle' || obj.radarShape === 'polygon') out.radarShape = obj.radarShape
     if (typeof obj.tooltip === 'boolean') out.tooltip = obj.tooltip
