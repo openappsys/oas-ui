@@ -3938,3 +3938,60 @@ describe('OASSelect 祖先滚动/窗口缩放跟随（window scroll capture + re
     expect(dd.style.top, '重连后滚动仍跟随（不脱锚）').toBe('134px')
   })
 })
+
+describe('Esc capture 补听（T81：WebKit/Safari 点击 trigger 不移动焦点，Esc 悬空回归）', () => {
+  it('焦点在组件外（body target）：capture 关闭面板 + 消费事件 + 焦点归还 trigger', () => {
+    const el = mount()
+    open(el)
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
+    // WebKit 点击后焦点仍在 body：Esc 事件的 composedPath 不含组件，本地三条 keydown 通道收不到
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'capture 补听必须消费 Esc（防穿透到底层 modal）').toBe(true)
+    expect(trigger(el).getAttribute('aria-expanded'), '面板真实关闭').toBe('false')
+    const ae = document.activeElement
+    expect(ae === trigger(el) || ae === el, '焦点归还触发器').toBe(true)
+  })
+
+  it('焦点在组件内（trigger target）：交本地通道处置，open-change 只派发一次（不双通道重复关闭）', () => {
+    const el = mount()
+    open(el)
+    const changes: boolean[] = []
+    el.addEventListener('oas-open-change', (e) => changes.push((e as CustomEvent).detail.open))
+    const btn = trigger(el)
+    btn.focus()
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(changes, '本地 Esc 关闭一次（capture 判定组件内直接放行）').toEqual([false])
+  })
+
+  it('IME 组合态 Esc 不关闭不消费（取消组词语义，对齐本地 Esc 分支）', () => {
+    const el = mount()
+    open(el)
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, isComposing: true })
+    document.body.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded'), '组合期面板保持').toBe('true')
+  })
+
+  it('事件已被上层 preventDefault 时 capture 不重复消费', () => {
+    const el = mount()
+    // 上层 capture 先于组件 capture 注册（先执行 preventDefault，模拟同层先到者已消费）
+    const front = (e: Event): void => e.preventDefault()
+    document.addEventListener('keydown', front, true)
+    open(el)
+    const changes: boolean[] = []
+    el.addEventListener('oas-open-change', (e) => changes.push((e as CustomEvent).detail.open))
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(ev)
+    document.removeEventListener('keydown', front, true)
+    expect(changes, '上层已消费，组件不重复处理').toEqual([])
+    expect(trigger(el).getAttribute('aria-expanded'), '面板保持展开').toBe('true')
+  })
+
+  it('Tab 分支不回归：焦点在 body 派发 Tab 仍收面板（既有 Safari 降级形态）', () => {
+    const el = mount()
+    open(el)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+  })
+})

@@ -2227,3 +2227,59 @@ describe('OASTreeSelect prefers-reduced-motion 降级', () => {
     expect(joined).toMatch(/animation:\s*none/)
   })
 })
+
+describe('Esc capture 补听（T81：WebKit/Safari 点击 trigger 不移动焦点，Esc 悬空回归）', () => {
+  /** 非受控真实展开（点击 trigger → openState=true → capture 补听挂载，对齐 WebKit 实际场景） */
+  function expand(el: OASTreeSelect): void {
+    trigger(el).click()
+    expect(trigger(el).getAttribute('aria-expanded'), '前置：非受控展开').toBe('true')
+  }
+
+  it('焦点在组件外（body target）：capture 关闭面板 + 消费事件 + 焦点归还 trigger', () => {
+    const el = mount()
+    expand(el)
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'capture 补听必须消费 Esc（防穿透到底层 modal）').toBe(true)
+    expect(trigger(el).getAttribute('aria-expanded'), '面板真实关闭').toBe('false')
+    const ae = document.activeElement
+    expect(ae === trigger(el) || ae === el, '焦点归还触发器').toBe(true)
+  })
+
+  it('焦点在组件内（trigger target）：交本地通道处置（capture 不抢，本地仍能关闭）', () => {
+    const el = mount()
+    expand(el)
+    const btn = trigger(el)
+    btn.focus()
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(trigger(el).getAttribute('aria-expanded'), '本地 Esc 关闭').toBe('false')
+  })
+
+  it('IME 组合态 Esc 不关闭不消费（取消组词语义，对齐本地 Esc 分支）', () => {
+    const el = mount()
+    expand(el)
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, isComposing: true })
+    document.body.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded'), '组合期面板保持').toBe('true')
+  })
+
+  it('事件已被上层 preventDefault 时 capture 不重复消费', () => {
+    const el = mount()
+    // 上层 capture 先于组件 capture 注册（先执行 preventDefault，模拟同层先到者已消费）
+    const front = (e: Event): void => e.preventDefault()
+    document.addEventListener('keydown', front, true)
+    expand(el)
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(ev)
+    document.removeEventListener('keydown', front, true)
+    expect(trigger(el).getAttribute('aria-expanded'), '面板保持展开').toBe('true')
+  })
+
+  it('Tab 分支不回归：焦点在 body 派发 Tab 仍收面板', () => {
+    const el = mount()
+    expand(el)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+  })
+})

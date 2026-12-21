@@ -914,16 +914,31 @@ export class OASTimePicker extends OASFormElement {
   }
 
   /**
-   * Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
-   * 「面板开 + 焦点在 body」形态下 trigger/面板 keydown 通道收不到——Tab 后面板悬空不收。
-   * - target 在组件外 → **纯收面板不 commit**（requestOpen(false)，只 closeSync + 派发
-   *   oas-open-change）：焦点在 body 时没有「面板内确认」意图可谈——列内调整从未发生，
-   *   手输值走 blur → commitTyped 既有链路，不派发 oas-change/oas-confirm（与面板内
-   *   Tab=确认提交、外点=confirm 的口径区分开：这两处的焦点都在组件/面板内）；
-   * - target 在组件内 → 不拦，既有 trigger/面板通道处置（面板内 Tab=确认提交语义不回退）。
-   * 仅听 Tab：Esc 的悬空问题不在本定案范围。
+   * document 级 Tab / Esc 兜底（capture，仅展开态挂载、关闭即摘）：
+   * - Tab = 焦点在组件外时收面板并放行导航（Safari 点击不聚焦的降级形态）；
+   * - Esc = WebKit 点击未聚焦（焦点落 body）时消费并关闭还焦，焦点在组件内交本地
+   *   通道处置（不双通道重复关闭）；capture 阶段消费，阻断穿透到底层 modal/drawer；
+   *   IME 组合期 Esc 交还输入法（对齐本地 Esc 分支）；受控 open 时只派发指令，
+   *   面板收起依赖宿主响应 oas-open-change（Esc 已消费，veto 对齐 drawer/popover 先例）。
    */
   private handleDocTabKey = (e: KeyboardEvent): void => {
+    // Esc capture 补听（WebKit/Safari 平台惯例：鼠标点击 <input> 不移动焦点——展开后焦点
+    // 仍在 body，本地 trigger/面板 keydown 通道收不到，与本函数 Tab 补听同源）。焦点在组件
+    // 外且面板仍开只可能来自点击自身 trigger（外点已被 outside-dismiss 收面板）：capture
+    // 阶段消费（防穿透关掉底层 modal）+ 关闭 + 焦点归还 trigger（对齐本地 Esc 路径）。
+    // 焦点在组件内交本地通道处置。IME 组合期 Esc 用于取消组词，不关不消费。
+    if (e.key === 'Escape') {
+      if (isImeKeyEvent(e)) return
+      if (e.defaultPrevented) return
+      const path = e.composedPath()
+      if (path.includes(this) || (this.portalSession && path.includes(this.portalSession.host))) return
+      if (!this.openState) return
+      e.preventDefault()
+      e.stopPropagation()
+      this.requestOpen(false)
+      this.triggerEl?.focus()
+      return
+    }
     if (e.key !== 'Tab') return
     // 修饰键组合（切标签页等）非「离开面板」意图，不收面板
     if (e.altKey || e.ctrlKey || e.metaKey) return

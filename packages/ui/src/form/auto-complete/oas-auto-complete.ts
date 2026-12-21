@@ -1269,14 +1269,33 @@ export class OASAutoComplete extends OASFormElement {
   }
 
   /**
-   * Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
-   * 「面板开 + 焦点在 body」形态下 input keydown 通道收不到——Tab 后面板悬空不收。
-   * - target 在组件外 → 收面板（renderDropdown(false)，与 blur/外点同口径：自由文本组件
-   *   无草稿回退）、放行导航（不 preventDefault）；
-   * - target 在组件内 → 不拦，既有 input 通道处置（Tab=收面板放行，语义不回退）。
-   * IME 组合期整段交还输入法（this.composing / isImeKeyEvent(e) 双查，与 handleKey 同口径）。
+   * document 级 Tab / Esc 兜底（capture，仅展开态挂载、关闭即摘）：
+   * - Tab = 焦点在组件外时收面板并放行导航（Safari 点击不聚焦的降级形态）；
+   * - Esc = WebKit 点击未聚焦（焦点落 body）时消费并关闭还焦，焦点在组件内交本地
+   *   通道处置（不双通道重复关闭）；capture 阶段消费，阻断穿透到底层 modal/drawer；
+   *   IME 组合期 Esc 交还输入法（对齐本地 Esc 分支）；受控 open 时只派发指令，
+   *   面板收起依赖宿主响应 oas-open-change（Esc 已消费，veto 对齐 drawer/popover 先例）。
    */
   private handleDocTabKey = (e: KeyboardEvent): void => {
+    // Esc capture 补听（WebKit/Safari 平台惯例：鼠标点击 <input> 不移动焦点——展开后焦点
+    // 仍在 body，本地 input keydown 通道收不到，与本函数 Tab 补听同源）。焦点在组件外且
+    // 面板仍开只可能来自点击自身 input（外点已被 outside-dismiss 收面板）：capture 阶段
+    // 消费（防穿透关掉底层 modal）+ 关闭 + 焦点归还输入框（对齐关闭还焦惯例）。焦点在
+    // 组件内交本地通道处置。IME 组合期 Esc 用于取消组词，不关不消费（对齐本地分支）。
+    if (e.key === 'Escape') {
+      if (this.composing || isImeKeyEvent(e)) return
+      if (e.defaultPrevented) return
+      const path = e.composedPath()
+      if (path.includes(this)) return
+      const portalHost = this.portalSession?.host
+      if (portalHost && path.some((n) => n instanceof Node && portalHost.contains(n))) return
+      if (!this.openState) return
+      e.preventDefault()
+      e.stopPropagation()
+      this.renderDropdown(false)
+      this.input?.focus()
+      return
+    }
     if (e.key !== 'Tab') return
     if (this.composing || isImeKeyEvent(e)) return
     // 修饰键组合（切标签页等）非「离开面板」意图，不收面板

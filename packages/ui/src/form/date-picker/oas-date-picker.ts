@@ -1291,8 +1291,36 @@ export class OASDatePicker extends OASFormElement {
     }
   }
 
-  /** document 级 Tab 兜底（capture）：事件源在组件外/宿主外 → 收面板放行导航（组件内 Tab 走既有通道） */
+  /**
+   * document 级 Tab / Esc 兜底（capture，仅展开态挂载、关闭即摘）：
+   * - Tab = 焦点在组件外时收面板并放行导航（Safari 点击不聚焦的降级形态）；
+   * - Esc = WebKit 点击未聚焦（焦点落 body）时消费并关闭还焦，焦点在组件内交本地
+   *   通道处置（不双通道重复关闭）；capture 阶段消费，阻断穿透到底层 modal/drawer；
+   *   IME 组合期 Esc 交还输入法（对齐本地 Esc 分支）；受控 open 时只派发指令，
+   *   面板收起依赖宿主响应 oas-open-change（Esc 已消费，veto 对齐 drawer/popover 先例）。
+   */
   private handleDocTabKey = (e: KeyboardEvent): void => {
+    // Esc capture 补听（WebKit/Safari 平台惯例：鼠标点击 <input> 不移动焦点——展开后焦点
+    // 仍在 body，本地 trigger/面板 keydown 通道收不到，与本函数 Tab 补听同源）。焦点在组件
+    // 外且面板仍开只可能来自点击自身 trigger（外点已被 outside-dismiss 收面板）：capture
+    // 阶段消费（防穿透关掉底层 modal）+ 关闭 + 焦点归还 trigger（对齐本地 Esc 路径）。
+    // 焦点在组件内/自身面板内交本地通道处置。IME 组合期 Esc 用于取消组词，不关不消费。
+    // 受控 open 时 requestOpen 只派发事件（Esc 已消费，对齐 veto 先例）。
+    if (e.key === 'Escape') {
+      if (isImeKeyEvent(e)) return
+      if (e.defaultPrevented) return
+      const path = e.composedPath()
+      const inPortal = this.portalSession
+        ? path.includes(this.portalSession.host) || path.includes(this.dropdown!)
+        : false
+      if (path.includes(this) || inPortal) return
+      if (!this.openState) return
+      e.preventDefault()
+      e.stopPropagation()
+      this.requestOpen(false)
+      this.triggerEl?.focus()
+      return
+    }
     if (e.key !== 'Tab') return
     if (e.altKey || e.ctrlKey || e.metaKey) return
     const path = e.composedPath()

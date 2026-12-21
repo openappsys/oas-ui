@@ -1597,3 +1597,57 @@ describe('OASTimePicker visualViewport offset（可视带推移）', () => {
     expect(vv.listenerCount(), '断连必须退订').toBe(0)
   })
 })
+
+describe('Esc capture 补听（T81：WebKit/Safari 点击 trigger 不移动焦点，Esc 悬空回归）', () => {
+  it('焦点在组件外（body target）：capture 关闭面板 + 消费事件 + 焦点归还 trigger', () => {
+    const el = mount({ value: '09:05:30' })
+    trigger(el).click()
+    expect(expanded(el), '前置：非受控展开').toBe('true')
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'capture 补听必须消费 Esc（防穿透到底层 modal）').toBe(true)
+    expect(expanded(el), '受控 open 指令已下达（宿主收 oas-open-change 关面板）').toBe('false')
+    const ae = document.activeElement
+    expect(ae === trigger(el) || ae === el, '焦点归还触发器').toBe(true)
+  })
+
+  it('焦点在组件内（trigger target）：交本地通道处置（capture 不抢，本地仍能关闭）', () => {
+    const el = mount({ value: '09:05:30' })
+    trigger(el).click()
+    expect(expanded(el), '前置：非受控展开').toBe('true')
+    const btn = trigger(el)
+    btn.focus()
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(expanded(el), '本地 Esc 关闭').toBe('false')
+  })
+
+  it('IME 组合态 Esc 不关闭不消费（取消组词语义，对齐本地 Esc 分支）', () => {
+    const el = mount({ value: '09:05:30' })
+    trigger(el).click()
+    expect(expanded(el), '前置：非受控展开').toBe('true')
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, isComposing: true })
+    document.body.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(expanded(el), '组合期面板保持').toBe('true')
+  })
+
+  it('事件已被上层 preventDefault 时 capture 不重复消费', () => {
+    const el = mount({ value: '09:05:30' })
+    // 上层 capture 先于组件 capture 注册（先执行 preventDefault，模拟同层先到者已消费）
+    const front = (e: Event): void => e.preventDefault()
+    document.addEventListener('keydown', front, true)
+    trigger(el).click()
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(ev)
+    document.removeEventListener('keydown', front, true)
+    expect(expanded(el), '面板保持展开').toBe('true')
+  })
+
+  it('Tab 分支不回归：焦点在 body 派发 Tab 仍收面板', () => {
+    const el = mount({ value: '09:05:30' })
+    trigger(el).click()
+    expect(expanded(el), '前置：非受控展开').toBe('true')
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    expect(expanded(el)).toBe('false')
+  })
+})

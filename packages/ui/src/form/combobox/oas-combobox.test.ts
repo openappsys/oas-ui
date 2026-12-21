@@ -3,7 +3,6 @@ import { setLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASCombobox } from './index.js'
-
 import { readShadowStyleText } from '@oas-ui/core/styles'
 const OPTIONS = JSON.stringify([
   { label: '苹果', value: 'apple' },
