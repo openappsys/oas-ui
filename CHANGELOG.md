@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(statistic)：修复非数值 `value` 直出 `NaN` / `∞` 与越界 `precision` 抛 `RangeError` 崩溃**：`formatNumber()` 此前直接 `Number(value)` 传入 `Intl.NumberFormat`——`value="abc"` / `NaN` / `±Infinity` 会渲染出 `"NaN"` 或 `"∞"`，`precision="200"` 等越界值触发未捕获 `RangeError: minimumFractionDigits value is out of range`；现对齐 `number-animation` 契约：`value` 非有限数回落 `0`，`precision` 夹取为 `0~20` 整数，非法输入零异常；中英 `statistic.md` 补明容错口径并补边界单测
+
 - **fix(modal),fix(drawer),fix(sidebar),fix(splitter),fix(table)：修复拖拽/缩放过程中 `pointercancel` 未收尾导致的「幽灵拖拽」**：5 个组件（`modal` 标题栏拖拽、`drawer` 缩放轨与下滑手势、`sidebar` 缩放轨、`splitter` 分栏拖拽、`table` 列设置列宽拖拽）此前仅在 `pointerup` 摘除 `pointermove` 监听——触摸被系统手势抢占或指针捕获丢失（`pointercancel` / `lostpointercapture`）时不触发 `pointerup`，无按键移动鼠标仍持续拖拽/缩放面板；现成对补挂 `pointercancel`（列宽拖拽含 `lostpointercapture`）并与 `pointerup` 共享幂等收尾（`drawer` 下滑手势 cancel 回弹不误关），断开连接清理同步覆盖
 - **fix(slider)：修复 `thumbObserver` 卸载未断开泄漏与断开重连后轨道 `ResizeObserver` 永久失效**：`bind()` 创建的自定义滑块 `MutationObserver` 此前未注册 `onCleanup` 断开（元素移除后仍被回调闭包持有）；轨道 `ResizeObserver` 断连清理后因子类未实现 `onReconnect()` 而无法恢复——现将两类观察器收敛为幂等绑定/解绑方法并在 `onReconnect()` 重挂，确保卸载零残留、重连后自定义把手内容同步与轨道尺寸跟随正常且不叠加实例
 

@@ -18,6 +18,8 @@ Displays statistical values with `Intl.NumberFormat` thousands separators and pr
   <oas-statistic value="1234567.891" precision="2"></oas-statistic>
 </DemoBlock>
 
+`precision` is clamped to an integer in `0~20` (out-of-range values never throw); non-numeric, `NaN`, or `±Infinity` `value` inputs fall back to `0` instead of rendering `NaN`.
+
 ## Prefix / Suffix
 
 <DemoBlock title="prefix / suffix">

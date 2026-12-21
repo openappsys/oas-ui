@@ -126,6 +126,46 @@ describe('OASStatistic', () => {
     expect(valueEl(el).textContent).toBe('200.6')
   })
 
+  // ---- 数值边界兜底（非有限 value 回落 0；precision 夹取 [0, 20] 整数） ----
+
+  function fallbackText(el: OASStatistic): string {
+    return valueEl(el).querySelector<HTMLElement>('[data-fallback]')!.textContent!
+  }
+
+  it.each(['abc', 'NaN', 'Infinity', '-Infinity'])(
+    '非有限/非法 value="%s" 安全回落为 0（不抛错、不渲染 NaN/∞）',
+    (value) => {
+      let el!: OASStatistic
+      expect(() => {
+        el = mount({ value })
+      }).not.toThrow()
+      expect(fallbackText(el)).toBe('0')
+
+      el.setAttribute('precision', '2')
+      expect(fallbackText(el)).toBe('0.00')
+    },
+  )
+
+  it.each([
+    ['200', '1.00000000000000000000'],
+    ['1.9', '1.0'],
+    ['-3', '1'],
+    ['abc', '1'],
+    ['Infinity', '1'],
+  ])('越界/非法 precision="%s" 不抛 RangeError，按夹取后的小数位格式化', (precision, expected) => {
+    let el!: OASStatistic
+    expect(() => {
+      el = mount({ value: '1', precision })
+    }).not.toThrow()
+    expect(fallbackText(el)).toBe(expected)
+  })
+
+  it('合法 value="1234.56" precision="2" 千分位与小数不受影响', () => {
+    const el = mount({ value: '1234.56', precision: '2' })
+    expect(fallbackText(el)).toBe('1,234.56')
+    expect(valueEl(el).textContent).toBe('1,234.56')
+  })
+
   // ---- slot 内容分发（prefix / suffix slot，attribute 通道保留为 fallback） ----
 
   it('无 slot 分发时回落 attribute 文本（fallback 渲染，现状行为不变）', () => {

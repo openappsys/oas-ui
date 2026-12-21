@@ -234,8 +234,12 @@ export class OASStatistic extends OASElement {
   }
 
   private formatNumber(): string {
-    const numeric = Number(this.getAttr('value', '0'))
-    const precision = Math.max(0, Number(this.getAttr('precision', '0')) || 0)
+    // 非有限 value（NaN / ±Infinity / 非法字符串）安全回落 0，避免渲染字面量 NaN / ∞
+    const raw = Number(this.getAttr('value', '0'))
+    const numeric = Number.isFinite(raw) ? raw : 0
+    // Intl.NumberFormat 小数位仅接受 [0, 20] 整数：负值/小数/非数/超限统一夹取，杜绝 RangeError
+    const p = Number(this.getAttr('precision', '0'))
+    const precision = Number.isFinite(p) && p >= 0 ? Math.min(20, Math.floor(p)) : 0
     const useGrouping = this.getAttr('group-separator', 'true') !== 'false'
     const locale = resolveLocale(this)
     return new Intl.NumberFormat(locale, {

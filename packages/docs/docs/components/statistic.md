@@ -18,6 +18,8 @@ description: 统计数值展示，Intl.NumberFormat 千分位与精度（locale 
   <oas-statistic value="1234567.891" precision="2"></oas-statistic>
 </DemoBlock>
 
+`precision` 取 `0~20` 的整数（越界自动夹取，不会抛错）；`value` 为非法数字、`NaN` 或 `±Infinity` 时按 `0` 兜底显示，避免接口异常值直出 `NaN`。
+
 ## 前缀 / 后缀
 
 <DemoBlock title="prefix / suffix">
