@@ -173,15 +173,26 @@ export function polarPoint(cx: number, cy: number, r: number, angleDeg: number):
 }
 
 /**
- * 数值弧路径：从 180° 左端沿上半圆扫到比例角（顺时针 sweep=1）。
+ * 数值弧路径：默认从 180° 左端沿上半圆扫到比例角（顺时针 sweep=1）。
+ * 可选 span 把跨度重映射进带区内缩区（分块刻度带模式）：起点 = span.from、
+ * 终点 = span.from + ratio·(span.to − span.from)——值映射线性不变（0 仍无弧、1 到 span.to），
+ * 段扫角 ≤ span 宽度 ≤ 180° 恒走短弧（sweep=1，large-arc 恒 0）。
  * 零比例返回空串（零长子路径配 round linecap 会被浏览器画成圆点，直接不渲染弧元素）。
  */
-export function gaugeArcPath(cx: number, cy: number, r: number, ratio: number): string {
+export function gaugeArcPath(
+  cx: number,
+  cy: number,
+  r: number,
+  ratio: number,
+  span?: { from: number; to: number },
+): string {
   if (!Number.isFinite(ratio) || ratio <= 0) return ''
   const clamped = Math.min(1, ratio)
-  const start = polarPoint(cx, cy, r, 180)
-  const end = polarPoint(cx, cy, r, gaugeAngleDeg(clamped))
-  // 半圆量程扫角 θ = ratio×180° ≤ 180°，恒走短弧（sweep=1 自左端顺时针过顶），large-arc 恒 0；
+  const from = span ? span.from : 0
+  const to = span ? span.from + clamped * (span.to - span.from) : clamped
+  const start = polarPoint(cx, cy, r, 180 - from * 180)
+  const end = polarPoint(cx, cy, r, 180 - to * 180)
+  // 半圆量程扫角 θ ≤ 180°，恒走短弧（sweep=1 自左端顺时针过顶），large-arc 恒 0；
   // θ<180° 时误置 1 会被浏览器画成 360°−θ 长弧绕底一圈（>50% 读数弧带断裂畸形，5175 实测实证）
   return `M ${start.x.toFixed(1)} ${start.y.toFixed(1)} A ${r} ${r} 0 0 1 ${end.x.toFixed(1)} ${end.y.toFixed(1)}`
 }
@@ -257,8 +268,10 @@ export function gaugeNeedlePendulum(
 /**
  * 分块刻度带：把 180° 半圆等分为 count 段弧，段间各留 gapDeg 间隙——Excel 仪表盘分块惯例
  * （可配组件 bandColors 做量程色阶：块序对应量程区间，色深编码量程，读屏由 aria 冗余通道兜底）。
- * 段 i 名义占 ratio 区间 [i/count, (i+1)/count]，双侧各收 gapDeg/2（ratio 语义换算）；
- * 段弧复用 gaugeArcPath 弧公式（起点角 = 180−startRatio·180，sweep 过顶，段扫角 ≤ 180/count < 180°
+ * 整体内缩：segLen = 1/count − gapRatio（gapRatio = gapDeg/180），段 i 起点 = gapRatio/2 +
+ * i·(segLen + gapRatio)、终点 = 起点 + segLen——首段起于半间隙、末段止于 1 − gapRatio/2
+ * （首尾各留半间隙内缩，刻度带不触半圆两端，对齐分段仪表盘惯例），内部间隙不变。
+ * 段弧复用 gaugeArcPath 弧公式（起点角 = 180−ratio·180，sweep 过顶，段扫角 ≤ 180/count < 180°
  * 故 large-arc 恒 0）；gapDeg 非有限/负值按 0，超大 gap 收敛到段跨度一半保证段弧非空。
  */
 export function gaugeBandArcs(cx: number, cy: number, r: number, count: number, gapDeg: number): string[] {
@@ -267,11 +280,14 @@ export function gaugeBandArcs(cx: number, cy: number, r: number, count: number, 
   const segSpan = 180 / safeCount
   const requestedGap = Number.isFinite(gapDeg) && gapDeg > 0 ? gapDeg : 0
   const gap = Math.min(requestedGap, segSpan * 0.5)
-  const halfRatio = gap / 2 / 180
+  const gapRatio = gap / 180
+  const segLen = 1 / safeCount - gapRatio
   const arcs: string[] = []
   for (let i = 0; i < safeCount; i++) {
-    const start = polarPoint(cx, cy, r, 180 - (i / safeCount + halfRatio) * 180)
-    const end = polarPoint(cx, cy, r, 180 - ((i + 1) / safeCount - halfRatio) * 180)
+    const from = gapRatio / 2 + i * (segLen + gapRatio)
+    const to = from + segLen
+    const start = polarPoint(cx, cy, r, 180 - from * 180)
+    const end = polarPoint(cx, cy, r, 180 - to * 180)
     arcs.push(`M ${start.x.toFixed(1)} ${start.y.toFixed(1)} A ${r} ${r} 0 0 1 ${end.x.toFixed(1)} ${end.y.toFixed(1)}`)
   }
   return arcs

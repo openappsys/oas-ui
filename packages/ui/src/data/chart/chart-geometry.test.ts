@@ -264,6 +264,29 @@ describe('gauge 几何（180° 上半圆）', () => {
     const huge = gaugeBandArcs(260, 224, 168, 5, 90)
     expect(huge.length).toBe(5)
     for (const d of huge) expect(d.includes('NaN')).toBe(false)
+    // 整体内缩：首段起于半间隙（gap 4° → 178°）、末段止于 1−gapRatio/2（2°），不触半圆两端
+    const first = arcs[0]!.match(/^M ([\d.]+) ([\d.]+)/)!
+    expect(Number(first[1]), '首段起点 x = 极点(178°)').toBeCloseTo(polarPoint(260, 224, 168, 178).x, 1)
+    expect(Number(first[2]), '首段起点 y = 极点(178°)').toBeCloseTo(polarPoint(260, 224, 168, 178).y, 1)
+    const last = arcs[4]!.match(/ ([\d.]+) ([\d.]+)$/)!
+    expect(Number(last[1]), '末段终点 x = 极点(2°)').toBeCloseTo(polarPoint(260, 224, 168, 2).x, 1)
+    expect(Number(last[2]), '末段终点 y = 极点(2°)').toBeCloseTo(polarPoint(260, 224, 168, 2).y, 1)
+  })
+
+  it('gaugeArcPath span：数值弧跨度重映射进带区内缩区（分块模式）', () => {
+    // span {from: 4/180, to: 1−4/180}（分块带区内缩区）+ ratio 0.25：
+    // 起点角 = 180 − 4 = 176°（不贴死 180°）、止点角 = 180 − 47 = 133°
+    expect(gaugeArcPath(260, 224, 168, 0.25, { from: 4 / 180, to: 1 - 4 / 180 })).toBe(
+      'M 92.4 212.3 A 168 168 0 0 1 145.4 101.1',
+    )
+    // span 显式 {0,1} 与缺省逐字节一致（零漂移）
+    expect(gaugeArcPath(260, 224, 168, 1, { from: 0, to: 1 })).toBe('M 92.0 224.0 A 168 168 0 0 1 428.0 224.0')
+    expect(gaugeArcPath(260, 224, 168, 1)).toBe('M 92.0 224.0 A 168 168 0 0 1 428.0 224.0')
+    // span 下值映射线性不变：0 仍无弧、满值到 span.to（角 4° = 1−gapRatio 处）
+    expect(gaugeArcPath(260, 224, 168, 0, { from: 4 / 180, to: 1 - 4 / 180 })).toBe('')
+    expect(gaugeArcPath(260, 224, 168, 1, { from: 4 / 180, to: 1 - 4 / 180 })).toBe(
+      'M 92.4 212.3 A 168 168 0 0 1 427.6 212.3',
+    )
   })
 
   it('gaugeScaleTicks：4 等分 5 档（min / 25% / 50% / 75% / max）', () => {

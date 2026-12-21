@@ -285,8 +285,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 172,
-        "ci": 172
+        "local": 242,
+        "ci": 242
       }
     },
     "chart.html::dark": {
@@ -2287,8 +2287,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 172,
-        "ci": 172
+        "local": 242,
+        "ci": 242
       }
     },
     "en/chart.html::dark": {

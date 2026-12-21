@@ -960,6 +960,19 @@ test('chart gauge 分块刻度带 options.segments：5 块替代连续轨道（�
   expect(r.tracks, '连续轨道被分带替代').toBe(0)
   expect(r.arc, '数值弧仍连续覆盖').toBe(1)
   expect(r.firstBandStyle, '块 0 带量程色阶首色').toContain('#e7f5ff')
+  const arcD = await page.evaluate(() => {
+    const el = document.createElement('oas-chart')
+    el.setAttribute('type', 'gauge')
+    el.setAttribute('options', JSON.stringify({ segments: 5 }))
+    el.setAttribute('data', '[{"label":"招聘进度","value":25}]')
+    document.body.appendChild(el)
+    const d = el.shadowRoot?.querySelector('path.gauge-arc')?.getAttribute('d') ?? ''
+    const cls = el.shadowRoot?.querySelector('path.gauge-arc')?.getAttribute('class') ?? ''
+    el.remove()
+    return { d, cls }
+  })
+  expect(arcD.d.startsWith('M 92.4'), '分块模式数值弧起点随带区内缩（176°，非 92.0 贴死）').toBe(true)
+  expect(arcD.cls, '分块模式数值弧带 banded 平头修饰类').toContain('banded')
 })
 
 test('chart funnel 漏斗：7 层梯形衔接、title 与 datum 元数据带首阶段转化率', async ({ page }) => {

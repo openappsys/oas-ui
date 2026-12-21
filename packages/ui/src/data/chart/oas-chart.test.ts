@@ -2202,14 +2202,28 @@ describe('OASChart 指针仪表盘（type="gauge"）', () => {
   })
 
   it('分块刻度带 options.segments：5 段替代连续轨道；缺省零漂移（1 track 0 band）', () => {
-    const banded = mount({ type: 'gauge', data: GAUGE, options: '{"segments":5}' })
+    const banded = mount({ type: 'gauge', data: '[{"label":"达成率","value":25}]', options: '{"segments":5}' })
     const bs = svgOf(banded)
     expect(bs.querySelectorAll('path.gauge-band').length, '5 块分带').toBe(5)
     expect(bs.querySelectorAll('path.gauge-track').length, '连续轨道被分带替代').toBe(0)
     expect(bs.querySelectorAll('path.gauge-arc').length, '数值弧仍连续覆盖').toBe(1)
+    // 数值弧随带区内缩：起点 176°（x ≈ 92.4 ≠ 92.0 贴死）、带 banded 平头修饰类
+    const arc = bs.querySelector('path.gauge-arc')!
+    expect(arc.getAttribute('d')!.startsWith('M 92.4 212.3'), '数值弧起点随带区内缩（176°）').toBe(true)
+    expect(arc.getAttribute('class'), '分块模式带 banded 平头修饰类').toContain('banded')
+    const css = readShadowStyleText(banded.shadowRoot!)
+    expect(css).toMatch(/\.gauge-arc\.banded\s*\{[^}]*stroke-linecap: butt/)
     const plain = mount({ type: 'gauge', data: GAUGE })
     expect(svgOf(plain).querySelectorAll('path.gauge-track').length, '缺省连续轨道（零漂移）').toBe(1)
     expect(svgOf(plain).querySelectorAll('path.gauge-band').length).toBe(0)
+    expect(
+      svgOf(plain).querySelector('path.gauge-arc')!.getAttribute('class'),
+      '连续模式数值弧无 banded 类（圆头满幅）',
+    ).not.toContain('banded')
+    expect(
+      svgOf(plain).querySelector('path.gauge-arc')!.getAttribute('d')!.startsWith('M 92.0 224.0'),
+      '连续起点贴 180°',
+    ).toBe(true)
     // 非法值回退连续轨道：1（<2）、非整数、99（>40）、字符串
     for (const opt of ['{"segments":1}', '{"segments":2.5}', '{"segments":99}', '{"segments":"x"}']) {
       const el = mount({ type: 'gauge', data: GAUGE, options: opt })

@@ -304,6 +304,10 @@ svg {
   stroke-width: 14;
   stroke-linecap: round;
 }
+/* 分块模式数值弧：随带区内缩、端口平头（与分块带对齐，不遮块间间隙）；连续模式 round 不变 */
+.gauge-arc.banded {
+  stroke-linecap: butt;
+}
 .gauge-tick {
   stroke: var(--oas-color-border);
 }
@@ -1850,10 +1854,15 @@ export class OASChart extends OASElement {
     } else {
       out += `<path class="gauge-track" d="${gaugeArcPath(cx, cy, r, 1)}"></path>`
     }
-    // 数值弧：比例 0 时不渲染（零长子路径配 round linecap 会被画成圆点）
-    const arc = gaugeArcPath(cx, cy, r, ratio)
+    // 数值弧：比例 0 时不渲染（零长子路径配 round linecap 会被画成圆点）；
+    // 分块模式随带区内缩（banded 平头端帽 + 值映射线性不变），连续模式圆头满幅零漂移
+    const banded = bands.length > 0
+    const gapRatio = 4 / 180
+    const arc = banded
+      ? gaugeArcPath(cx, cy, r, ratio, { from: gapRatio, to: 1 - gapRatio })
+      : gaugeArcPath(cx, cy, r, ratio)
     if (arc)
-      out += `<path class="gauge-arc ${cls}" d="${arc}"${style}${attrs}><title>${this.escapeAttr(tip)}</title></path>`
+      out += `<path class="gauge-arc${banded ? ' banded' : ''} ${cls}" d="${arc}"${style}${attrs}><title>${this.escapeAttr(tip)}</title></path>`
     // 刻度线 + 刻度值（4 等分 5 档）
     const step = (max - min) / 4
     for (const t of gaugeScaleTicks(min, max)) {
