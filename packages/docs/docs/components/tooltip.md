@@ -75,7 +75,7 @@ description: 简单的文字提示气泡，hover 或键盘聚焦触发。
   </oas-space>
 </DemoBlock>
 
-`--oas-tooltip-arrow-width` / `--oas-tooltip-arrow-height`（默认各 12px，缺省回退既有 `--oas-tooltip-arrow-size`）；`--oas-tooltip-arrow-align-offset`（`*-start` / `*-end` 对齐侧的偏移，默认 16px——与 `arrow-position="side"` 的 `arrow-offset` 属性语义不同，后者是 side 态的距端间距）；`--oas-tooltip-arrow-radius`（箭头圆角，默认 0）。merge 形态为独立 8px 几何，不受这些 token 影响。
+`--oas-tooltip-arrow-width` / `--oas-tooltip-arrow-height`：**未显式设置**时箭头是默认的 `12×12` 旋转方块（视觉为外接约 `16.97px` 的菱形），缺省回退既有 `--oas-tooltip-arrow-size`；**一旦显式设置任一 token，即切换为真实三角几何**——`width` = 三角底边宽、`height` = 三角高，底边贴齐面板边、尖端指向锚点。`--oas-tooltip-arrow-align-offset`（`*-start` / `*-end` 对齐侧的偏移，默认 16px——与 `arrow-position="side"` 的 `arrow-offset` 属性语义不同，后者是 side 态的距端间距）；`--oas-tooltip-arrow-radius`（三角形态下仅圆滑**尖端**，底边两角保持直角贴齐面板边防接缝露底，默认 0）。三角高（垂直方向）或底边宽（水平方向）超过默认间距时，面板与触发器的间距自动抬高（尖端至少留 2px，不压触发元素）。merge 形态为独立 8px 几何，不受这些 token 影响。
 
 ## 视口边缘自动调整
 

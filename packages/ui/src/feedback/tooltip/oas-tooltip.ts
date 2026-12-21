@@ -140,6 +140,37 @@ const STYLE = `
 .tip[data-placement='right-end'] .arrow {
   bottom: var(--oas-tooltip-arrow-align-offset, 16px);
 }
+/* ===== 三角形态（显式设置 --oas-tooltip-arrow-width / --oas-tooltip-arrow-height 且非 merge） =====
+   真实三角几何：width = 三角底边宽、height = 三角高，底边贴齐面板边、尖端指向锚点。
+   （历史缺陷）直接旋转非等宽高矩形会畸变：22×8 旋转后外接盒 (22+8)/√2≈21.2px 变胖菱形、
+   半对角超过默认 offset 压到触发器；8×20 + 圆角旋转后四个顶点偏心、四角逐个变圆成歪斜疙瘩。
+   data-arrow-shape='triangle' 由 JS 按 token 判定写入 .tip；radius > 0 的尖端圆角 clip-path
+   由 JS（buildArrowClipPath）写内联像素 path（只圆尖端，底边两角直角贴面板边防露缝），
+   radius ≤ 0 走下方按向 polygon。本块源码顺序在 merge 块之前（同特异性后写胜出）+ 形态
+   判定 merge 不激活三角，双保险 merge 优先。交叉轴定位复用上方 12 向规则（居中用 W/2、
+   align-offset 原样）。 */
+.tip[data-arrow-shape='triangle'] .arrow {
+  transform: none;
+  border-radius: 0;
+  background: var(--oas-tooltip-bg, var(--oas-color-text-primary));
+}
+/* 主轴贴边：整悬面板外、底边贴齐面板边（贴边量 = 全尺寸负值，区别于菱形骑边的半尺寸） */
+.tip[data-arrow-shape='triangle'][data-placement^='bottom'] .arrow {
+  top: calc(-1 * var(--oas-tooltip-arrow-height, var(--oas-tooltip-arrow-size, 12px)));
+  clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+}
+.tip[data-arrow-shape='triangle'][data-placement^='top'] .arrow {
+  bottom: calc(-1 * var(--oas-tooltip-arrow-height, var(--oas-tooltip-arrow-size, 12px)));
+  clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
+}
+.tip[data-arrow-shape='triangle'][data-placement^='left'] .arrow {
+  right: calc(-1 * var(--oas-tooltip-arrow-width, var(--oas-tooltip-arrow-size, 12px)));
+  clip-path: polygon(0% 0%, 0% 100%, 100% 50%);
+}
+.tip[data-arrow-shape='triangle'][data-placement^='right'] .arrow {
+  left: calc(-1 * var(--oas-tooltip-arrow-width, var(--oas-tooltip-arrow-size, 12px)));
+  clip-path: polygon(0% 50%, 100% 0%, 100% 100%);
+}
 /* ===== 箭头 merge 模式：直角三角与面板角共边融合（仅 *-start/*-end 生效） =====
    该角 radius 置零；箭头为不旋转的 8px 方块整悬面板外、贴齐角两边（主轴边外 -8px、
    起止侧边线对齐 0），clip-path 裁成直角三角——直角顶点精确落面板角点，两条直角边
@@ -244,6 +275,73 @@ const STYLE = `
 // 类内调用点同步执行）——层栈是文档级 Esc 唯一收口点，modal/drawer 先开时其层会先消费 Esc，
 // 本模块自己的 document 监听只作层栈不可达时的兜底（两通道经消费互斥不会双重关闭）。
 const tipLayers: OAStooltip[] = []
+
+/**
+ * 三角箭头裁剪路径（显式设置 --oas-tooltip-arrow-width / --oas-tooltip-arrow-height 时的
+ * 真实三角几何）：radius ≤ 0（或缺省）返回按向对称三角 polygon；radius > 0 返回像素坐标
+ * path(...)——只对**尖端**做圆角（二次贝塞尔），底边两角保持直角贴齐面板边（圆了会在
+ * 三角与面板边之间露缝）。width = 三角底边宽、height = 三角高。
+ */
+export function buildArrowClipPath(
+  direction: 'top' | 'bottom' | 'left' | 'right',
+  w: number,
+  h: number,
+  radius: number,
+): string {
+  const vertical = direction === 'top' || direction === 'bottom'
+  // 各向顶点（盒内坐标 x∈[0,w], y∈[0,h]）：apex 尖端朝锚点侧，baseA/baseB 底边两角贴面板边
+  const apex =
+    direction === 'bottom'
+      ? { x: w / 2, y: 0 }
+      : direction === 'top'
+        ? { x: w / 2, y: h }
+        : direction === 'left'
+          ? { x: w, y: h / 2 }
+          : { x: 0, y: h / 2 }
+  const baseA =
+    direction === 'bottom'
+      ? { x: 0, y: h }
+      : direction === 'top'
+        ? { x: 0, y: 0 }
+        : direction === 'left'
+          ? { x: 0, y: 0 }
+          : { x: w, y: 0 }
+  const baseB =
+    direction === 'bottom'
+      ? { x: w, y: h }
+      : direction === 'top'
+        ? { x: w, y: 0 }
+        : direction === 'left'
+          ? { x: 0, y: h }
+          : { x: w, y: h }
+  // 有效圆角半径：封顶到半底宽 / 纵深（超出的部分在几何上放不下），非法/负值归 0
+  const halfBase = vertical ? w / 2 : h / 2
+  const depth = vertical ? h : w
+  const r = Number.isFinite(radius) && radius > 0 ? Math.min(radius, halfBase, depth) : 0
+  if (r <= 0) {
+    // radius ≤ 0 不写内联 clip-path：CSS 按向 polygon 兜底（此处供纯函数调用方/兜底一致性）
+    // 四向逐向写死（顶点书写顺序与 CSS 三角块逐字一致，便于对照）
+    const polygons: Record<string, string> = {
+      bottom: 'polygon(50% 0%, 100% 100%, 0% 100%)',
+      top: 'polygon(0% 0%, 100% 0%, 50% 100%)',
+      left: 'polygon(0% 0%, 0% 100%, 100% 50%)',
+      right: 'polygon(0% 50%, 100% 0%, 100% 100%)',
+    }
+    return polygons[direction]!
+  }
+  const fmt = (n: number): string => `${Number(n.toFixed(2))}`
+  // 尖角切圆：切点距尖 d = r / tan(半角)，tan(半角) = 半底宽 / 纵深；
+  // d 再封顶到 0.9×边长（切点不得越过边中点，防超小尖角时切点交叉）
+  const tanHalf = halfBase / depth
+  const edgeLen = Math.hypot(halfBase, depth)
+  const d = Math.min(tanHalf > 0 ? r / tanHalf : 0, edgeLen * 0.9)
+  const cutOn = (base: { x: number; y: number }): string => {
+    const ux = (base.x - apex.x) / edgeLen
+    const uy = (base.y - apex.y) / edgeLen
+    return `${fmt(apex.x + ux * d)},${fmt(apex.y + uy * d)}`
+  }
+  return `path('M ${fmt(baseA.x)},${fmt(baseA.y)} L ${cutOn(baseA)} Q ${fmt(apex.x)},${fmt(apex.y)} ${cutOn(baseB)} L ${fmt(baseB.x)},${fmt(baseB.y)} Z')`
+}
 
 function registerTip(t: OAStooltip): void {
   // 断连守卫：attributeChangedCallback 在断连后仍会跑 update，幽灵实例入栈会消费/误关
@@ -951,6 +1049,47 @@ export class OAStooltip extends OASElement {
     })
   }
 
+  /** 箭头形态缓存（syncArrowShape 刷新）：三角形态 / 底边宽 W / 三角高 H / 尖端圆角 radius */
+  private arrowShape: { triangle: boolean; w: number; h: number; radius: number } = {
+    triangle: false,
+    w: 12,
+    h: 12,
+    radius: 0,
+  }
+
+  /**
+   * 箭头形态判定与尺寸解析：显式设置 --oas-tooltip-arrow-width / --oas-tooltip-arrow-height
+   * 任一（且 arrow-position ≠ merge）→ 真实三角形态——.tip 写 data-arrow-shape='triangle'，
+   * CSS 切换为不旋转三角几何（底边贴面板边、尖端指向锚点）；否则移除标记回默认 12px
+   * 旋转方块菱形（默认形态零改动）。W/H 解析回退链：显式 token → --oas-tooltip-arrow-size
+   * → 12（有限正数兜底）；radius 非法/负值归 0（走 CSS polygon，不写内联 path）。
+   * update 与 position 都调用（幂等）：属性变化路径与滚动/光标跟随重定位路径都刷新形态，
+   * 三角 gap 补偿 / clip-path 生成据此取值。
+   */
+  private syncArrowShape(): void {
+    if (!this.tipEl) return
+    const cs = typeof getComputedStyle === 'function' ? getComputedStyle(this) : null
+    const varOf = (name: string): string => (cs ? cs.getPropertyValue(name).trim() : '')
+    const rawW = varOf('--oas-tooltip-arrow-width')
+    const rawH = varOf('--oas-tooltip-arrow-height')
+    const rawSize = varOf('--oas-tooltip-arrow-size')
+    const triangle = (rawW !== '' || rawH !== '') && this.getAttr('arrow-position', 'center') !== 'merge'
+    const dim = (custom: boolean, raw: string): number => {
+      const v = parseFloat(custom ? raw : rawSize)
+      return Number.isFinite(v) && v > 0 ? v : 12
+    }
+    const rawRadius = parseFloat(varOf('--oas-tooltip-arrow-radius'))
+    const radius = Number.isFinite(rawRadius) && rawRadius > 0 ? rawRadius : 0
+    this.arrowShape = {
+      triangle,
+      w: dim(rawW !== '', rawW),
+      h: dim(rawH !== '', rawH),
+      radius,
+    }
+    if (triangle) this.tipEl.setAttribute('data-arrow-shape', 'triangle')
+    else this.tipEl.removeAttribute('data-arrow-shape')
+  }
+
   /** max-width：数字补 px 或 CSS 长度（token 开口 --oas-tooltip-max-width 兜底 240px） */
   private syncMaxWidth(): void {
     if (!this.tipEl) return
@@ -1016,6 +1155,8 @@ export class OAStooltip extends OASElement {
     // 颜色变体 / max-width
     this.syncColor()
     this.syncMaxWidth()
+    // 箭头形态（三角 ↔ 默认菱形）：按 width/height token 判定并写 data-arrow-shape
+    this.syncArrowShape()
     // 宽随触发器 / a11y 关联 / auto-close
     this.syncWidth()
     this.syncDescribedBy(open)
@@ -1254,14 +1395,28 @@ export class OAStooltip extends OASElement {
     if (!this.tipEl) return
     const anchorRect = this.anchorRect()
     if (!anchorRect) return
+    this.syncArrowShape()
     const popup = this.popupRect()
-    const gap = this.getNum('offset', 10)
+    const requested = this.resolveRequestedPlacement()
+    let gap = this.getNum('offset', 10)
+    // 三角形态主轴间距补偿：三角高（垂直向）/ 底边宽（水平向）超过 offset 时抬高间距，
+    // 保证高箭头尖端与触发器至少留 2px、不压触发元素（默认方块菱形路径 gap 原样）。
+    // auto* 请求方向未定 → 保守取两轴较大者（补偿只收紧 fit 判定与间距，不影响方向解析）。
+    if (this.arrowShape.triangle) {
+      const main = requested.startsWith('auto') ? null : this.mainOf(requested)
+      const axisSize =
+        main === null
+          ? Math.max(this.arrowShape.h, this.arrowShape.w)
+          : main === 'top' || main === 'bottom'
+            ? this.arrowShape.h
+            : this.arrowShape.w
+      gap = Math.max(gap, axisSize + 2)
+    }
     const skidding = this.getNum('skidding', 0)
     const padding = this.getNum('collision-padding', 4)
     const autoAdjust = this.getAttr('auto-adjust-overflow', 'true') !== 'false'
     const boundary = this.resolveBoundary()
     const vp = getViewportRect()
-    const requested = this.resolveRequestedPlacement()
 
     // 组件层候选解析（仅高级项激活时参与；纯 12 向请求交给引擎翻转，路径与旧实现一致）
     let actual = requested
@@ -1406,6 +1561,15 @@ export class OAStooltip extends OASElement {
     if (!arrow) return
     arrow.style.left = ''
     arrow.style.top = ''
+    // 三角尖端圆角内联 clip-path：仅三角 + radius>0 写像素 path（覆盖 CSS 按向 polygon）；
+    // 其余一律清空——从圆角三角切回默认/merge 时不得残留旧 path（merge 的直角三角裁剪
+    // 由 CSS 提供，内联残留会把它盖掉）
+    const shape = this.arrowShape
+    if (shape.triangle && shape.radius > 0) {
+      arrow.style.clipPath = buildArrowClipPath(this.mainOf(actual), shape.w, shape.h, shape.radius)
+    } else {
+      arrow.style.clipPath = ''
+    }
     const arrowPos = this.getAttr('arrow-position', 'center')
     // merge：箭头由 CSS 钉死面板角点（直角三角贴角共边），内联偏移会让三角盒
     // 脱离角点、破坏共边衔接——跳过指向计算
@@ -1447,12 +1611,18 @@ export class OAStooltip extends OASElement {
     const anchorCrossCenter = vertical ? anchorRect.left + anchorRect.width / 2 : anchorRect.top + anchorRect.height / 2
     const size = crossSize
     if (!Number.isFinite(size) || size <= 0) return
+    // 锚点中心映射到面板局部坐标，夹取到面板内（边距防箭头探出面板）。默认方块路径
+    // 边距/半宽保持 4px（既有行为不变）；三角路径夹取边距用 min(4, crossSize/2) 防窄
+    // 气泡出现负值，半宽用三角实际底宽/高（vertical 取 W/2、horizontal 取 H/2）
+    const tri = shape.triangle
+    const inset = tri ? Math.min(4, crossSize / 2) : 4
+    const halfCross = tri ? (vertical ? shape.w / 2 : shape.h / 2) : 4
     // 锚点中心映射到面板局部坐标，夹取到面板内（4px 边距），避免箭头探出面板
     const local = anchorCrossCenter - popupEdge
-    const clamped = Math.max(4, Math.min(local, size - 4))
+    const clamped = Math.max(inset, Math.min(local, size - inset))
     if (Math.abs(clamped - size / 2) <= 0.5) return // 与面板中心重合 → 走 CSS 居中
-    if (vertical) arrow.style.left = `${clamped - 4}px`
-    else arrow.style.top = `${clamped - 4}px`
+    if (vertical) arrow.style.left = `${clamped - halfCross}px`
+    else arrow.style.top = `${clamped - halfCross}px`
   }
 
   /**

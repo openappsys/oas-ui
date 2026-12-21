@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OAStooltip } from './index.js'
+import { buildArrowClipPath } from './oas-tooltip.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { getRegisteredOverlayMaxZ } from '../../shared/overlay-z.js'
 
@@ -506,6 +507,203 @@ describe('OAStooltip', () => {
     // 面板居中于锚点：箭头中心 = 锚点中心 = 面板中心 → 无需内联偏移（CSS 居中即指向锚点）
     const arrow = t.querySelector<HTMLElement>('[data-popper-arrow]')!
     expect(arrow.style.left).toBe('')
+  })
+
+  // ================= 箭头三角形态（显式 width/height token → 真实三角几何） =================
+
+  /** 给宿主设置箭头 token 并触发一次 update（CSS 变量不是 observed attribute，需同值属性写入重算） */
+  function retrigger(el: OAStooltip, placement = 'bottom'): void {
+    el.setAttribute('placement', placement)
+  }
+
+  it('buildArrowClipPath radius=0：四向返回对称三角 polygon（底边贴面板边、尖端朝锚点）', () => {
+    expect(buildArrowClipPath('bottom', 22, 8, 0)).toBe('polygon(50% 0%, 100% 100%, 0% 100%)')
+    expect(buildArrowClipPath('top', 22, 8, 0)).toBe('polygon(0% 0%, 100% 0%, 50% 100%)')
+    expect(buildArrowClipPath('left', 22, 8, 0)).toBe('polygon(0% 0%, 0% 100%, 100% 50%)')
+    expect(buildArrowClipPath('right', 22, 8, 0)).toBe('polygon(0% 50%, 100% 0%, 100% 100%)')
+  })
+
+  it('buildArrowClipPath radius 非法（负值 / NaN）：归 0 走 polygon', () => {
+    expect(buildArrowClipPath('bottom', 8, 20, -2)).toBe('polygon(50% 0%, 100% 100%, 0% 100%)')
+    expect(buildArrowClipPath('bottom', 8, 20, Number.NaN)).toBe('polygon(50% 0%, 100% 100%, 0% 100%)')
+  })
+
+  it('buildArrowClipPath radius>0：path(...) 仅一个 Q（只圆尖端）、控制点为尖顶点、坐标不越界', () => {
+    const p = buildArrowClipPath('bottom', 8, 20, 3)
+    expect(p.startsWith("path('"), '像素坐标 path').toBe(true)
+    const inner = p.slice("path('".length, -"')".length)
+    expect((inner.match(/Q/g) ?? []).length, '只圆尖端一个角（底边两角保持直角贴面板边）').toBe(1)
+    // bottom 向尖顶点 = (W/2, 0) = (4, 0)，即二次贝塞尔控制点
+    expect(inner).toContain('Q 4,0')
+    // 序列 M xy L xy Q xy xy L xy Z → 10 个数；全部落在盒内（0≤x≤8、0≤y≤20）
+    const nums = (inner.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
+    expect(nums.length).toBe(10)
+    for (let i = 0; i < nums.length; i += 2) {
+      expect(nums[i]).toBeGreaterThanOrEqual(0)
+      expect(nums[i]).toBeLessThanOrEqual(8)
+      expect(nums[i + 1]).toBeGreaterThanOrEqual(0)
+      expect(nums[i + 1]).toBeLessThanOrEqual(20)
+    }
+  })
+
+  it('buildArrowClipPath 横向（left）与超大 radius 封顶：控制点为横向尖端、坐标不越界', () => {
+    // left 向：盒 W×H，尖 (W, H/2) = (16, 5)，底边 x=0 贴面板右边
+    const p = buildArrowClipPath('left', 16, 10, 2)
+    const inner = p.slice("path('".length, -"')".length)
+    expect((inner.match(/Q/g) ?? []).length).toBe(1)
+    expect(inner).toContain('Q 16,5')
+    const nums = (inner.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
+    expect(nums.length).toBe(10)
+    for (let i = 0; i < nums.length; i += 2) {
+      expect(nums[i]).toBeGreaterThanOrEqual(0)
+      expect(nums[i]).toBeLessThanOrEqual(16)
+      expect(nums[i + 1]).toBeGreaterThanOrEqual(0)
+      expect(nums[i + 1]).toBeLessThanOrEqual(10)
+    }
+    // radius 超过半底宽/纵深时封顶（min(radius, 半底宽, 纵深) + 切点距尖 ≤ 0.9×边长），
+    // 切点不得越过边中点：坐标仍全部界内
+    const big = buildArrowClipPath('bottom', 8, 20, 99)
+    const bigInner = big.slice("path('".length, -"')".length)
+    const bigNums = (bigInner.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
+    for (let i = 0; i < bigNums.length; i += 2) {
+      expect(bigNums[i]).toBeGreaterThanOrEqual(0)
+      expect(bigNums[i]).toBeLessThanOrEqual(8)
+      expect(bigNums[i + 1]).toBeGreaterThanOrEqual(0)
+      expect(bigNums[i + 1]).toBeLessThanOrEqual(20)
+    }
+  })
+
+  it('三角箭头形态：显式设置 width/height token → data-arrow-shape=triangle、不旋转、盒无圆角', async () => {
+    const el = mount({ open: '', content: 'x', placement: 'bottom' })
+    el.style.setProperty('--oas-tooltip-arrow-width', '22px')
+    el.style.setProperty('--oas-tooltip-arrow-height', '8px')
+    retrigger(el) // CSS 变量不是 observed attribute：同值属性写入触发 update 重读 token
+    await Promise.resolve()
+    const t = tip(el)
+    expect(t.getAttribute('data-arrow-shape')).toBe('triangle')
+    const arrow = t.querySelector<HTMLElement>('[data-popper-arrow]')!
+    expect(getComputedStyle(arrow).transform, '三角不旋转（历史缺陷：非等宽高矩形 rotate(45deg) 畸变）').toBe('none')
+    expect(getComputedStyle(arrow).borderRadius, 'radius 走 clip-path 尖端圆角，盒本体无圆角').toBe('0px')
+  })
+
+  it('只设 width 不设 height：仍切三角形态（任一 token 非空即激活）', async () => {
+    const el = mountVirtual({
+      virtual: '',
+      'virtual-x': '300',
+      'virtual-y': '200',
+      placement: 'bottom',
+      content: 'x',
+      open: '',
+    })
+    el.style.setProperty('--oas-tooltip-arrow-width', '22px')
+    retrigger(el)
+    await Promise.resolve()
+    expect(tip(el).getAttribute('data-arrow-shape')).toBe('triangle')
+  })
+
+  it('三角形态回退：移除两 token → 回默认旋转方块（无 data-arrow-shape、transform rotate(45deg)）', async () => {
+    const el = mount({ open: '', content: 'x', placement: 'bottom' })
+    el.style.setProperty('--oas-tooltip-arrow-width', '22px')
+    el.style.setProperty('--oas-tooltip-arrow-height', '8px')
+    retrigger(el)
+    await Promise.resolve()
+    expect(tip(el).getAttribute('data-arrow-shape')).toBe('triangle')
+    el.style.removeProperty('--oas-tooltip-arrow-width')
+    el.style.removeProperty('--oas-tooltip-arrow-height')
+    retrigger(el)
+    await Promise.resolve()
+    const t = tip(el)
+    expect(t.hasAttribute('data-arrow-shape'), '默认形态：无三角标记').toBe(false)
+    const arrow = t.querySelector<HTMLElement>('[data-popper-arrow]')!
+    expect(getComputedStyle(arrow).transform, '回默认 12px 方块 rotate(45deg)').toBe('rotate(45deg)')
+  })
+
+  it('merge 优先于三角形态：token + arrow-position=merge → 不激活三角', async () => {
+    const el = mountVirtual({
+      virtual: '',
+      'virtual-x': '300',
+      'virtual-y': '200',
+      placement: 'bottom-start',
+      'arrow-position': 'merge',
+      content: 'x',
+      open: '',
+    })
+    el.style.setProperty('--oas-tooltip-arrow-width', '22px')
+    el.style.setProperty('--oas-tooltip-arrow-height', '8px')
+    retrigger(el, 'bottom-start')
+    await Promise.resolve()
+    expect(tip(el).hasAttribute('data-arrow-shape'), 'merge 是独立 8px 几何，不吃三角形态').toBe(false)
+  })
+
+  it('三角主轴间距补偿：8×20 窄高箭头 → 面板间距自动抬到 22px（尖端不压触发器）', async () => {
+    const el = mount({ open: '', content: 'x', placement: 'bottom' })
+    el.style.setProperty('--oas-tooltip-arrow-width', '8px')
+    el.style.setProperty('--oas-tooltip-arrow-height', '20px')
+    const t = tip(el)
+    stubRect(t, { left: 0, top: 0, width: 120, height: 36 })
+    const btn = el.querySelector('button')!
+    stubRect(btn, { left: 200, top: 300, width: 64, height: 32 }) // bottom = 332
+    setViewport(1280, 800)
+    retrigger(el)
+    await Promise.resolve()
+    // gap = max(offset 10, 三角高 20 + 2) = 22 → top = 332 + 22 = 354（默认路径保持 332 + 10）
+    expect(t.style.top, '三角高超过默认 offset 时自动抬高防尖端压触发器').toBe('354px')
+  })
+
+  it('三角主轴间距补偿回退链：width 未设时水平方向回退 --oas-tooltip-arrow-size', async () => {
+    const el = mount({ open: '', content: 'x', placement: 'left' })
+    el.style.setProperty('--oas-tooltip-arrow-height', '6px')
+    el.style.setProperty('--oas-tooltip-arrow-size', '9px')
+    const t = tip(el)
+    stubRect(t, { left: 0, top: 0, width: 120, height: 36 })
+    const btn = el.querySelector('button')!
+    stubRect(btn, { left: 200, top: 300, width: 64, height: 32 }) // left = 200
+    setViewport(1280, 800)
+    retrigger(el, 'left')
+    await Promise.resolve()
+    // left 向主轴补偿取三角底边宽 W（未设 → 回退 --oas-tooltip-arrow-size 9）：
+    // gap = max(10, 9 + 2) = 11 → left = 200 - 120 - 11 = 69
+    expect(t.style.left).toBe('69px')
+  })
+
+  it('三角尖端圆角：radius>0 → 内联 clip-path 为 path(...)；radius 归 0 / 回默认 → 清空内联', async () => {
+    const el = mount({ open: '', content: 'x', placement: 'bottom' })
+    el.style.setProperty('--oas-tooltip-arrow-width', '8px')
+    el.style.setProperty('--oas-tooltip-arrow-height', '20px')
+    el.style.setProperty('--oas-tooltip-arrow-radius', '3px')
+    retrigger(el)
+    await Promise.resolve()
+    const arrow = tip(el).querySelector<HTMLElement>('[data-popper-arrow]')!
+    expect(arrow.style.clipPath.startsWith('path('), 'radius>0 走 JS 生成的像素 path').toBe(true)
+    // radius 归 0：清内联回 CSS polygon（clip-path 不残留）
+    el.style.setProperty('--oas-tooltip-arrow-radius', '0')
+    retrigger(el)
+    await Promise.resolve()
+    expect(arrow.style.clipPath).toBe('')
+    // 彻底回默认形态：内联 clip-path 同样不得残留（此前切过 path 的实例切回菱形）
+    el.style.removeProperty('--oas-tooltip-arrow-width')
+    el.style.removeProperty('--oas-tooltip-arrow-height')
+    el.style.removeProperty('--oas-tooltip-arrow-radius')
+    retrigger(el)
+    await Promise.resolve()
+    expect(tip(el).hasAttribute('data-arrow-shape')).toBe(false)
+    expect(arrow.style.clipPath, '切回默认/merge 后不得残留三角 path').toBe('')
+  })
+
+  it('三角 arrow-point-at-center：避让偏移后用实际半宽居中（clamped - W/2，默认路径保持 -4）', async () => {
+    const el = mount({ open: '', content: 'x', placement: 'bottom', 'arrow-point-at-center': '' })
+    el.style.setProperty('--oas-tooltip-arrow-width', '22px')
+    el.style.setProperty('--oas-tooltip-arrow-height', '8px')
+    const t = tip(el)
+    stubRect(t, { left: 0, top: 0, width: 240, height: 36 })
+    const btn = el.querySelector('button')!
+    stubRect(btn, { left: 12, top: 300, width: 64, height: 32 }) // 锚点中心 X = 44
+    setViewport(1280, 800)
+    retrigger(el)
+    await Promise.resolve()
+    // 面板被夹取到 left=4：local = 44 - 4 = 40；三角半底宽 11 → left = 40 - 11 = 29
+    const arrow = tip(el).querySelector<HTMLElement>('[data-popper-arrow]')!
+    expect(arrow.style.left).toBe('29px')
   })
 
   // —— 视口自动调整（auto-adjust-overflow，默认 true）——

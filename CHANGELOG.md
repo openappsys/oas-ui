@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(tooltip),docs(tooltip)：修复自定义箭头 `--oas-tooltip-arrow-width` / `--oas-tooltip-arrow-height` 非等宽高时旋转矩形畸变的问题**：此前箭头直接将矩形 `width: W; height: H; transform: rotate(45deg)`——`22×8` 旋转后外接盒达 `21.2×21.2px`（宽扁变胖菱形且压触发器），`8×20 + radius 3px` 四顶点偏心、尖端实为矩形圆角（窄高变歪斜疙瘩）；现保留未显式设置宽高 token 时的默认 `12×12` 旋转方块路径不变（锚点间距/窄气泡圆角封顶等既有契约零漂移），一旦显式设置 `arrow-width` / `arrow-height`（非 `merge`）即切换为真实三角几何：`clip-path` 裁出底宽 `W` × 高 `H` 对称三角、底边贴齐面板边，`radius > 0` 时仅对尖端做二次贝塞尔圆角（底角保持直角无缝贴合），三角探出量超过 `offset` 时自动抬高主轴间距（至少留 2px 不压触发器），并适配 `align-offset` / `side` / `arrow-point-at-center`；中英 `tooltip.md` 补明两种形态契约，新增单测与四向浏览器几何回归
+
 - **fix(form-item)：修复下方帮助文案与校验错误/警告提示紧贴上方控件（0px 间距）的问题**：`.control` 内 `<slot>` 与 `.help-text` / `.error-text` / `.warning-text` 均为普通块流且未设顶部间距，实测提示文字直接贴住输入框或按钮下边框；现三类提示统一补 `margin-top: var(--oas-space-1)`（4px，对齐 `oas-input` 内部提示与 `.field` 标签间距），控件与提示间及 help 与错误并存时均保持 4px 呼吸感，不改 `.control` 布局模式、行内多控件并排不受影响
 
 - **docs(components),docs(guide)：为 12 个移动端形态组件新增 `Ⓜ` 标识与选型图例**：在文档站中英侧栏与「组件总览」为 `safe-area` / `status-bar` / `pull-refresh` / `bottom-navigation` / `index-bar` / `swipe-cell` / `number-keyboard` / `bottom-sheet` / `picker` / `share-sheet` / `search-bar` / `goods-action` 统一追加 `Ⓜ` 徽标（显式指定 `Segoe UI Symbol` / `Noto Sans Symbols 2` / `Apple Symbols` 单色符号字体栈，防止部分 Chromium 内核回退到 `Segoe UI Emoji` 彩色字体导致徽标变蓝且忽略主题色；颜色跟随明暗主题 token 且对比度达 WCAG AA，RTL 逻辑间距）；「组件总览」与「移动端适配」指南（中英）补图例与名单说明——`Ⓜ` 表示推荐移动端/H5 使用的形态件（桌面端可正常渲染但有桌面替代件），`cart` / `sku` / `submit-bar` 及 `select` / `sidebar` 等双端自适应组件不标注；侧栏样式经主题 `href$=` 选择器实现，不改 `sidebar.ts` 条目结构与面包屑 JSON-LD

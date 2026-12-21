@@ -198,7 +198,10 @@
   ],
   "parts": [
     {
-      "name": "clear"
+      "name": "clear",
+      "visualProps": [
+        "type"
+      ]
     },
     {
       "name": "footer"

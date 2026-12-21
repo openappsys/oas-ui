@@ -1,7 +1,7 @@
 // 复核回归：tooltip——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { lockInPlacePortal, up } from './helpers'
+import { gotoFixture, lockInPlacePortal, up } from './helpers'
 
 // 遗留几何/箭头套件锁定原位路径；默认 portal 行为见 overlay-default-portal.spec.ts
 test.beforeEach(async ({ page }) => {
@@ -941,6 +941,190 @@ test('tooltip 无空格长串在 max-width 内断行不溢出（overflow-wrap: a
   expect(r!.width, '应找到带长路径的 ellipsis 示例与 tooltip').toBe(240)
   expect(r!.overflowWrap).toBe('anywhere')
   expect(r!.scrollW - r!.width, '内容不超出浮层盒').toBeLessThanOrEqual(2)
+})
+
+// ================= 三角箭头（显式 width/height token → 真实三角几何） =================
+// 历史：非等宽高矩形直接 rotate(45deg) 畸变——22×8 旋转后外接盒 (22+8)/√2≈21.2px 变胖
+// 菱形且半对角超默认 offset 压到触发器；8×20+圆角旋转后四顶点偏心、四角逐个变圆成歪斜疙瘩。
+// 契约：width=底边宽、height=三角高、底边贴齐面板边、radius 只圆尖端；三角主轴尺寸
+// 超过 offset 时面板间距自动抬高（尖端与触发器至少留 2px）。fixture 通道（自建 DOM +
+// 真实 dist ESM），锚点 fixed 定位排除滚动/避让干扰；误差量在浏览器侧现算（OS 无关）。
+
+/** 打开 fixture 页里的三角箭头 tooltip（reduced-motion 关入场动画 → 打开即静止态） */
+async function openTri(page: import('@playwright/test').Page, id: string): Promise<void> {
+  await up(page, `#${id}`)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.hover(`#${id}-btn`)
+  await expect(page.locator(`#${id} [part="tip"]`)).toHaveAttribute('aria-hidden', 'false', { timeout: 5000 })
+}
+
+/** 单向几何量测（相对量）：盒尺寸 / 变换 / 底边贴边误差 / 间距 / 居中误差 / 尖端间隙 / 相交 */
+interface TriGeom {
+  placement: string
+  shape: string | null
+  w: number
+  h: number
+  transform: string
+  clip: string
+  baseErr: number
+  gap: number
+  apexGap: number
+  overlap: boolean
+  centerErr: number
+}
+
+function triMeasureExpr(id: string): string {
+  // 传给 page.evaluate 的是字符串：浏览器按原生 JS 解析，不得写任何 TS 语法（! 断言 / 类型标注）
+  return `(() => {
+    const t = document.querySelector('#${id}').shadowRoot.querySelector('[part="tip"]')
+    const arrow = t.querySelector('[data-popper-arrow]')
+    const anchor = document.querySelector('#${id}-btn')
+    const tb = t.getBoundingClientRect()
+    const ab = arrow.getBoundingClientRect()
+    const bb = anchor.getBoundingClientRect()
+    const p = t.getAttribute('data-placement') || ''
+    const vert = p.startsWith('top') || p.startsWith('bottom')
+    // 底边贴边误差（底边=靠面板侧的盒缘，与 bottom 系「盒底贴面板顶」同构）：
+    // bottom 系底边=盒底 vs 面板顶；top 系盒顶 vs 面板底；
+    // left 系（面板在左、箭头朝右，right:-W → 盒左缘=面板右缘）盒左 vs 面板右；
+    // right 系（面板在右、箭头朝左，left:-W → 盒右缘=面板左缘）盒右 vs 面板左
+    const baseErr = p.startsWith('bottom') ? Math.abs(ab.bottom - tb.top)
+      : p.startsWith('top') ? Math.abs(ab.top - tb.bottom)
+      : p.startsWith('left') ? Math.abs(ab.left - tb.right)
+      : Math.abs(ab.right - tb.left)
+    // 面板与触发器的主轴间距（gap 补偿后）
+    const gap = p.startsWith('bottom') ? tb.top - bb.bottom
+      : p.startsWith('top') ? bb.top - tb.bottom
+      : p.startsWith('left') ? bb.left - tb.right
+      : tb.left - bb.right
+    // 尖端到触发器边缘的正向间隙（bottom 系尖端=盒顶）
+    const apexGap = p.startsWith('bottom') ? ab.top - bb.bottom
+      : p.startsWith('top') ? bb.top - ab.bottom
+      : p.startsWith('left') ? bb.left - ab.right
+      : ab.left - bb.right
+    return {
+      placement: p,
+      shape: t.getAttribute('data-arrow-shape'),
+      w: ab.width,
+      h: ab.height,
+      transform: getComputedStyle(arrow).transform,
+      clip: getComputedStyle(arrow).clipPath,
+      baseErr,
+      gap,
+      apexGap,
+      overlap: !(ab.right <= bb.left || ab.left >= bb.right || ab.bottom <= bb.top || ab.top >= bb.bottom),
+      centerErr: vert ? Math.abs((ab.left + ab.right) / 2 - (tb.left + tb.right) / 2)
+        : Math.abs((ab.top + ab.bottom) / 2 - (tb.top + tb.bottom) / 2),
+    }
+  })()`
+}
+
+test('tooltip 三角箭头 22×8（bottom）：盒 22×8 不旋转、底边贴面板顶边、尖端距触发器 ≥1.5px 不相交', async ({
+  page,
+}) => {
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-tooltip', 'oas-button'],
+    body: `<div style="position:fixed;left:430px;top:340px"><oas-tooltip id="tt-tri-wide" placement="bottom" style="--oas-tooltip-arrow-width:22px;--oas-tooltip-arrow-height:8px"><oas-button id="tt-tri-wide-btn">宽扁</oas-button></oas-tooltip></div>`,
+  })
+  await openTri(page, 'tt-tri-wide')
+  const r = await page.evaluate<TriGeom>(triMeasureExpr('tt-tri-wide'))
+  expect(r.placement).toBe('bottom')
+  expect(r.shape, '显式设置两 token → 三角形态激活').toBe('triangle')
+  expect(r.w, '三角底边宽 = 22（宽扁不再胖菱形畸变）').toBeCloseTo(22, 1)
+  expect(r.h, '三角高 = 8').toBeCloseTo(8, 1)
+  expect(r.transform, '三角不旋转（rotate(45deg) 是历史畸变根源）').toBe('none')
+  expect(r.baseErr, '底边贴齐面板顶边').toBeLessThanOrEqual(0.5)
+  expect(r.apexGap, `尖端距触发器 ≥1.5px（实测 ${r.apexGap.toFixed(2)}）`).toBeGreaterThanOrEqual(1.5)
+  expect(r.overlap, '箭头不得与触发器相交').toBe(false)
+  expect(r.centerErr, '箭头居面板中线').toBeLessThanOrEqual(0.5)
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
+test('tooltip 三角箭头 8×20 + 圆角 3px（bottom）：间距自动抬高 ≥22px 防尖端压按钮、尖端圆角 path、居中不偏心', async ({
+  page,
+}) => {
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-tooltip', 'oas-button'],
+    body: `<div style="position:fixed;left:430px;top:340px"><oas-tooltip id="tt-tri-tall" placement="bottom" style="--oas-tooltip-arrow-width:8px;--oas-tooltip-arrow-height:20px;--oas-tooltip-arrow-radius:3px"><oas-button id="tt-tri-tall-btn">窄高</oas-button></oas-tooltip></div>`,
+  })
+  await openTri(page, 'tt-tri-tall')
+  const r = await page.evaluate<TriGeom>(triMeasureExpr('tt-tri-tall'))
+  expect(r.shape).toBe('triangle')
+  expect(r.w, '盒宽 8（旋转矩形会外接放大到 ~19.8）').toBeCloseTo(8, 1)
+  expect(r.h, '盒高 20').toBeCloseTo(20, 1)
+  expect(r.transform).toBe('none')
+  expect(r.clip.startsWith('path('), 'radius>0 → 尖端圆角像素 path（底边两角直角贴边）').toBe(true)
+  expect(r.gap, `面板间距自动抬到 ≥22（max(offset, 高20+2)，实测 ${r.gap.toFixed(2)}）`).toBeGreaterThanOrEqual(21.5)
+  expect(r.overlap, '高箭头尖端不得压按钮').toBe(false)
+  expect(r.centerErr, '窄箭头水平居中不偏心（旋转矩形会偏心 ~4.24px）').toBeLessThanOrEqual(0.5)
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
+test('tooltip 三角箭头四向 16×10：底边均贴齐对应面板边、主轴间距按向补偿（垂直 ≥12 / 水平 ≥18）', async ({ page }) => {
+  const token = '--oas-tooltip-arrow-width:16px;--oas-tooltip-arrow-height:10px'
+  const host = (id: string, p: string, x: number, y: number): string =>
+    `<div style="position:fixed;left:${x}px;top:${y}px"><oas-tooltip id="${id}" placement="${p}" style="${token}"><oas-button id="${id}-btn">${p}</oas-button></oas-tooltip></div>`
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-tooltip', 'oas-button'],
+    body:
+      host('tt-tri-top', 'top', 220, 430) +
+      host('tt-tri-bottom', 'bottom', 520, 250) +
+      host('tt-tri-left', 'left', 680, 400) +
+      host('tt-tri-right', 'right', 340, 400),
+  })
+  const verticalMin = 11.5 // gap = max(10, 高10+2) = 12
+  const horizontalMin = 17.5 // gap = max(10, 宽16+2) = 18
+  for (const [id, gapMin] of [
+    ['tt-tri-top', verticalMin],
+    ['tt-tri-bottom', verticalMin],
+    ['tt-tri-left', horizontalMin],
+    ['tt-tri-right', horizontalMin],
+  ] as const) {
+    await openTri(page, id)
+    const r = await page.evaluate<TriGeom>(triMeasureExpr(id))
+    expect(r.placement, `${id} 不翻转`).toBe(id.replace('tt-tri-', ''))
+    expect(r.shape, `${id} 三角形态`).toBe('triangle')
+    expect(r.w, `${id} 底边宽 16`).toBeCloseTo(16, 1)
+    expect(r.h, `${id} 三角高 10`).toBeCloseTo(10, 1)
+    expect(r.transform, `${id} 不旋转`).toBe('none')
+    expect(r.baseErr, `${id} 底边贴齐对应面板边`).toBeLessThanOrEqual(0.5)
+    expect(r.gap, `${id} 主轴间距按向补偿 ≥${gapMin + 0.5}（实测 ${r.gap.toFixed(2)}）`).toBeGreaterThanOrEqual(gapMin)
+    expect(r.overlap, `${id} 箭头不压触发器`).toBe(false)
+  }
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
+test('tooltip 三角箭头 align-offset 32px（bottom-start + 16×10）：三角左缘距面板左缘 32px', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-tooltip', 'oas-button'],
+    body: `<div style="position:fixed;left:430px;top:340px"><oas-tooltip id="tt-tri-off" placement="bottom-start" style="--oas-tooltip-arrow-width:16px;--oas-tooltip-arrow-height:10px;--oas-tooltip-arrow-align-offset:32px"><oas-button id="tt-tri-off-btn">offset</oas-button></oas-tooltip></div>`,
+  })
+  await openTri(page, 'tt-tri-off')
+  const r = await page.evaluate<{
+    placement: string
+    shape: string | null
+    w: number
+    h: number
+    leftInsetErr: number
+  }>(`(() => {
+    const t = document.querySelector('#tt-tri-off').shadowRoot.querySelector('[part="tip"]')
+    const arrow = t.querySelector('[data-popper-arrow]')
+    const tb = t.getBoundingClientRect()
+    const ab = arrow.getBoundingClientRect()
+    return {
+      placement: t.getAttribute('data-placement'),
+      shape: t.getAttribute('data-arrow-shape'),
+      w: ab.width,
+      h: ab.height,
+      leftInsetErr: Math.abs(ab.left - tb.left - 32),
+    }
+  })()`)
+  expect(r.placement).toBe('bottom-start')
+  expect(r.shape).toBe('triangle')
+  expect(r.w).toBeCloseTo(16, 1)
+  expect(r.h).toBeCloseTo(10, 1)
+  expect(r.leftInsetErr, '三角左缘距面板左缘 32px（align-offset 对三角生效）').toBeLessThanOrEqual(0.7)
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
 })
 
 // 移动端专项 P3 回归：coarse pointer 下 hover 触发降级为 tap 切换（iPhone 触屏仿真）
