@@ -379,8 +379,8 @@ describe('OASFormItem 提示文字间距契约', () => {
     for (const selector of ['.help-text', '.error-text', '.warning-text']) {
       const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       const match = css.match(new RegExp(`(?:^|\\n)${esc}\\s*\\{([^}]*)\\}`))
-      expect(match, `${selector} 规则应存在`).not.toBeNull()
-      expect(match![1], `${selector} 应有 margin-top: var(--oas-space-1)`).toContain('margin-top: var(--oas-space-1)')
+      const body = match?.[1] ?? ''
+      expect(body, `${selector} 规则应存在且含 space-1 顶部间距`).toContain('margin-top: var(--oas-space-1)')
     }
   })
 })
