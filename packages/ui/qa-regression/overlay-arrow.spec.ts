@@ -1,6 +1,10 @@
 // 回归固化：浮层箭头形状/位置/圆角 token 化（--oas-<comp>-arrow-width/height/align-offset/radius）。
 // 背景：7 个浮层组件的箭头统一为菱形旋转方案，此前尺寸写死（12px）或散落 JS 常量；
 // 对齐「三角高与角度（宽高比）」的定制需求（浮层箭头几何定制能力）。
+// tooltip 双形态契约：显式设置 --oas-tooltip-arrow-width/height 任一 → 真三角几何（不旋转、
+// 底边贴齐面板边按 height 全尺寸外探、border-radius 归零防底角露缝、仅尖端由
+// clip-path: path(...) 贝塞尔圆角）；默认未设 token 的 tooltip 与其余浮层组件保持
+// 菱形旋转方块骑边半值外探。
 
 import { test, expect } from '@playwright/test'
 import { gotoFixture, lockInPlacePortal, up } from './helpers'
@@ -11,7 +15,9 @@ test.describe('原位路径（portal="off"）', () => {
     await lockInPlacePortal(page)
   })
 
-  test('浮层箭头 token：tooltip 宽高独立（三角高与角度）/ offset / radius 生效，merge 不受影响', async ({ page }) => {
+  test('浮层箭头 token：tooltip 显式宽高切真三角（底边贴边全高外探 + 尖端 clip-path 圆角）/ 默认仍菱形骑边 / offset / radius 生效，merge 不受影响', async ({
+    page,
+  }) => {
     await page.goto('/components/tooltip.html', { waitUntil: 'domcontentloaded' })
     await up(page, 'oas-tooltip')
 
@@ -60,6 +66,8 @@ test.describe('原位路径（portal="off"）', () => {
         shapedLeft: csShaped.left,
         shapedRadius: csShaped.borderRadius,
         shapedTop: csShaped.top,
+        shapedTransform: csShaped.transform,
+        shapedClip: csShaped.clipPath,
         mergedW: csMerged.width,
         mergedH: csMerged.height,
       }
@@ -70,9 +78,11 @@ test.describe('原位路径（portal="off"）', () => {
     expect(r.defaultTop, '默认悬边半值外探（-6）').toBe('-6px')
     expect(r.shapedW, '自定义宽 20（宽高比变化 = 角度变化）').toBe('20px')
     expect(r.shapedH, '自定义高 8').toBe('8px')
-    expect(r.shapedTop, '悬边量随 height 分量（-4）').toBe('-4px')
+    expect(r.shapedTop, '三角态底边贴面板顶边、按 height 全尺寸外探（-8）').toBe('-8px')
     expect(r.shapedLeft, 'start 侧偏移走 arrow-align-offset token（32）').toBe('32px')
-    expect(r.shapedRadius, '圆角走 arrow-radius token').toBe('3px')
+    expect(r.shapedRadius, '三角态 border-radius 归零（防底角露缝），仅尖端走 clip-path 圆角').toBe('0px')
+    expect(r.shapedTransform, '三角态不旋转（旋转矩形是非等宽高下的畸变根源）').toBe('none')
+    expect(r.shapedClip, 'arrow-radius 3px 落入尖端 clip-path（贝塞尔圆角而非丢失）').toMatch(/^path\(/)
     expect(r.mergedW, 'merge 独立 8px 几何不受宽高 token 影响').toBe('8px')
     expect(r.mergedH, 'merge 独立 8px 几何不受宽高 token 影响').toBe('8px')
   })
@@ -173,7 +183,9 @@ test('默认 portal：tooltip 箭头 token 转发与 popover point-at-center 几
       tipTop: tcs.top,
       tipLeft: tcs.left,
       tipRadius: tcs.borderRadius,
-      tipArrowProtrudes: tipArrowRect.top < tipRect.top && tipArrowRect.bottom > tipRect.top,
+      tipClip: tcs.clipPath,
+      // 三角态：整悬面板外（顶端高于面板顶 >1px）且底边贴齐面板顶边（差 ≤0.5px）
+      tipArrowProtrudes: tipArrowRect.top < tipRect.top - 1 && Math.abs(tipArrowRect.bottom - tipRect.top) <= 0.5,
       popW: pcs.width,
       popArrowX: popArrow.style.getPropertyValue('--arrow-x'),
       popPointsAtAnchor: popArrowCenterX >= popAnchor.left - 1 && popArrowCenterX <= popAnchor.right + 1,
@@ -183,10 +195,11 @@ test('默认 portal：tooltip 箭头 token 转发与 popover point-at-center 几
   expect(r.popOnBody, 'popover 默认挂 body 宿主').toBe(true)
   expect(r.tipW).toBe('20px')
   expect(r.tipH).toBe('8px')
-  expect(r.tipTop).toBe('-4px')
+  expect(r.tipTop, '三角态底边贴面板顶边、按 height 全尺寸外探（-8）').toBe('-8px')
   expect(r.tipLeft).toBe('32px')
-  expect(r.tipRadius).toBe('3px')
-  expect(r.tipArrowProtrudes, 'portal 下 tooltip 箭头真实外探贴面板顶边').toBe(true)
+  expect(r.tipRadius, '三角态 border-radius 归零，圆角走尖端 clip-path').toBe('0px')
+  expect(r.tipClip, 'arrow-radius 3px 落入尖端 clip-path').toMatch(/^path\(/)
+  expect(r.tipArrowProtrudes, 'portal 下 tooltip 三角箭头整悬面板外、底边贴齐面板顶边').toBe(true)
   expect(r.popW).toBe('24px')
   expect(r.popArrowX).toMatch(/^-?\d+(\.\d+)?px$/)
   expect(r.popPointsAtAnchor, 'portal 下 popover 箭头中心落在锚点水平投影内').toBe(true)
