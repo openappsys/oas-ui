@@ -192,22 +192,89 @@ export function gaugeScaleTicks(min: number, max: number): Array<{ ratio: number
 }
 
 /**
- * 指针线（等宽圆头指针，钟表指针式——彻底消除三角针「尖头朝向」歧义）：
- * (x2,y2) = 针尖极点（len 半径、ratio 角）；(x1,y1) = 轴后尾点（沿针反方向退 tail 半径，
- * 即极点(angle+180°, tail)）。线宽与圆头端帽由组件 CSS（stroke-width + linecap: round）给出。
+ * 尖朝外细针（主流图表库惯例）：细长三角，锐利针尖对准刻度、底边收于轴心后短尾。
+ * 三点轮廓（组件 toFixed 后拼 SVG points 串）：tip（锐利针尖 = 圆心 + dir·len）→ 底角1 → 底角2。
+ * dir = 针向单位向量（极点角）、perp = 垂直单位向量；底边中心 = 圆心 − dir·tail，
+ * 两底角 = 底边中心 ± perp·2.5。
  */
-export function gaugeNeedleLine(
+export function gaugeNeedlePointer(
   cx: number,
   cy: number,
   len: number,
   tail: number,
   ratio: number,
-): { x1: number; y1: number; x2: number; y2: number } {
+): Array<{ x: number; y: number }> {
   const clamped = Math.min(1, Math.max(0, Number.isFinite(ratio) ? ratio : 0))
   const angle = gaugeAngleDeg(clamped)
-  const tip = polarPoint(cx, cy, len, angle)
-  const tailPoint = polarPoint(cx, cy, tail, angle + 180)
-  return { x1: tailPoint.x, y1: tailPoint.y, x2: tip.x, y2: tip.y }
+  const rad = (angle * Math.PI) / 180
+  const cosA = Math.cos(rad)
+  const sinA = Math.sin(rad)
+  const dirX = cosA
+  const dirY = -sinA
+  const perpX = -dirY
+  const perpY = dirX
+  const shaftHalfW = 2.5
+  const baseCenter = { x: cx - dirX * tail, y: cy - dirY * tail }
+  const tip = { x: cx + dirX * len, y: cy + dirY * len }
+  return [
+    tip,
+    { x: baseCenter.x + perpX * shaftHalfW, y: baseCenter.y + perpY * shaftHalfW },
+    { x: baseCenter.x - perpX * shaftHalfW, y: baseCenter.y - perpY * shaftHalfW },
+  ]
+}
+
+/**
+ * 摆锤式长三角指针：锐利针尖落在轴心（轴心圆覆盖针尖）、宽底平行贴近刻度带——Excel
+ * 仪表盘惯例，针尖朝轴心、读数由宽底在刻度带上的位置指示。
+ * 三点轮廓（组件 toFixed 后拼 SVG points 串）：apex（恒为圆心）→ base+perp·halfW → base−perp·halfW。
+ * dir = 针向单位向量（极点角）、perp = 垂直单位向量；宽底中心 base = 圆心 + dir·len，
+ * 两底角 = base ± perp·halfW。
+ */
+export function gaugeNeedlePendulum(
+  cx: number,
+  cy: number,
+  len: number,
+  halfW: number,
+  ratio: number,
+): Array<{ x: number; y: number }> {
+  const clamped = Math.min(1, Math.max(0, Number.isFinite(ratio) ? ratio : 0))
+  const angle = gaugeAngleDeg(clamped)
+  const rad = (angle * Math.PI) / 180
+  const cosA = Math.cos(rad)
+  const sinA = Math.sin(rad)
+  const dirX = cosA
+  const dirY = -sinA
+  const perpX = -dirY
+  const perpY = dirX
+  const base = { x: cx + dirX * len, y: cy + dirY * len }
+  return [
+    { x: cx, y: cy },
+    { x: base.x + perpX * halfW, y: base.y + perpY * halfW },
+    { x: base.x - perpX * halfW, y: base.y - perpY * halfW },
+  ]
+}
+
+/**
+ * 分块刻度带：把 180° 半圆等分为 count 段弧，段间各留 gapDeg 间隙——Excel 仪表盘分块惯例
+ * （可配组件 bandColors 做量程色阶：块序对应量程区间，色深编码量程，读屏由 aria 冗余通道兜底）。
+ * 段 i 名义占 ratio 区间 [i/count, (i+1)/count]，双侧各收 gapDeg/2（ratio 语义换算）；
+ * 段弧复用 gaugeArcPath 弧公式（起点角 = 180−startRatio·180，sweep 过顶，段扫角 ≤ 180/count < 180°
+ * 故 large-arc 恒 0）；gapDeg 非有限/负值按 0，超大 gap 收敛到段跨度一半保证段弧非空。
+ */
+export function gaugeBandArcs(cx: number, cy: number, r: number, count: number, gapDeg: number): string[] {
+  const safeCount = Number.isInteger(count) && count >= 2 ? Math.floor(count) : 0
+  if (safeCount === 0) return []
+  const segSpan = 180 / safeCount
+  const requestedGap = Number.isFinite(gapDeg) && gapDeg > 0 ? gapDeg : 0
+  const gap = Math.min(requestedGap, segSpan * 0.5)
+  const halfRatio = gap / 2 / 180
+  const arcs: string[] = []
+  for (let i = 0; i < safeCount; i++) {
+    const start = polarPoint(cx, cy, r, 180 - (i / safeCount + halfRatio) * 180)
+    const end = polarPoint(cx, cy, r, 180 - ((i + 1) / safeCount - halfRatio) * 180)
+    arcs.push(`M ${start.x.toFixed(1)} ${start.y.toFixed(1)} A ${r} ${r} 0 0 1 ${end.x.toFixed(1)} ${end.y.toFixed(1)}`)
+  }
+  return arcs
 }
 
 // ==================== funnel（转化漏斗）几何 ====================

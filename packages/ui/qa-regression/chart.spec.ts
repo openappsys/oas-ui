@@ -886,7 +886,7 @@ test('chart gauge 仪表盘：轨道/数值弧/指针/轴心/5 档刻度齐全�
     return {
       track: svg?.querySelectorAll('path.gauge-track').length ?? 0,
       arc: arc ? 1 : 0,
-      needle: svg?.querySelectorAll('line.gauge-needle').length ?? 0,
+      needle: svg?.querySelectorAll('polygon.gauge-needle').length ?? 0,
       hub: svg?.querySelectorAll('circle.gauge-hub').length ?? 0,
       ticks: svg?.querySelectorAll('line.gauge-tick').length ?? 0,
       tickTexts: svg
@@ -908,6 +908,58 @@ test('chart gauge 仪表盘：轨道/数值弧/指针/轴心/5 档刻度齐全�
   expect(r.valueText, '弧心数值千分位格式化').toBe('67.92')
   expect(r.arcTitle, '数值弧原生 title（标题: 值）').toBe('达成率: 67.92')
   expect(r.datumAttrs, 'options.tooltip 开启时弧带 datum 元数据').toBe(true)
+})
+
+test('chart gauge 指针形态 options.needle：pointer 首点为针尖在外，缺省摆锤首点为轴心', async ({ page }) => {
+  await page.goto('/components/chart.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-chart')
+  const r = await page.evaluate(() => {
+    const make = (needle = 'pointer') => {
+      const el = document.createElement('oas-chart')
+      el.setAttribute('type', 'gauge')
+      el.setAttribute('data', '[{"label":"达成率","value":67.92}]')
+      if (needle) el.setAttribute('options', JSON.stringify({ needle }))
+      document.body.appendChild(el)
+      const pts = el.shadowRoot?.querySelector('polygon.gauge-needle')?.getAttribute('points') ?? ''
+      el.remove()
+      return (pts.split(' ')[0] ?? '0,0').split(',').map(Number)
+    }
+    return { pointer: make('pointer'), pendulum: make('') }
+  })
+  const [pointerX, pointerY] = r.pointer as [number, number]
+  expect(pointerX, 'pointer 首点 x = 针尖（340.1，贴刻度带）').toBeCloseTo(340.1, 1)
+  expect(pointerY, 'pointer 首点 y = 针尖（97.1）').toBeCloseTo(97.1, 1)
+  expect(Math.hypot(pointerX - 260, pointerY - 224), '针尖距圆心 ≈ 150').toBeCloseTo(150, 0)
+  expect(r.pendulum[0], '缺省摆锤首点 x = 轴心').toBe(260)
+  expect(r.pendulum[1], '缺省摆锤首点 y = 轴心').toBe(224)
+})
+
+test('chart gauge 分块刻度带 options.segments：5 块替代连续轨道（块间 4° 间隙）', async ({ page }) => {
+  await page.goto('/components/chart.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-chart')
+  const r = await page.evaluate(() => {
+    const el = document.createElement('oas-chart')
+    el.setAttribute('type', 'gauge')
+    el.setAttribute(
+      'options',
+      JSON.stringify({ segments: 5, bandColors: ['#e7f5ff', '#a5d8ff', '#748ffc', '#4dabf7', '#1971c2'] }),
+    )
+    el.setAttribute('data', '[{"label":"招聘进度","value":25}]')
+    document.body.appendChild(el)
+    const svg = el.shadowRoot?.querySelector('svg')
+    const out = {
+      bands: svg ? svg.querySelectorAll('path.gauge-band').length : 0,
+      tracks: svg ? svg.querySelectorAll('path.gauge-track').length : 0,
+      arc: svg ? svg.querySelectorAll('path.gauge-arc').length : 0,
+      firstBandStyle: svg ? (svg.querySelectorAll('path.gauge-band')[0]?.getAttribute('style') ?? '') : '',
+    }
+    el.remove()
+    return out
+  })
+  expect(r.bands, '5 块分带').toBe(5)
+  expect(r.tracks, '连续轨道被分带替代').toBe(0)
+  expect(r.arc, '数值弧仍连续覆盖').toBe(1)
+  expect(r.firstBandStyle, '块 0 带量程色阶首色').toContain('#e7f5ff')
 })
 
 test('chart funnel 漏斗：7 层梯形衔接、title 与 datum 元数据带首阶段转化率', async ({ page }) => {

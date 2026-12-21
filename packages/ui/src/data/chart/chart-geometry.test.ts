@@ -9,7 +9,9 @@ import {
   polarPoint,
   gaugeArcPath,
   gaugeScaleTicks,
-  gaugeNeedleLine,
+  gaugeNeedlePointer,
+  gaugeNeedlePendulum,
+  gaugeBandArcs,
   funnelLayerWidths,
   funnelLayers,
   type LabelBox,
@@ -167,28 +169,101 @@ describe('gauge 几何（180° 上半圆）', () => {
     expect(gaugeArcPath(260, 224, 168, Number.POSITIVE_INFINITY)).toBe('')
   })
 
-  it('gaugeNeedleLine 黄金串（等宽圆头指针线）：四档比例端点', () => {
-    // 组件同参：len=138（r-30）、tail=12（轴后尾点）；(x1,y1) 尾 → (x2,y2) 尖
-    // 返回原始数字（组件渲染时才 toFixed），断言用 toBeCloseTo 隔离 sin(π) 类浮点噪声
-    const needle = (ratio: number): { x1: number; y1: number; x2: number; y2: number } =>
-      gaugeNeedleLine(260, 224, 138, 12, ratio)
-    const expectLine = (
-      line: { x1: number; y1: number; x2: number; y2: number },
-      e: [number, number, number, number],
-    ): void => {
-      expect(line.x1).toBeCloseTo(e[0]!, 1)
-      expect(line.y1).toBeCloseTo(e[1]!, 1)
-      expect(line.x2).toBeCloseTo(e[2]!, 1)
-      expect(line.y2).toBeCloseTo(e[3]!, 1)
+  it('gaugeNeedlePointer 黄金串（尖朝外细针）：四档三点', () => {
+    // 组件同参：len=150（r-18）、tail=12（底边收于轴心后短尾）、杆半宽 2.5；三点序 = tip → 底角1 → 底角2
+    // 返回原始数字，断言用 toBeCloseTo 隔离 sin(π) 类浮点噪声
+    const needle = (ratio: number): Array<{ x: number; y: number }> => gaugeNeedlePointer(260, 224, 150, 12, ratio)
+    const expectPolygon = (pts: Array<{ x: number; y: number }>, e: Array<[number, number]>): void => {
+      expect(pts.length, '细针三点').toBe(3)
+      pts.forEach((p, i) => {
+        expect(p.x, `点 ${i} x`).toBeCloseTo(e[i]![0], 1)
+        expect(p.y, `点 ${i} y`).toBeCloseTo(e[i]![1], 1)
+      })
     }
-    // ratio 0（180° 指左）：尾 (272, 224) → 尖 (122, 224)
-    expectLine(needle(0), [272, 224, 122, 224])
-    // ratio 0.5（90° 指上）：尾 (260, 236) → 尖 (260, 86)
-    expectLine(needle(0.5), [260, 236, 260, 86])
-    // ratio 1（0° 指右）：尾 (248, 224) → 尖 (398, 224)
-    expectLine(needle(1), [248, 224, 398, 224])
-    // ratio 0.6792（57.744°）：尾 (253.6, 234.15) → 尖 (333.7, 107.3)
-    expectLine(needle(0.6792), [253.6, 234.15, 333.7, 107.3])
+    // ratio 0（180° 指左）：尖 (110, 224)、底边中心 (272, 224)±2.5（竖直）
+    expectPolygon(needle(0), [
+      [110, 224],
+      [272, 221.5],
+      [272, 226.5],
+    ])
+    // ratio 0.5（90° 指上）：尖 (260, 74)、底边中心 (260, 236)±2.5（水平）
+    expectPolygon(needle(0.5), [
+      [260, 74],
+      [262.5, 236],
+      [257.5, 236],
+    ])
+    // ratio 1（0° 指右）：尖 (410, 224)、底边中心 (248, 224)±2.5
+    expectPolygon(needle(1), [
+      [410, 224],
+      [248, 226.5],
+      [248, 221.5],
+    ])
+    // ratio 0.6792（57.744°）：尖 (340.1, 97.1)、底边中心 (253.6, 234.1)±2.5
+    expectPolygon(needle(0.6792), [
+      [340.1, 97.1],
+      [255.7, 235.5],
+      [251.5, 232.8],
+    ])
+  })
+
+  it('gaugeNeedlePendulum 黄金串（摆锤式长三角：锐利针尖朝轴心、宽底贴刻度带）：四档三点', () => {
+    // 组件同参：len=150（r-18，宽底贴近弧带内缘）、halfW=8；三点序 = apex(轴心) → base+perp → base-perp
+    // 返回原始数字，断言用 toBeCloseTo 隔离 sin(π) 类浮点噪声
+    const needle = (ratio: number): Array<{ x: number; y: number }> => gaugeNeedlePendulum(260, 224, 150, 8, ratio)
+    const expectPolygon = (pts: Array<{ x: number; y: number }>, e: Array<[number, number]>): void => {
+      expect(pts.length, '摆锤三点').toBe(3)
+      pts.forEach((p, i) => {
+        expect(p.x, `点 ${i} x`).toBeCloseTo(e[i]![0], 1)
+        expect(p.y, `点 ${i} y`).toBeCloseTo(e[i]![1], 1)
+      })
+    }
+    // ratio 0（180° 指左）：apex 轴心、宽底 (110, 224)±8（竖直展开）
+    expectPolygon(needle(0), [
+      [260, 224],
+      [110, 216],
+      [110, 232],
+    ])
+    // ratio 0.5（90° 指上）：宽底 (260, 74)±8（水平展开）
+    expectPolygon(needle(0.5), [
+      [260, 224],
+      [268, 74],
+      [252, 74],
+    ])
+    // ratio 1（0° 指右）：宽底 (410, 224)±8
+    expectPolygon(needle(1), [
+      [260, 224],
+      [410, 232],
+      [410, 216],
+    ])
+    // ratio 0.6792（57.744°）：base = (340.1, 97.1)、perp·8 → (346.8, 101.4) / (333.3, 92.9)
+    expectPolygon(needle(0.6792), [
+      [260, 224],
+      [346.8, 101.4],
+      [333.3, 92.9],
+    ])
+  })
+
+  it('gaugeBandArcs：180° 半圆等分 count 段、段间 gapDeg 间隙（分块刻度带）', () => {
+    // count=5、gap=4°：segSpan 36°、双侧各收 2°；段 0 = 极点(178°)→极点(146°)、段 4 = 极点(34°)→极点(2°)
+    const arcs = gaugeBandArcs(260, 224, 168, 5, 4)
+    expect(arcs.length, '5 块').toBe(5)
+    expect(arcs[0]).toBe('M 92.1 218.1 A 168 168 0 0 1 120.7 130.1')
+    expect(arcs[4]).toBe('M 399.3 130.1 A 168 168 0 0 1 427.9 218.1')
+    // 段弧扫角 34° ≤ 180°：large-arc 恒 0（弧串内含 "0 0 1"）
+    for (const d of arcs) expect(d).toContain(' 0 0 1 ')
+    // gapDeg=0：首段名义起点精确落在 180°（极点 (92.0, 224.0)），末段终点落在 0°（428.0, 224.0）
+    const noGap = gaugeBandArcs(260, 224, 168, 5, 0)
+    expect(noGap[0]).toBe('M 92.0 224.0 A 168 168 0 0 1 124.1 125.3')
+    expect(noGap[4]).toBe('M 395.9 125.3 A 168 168 0 0 1 428.0 224.0')
+    // 段中角 (i+0.5)/count 处被本段覆盖（收口后 from < mid < to）：解析段 0 起终点反推角度区间
+    // 段 0（gap 4°）覆盖 ratio [0.0111, 0.1889]，中角 0.1 在内——由 d 首末端点距圆心均 = r 且夹角 34° 佐证
+    expect(arcs.length).toBe(noGap.length)
+    // 防御：gapDeg 非有限/负值按 0；超大 gap 收敛保证段弧非空（不产出零长弧）
+    expect(gaugeBandArcs(260, 224, 168, 5, Number.NaN).length).toBe(5)
+    expect(gaugeBandArcs(260, 224, 168, 5, -3).length).toBe(5)
+    const huge = gaugeBandArcs(260, 224, 168, 5, 90)
+    expect(huge.length).toBe(5)
+    for (const d of huge) expect(d.includes('NaN')).toBe(false)
   })
 
   it('gaugeScaleTicks：4 等分 5 档（min / 25% / 50% / 75% / max）', () => {

@@ -2171,7 +2171,7 @@ describe('OASChart 指针仪表盘（type="gauge"）', () => {
     ).toEqual(['0', '25', '50', '75', '100'])
     expect(axisTexts, '分类标题走 axis-text token').toContain('达成率')
     expect(svg.innerHTML.includes('gauge-tick-text'), '不渲染 gauge-tick-text 死类').toBe(false)
-    expect(svg.querySelectorAll('line.gauge-needle').length).toBe(1)
+    expect(svg.querySelectorAll('polygon.gauge-needle').length).toBe(1)
     expect(svg.querySelectorAll('circle.gauge-hub').length).toBe(1)
     const value = svg.querySelector('text.gauge-value')!
     expect(value.textContent, '弧心数值按 locale 千分位格式化').toBe('67.92')
@@ -2179,14 +2179,91 @@ describe('OASChart 指针仪表盘（type="gauge"）', () => {
     expect(titleTexts, '分类标题（axis-text token）').toContain('达成率')
   })
 
-  it('指针黄金串（等宽圆头指针线）与轴心 hover 元数据', () => {
+  it('指针形态 options.needle：pointer 尖朝外（首点=针尖在外）、缺省/非法值仍摆锤（首点=轴心）', () => {
+    const pointer = mount({ type: 'gauge', data: GAUGE, options: '{"needle":"pointer"}' })
+    const pointerPts = svgOf(pointer).querySelector('polygon.gauge-needle')!.getAttribute('points')!.split(' ')
+    const [px, py] = pointerPts[0]!.split(',').map(Number) as [number, number]
+    expect(px, 'pointer 首点 = 针尖 x（贴刻度带，≠圆心）').toBeCloseTo(340.1, 1)
+    expect(py, 'pointer 首点 = 针尖 y').toBeCloseTo(97.1, 1)
+    expect(Math.hypot(px - 260, py - 224), '针尖距圆心 ≈ 150（r-18）').toBeCloseTo(150, 0)
+    // 缺省：摆锤（首点 = 轴心）
+    const pendulum = mount({ type: 'gauge', data: GAUGE })
+    expect(
+      svgOf(pendulum).querySelector('polygon.gauge-needle')!.getAttribute('points')!.startsWith('260.0,224.0'),
+    ).toBe(true)
+    // 非法值与空对象回退摆锤
+    for (const opt of ['{"needle":"sword"}', '{}']) {
+      const el = mount({ type: 'gauge', data: GAUGE, options: opt })
+      expect(
+        svgOf(el).querySelector('polygon.gauge-needle')!.getAttribute('points')!.startsWith('260.0,224.0'),
+        `${opt} 回退摆锤`,
+      ).toBe(true)
+    }
+  })
+
+  it('分块刻度带 options.segments：5 段替代连续轨道；缺省零漂移（1 track 0 band）', () => {
+    const banded = mount({ type: 'gauge', data: GAUGE, options: '{"segments":5}' })
+    const bs = svgOf(banded)
+    expect(bs.querySelectorAll('path.gauge-band').length, '5 块分带').toBe(5)
+    expect(bs.querySelectorAll('path.gauge-track').length, '连续轨道被分带替代').toBe(0)
+    expect(bs.querySelectorAll('path.gauge-arc').length, '数值弧仍连续覆盖').toBe(1)
+    const plain = mount({ type: 'gauge', data: GAUGE })
+    expect(svgOf(plain).querySelectorAll('path.gauge-track').length, '缺省连续轨道（零漂移）').toBe(1)
+    expect(svgOf(plain).querySelectorAll('path.gauge-band').length).toBe(0)
+    // 非法值回退连续轨道：1（<2）、非整数、99（>40）、字符串
+    for (const opt of ['{"segments":1}', '{"segments":2.5}', '{"segments":99}', '{"segments":"x"}']) {
+      const el = mount({ type: 'gauge', data: GAUGE, options: opt })
+      expect(svgOf(el).querySelectorAll('path.gauge-band').length, `${opt} 不分块`).toBe(0)
+      expect(svgOf(el).querySelectorAll('path.gauge-track').length).toBe(1)
+    }
+  })
+
+  it('bandColors 按块序循环配色（内联 style，colorStyle 转义口径）；缺省不带 style 走轨道 token', () => {
+    const el = mount({ type: 'gauge', data: GAUGE, options: '{"segments":5,"bandColors":["#e7f5ff","#a5d8ff"]}' })
+    const bands = [...svgOf(el).querySelectorAll<SVGPathElement>('path.gauge-band')]
+    expect(bands.length).toBe(5)
+    expect(bands[0]!.getAttribute('style'), '块 0 用色 1').toContain('color:#e7f5ff')
+    // 内联 color 已落在 element.style（currentColor 消费机制：CSS 正则锁定 color→stroke 链路，
+    // 计算样式由浏览器 e2e 复核——happy-dom 的 getComputedStyle 对 SVG 元素不可用，无法算 currentColor）
+    expect(bands[0]!.style.color, '块 0 内联 color 进 element.style').toBe('#e7f5ff')
+    expect(bands[1]!.getAttribute('style'), '块 1 用色 2').toContain('color:#a5d8ff')
+    expect(bands[2]!.getAttribute('style'), '块 2 循环回色 1').toContain('color:#e7f5ff')
+    expect(bands[4]!.getAttribute('style'), '块 4（第 5 块）循回色 1（两色循环 0,1,0,1,0）').toContain('color:#e7f5ff')
+    const token = mount({ type: 'gauge', data: GAUGE, options: '{"segments":5}' })
+    expect(
+      svgOf(token).querySelector('path.gauge-band')!.hasAttribute('style'),
+      '缺省走轨道 token（无内联 style）',
+    ).toBe(false)
+    // CSS 契约：分块端口平头（butt）、轨道 round；分块带必须走 currentColor 机制消费内联 color
+    // （显式 stroke token 会让 bandColors 视觉无效——5175 实测实证）
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/\.gauge-band\s*\{[^}]*stroke-linecap: butt/)
+    expect(css).toMatch(/\.gauge-band\s*\{[^}]*color: var\(--oas-color-bg-hover\)[^}]*stroke: currentColor/)
+    expect(css).toMatch(/\.gauge-track\s*\{[^}]*stroke-linecap: round/)
+  })
+
+  it('needle normalize：仅收 pendulum/pointer 枚举，缺省/非法保持 undefined（property 通道直击 setter）', () => {
+    const ok = mount({ type: 'gauge', data: GAUGE })
+    ok.options = { needle: 'pointer' }
+    expect((ok.options as { needle?: string }).needle).toBe('pointer')
+    const defaultP = mount({ type: 'gauge', data: GAUGE })
+    defaultP.options = { needle: 'pendulum' }
+    expect((defaultP.options as { needle?: string }).needle).toBe('pendulum')
+    const bad = mount({ type: 'gauge', data: GAUGE })
+    bad.options = { needle: 'sword' }
+    expect((bad.options as { needle?: string }).needle).toBeUndefined()
+    const none = mount({ type: 'gauge', data: GAUGE })
+    none.options = {}
+    expect((none.options as { needle?: string }).needle).toBeUndefined()
+  })
+
+  it('指针黄金串（摆锤式长三角：锐利针尖朝轴心）与轴心 hover 元数据', () => {
     const el = mount({ type: 'gauge', data: GAUGE, options: '{"tooltip":true}' })
     const svg = svgOf(el)
-    const needle = svg.querySelector('line.gauge-needle')!
-    expect(needle.getAttribute('x1'), '尾点（轴后 12）').toBe('253.6')
-    expect(needle.getAttribute('y1')).toBe('234.1')
-    expect(needle.getAttribute('x2'), '针尖（r-30）').toBe('333.7')
-    expect(needle.getAttribute('y2')).toBe('107.3')
+    const needle = svg.querySelector('polygon.gauge-needle')!
+    expect(needle.getAttribute('points'), '摆锤三点（len=r-18、halfW=8、67.92 档）').toBe(
+      '260.0,224.0 346.8,101.4 333.3,92.9',
+    )
     const hub = svg.querySelector('circle.gauge-hub')!
     expect(hub.querySelector('title')!.textContent, '轴心 title 与弧/针同口径').toBe('达成率: 67.92')
     expect(hub.hasAttribute('data-chart-datum'), '轴心带 datum 元数据（无 hover 死区）').toBe(true)
@@ -2259,7 +2336,7 @@ describe('OASChart 指针仪表盘（type="gauge"）', () => {
   it('配色：options.colors[0] 覆盖数值弧与指针（color 内联 style）；缺省走 primary（c0）', () => {
     const el = mount({ type: 'gauge', data: GAUGE, options: '{"colors":["#123456"]}' })
     expect(svgOf(el).querySelector('path.gauge-arc')!.getAttribute('style')).toContain('color:#123456')
-    expect(svgOf(el).querySelector('line.gauge-needle')!.getAttribute('style')).toContain('color:#123456')
+    expect(svgOf(el).querySelector('polygon.gauge-needle')!.getAttribute('style')).toContain('color:#123456')
     const plain = mount({ type: 'gauge', data: GAUGE })
     expect(svgOf(plain).querySelector('path.gauge-arc')!.getAttribute('class')).toContain('c0')
   })
@@ -2269,7 +2346,7 @@ describe('OASChart 指针仪表盘（type="gauge"）', () => {
     const arc = svgOf(el).querySelector('path.gauge-arc')!
     expect(arc.querySelector('title')!.textContent).toBe('达成率: 67.92')
     expect(arc.hasAttribute('data-chart-datum')).toBe(true)
-    const needle = svgOf(el).querySelector('line.gauge-needle')!
+    const needle = svgOf(el).querySelector('polygon.gauge-needle')!
     expect(needle.querySelector('title')!.textContent).toBe('达成率: 67.92')
     const tip = tipOf(el)!
     hover(arc)

@@ -244,10 +244,29 @@ chart.labelFormatter = null // restore the default number text
   </div>
 </DemoBlock>
 
+<DemoBlock title="Needle styles: pendulum (default) vs pointed needle (options.needle=&quot;pointer&quot;)">
+  <div style="display: flex; gap: 24px; flex-wrap: wrap">
+    <div style="flex: 1 1 320px; min-width: 280px">
+      <oas-chart id="chart-gauge-pendulum" type="gauge" options='{"max":100}' aria-label="Pendulum needle gauge example (default)" data='[{"label":"Achievement","value":67.92}]'></oas-chart>
+    </div>
+    <div style="flex: 1 1 320px; min-width: 280px">
+      <oas-chart id="chart-gauge-pointer" type="gauge" options='{"max":100,"needle":"pointer"}' aria-label="Pointed needle gauge example" data='[{"label":"Achievement","value":67.92}]'></oas-chart>
+    </div>
+  </div>
+</DemoBlock>
+
+<DemoBlock title="Banded scale (segments=5 + bandColors range color scale)">
+  <div style="width: 100%">
+    <oas-chart id="chart-gauge-segments" type="gauge" options='{"segments":5,"bandColors":["#e7f5ff","#a5d8ff","#748ffc","#4dabf7","#1971c2"],"needle":"pointer"}' aria-label="Banded scale gauge example (5 bands light to dark, hiring progress 25%)" data='[{"label":"Hiring progress","value":25}]'></oas-chart>
+  </div>
+</DemoBlock>
+
 `type="gauge"` renders a 180° semi-circular gauge for a single-value reading (takes `series[0].data[0]`, title from `labels[0]`):
 
 - **Scale**: `options.min` (default 0) .. `options.max` (default 100); non-finite values or `max <= min` fall back to 0–100 as a whole; out-of-range values are clamped.
 - **Parts**: bottom track arc + value arc (sweeping from the left end to the current ratio) + 4-division tick lines and tick values (min / 25% / 50% / 75% / max, locale-formatted) + needle with hub + large center value and category title under the arc center.
+- **Needle style**: `options.needle` picks one of two — `'pendulum'` (**default**, pendulum triangle: sharp apex at the hub, wide base parallel to the tick band, the reading indicated by where the wide base sits on the band) | `'pointer'` (pointed thin needle: sharp tip aimed at the ticks, base tucked behind the hub — the convention of mainstream chart libraries); invalid values fall back to the default. Both styles read identically — pick by taste.
+- **Banded scale**: `options.segments` (integer 2–40, default 0 = continuous track) splits the track into N arcs with 4° gaps between them; `options.bandColors` (string array cycled per band, CSS variables/colors accepted) defaults everything to the track token. Pair with `segments` for a range color scale — color depth encodes the range interval (light → dark); screen-reader semantics remain on the container `aria-label` as the redundant channel.
 - **Color**: `options.colors[0]` overrides the value arc / needle / hub; defaults to the primary token.
 - **Center value**: shown by default (the reading itself); `label: false` or `{ "show": false }` hides both the center value and the category title; `labelFormatter` customizes the text.
 - **Accessibility & hover**: the container `aria-label` defaults to "Gauge chart: title" (16 locales); the value arc, needle and hub carry native `<title>`; with `options.tooltip` on, hovering shows the overlay and dispatches `oas-chart-tooltip` (same as other charts). The reading itself has no entrance animation.
@@ -374,7 +393,7 @@ onMounted(() => {
 | `aria-label` | Chart description (falls back to locale by type) | — | — |
 | `data` | Data. Array single-series `[{label, value}]` or object multi-series `{labels, series:[{name, data, type?, yAxisIndex?}]}` (series-level `type` / `yAxisIndex` for combo and dual-axis) | `unknown` | — |
 | `locale` | Effective locale for tick and axis-text formatting: element attribute > config-provider > global locale (invalid tags fall back safely, never throws). Shapes such as decimal separators follow it; runtime attribute or global locale switches re-render immediately | — | — |
-| `options` | Config: `smooth` (smoothing), `colors` (series palette), `showLegend`, `gradient` (area-chart vertical gradient fill, default false), `max` (radar global scale / gauge scale top, default 100), `min` (gauge scale floor, default 0; the whole scale falls back to 0–100 when max <= min), `radarShape` (radar grid `polygon`/`circle`, default polygon), `xLabelRotate` (x-axis category label rotation 0–90, default 0 = horizontal + width-based auto-thinning; >0 slants/verticals the labels, still thinned by rotated footprint as a backstop), `yAxis` (dual-axis array; dual axis requires the second entry AND series bound on both sides via yAxisIndex, otherwise single axis), `label` (persistent data labels: true equals { show: true }; off by default on the nine classic types with zero drift, while the gauge center reading and funnel stage labels show by default — turn them off explicitly with false/{show:false}, the gauge hides both the value and the title; position is chosen per chart), `tooltip` (opt-in built-in hover overlay, default false = native `<title>` only, no overlay node in the shadow root; `ctx.percent` of `oas-chart-tooltip` is provided by the pie family and the funnel) | `unknown` | — |
+| `options` | Config: `smooth` (smoothing), `colors` (series palette), `showLegend`, `gradient` (area-chart vertical gradient fill, default false), `max` (radar global scale / gauge scale top, default 100), `min` (gauge scale floor, default 0; the whole scale falls back to 0–100 when max <= min), `radarShape` (radar grid `polygon`/`circle`, default polygon), `xLabelRotate` (x-axis category label rotation 0–90, default 0 = horizontal + width-based auto-thinning; >0 slants/verticals the labels, still thinned by rotated footprint as a backstop), `yAxis` (dual-axis array; dual axis requires the second entry AND series bound on both sides via yAxisIndex, otherwise single axis), `label` (persistent data labels: true equals { show: true }; off by default on the nine classic types with zero drift, while the gauge center reading and funnel stage labels show by default — turn them off explicitly with false/{show:false}, the gauge hides both the value and the title; position is chosen per chart), `segments` (gauge banded scale: integer 2–40, 4° gaps between bands, default 0 = continuous track), `bandColors` (banded scale colors cycled per band, defaults to the track token; pair with segments for a range color scale), `tooltip` (opt-in built-in hover overlay, default false = native `<title>` only, no overlay node in the shadow root; `ctx.percent` of `oas-chart-tooltip` is provided by the pie family and the funnel) | `unknown` | — |
 | `portal` | Custom hover tooltip mounting: default on — the tooltip portals to a body-level host when shown (escapes containing-block capture); off keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `type` | Chart type: `line` / `bar` / `horizontal-bar` / `pie` / `area` / `donut` / `stacked-bar` / `radar` / `polar-area` / `gauge` / `funnel` (combo has no type value — override per series via `series.type`; horizontal bars put the value axis at the bottom with category labels on the left edge and do not take part in combo or dual axis; gauge is a 180° needle gauge for a single-value reading; funnel is a vertical conversion funnel) | `ChartType` | `line` |
 

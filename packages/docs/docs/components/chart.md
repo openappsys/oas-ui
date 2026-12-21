@@ -244,10 +244,29 @@ chart.labelFormatter = null // 恢复默认数值文案
   </div>
 </DemoBlock>
 
+<DemoBlock title="指针形态：摆锤式（默认）与尖朝外细针（options.needle=&quot;pointer&quot;）">
+  <div style="display: flex; gap: 24px; flex-wrap: wrap">
+    <div style="flex: 1 1 320px; min-width: 280px">
+      <oas-chart id="chart-gauge-pendulum" type="gauge" options='{"max":100}' aria-label="摆锤式指针仪表盘示例（默认）" data='[{"label":"达成率","value":67.92}]'></oas-chart>
+    </div>
+    <div style="flex: 1 1 320px; min-width: 280px">
+      <oas-chart id="chart-gauge-pointer" type="gauge" options='{"max":100,"needle":"pointer"}' aria-label="尖朝外细针仪表盘示例" data='[{"label":"达成率","value":67.92}]'></oas-chart>
+    </div>
+  </div>
+</DemoBlock>
+
+<DemoBlock title="分块刻度带（segments=5 + bandColors 量程色阶）">
+  <div style="width: 100%">
+    <oas-chart id="chart-gauge-segments" type="gauge" options='{"segments":5,"bandColors":["#e7f5ff","#a5d8ff","#748ffc","#4dabf7","#1971c2"],"needle":"pointer"}' aria-label="分块刻度带仪表盘示例（5 块浅到深量程色阶，招聘进度 25%）" data='[{"label":"招聘进度","value":25}]'></oas-chart>
+  </div>
+</DemoBlock>
+
 `type="gauge"` 渲染 180° 上半圆指针仪表盘，用于单值读数（取 `series[0].data[0]`，标题取 `labels[0]`）：
 
 - **量程**：`options.min`（默认 0）.. `options.max`（默认 100）；非有限或 `max <= min` 时整体回退 0–100，值越界夹取到量程内。
 - **构成**：底部轨道弧 + 数值弧（从左端扫到当前比例角）+ 4 等分刻度线与刻度值（min / 25% / 50% / 75% / max，走生效 locale 格式化）+ 指针与轴心 + 弧心下方大号数值与分类标题。
+- **指针形态**：`options.needle` 二选一——`'pendulum'`（**默认**，摆锤式长三角：锐利针尖朝轴心、宽底贴近刻度带，读数由宽底在刻度带上的位置指示）| `'pointer'`（尖朝外细针：锐利针尖对准刻度、底边收于轴心后短尾，主流图表库惯例）；非法值按默认。两种形态读数等价，按场景审美选用。
+- **分块刻度带**：`options.segments`（2–40 整数，缺省 0 = 连续轨道）把轨道等分为 N 段、块间 4° 间隙；`options.bandColors`（字符串数组按块序循环，可传 CSS 变量/色值）缺省全部走轨道 token。与 `segments` 搭配可做量程色阶——色深编码量程区间（浅→深），读屏语义由容器 `aria-label` 冗余通道兜底。
 - **配色**：`options.colors[0]` 覆盖数值弧 / 指针 / 轴心，缺省 primary token。
 - **弧心数值**：默认显示（读数本体）；`label: false` 或 `{ "show": false }` 同时隐藏弧心数值与分类标题；`labelFormatter` 可自定义弧心文案。
 - **无障碍与悬停**：容器 `aria-label` 缺省为「仪表盘: 标题」（i18n 16 语言）；数值弧、指针与轴心带原生 `<title>`，`options.tooltip` 开启后 hover 出浮层并派发 `oas-chart-tooltip`（同其它图型）。读数本体不做入场动画。
@@ -372,7 +391,7 @@ onMounted(() => {
 | `aria-label` | 图表描述（缺省按类型走 locale） | — | — |
 | `data` | 数据。数组单系列 `[{label, value}]` 或对象多系列 `{labels, series:[{name, data, type?, yAxisIndex?}]}`（系列级 `type` / `yAxisIndex` 用于组合图与双轴） | `unknown` | — |
 | `locale` | 刻度与轴文本格式化的生效 locale：自身属性 > config-provider > 全局 locale（非法标签安全回落，不抛错）。小数分隔符等形态随之；运行时切换属性或全局 locale 均即时重绘 | — | — |
-| `options` | 配置：`smooth`（平滑）、`colors`（系列配色）、`showLegend`、`gradient`（面积图垂直渐变填充，默认 false）、`max`（radar 全局量程 / gauge 量程上限，默认 100）、`min`（gauge 量程下限，默认 0；max <= min 时量程整体回退 0–100）、`radarShape`（radar 网格 `polygon`/`circle`，默认 polygon）、`xLabelRotate`（x 轴分类标签旋转角度 0–90，默认 0 = 水平 + 按宽度自动抽稀；>0 斜排/竖排，仍按旋转后投影抽稀兜底）、`yAxis`（双轴数组，第 2 项存在且两侧均有 yAxisIndex 绑定系列才启用双轴，缺侧按单轴）、`label`（常驻数据标签：true 等价 { show: true }；九型缺省关闭零漂移，gauge 弧心读数与漏斗阶段标签缺省显示——显式 false/{show:false} 关闭，gauge 同时隐藏数值与标题；position 按图型选位）、`tooltip`（opt-in 内置悬停浮层，默认 false = 只用原生 `<title>`、shadow 内零浮层节点；`oas-chart-tooltip` 的 `ctx.percent` 由饼系与漏斗提供） | `unknown` | — |
+| `options` | 配置：`smooth`（平滑）、`colors`（系列配色）、`showLegend`、`gradient`（面积图垂直渐变填充，默认 false）、`max`（radar 全局量程 / gauge 量程上限，默认 100）、`min`（gauge 量程下限，默认 0；max <= min 时量程整体回退 0–100）、`radarShape`（radar 网格 `polygon`/`circle`，默认 polygon）、`xLabelRotate`（x 轴分类标签旋转角度 0–90，默认 0 = 水平 + 按宽度自动抽稀；>0 斜排/竖排，仍按旋转后投影抽稀兜底）、`yAxis`（双轴数组，第 2 项存在且两侧均有 yAxisIndex 绑定系列才启用双轴，缺侧按单轴）、`label`（常驻数据标签：true 等价 { show: true }；九型缺省关闭零漂移，gauge 弧心读数与漏斗阶段标签缺省显示——显式 false/{show:false} 关闭，gauge 同时隐藏数值与标题；position 按图型选位）、`needle`（gauge 指针形态：`pendulum`（默认，摆锤式长三角，尖朝轴心宽底贴刻度带）\| `pointer`（尖朝外细针，锐利针尖对准刻度）；非法值按默认）、`segments`（gauge 分块刻度带：2–40 整数，块间 4° 间隙，缺省 0 = 连续轨道）、`bandColors`（分块带按块序循环配色，缺省走轨道 token；配 segments 可做量程色阶）、`tooltip`（opt-in 内置悬停浮层，默认 false = 只用原生 `<title>`、shadow 内零浮层节点；`oas-chart-tooltip` 的 `ctx.percent` 由饼系与漏斗提供） | `unknown` | — |
 | `portal` | 自定义悬停浮层挂载：默认 on——显示时浮层 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `type` | 图表类型：`line` / `bar` / `horizontal-bar` / `pie` / `area` / `donut` / `stacked-bar` / `radar` / `polar-area` / `gauge` / `funnel`（组合图不设 type 值，用系列级 `series.type` 覆盖；横向条数值轴在底部、分类标签贴左缘，不参与组合图与双轴；gauge 为单值读数的 180° 指针仪表盘；funnel 为纵向转化漏斗） | `ChartType` | `line` |
 

@@ -13,9 +13,11 @@ import {
   gaugeRatio,
   gaugeAngleDeg,
   polarPoint,
+  gaugeBandArcs,
   gaugeArcPath,
   gaugeScaleTicks,
-  gaugeNeedleLine,
+  gaugeNeedlePendulum,
+  gaugeNeedlePointer,
   funnelLayers,
   type ChartLabelOptions,
   type ChartLabelPosition,
@@ -92,6 +94,12 @@ export interface ChartOptions {
   xLabelRotate?: number
   /** gauge 量程下限（默认 0；有限数才收；max <= min 时量程整体回退 0..100） */
   min?: number
+  /** gauge 指针形态：'pendulum' 摆锤式长三角（默认，尖朝轴心、宽底贴近刻度带）| 'pointer' 尖朝外细针（锐利针尖对准刻度，主流图表库惯例）；缺省/非法值按 pendulum */
+  needle?: 'pendulum' | 'pointer'
+  /** gauge 分块刻度带：2..40 整数才收（缺省/非法 = 连续轨道零漂移）；分块替代单条轨道，块间 4° 间隙 */
+  segments?: number
+  /** 分块刻度带配色（按块序循环，可传 CSS 变量/色值）；仅 segments 分块时生效，缺省全部走轨道 token——可与 segments 搭配做量程色阶（色深编码量程区间，读屏由 aria 冗余） */
+  bandColors?: string[]
   /**
    * 常驻数据标签：`true` 等价 `{ show: true }`；缺省/`false` 关闭（既有输出零漂移）。
    * `position` 缺省按图型选位（折线/面积/雷达点上方、柱顶外侧、横向条右端、饼/环外侧、
@@ -281,6 +289,15 @@ svg {
   stroke-width: 14;
   stroke-linecap: round;
 }
+/* 分块刻度带：端口平头（butt），块间 4° 间隙才干净；color 走 token、stroke 恒 currentColor——
+   bandColors 内联 color 由此被消费（与 needle/arc 同机制），缺省继承轨道 token 色 */
+.gauge-band {
+  color: var(--oas-color-bg-hover);
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 14;
+  stroke-linecap: butt;
+}
 .gauge-arc {
   fill: none;
   stroke: currentColor;
@@ -296,10 +313,7 @@ svg {
   font-weight: 600;
 }
 .gauge-needle {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 3.5;
-  stroke-linecap: round;
+  fill: currentColor;
 }
 .gauge-hub {
   fill: currentColor;
@@ -415,7 +429,7 @@ const HB_TICK_DY = 16
  *   gauge / funnel，默认 line
  * - `data`：JSON 字符串（数组单系列 `[{label,value}]` 或对象多系列
  *   `{labels:[...], series:[{name,data:[...]}]}`），property `data` 优先
- * - `options`：JSON 字符串（smooth / colors / showLegend / gradient / max / min / radarShape /
+ * - `options`：JSON 字符串（smooth / colors / showLegend / gradient / max / min / needle / radarShape /
  *   xLabelRotate / yAxis / tooltip / label）
  * - `locale`：刻度与轴文本格式化的生效 locale（自身 > config-provider > 全局，非法标签安全回落）
  * - property 通道：`tooltipFormatter` / `labelFormatter`（函数，JSON 无法表达，只能走 JS）
@@ -1823,8 +1837,19 @@ export class OASChart extends OASElement {
     const locale = this.tickLocale()
 
     let out = ''
-    // 底部轨道弧（满量程 180°）
-    out += `<path class="gauge-track" d="${gaugeArcPath(cx, cy, r, 1)}"></path>`
+    // 分块刻度带（options.segments 2..40）：N 段弧替代单条轨道，块间 4° 间隙；bandColors 按块序循环
+    // （可做量程色阶）；缺省连续轨道（round 端帽）零漂移。数值弧连续覆盖在分块带之上。
+    const bands =
+      typeof options.segments === 'number' && options.segments >= 2 ? gaugeBandArcs(cx, cy, r, options.segments, 4) : []
+    if (bands.length > 0) {
+      const bandColors = options.bandColors ?? []
+      bands.forEach((d, bi) => {
+        const color = bandColors.length > 0 ? bandColors[bi % bandColors.length] : undefined
+        out += `<path class="gauge-band" d="${d}"${this.colorStyle(color)}></path>`
+      })
+    } else {
+      out += `<path class="gauge-track" d="${gaugeArcPath(cx, cy, r, 1)}"></path>`
+    }
     // 数值弧：比例 0 时不渲染（零长子路径配 round linecap 会被画成圆点）
     const arc = gaugeArcPath(cx, cy, r, ratio)
     if (arc)
@@ -1840,9 +1865,17 @@ export class OASChart extends OASElement {
       const anchor = t.ratio === 0 ? 'end' : t.ratio === 1 ? 'start' : 'middle'
       out += `<text class="axis-text" x="${tp.x.toFixed(1)}" y="${(tp.y + 4).toFixed(1)}" text-anchor="${anchor}">${this.escapeText(formatTick(t.value, step, locale))}</text>`
     }
-    // 指针 + 轴心（title 与 datumAttrs 同数值弧，hover 读数一致；轴心不再是悬停死区）
-    const tail = gaugeNeedleLine(cx, cy, r - 30, 12, ratio)
-    out += `<line class="gauge-needle ${cls}" x1="${tail.x1.toFixed(1)}" y1="${tail.y1.toFixed(1)}" x2="${tail.x2.toFixed(1)}" y2="${tail.y2.toFixed(1)}"${style}${attrs}><title>${this.escapeAttr(tip)}</title></line>`
+    // 指针（形态 options.needle 可切：缺省摆锤式长三角；'pointer' 尖朝外细针）+ 轴心
+    // （title 与 datumAttrs 同数值弧，hover 读数一致；摆锤针尖被轴心圆覆盖）
+    const needlePoints =
+      options.needle === 'pointer'
+        ? gaugeNeedlePointer(cx, cy, r - 18, 12, ratio)
+            .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+            .join(' ')
+        : gaugeNeedlePendulum(cx, cy, r - 18, 8, ratio)
+            .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+            .join(' ')
+    out += `<polygon class="gauge-needle ${cls}" points="${needlePoints}"${style}${attrs}><title>${this.escapeAttr(tip)}</title></polygon>`
     out += `<circle class="gauge-hub ${cls}" cx="${cx}" cy="${cy}" r="6"${style}${attrs}><title>${this.escapeAttr(tip)}</title></circle>`
     // 弧心读数（缺省显示；label: false / {show:false} 隐藏数值与标题）+ 分类标题
     if (this.labelShowing(options)) {
@@ -2254,6 +2287,14 @@ export class OASChart extends OASElement {
     if (typeof obj.max === 'number' && Number.isFinite(obj.max)) out.max = obj.max
     // gauge 量程下限：有限数才收（负值合法；max <= min 的回退在 renderGauge 内统一处理）
     if (typeof obj.min === 'number' && Number.isFinite(obj.min)) out.min = obj.min
+    // gauge 指针形态：仅收 pendulum/pointer 枚举，缺省/非法保持 undefined（按 pendulum 渲染）
+    if (obj.needle === 'pendulum' || obj.needle === 'pointer') out.needle = obj.needle
+    // gauge 分块刻度带：整数 2..40 才收（缺省/非法 = 连续轨道零漂移）
+    if (typeof obj.segments === 'number' && Number.isInteger(obj.segments) && obj.segments >= 2 && obj.segments <= 40) {
+      out.segments = obj.segments
+    }
+    // 分块刻度带配色：按块序循环（与 colors 同口径转义）
+    if (Array.isArray(obj.bandColors)) out.bandColors = obj.bandColors.map((c) => String(c))
     // 常驻数据标签：boolean 等价 { show }，对象只收合法字段；未设置保持 undefined（零漂移）
     const label = normalizeLabelOptions(obj.label)
     if (label) out.label = label
