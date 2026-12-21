@@ -96,14 +96,10 @@ const SVG_ALLOWED_TAGS = new Set([
 /**
  * HTML5 foreign content 的 SVG tag name 调整表（HTML 规范 §13.1.2.3 同源行为）：
  * 严格 XML 解析保留原始大小写，小写源（`clippath` / `lineargradient` 等）归一后再查白名单。
+ * 仅保留调整后能命中 `SVG_ALLOWED_TAGS` 的条目——映射到白名单外标签（`foreignobject` /
+ * `animate*` / `feimage` 等）的调整项毫无意义（归一后仍被整棵剔除），不收录。
  */
 const TAG_ADJUST: Record<string, string> = {
-  altglyph: 'altGlyph',
-  altglyphdef: 'altGlyphDef',
-  altglyphitem: 'altGlyphItem',
-  animatecolor: 'animateColor',
-  animatemotion: 'animateMotion',
-  animatetransform: 'animateTransform',
   clippath: 'clipPath',
   feblend: 'feBlend',
   fecolormatrix: 'feColorMatrix',
@@ -120,7 +116,6 @@ const TAG_ADJUST: Record<string, string> = {
   fefuncg: 'feFuncG',
   fefuncr: 'feFuncR',
   fegaussianblur: 'feGaussianBlur',
-  feimage: 'feImage',
   femerge: 'feMerge',
   femergenode: 'feMergeNode',
   femorphology: 'feMorphology',
@@ -130,24 +125,19 @@ const TAG_ADJUST: Record<string, string> = {
   fespotlight: 'feSpotLight',
   fetile: 'feTile',
   feturbulence: 'feTurbulence',
-  foreignobject: 'foreignObject',
-  glyphref: 'glyphRef',
   lineargradient: 'linearGradient',
   radialgradient: 'radialGradient',
-  textpath: 'textPath',
 }
 
 /**
  * HTML5 foreign content 的 SVG attribute 调整表（HTML 规范 §13.1.2.3 同源行为）：
- * `viewbox`→`viewBox`、`preserveaspectratio`→`preserveAspectRatio` 等，缺失则 24 网格图标
- * 被兜底 viewBox 裁坏、渐变/裁剪坐标系失效。
+ * 仅保留白名单元素消费的条目——`viewbox`→`viewBox` 缺失会令 24 网格图标被兜底 viewBox
+ * 裁坏，渐变/裁剪/滤镜坐标系属性缺失则引用失效。SMIL 动画专属（`calcmode`/`keytimes`/
+ * `repeatcount` 等）、已排除元素专属（`textPath` 的 `startOffset`、`<view>` 的 `viewTarget`）
+ * 与废弃项（`baseprofile`/`zoomandpan`/`systemlanguage`）无白名单消费者，不收录。
  */
 const ATTR_ADJUST: Record<string, string> = {
-  attributename: 'attributeName',
-  attributetype: 'attributeType',
   basefrequency: 'baseFrequency',
-  baseprofile: 'baseProfile',
-  calcmode: 'calcMode',
   clippathunits: 'clipPathUnits',
   diffuseconstant: 'diffuseConstant',
   edgemode: 'edgeMode',
@@ -156,9 +146,6 @@ const ATTR_ADJUST: Record<string, string> = {
   gradientunits: 'gradientUnits',
   kernelmatrix: 'kernelMatrix',
   kernelunitlength: 'kernelUnitLength',
-  keypoints: 'keyPoints',
-  keysplines: 'keySplines',
-  keytimes: 'keyTimes',
   lengthadjust: 'lengthAdjust',
   limitingconeangle: 'limitingConeAngle',
   markerheight: 'markerHeight',
@@ -179,27 +166,19 @@ const ATTR_ADJUST: Record<string, string> = {
   primitiveunits: 'primitiveUnits',
   refx: 'refX',
   refy: 'refY',
-  repeatcount: 'repeatCount',
-  repeatdur: 'repeatDur',
-  requiredextensions: 'requiredExtensions',
-  requiredfeatures: 'requiredFeatures',
   specularconstant: 'specularConstant',
   specularexponent: 'specularExponent',
   spreadmethod: 'spreadMethod',
-  startoffset: 'startOffset',
   stddeviation: 'stdDeviation',
   stitchtiles: 'stitchTiles',
   surfacescale: 'surfaceScale',
-  systemlanguage: 'systemLanguage',
   tablevalues: 'tableValues',
   targetx: 'targetX',
   targety: 'targetY',
   textlength: 'textLength',
   viewbox: 'viewBox',
-  viewtarget: 'viewTarget',
   xchannelselector: 'xChannelSelector',
   ychannelselector: 'yChannelSelector',
-  zoomandpan: 'zoomAndPan',
 }
 
 /** 名称黑名单属性（图标内部不应抢焦点 / 不应有文档语义） */
@@ -234,6 +213,8 @@ function normalizeAttrValue(value: string): string {
  * `\` + 换行（LF/CRLF/FF）→ 删除（续行）；`\` + 其他字符 → 该字符；末尾孤立 `\` → U+FFFD。
  */
 function decodeCssEscapes(value: string): string {
+  // 快速路径：绝大多数属性值无反斜杠，直接原样返回
+  if (!value.includes('\\')) return value
   let out = ''
   for (let i = 0; i < value.length; i++) {
     const ch = value[i]
@@ -243,7 +224,7 @@ function decodeCssEscapes(value: string): string {
     }
     let j = i + 1
     let hex = ''
-    while (j < value.length && hex.length < 6 && /[\dA-Fa-f]/.test(value[j] ?? '')) {
+    while (j < value.length && hex.length < 6 && /[0-9a-f]/i.test(value[j] ?? '')) {
       hex += value[j]
       j++
     }

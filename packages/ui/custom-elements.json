@@ -28306,18 +28306,18 @@
           ],
           "events": [
             {
+              "name": "oas-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "{ page, pageSize } | { page } | { page: 1, pageSize }"
+            },
+            {
               "name": "oas-before-change",
               "type": {
                 "text": "CustomEvent"
               },
               "description": "{ page }"
-            },
-            {
-              "name": "oas-change",
-              "type": {
-                "text": "CustomEvent"
-              },
-              "description": "{ page } | { page: 1, pageSize } | { page, pageSize }"
             }
           ],
           "slots": [
