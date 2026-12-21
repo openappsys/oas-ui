@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import { OASMentions } from './index.js'
 
 const OPTIONS = JSON.stringify([
@@ -46,6 +47,14 @@ function openState(el: OASMentions): boolean {
 
 function rows(el: OASMentions): HTMLElement[] {
   return Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('.option'))
+}
+
+/** 提取 shadow 样式里指定选择器对应的规则体 */
+function cssRule(el: OASMentions, selector: string): string {
+  const css = readShadowStyleText(el.shadowRoot!)
+  const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const m = css.match(new RegExp(`${esc}\\s*\\{([\\s\\S]*?)\\}`))
+  return m ? m[1]! : ''
 }
 
 /** 把光标放到指定下标（配合 keyup/mouseup 触发重扫） */
@@ -701,6 +710,36 @@ describe('OASMentions', () => {
   it('type 默认 textarea：data-type=textarea', () => {
     const el = mount({ options: OPTIONS })
     expect(el.getAttribute('data-type')).toBe('textarea')
+  })
+
+  it('type=input 单行：清零垂直内边距，三档行高扣除上下 1px 边框使文字垂直居中', () => {
+    const el = mount({ type: 'input', options: OPTIONS })
+    const md = cssRule(el, ":host([type='input']) textarea")
+    expect(md).not.toBe('')
+    expect(md).toContain('padding-block: 0')
+    expect(md).toContain('line-height: calc(var(--oas-control-height-md) - 2px)')
+
+    const sm = cssRule(el, ":host([type='input'][data-size='small']) textarea")
+    expect(sm).not.toBe('')
+    expect(sm).toContain('line-height: calc(var(--oas-control-height-sm) - 2px)')
+
+    const lg = cssRule(el, ":host([type='input'][data-size='large']) textarea")
+    expect(lg).not.toBe('')
+    expect(lg).toContain('line-height: calc(var(--oas-control-height-lg) - 2px)')
+
+    // 多行基础样式保留垂直内边距，不受单行覆盖影响
+    const base = cssRule(el, 'textarea')
+    expect(base).toContain('padding: var(--oas-space-2) var(--oas-space-3)')
+    expect(base).toContain('line-height: 1.5')
+  })
+
+  it('type=input 单行：清除按钮垂直居中，水平定位不变', () => {
+    const el = mount({ type: 'input', clearable: '', value: '@Alice ', options: OPTIONS })
+    const rule = cssRule(el, ":host([type='input']) .clear-btn")
+    expect(rule).not.toBe('')
+    expect(rule).toContain('top: 50%')
+    expect(rule).toContain('transform: translateY(-50%)')
+    expect(cssRule(el, '.clear-btn')).toContain('inset-inline-end: var(--oas-space-2)')
   })
 
   it('⑥ whole 整段删除：光标在长成员名（含空格）段末尾一次 Backspace 删除 prefix+label', () => {

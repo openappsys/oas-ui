@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(mentions)：修复 `type="input"` 单行形态下 placeholder/输入文字贴下边框与清除按钮顶到下缘的问题**：基础 `textarea` 的上下 `padding`（md 各 8px，sm/lg 同理）未在单行模式清零——`border-box` 32px 扣除上下边框 2px 与上下 padding 16px 后内容区仅 14px，却设了 32px `line-height`，行盒溢出把文字基线压向下边框；现于 `:host([type='input']) textarea` 设 `padding-block: 0` 并将三档尺寸 `line-height` 改为 `calc(var(--oas-control-height-*) - 2px)` 精确扣除边框，清除按钮 `:host([type='input']) .clear-btn` 改为 `top: 50%` + `translateY(-50%)` 垂直居中；多行形态样式不变
+
 - **fix(editable),docs(editable)：修复 `multiline` 展示态换行塌缩为单行，以及失焦/受控退出抢焦导致外部切换按钮无法退出编辑的问题**：① `multiline` 编辑态用 `textarea` 保留换行，但展示态 `.display` 未设 `white-space`，`\n` 被按 `normal` 折叠成空格——现对 `:host([multiline]) .display` 及自定义展示模板 `[data-display-value]` 设 `white-space: pre-line`，展示与编辑换行一致（长行仍正常软换行，单行模式不变）；② `handleBlur` 失焦提交与宿主移除 `editing` 受控退出此前均无条件调用 `focusTrigger()` 抢回焦点——现失焦提交跳过抢焦（对齐 `chips-input` `fromBlur` 先例）、受控移除 `editing` 走不抢焦取消路径，Enter/Esc/确认/取消按钮仍正常回焦；③ 中英 `editable.md` 受控切换示例补 `mousedown` `preventDefault()` 与用法说明，避免外部按钮 `mousedown` 先触发 `blur` 退出、`click` 再读到已退出状态而反向切回编辑；新增单测与真实浏览器连续点击回归
 
 - **fix(dynamic-input)：修复「添加」按钮与上方输入框行零间距贴合的问题**：`.rows` 内部行距为 `--oas-space-2`，但末行与 `.add` 虚线按钮之间无任何间距（实测 `0px` 贴合）；现补 `.rows:not(:empty) + .add { margin-top: var(--oas-space-2) }`，有行时与行距一致（对齐 `oas-form-list` 添加按钮），0 行空态不额外产生顶部空白

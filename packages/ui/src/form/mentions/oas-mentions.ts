@@ -186,7 +186,9 @@ textarea:disabled:hover {
 }
 /* ---- type=input 单行形态：textarea 视觉压单行（保留 textarea 语义，复用全部扫描/IME/autosize 逻辑） ---- */
 :host([type='input']) textarea {
-  line-height: var(--oas-control-height-md);
+  /* border-box 高度含上下各 1px 边框：清零垂直内边距，行高扣除边框后恰好填满内容区，文字/placeholder 垂直居中 */
+  padding-block: 0;
+  line-height: calc(var(--oas-control-height-md) - 2px);
   height: var(--oas-control-height-md);
   min-height: var(--oas-control-height-md);
   white-space: pre;
@@ -197,12 +199,16 @@ textarea:disabled:hover {
 :host([type='input'][data-size='small']) textarea {
   height: var(--oas-control-height-sm);
   min-height: var(--oas-control-height-sm);
-  line-height: var(--oas-control-height-sm);
+  line-height: calc(var(--oas-control-height-sm) - 2px);
 }
 :host([type='input'][data-size='large']) textarea {
   height: var(--oas-control-height-lg);
   min-height: var(--oas-control-height-lg);
-  line-height: var(--oas-control-height-lg);
+  line-height: calc(var(--oas-control-height-lg) - 2px);
+}
+:host([type='input']) .clear-btn {
+  top: 50%;
+  transform: translateY(-50%);
 }
 /* ---- 建议面板（fixed + computePosition：锚定 textarea，空间不足自动翻转/避让） ---- */
 .panel {
