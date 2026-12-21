@@ -676,7 +676,7 @@ export class OASSlider extends OASFormElement {
       'label',
       'labels',
       // 原生表单集成（T77）：FormData 收集 / required 校验链（form 关联由 ElementInternals
-      // 原生处理，FACE 先例——16 个既有 OASFormElement 子类均不观察 'form'）
+      // 原生处理，FACE 先例——16 个既有 OASFormElement 子类均不观察 form 属性）
       'name',
       'required',
       // 专业密度批：数值 scrub 开关（默认开，"false" 关）+ 双击复位 + 专业属性
@@ -1287,6 +1287,38 @@ export class OASSlider extends OASFormElement {
       /* 非法 JSON 视为未配置 */
     }
     return null
+  }
+
+  // TS 不允许 accessor 以更宽类型覆盖基类 accessor（TS2416），沿用 card.shadow / 树选择器的
+  // 原型 defineProperty 遮蔽先例：基类 OASFormElement 的 `get labels()` 是 FACE 标准只读
+  // 访问器（无 set）——slider 的 labels attribute 同名，宿主框架按「key in el」走 property
+  // 写入会抛 TypeError 崩宿主（collision-guard 守卫）。get 转发基类 FACE 读语义（关联
+  // label NodeList），set 映射 labels attribute（数组 JSON 化）——读语义零破坏，写语义从
+  // 崩溃变为有效。
+  static {
+    const baseLabels = Object.getOwnPropertyDescriptor(OASFormElement.prototype, 'labels')
+    Object.defineProperty(this.prototype, 'labels', {
+      configurable: true,
+      enumerable: false,
+      get(this: OASSlider): NodeList | null {
+        return baseLabels?.get?.call(this) ?? null
+      },
+      set(this: OASSlider, value: unknown): void {
+        if (value == null) {
+          this.removeAttribute('labels')
+          return
+        }
+        if (typeof value === 'string') {
+          this.setAttribute('labels', value)
+          return
+        }
+        if (Array.isArray(value)) {
+          this.setAttribute('labels', JSON.stringify(value))
+          return
+        }
+        /* NodeList 等异型（FACE 关联标签列表）无法映射为刻度标签 JSON，静默忽略 */
+      },
+    })
   }
 
   /** 懒创建把手 input + 自定义视觉层（复用已有节点，只增不减；多余把手由 update 隐藏） */

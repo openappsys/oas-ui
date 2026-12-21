@@ -187,7 +187,7 @@ export class OASRate extends OASFormElement {
       'highlight-selected-only',
       'tooltips',
       // 原生表单集成（T77）：FormData 收集 / required 校验链（form 关联由 ElementInternals
-      // 原生处理，FACE 先例——16 个既有 OASFormElement 子类均不观察 'form'）
+      // 原生处理，FACE 先例——16 个既有 OASFormElement 子类均不观察 form 属性）
       'name',
       'required',
       // 分值格式化（show-score 文本）的生效 locale：自身属性 > config-provider locale > 全局

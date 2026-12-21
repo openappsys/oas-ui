@@ -1621,6 +1621,29 @@ describe('OASSlider 多滑块泛化', () => {
     expect(byRole(el, 'thumb-2').getAttribute('aria-label')).toBe('high')
   })
 
+  it('labels property 写通道（collision-guard 回归）：赋值不抛且同步 attribute，读走基类 FACE 语义', () => {
+    const el = mount({ value: '[10,30,70]', labels: '["low","mid","high"]' })
+    // 基类 OASFormElement 的 get labels 无 set：修复前 `el.labels = …` 抛 TypeError 崩宿主
+    expect(() => {
+      ;(el as unknown as { labels: unknown }).labels = '["甲","乙"]'
+    }).not.toThrow()
+    expect(el.getAttribute('labels')).toBe('["甲","乙"]')
+    // 数组赋值 JSON 化同步 attribute
+    expect(() => {
+      ;(el as unknown as { labels: unknown }).labels = ['壹', '贰']
+    }).not.toThrow()
+    expect(el.getAttribute('labels')).toBe('["壹","贰"]')
+    // null 清除 attribute
+    ;(el as unknown as { labels: unknown }).labels = null
+    expect(el.hasAttribute('labels')).toBe(false)
+    // attribute 通道功能不回归（aria-label 仍按 JSON 数组生效）
+    el.setAttribute('labels', '["low","mid","high"]')
+    expect(byRole(el, 'thumb-0').getAttribute('aria-label')).toBe('low')
+    // 读取仍走基类 FACE labels（关联 label NodeList 语义），不被子类覆盖
+    const faceLabels = (el as unknown as { labels: unknown }).labels
+    expect(faceLabels === null || faceLabels instanceof NodeList).toBe(true)
+  })
+
   it('逐把手 aria-label：缺省回落 label + 序号 / 内置文案 + 序号', () => {
     const el = mount({ value: '[10,30,70]', label: '通道' })
     expect(byRole(el, 'thumb-0').getAttribute('aria-label')).toBe('通道 1')

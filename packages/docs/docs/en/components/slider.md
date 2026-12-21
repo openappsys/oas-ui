@@ -280,6 +280,21 @@ The slider has no built-in visible label (avoiding duplication with the form lab
 
 `label` becomes the accessible name of the inner slider (aligned with the input `label` contract): single sliders get `aria-label = label`; range mode composes localized semantic suffixes ("Volume Minimum" / "Volume Maximum"); when unset, the built-in fallback text is used. Screen readers and voice control rely on this name.
 
+## Native Form Integration
+
+<DemoBlock title="Native form: FormData / required validation / reset">
+  <form id="slider-form-demo" style="width: 100%; display: flex; flex-direction: column; gap: var(--oas-space-3); align-items: flex-start">
+    <oas-slider id="slider-form-volume" name="volume" required value="30" show-tooltip style="width: 320px"></oas-slider>
+    <div style="display: flex; gap: var(--oas-space-2)">
+      <oas-button id="slider-form-submit" size="small" type="button">Read FormData</oas-button>
+      <oas-button id="slider-form-reset" size="small" type="button">form.reset()</oas-button>
+    </div>
+    <span id="slider-form-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)"></span>
+  </form>
+</DemoBlock>
+
+The component is a **form-associated** custom element: `name` participates in `FormData` collection (`FormData: volume=…`). In `range` mode the two ends submit as `name-start` / `name-end`, and same-named thumbs submit multiple entries in order; `required` routes an empty value into the native `valueMissing` validation chain; `form.reset()` restores the initial `value` without dispatching `oas-input` / `oas-change`.
+
 ## Events
 
 <DemoBlock title="Live value & change events">
@@ -349,6 +364,20 @@ onMounted(() => {
   if (floatScrubEl && floatScrubOut) {
     floatScrubEl.addEventListener('oas-change', (e) => (floatScrubOut.textContent = `committed: ${e.detail.value}`))
   }
+
+  // Native form integration: FormData collection / reset (form-associated)
+  const sliderForm = document.getElementById('slider-form-demo')
+  const sliderFormOut = document.getElementById('slider-form-output')
+  document.getElementById('slider-form-submit')?.addEventListener('click', () => {
+    if (!sliderForm) return
+    const fd = new FormData(sliderForm)
+    const entries = [...fd.entries()].map(([k, v]) => `${k}=${JSON.stringify(v)}`)
+    if (sliderFormOut) sliderFormOut.textContent = `FormData: ${entries.join(', ') || '(no named entry)'}`
+  })
+  document.getElementById('slider-form-reset')?.addEventListener('click', () => {
+    sliderForm?.reset()
+    if (sliderFormOut) sliderFormOut.textContent = 'form.reset() executed, slider restored to its initial value'
+  })
 })
 </script>
 

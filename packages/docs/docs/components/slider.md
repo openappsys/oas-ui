@@ -280,6 +280,21 @@ description: "原生 <input type=\"range\"> 增强的滑动条。"
 
 `label` 写入内部滑块的可访问名（对齐 input 的 label 契约）：单值滑块 `aria-label = label`；范围模式组合语义后缀（「音量 最小值」/「音量 最大值」）；缺省回落内置文案。读屏朗读与语音控制据此定位滑块。
 
+## 原生表单集成
+
+<DemoBlock title="原生表单：FormData / required 校验 / reset">
+  <form id="slider-form-demo" style="width: 100%; display: flex; flex-direction: column; gap: var(--oas-space-3); align-items: flex-start">
+    <oas-slider id="slider-form-volume" name="volume" required value="30" show-tooltip style="width: 320px"></oas-slider>
+    <div style="display: flex; gap: var(--oas-space-2)">
+      <oas-button id="slider-form-submit" size="small" type="button">读取 FormData</oas-button>
+      <oas-button id="slider-form-reset" size="small" type="button">form.reset()</oas-button>
+    </div>
+    <span id="slider-form-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)"></span>
+  </form>
+</DemoBlock>
+
+组件是 **form-associated** 自定义元素：`name` 参与 `FormData` 收集（`FormData: volume=…`）——`range` 范围模式按 `name-start` / `name-end` 提交两端值，多把手同名时按序提交多条；`required` 在值为空时触发原生 `valueMissing` 校验链；`form.reset()` 还原 `value` 初始值且不派发 `oas-input` / `oas-change`。
+
 ## 事件
 
 <DemoBlock title="实时值与变化事件">
@@ -348,6 +363,20 @@ onMounted(() => {
   if (floatScrubEl && floatScrubOut) {
     floatScrubEl.addEventListener('oas-change', (e) => (floatScrubOut.textContent = `已提交：${e.detail.value}`))
   }
+
+  // 原生表单集成：FormData 收集 / reset（form-associated）
+  const sliderForm = document.getElementById('slider-form-demo')
+  const sliderFormOut = document.getElementById('slider-form-output')
+  document.getElementById('slider-form-submit')?.addEventListener('click', () => {
+    if (!sliderForm) return
+    const fd = new FormData(sliderForm)
+    const entries = [...fd.entries()].map(([k, v]) => `${k}=${JSON.stringify(v)}`)
+    if (sliderFormOut) sliderFormOut.textContent = `FormData: ${entries.join(', ') || '（无 name 条目）'}`
+  })
+  document.getElementById('slider-form-reset')?.addEventListener('click', () => {
+    sliderForm?.reset()
+    if (sliderFormOut) sliderFormOut.textContent = 'form.reset() 已执行，滑块回到初始值'
+  })
 })
 </script>
 

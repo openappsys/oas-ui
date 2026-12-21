@@ -457,10 +457,46 @@ type ObservedBlock = { className: string; attrs: string[] }
  * 全量采集所有 `static get observedAttributes` 块的属性名（kebab），按文本位置归属所属 class：
  * - 文件内多组件（多 class）逐块独立，工厂/嵌套 class 不限缩进与位置；
  * - 条件 return（`cond ? [...] : [...]`）取两分支字面量并集（api:scan 的字面量分支约定）；
- * - 块体字符级配对找闭合（跳过字符串字面量与行/块注释），体内多行数组带行注释不致截断或误收。
+ * - 块体字符级配对找闭合（跳过字符串字面量与行/块注释），体内多行数组带行注释不致截断或误收；
+ * - 提取前剥离块内注释：注释中的引号字符串（如 `// 不观察 'form'`）不得计入属性名
+ *   （历史缺陷：仅配对时跳过注释、提取时未剥，导致 `oas-rate`/`oas-slider` 注释误报撞名）。
  * 历史缺陷：本函数曾用「indexOf 首块 + return 距 ≤300」启发——接口类型声明
  * （`observedAttributes: string[]`）先命中即整文件返回 []，六个组件静默跳过源码级比对。
  */
+/** 剥离源码块内的行/块注释（字符串字面量内的 `//`、引号原样保留），注释区间替换为空格维持行结构 */
+function stripCommentsPreservingStrings(body: string): string {
+  const chars = [...body]
+  let i = 0
+  while (i < chars.length) {
+    const c = chars[i]!
+    if (c === "'" || c === '"' || c === '`') {
+      const q = c
+      i++
+      while (i < chars.length && chars[i] !== q) {
+        if (chars[i] === '\\') i++
+        i++
+      }
+      i++
+    } else if (c === '/' && chars[i + 1] === '/') {
+      while (i < chars.length && chars[i] !== '\n') {
+        chars[i] = ' '
+        i++
+      }
+      i++
+    } else if (c === '/' && chars[i + 1] === '*') {
+      while (i < chars.length && !(chars[i] === '*' && chars[i + 1] === '/')) {
+        if (chars[i] !== '\n') chars[i] = ' '
+        i++
+      }
+      // 闭合 `*/` 同样抹掉（未闭合注释扫到串尾由空串收尾）
+      if (i < chars.length) i += 2
+    } else {
+      i++
+    }
+  }
+  return chars.join('')
+}
+
 function scanObservedAttributes(src: string): ObservedBlock[] {
   const classStarts: { name: string; at: number }[] = []
   for (const m of src.matchAll(/(?:^|\n)\s*(?:export\s+)?(?:abstract\s+)?class\s+(\w+)/g)) {
@@ -496,7 +532,7 @@ function scanObservedAttributes(src: string): ObservedBlock[] {
       }
       i++
     }
-    const body = src.slice(start, Math.max(start, i - 1))
+    const body = stripCommentsPreservingStrings(src.slice(start, Math.max(start, i - 1)))
     const attrs = [...new Set([...body.matchAll(/(['"])([a-zA-Z][a-zA-Z0-9-]*)\1/g)].map((s) => s[2]!))]
     if (attrs.length === 0) continue
     const className = ownerOf(m.index)
@@ -633,6 +669,33 @@ test('覆盖面自检：工厂函数内嵌套 class 的实例成员必须采到�
   for (const name of ['root', 'template', 'syncTag']) {
     expect(members!.has(name), `OASTypography 实例成员 ${name} 必须被采集`).toBe(true)
   }
+})
+
+test('覆盖面自检：observedAttributes 块内注释与字符串字面量不得计入属性名（rate/slider 注释 `不观察 form` 曾误报撞名）', () => {
+  // 真 rate/slider 场景缩微：行注释含引号属性名 + 块注释含属性名 + URL 字符串含 `//`
+  const src = `
+class OASRate extends OASFormElement {
+  static override get observedAttributes(): string[] {
+    // 速率组件说明（均不观察 'form'，避免与基类只读 getter 撞名）
+    /* 历史背景：OASFormElement 已有只读 get 'form'，故不观察 'onclick' */
+    return ['value', 'count'] // 提示语见 'https://example.com/?a=b'
+  }
+  get form() { return null }
+}
+class OASSlider extends OASElement {
+  static override get observedAttributes(): string[] {
+    return ['min', 'max']
+  }
+}
+`
+  const blocks = scanObservedAttributes(src)
+  const rate = blocks.find((b) => b.className === 'OASRate')
+  const slider = blocks.find((b) => b.className === 'OASSlider')
+  expect(rate?.attrs, '注释中的引号字符串不得计入属性名').toEqual(['value', 'count'])
+  expect(slider?.attrs).toEqual(['min', 'max'])
+  expect(rate?.attrs.includes('form'), `行注释 'form' 不得误收`).toBe(false)
+  expect(rate?.attrs.includes('onclick'), `块注释 'onclick' 不得误收`).toBe(false)
+  expect(rate?.attrs.includes('https'), `URL 字符串内的 // 不得破坏扫描`).toBe(false)
 })
 
 test('反证：attribute 撞同类私有方法必红——resource 注入 private scale() 后守卫必须报出（历史 scale 撞名回归）', () => {

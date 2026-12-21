@@ -227,6 +227,21 @@ description: 星级评分，支持键盘方向键调节、半星交互、悬停�
 
 触屏设备上按住滑动可连续打分（`allow-half` 下按半区 `0.5` 粒度），拖拽结束后的合成点击不会误触点击清空；桌面鼠标仍走悬停预览 + 点击路径。请在触屏设备上体验。
 
+## 原生表单集成
+
+<DemoBlock title="原生表单：FormData / required 校验 / reset">
+  <form id="rate-form-demo" style="width: 100%; display: flex; flex-direction: column; gap: var(--oas-space-3); align-items: flex-start">
+    <oas-rate id="rate-form-score" name="score" required value="4"></oas-rate>
+    <div style="display: flex; gap: var(--oas-space-2)">
+      <oas-button id="rate-form-submit" size="small" type="button">读取 FormData</oas-button>
+      <oas-button id="rate-form-reset" size="small" type="button">form.reset()</oas-button>
+    </div>
+    <span id="rate-form-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)"></span>
+  </form>
+</DemoBlock>
+
+组件是 **form-associated** 自定义元素：放进原生 `<form>` 后，`name` 参与 `FormData` 收集（`FormData: score=…`）；`required` 在评分为空（点击已选星清空后）时走原生 `valueMissing` 校验链拦截提交；`form.reset()` 把评分还原到 `value` 初始值且不派发 `oas-change`。
+
 ## 事件
 
 <DemoBlock title="变化事件">
@@ -267,6 +282,19 @@ onMounted(() => {
   const gradingOut = document.getElementById('rate-grading-output')
   gradingEl?.addEventListener('oas-change', (e) => {
     gradingOut.textContent = `当前 ${e.detail.value} 分`
+  })
+
+  // 原生表单集成：FormData 收集 / reset（form-associated）
+  const rateForm = document.getElementById('rate-form-demo')
+  const rateFormOut = document.getElementById('rate-form-output')
+  document.getElementById('rate-form-submit')?.addEventListener('click', () => {
+    if (!rateForm) return
+    const fd = new FormData(rateForm)
+    if (rateFormOut) rateFormOut.textContent = `FormData: score=${JSON.stringify(fd.get('score'))}`
+  })
+  document.getElementById('rate-form-reset')?.addEventListener('click', () => {
+    rateForm?.reset()
+    if (rateFormOut) rateFormOut.textContent = 'form.reset() 已执行，评分回到初始值'
   })
 })
 </script>

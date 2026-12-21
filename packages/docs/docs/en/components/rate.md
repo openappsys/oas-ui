@@ -227,6 +227,21 @@ The score's thousands/decimal separators follow the effective `locale` (own attr
 
 On touch devices, press and slide to rate continuously (`0.5` granularity by half region with `allow-half`); the synthetic click after dragging never triggers the clear-on-click path. Desktop mice keep the hover-preview + click path. Try it on a touch device.
 
+## Native Form Integration
+
+<DemoBlock title="Native form: FormData / required validation / reset">
+  <form id="rate-form-demo" style="width: 100%; display: flex; flex-direction: column; gap: var(--oas-space-3); align-items: flex-start">
+    <oas-rate id="rate-form-score" name="score" required value="4"></oas-rate>
+    <div style="display: flex; gap: var(--oas-space-2)">
+      <oas-button id="rate-form-submit" size="small" type="button">Read FormData</oas-button>
+      <oas-button id="rate-form-reset" size="small" type="button">form.reset()</oas-button>
+    </div>
+    <span id="rate-form-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)"></span>
+  </form>
+</DemoBlock>
+
+The component is a **form-associated** custom element: inside a native `<form>`, `name` participates in `FormData` collection (`FormData: score=…`); `required` routes an empty rating (after clearing via click) into the native `valueMissing` validation chain and blocks submission; `form.reset()` restores the initial `value` without dispatching `oas-change`.
+
 ## Events
 
 <DemoBlock title="Change events">
@@ -267,6 +282,19 @@ onMounted(() => {
   const gradingOut = document.getElementById('rate-grading-output')
   gradingEl?.addEventListener('oas-change', (e) => {
     gradingOut.textContent = `Scored ${e.detail.value}`
+  })
+
+  // Native form integration: FormData collection / reset (form-associated)
+  const rateForm = document.getElementById('rate-form-demo')
+  const rateFormOut = document.getElementById('rate-form-output')
+  document.getElementById('rate-form-submit')?.addEventListener('click', () => {
+    if (!rateForm) return
+    const fd = new FormData(rateForm)
+    if (rateFormOut) rateFormOut.textContent = `FormData: score=${JSON.stringify(fd.get('score'))}`
+  })
+  document.getElementById('rate-form-reset')?.addEventListener('click', () => {
+    rateForm?.reset()
+    if (rateFormOut) rateFormOut.textContent = 'form.reset() executed, rating restored to its initial value'
   })
 })
 </script>
