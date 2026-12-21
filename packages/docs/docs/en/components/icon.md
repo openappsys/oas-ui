@@ -69,6 +69,8 @@ Four channels (pick by scenario):
 - **`registerIcon(name, svg)`**: register once, then use via `name` (same-name overrides built-ins) — **the proper path for app-level custom icon sets**
 - **`registerIconLibrary`**: hook up a whole remote icon library (resolver → URL fetched on demand, sprite supported) — external icon libraries
 
+> 🔒 **Inline SVG sanitization**: `src` and non-sprite `library` SVGs are sanitized against a built-in allowlist before inlining — only safe shape/gradient/clip elements and presentation attributes are kept, while `<script>`, `<foreignObject>`, SMIL animations, event handler attributes (`on*`), and `javascript:` / external resource references are stripped to prevent script injection from remote SVGs. Slotted `<svg>` content goes through the same sanitization.
+
 > ⚠️ **The built-in icon set is opt-in**: the full entry `@oas-ui/ui` registers it automatically; per-component imports that use a **built-in icon name** (`<oas-icon name="close">`, etc.) need a one-time `import '@oas-ui/icons/register'`. **Do not mutate the built-in icon data** (the internal structure exported by `@oas-ui/icons/registry`, with no override/cleanup semantics); the proper path is `registerIcon()` / `registerIconLibrary()` (official API, pure function, SSR-safe).
 >
 > Want **zero inline tax with out-of-the-box names**? Use `registerIconLibrary(name, { resolver, spriteSheet })` to hook up a **remote / sprite icon library** — icons are referenced via `<use>` or fetched on demand and never inlined into the bundle (see "Remote icon library" below); or ship your own set via `registerIcon(name, svg)`.

@@ -174,6 +174,327 @@ describe('OASIcon', () => {
     })
   })
 
+  describe('src 远程 SVG 消毒（XSS 防护回归：安全 spec 用 page.route 实测）', () => {
+    /** stub fetch 返回指定 SVG 文本 */
+    function stubFetchSvg(text: string): void {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(text) })),
+      )
+    }
+
+    /** shadow 内不允许出现的危险载荷清单（标签 + on* 属性 + 可执行协议 href） */
+    function assertShadowSanitized(el: OASIcon): void {
+      const host = svg(el)!
+      for (const tag of [
+        'script',
+        'foreignObject',
+        'img',
+        'iframe',
+        'image',
+        'animate',
+        'animateTransform',
+        'animateMotion',
+        'set',
+        'discard',
+        'a',
+      ]) {
+        expect(host.querySelector(tag), `shadow 内不应出现 <${tag}>`).toBeNull()
+      }
+      for (const node of host.querySelectorAll('*')) {
+        for (const attr of Array.from(node.attributes)) {
+          expect(attr.name.toLowerCase().startsWith('on'), `<${node.tagName}> 不应携带事件属性 ${attr.name}`).toBe(
+            false,
+          )
+          const value = attr.value.replace(/[\u0000-\u001f\u007f]/g, '')
+          expect(
+            /^#/.test(value) || !/^(javascript|vbscript|data)\s*:/i.test(value),
+            `${attr.name} 不应为可执行协议`,
+          ).toBe(true)
+        }
+      }
+    }
+
+    it('恶意载荷（foreignObject img-onerror / script / animate / a / use data: / 危险 style）全部剔除，合法节点保留', async () => {
+      stubFetchSvg(
+        '<svg viewBox="0 0 24 24" onload="window.__xss=1" fill="red">' +
+          '<foreignObject><img src="x" onerror="window.__xss=1"/></foreignObject>' +
+          '<script>window.__xss=1</script>' +
+          '<animate attributeName="href" values="javascript:window.__xss=1"/>' +
+          '<a xlink:href="javascript:window.__xss=1"><path d="M-1 -1"/></a>' +
+          '<use href="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="/>' +
+          '<path d="M1 1" onclick="window.__xss=1" style="background:url(javascript:window.__xss=1)"/>' +
+          '<path d="M2 2"/></svg>',
+      )
+      try {
+        const el = mount({ src: '/xss-payload.svg' })
+        await vi.waitFor(() => {
+          expect(svg(el)!.querySelector('path[d="M2 2"]')).toBeInstanceOf(Element)
+        })
+        assertShadowSanitized(el)
+        expect(svg(el)!.querySelector('path[d="M-1 -1"]')).toBeNull() // <a> 整棵剔除
+        const clean = svg(el)!.querySelector('path[d="M1 1"]')!
+        expect(clean.hasAttribute('onclick')).toBe(false)
+        expect(clean.hasAttribute('style')).toBe(false)
+        expect(svg(el)!.getAttribute('viewBox')).toBe('0 0 24 24')
+        expect(svg(el)!.getAttribute('fill')).toBe('red')
+        expect(el.getAttribute('aria-hidden')).toBe('true')
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('外层 svg 的 onload/onclick 事件属性不复制到 host', async () => {
+      stubFetchSvg(
+        '<svg viewBox="0 0 24 24" onload="window.__xss=1" onclick="window.__xss=1" stroke="currentColor"><path d="M3 3"/></svg>',
+      )
+      try {
+        const el = mount({ src: '/xss-attrs.svg' })
+        await vi.waitFor(() => {
+          expect(svg(el)!.querySelector('path')?.getAttribute('d')).toBe('M3 3')
+        })
+        assertShadowSanitized(el)
+        expect(svg(el)!.hasAttribute('onload')).toBe(false)
+        expect(svg(el)!.hasAttribute('onclick')).toBe(false)
+        expect(svg(el)!.getAttribute('stroke')).toBe('currentColor')
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('use 的 href 仅允许 #fragment（data:/javascript: 剔除），合法 use 保留', async () => {
+      stubFetchSvg(
+        '<svg viewBox="0 0 24 24"><defs><path id="ok-shape" d="M4 4"/></defs><use href="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" /><use href="javascript:window.__xss=1"/><use href="#ok-shape"/></svg>',
+      )
+      try {
+        const el = mount({ src: '/xss-use.svg' })
+        await vi.waitFor(() => {
+          expect(svg(el)!.querySelector('use[href="#ok-shape"]')).toBeInstanceOf(Element)
+        })
+        assertShadowSanitized(el)
+        const uses = svg(el)!.querySelectorAll('use')
+        expect(uses.length).toBe(3)
+        expect(uses[0]!.getAttribute('href')).toBeNull()
+        expect(uses[1]!.getAttribute('href')).toBeNull()
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('合法多色/描边 SVG 完整保留（viewBox/stroke/fill-rule/defs+gradient+fill=url(#)/use href=#/clip-path）', async () => {
+      stubFetchSvg(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill-rule="evenodd" stroke="currentColor" stroke-width="1.5">' +
+          '<defs><linearGradient id="src-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient>' +
+          '<clipPath id="src-clip"><circle cx="12" cy="12" r="9"/></clipPath></defs>' +
+          '<title>标题</title><desc>描述</desc>' +
+          '<g clip-path="url(#src-clip)" opacity="0.9"><path d="M1 1 L5 5" fill="url(#src-grad)" stroke-linecap="round"/>' +
+          '<use href="#src-clip-shape"/><rect width="2" height="2" fill="url(#src-grad)"/></g></svg>',
+      )
+      try {
+        const el = mount({ src: '/legit-multicolor.svg' })
+        await vi.waitFor(() => {
+          expect(svg(el)!.querySelector('g rect')).toBeInstanceOf(Element)
+        })
+        assertShadowSanitized(el)
+        const host = svg(el)!
+        expect(host.getAttribute('viewBox')).toBe('0 0 24 24')
+        expect(host.getAttribute('fill-rule')).toBe('evenodd')
+        expect(host.getAttribute('stroke')).toBe('currentColor')
+        expect(host.getAttribute('stroke-width')).toBe('1.5')
+        expect(host.querySelector('linearGradient[id="src-grad"] stop[offset="1"]')).toBeInstanceOf(Element)
+        expect(host.querySelector('clipPath[id="src-clip"] circle')).toBeInstanceOf(Element)
+        expect(host.querySelector('title')).toBeInstanceOf(Element)
+        expect(host.querySelector('desc')).toBeInstanceOf(Element)
+        const g = host.querySelector('g')!
+        expect(g.getAttribute('clip-path')).toBe('url(#src-clip)')
+        expect(g.getAttribute('opacity')).toBe('0.9')
+        expect(g.querySelector('path')!.getAttribute('fill')).toBe('url(#src-grad)')
+        expect(g.querySelector('path')!.getAttribute('stroke-linecap')).toBe('round')
+        expect(g.querySelector('use')!.getAttribute('href')).toBe('#src-clip-shape')
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('非法 XML 静默空态不抛错', async () => {
+      stubFetchSvg('<svg><path d="M5 5')
+      try {
+        const el = mount({ src: '/broken.svg' })
+        await vi.waitFor(() => {
+          expect(svg(el)!.childNodes.length).toBe(0)
+        })
+        expect(el.getAttribute('aria-hidden')).toBe('true')
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('裸片段根（无 svg 包裹）包裹消毒后渲染（兼容旧片段用法），恶意片段仍剔除', async () => {
+      stubFetchSvg(
+        '<g fill="red"><path d="M6 6" onclick="window.__xss=1"/><foreignObject><img src="x" onerror="window.__xss=1"/></foreignObject></g>',
+      )
+      try {
+        const el = mount({ src: '/bare-g.svg' })
+        await vi.waitFor(() => {
+          expect(svg(el)!.querySelector('g path')?.getAttribute('d')).toBe('M6 6')
+        })
+        assertShadowSanitized(el)
+        expect(svg(el)!.querySelector('g path')!.hasAttribute('onclick')).toBe(false)
+        // 片段包裹根不复制表现属性到 host（g 的 fill 留在 g 上，继承给子图形）
+        expect(svg(el)!.hasAttribute('fill')).toBe(false)
+        expect(svg(el)!.querySelector('g')!.getAttribute('fill')).toBe('red')
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('div 根包裹后子树剔除 → 空态', async () => {
+      stubFetchSvg('<div><script>window.__xss=1</script></div>')
+      try {
+        const el = mount({ src: '/div-root.svg' })
+        await vi.waitFor(() => {
+          expect(svg(el)!.childNodes.length).toBe(0)
+        })
+        assertShadowSanitized(el)
+        expect(el.getAttribute('aria-hidden')).toBe('true')
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('src 在途时切 name：update 分发前统一失效令牌，旧响应绝不回写', async () => {
+      let resolveSlow!: (r: { ok: boolean; text: () => Promise<string> }) => void
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string) =>
+          url.includes('slow.svg')
+            ? new Promise((r) => {
+                resolveSlow = r
+              })
+            : Promise.resolve({
+                ok: true,
+                text: () => Promise.resolve('<svg viewBox="0 0 24 24"><path d="M9 9"/></svg>'),
+              }),
+        ),
+      )
+      try {
+        const el = mount({ src: '/slow.svg' })
+        // 切换内容源：移除 src 回退 name 注册表（两次 update 均在分发前 ++fetchId，
+        // 在途响应的 id 与最新值必然不等 → 回写丢弃）
+        el.removeAttribute('src')
+        el.setAttribute('name', 'check')
+        resolveSlow({
+          ok: true,
+          text: () =>
+            Promise.resolve('<svg viewBox="0 0 99 99"><script>window.__xss=1</script><path d="M-9 -9"/></svg>'),
+        })
+        await vi.waitFor(() => {
+          expect(svg(el)!.querySelector('path')?.getAttribute('d')).toContain('M3.5 8.5')
+        })
+        expect(svg(el)!.getAttribute('viewBox')).toBe('0 0 16 16')
+        expect(svg(el)!.querySelector('path[d="M-9 -9"]')).toBeNull()
+        assertShadowSanitized(el)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('内容源切换清理上一轮远程根复制来的表现属性（fill/stroke 不污染内置图标）', async () => {
+      stubFetchSvg('<svg viewBox="0 0 24 24" fill="red" stroke="blue"><path d="M8 8"/></svg>')
+      try {
+        const el = mount({ src: '/styled.svg' })
+        await vi.waitFor(() => {
+          expect(svg(el)!.querySelector('path')?.getAttribute('d')).toBe('M8 8')
+        })
+        expect(svg(el)!.getAttribute('fill')).toBe('red')
+        expect(svg(el)!.getAttribute('stroke')).toBe('blue')
+        el.removeAttribute('src')
+        el.setAttribute('name', 'check')
+        expect(svg(el)!.getAttribute('fill')).toBeNull()
+        expect(svg(el)!.getAttribute('stroke')).toBeNull()
+        expect(svg(el)!.querySelector('path')?.getAttribute('d')).toContain('M3.5 8.5')
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('远程根仅复制 SVG 表现属性白名单（id/class/role/aria/data 等不进 host）', async () => {
+      stubFetchSvg(
+        '<svg viewBox="0 0 24 24" id="ext" class="c" role="img" aria-label="x" data-x="1" style="opacity:0" tabindex="0" fill="green" stroke-width="2"><path d="M7 7"/></svg>',
+      )
+      try {
+        const el = mount({ src: '/attrs.svg' })
+        await vi.waitFor(() => {
+          expect(svg(el)!.querySelector('path')?.getAttribute('d')).toBe('M7 7')
+        })
+        const host = svg(el)!
+        expect(host.getAttribute('fill')).toBe('green')
+        expect(host.getAttribute('stroke-width')).toBe('2')
+        expect(host.getAttribute('viewBox')).toBe('0 0 24 24')
+        expect(host.hasAttribute('id')).toBe(false)
+        expect(host.hasAttribute('class')).toBe(false)
+        expect(host.hasAttribute('role')).toBe(false)
+        expect(host.hasAttribute('aria-label')).toBe(false)
+        expect(host.hasAttribute('data-x')).toBe(false)
+        expect(host.hasAttribute('style')).toBe(false)
+        expect(host.hasAttribute('tabindex')).toBe(false)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('registerIconLibrary 远程加载同样走消毒（mutator 收到消毒后的 svg）', async () => {
+      registerIconLibrary('lib-sanitize', { resolver: (name: string) => `/s/${name}.svg` })
+      stubFetchSvg('<svg viewBox="0 0 24 24"><script>window.__xss=1</script><path d="M7 7"/></svg>')
+      try {
+        const el = mount({ library: 'lib-sanitize', name: 'x' })
+        await vi.waitFor(() => {
+          expect(svg(el)!.querySelector('path')?.getAttribute('d')).toBe('M7 7')
+        })
+        assertShadowSanitized(el)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+  })
+
+  describe('slot 内联 svg 消毒（纵深防御）', () => {
+    /** 手动构造带危险载荷的 slot svg（绕开 happy-dom 对 SVG innerHTML 的解析限制） */
+    function makeSlotSvgWithPayload(): SVGSVGElement {
+      const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      s.setAttribute('viewBox', '0 0 32 32')
+      s.setAttribute('fill', 'blue')
+      const script = document.createElementNS('http://www.w3.org/2000/svg', 'script')
+      s.appendChild(script)
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      path.setAttribute('d', 'M0 0 L9 9')
+      path.setAttribute('onclick', 'window.__xss=1')
+      path.setAttribute('fill', 'green')
+      s.appendChild(path)
+      const fo = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject')
+      fo.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'image'))
+      s.appendChild(fo)
+      return s
+    }
+
+    it('slot svg 的 script/foreignObject/onclick 剔除，合法结构与表现属性保留', () => {
+      const el = mount({ name: 'check' })
+      el.appendChild(makeSlotSvgWithPayload())
+      el.setAttribute('size', '32') // 触发 update
+      const host = svg(el)!
+      expect(host.querySelector('script')).toBeNull()
+      expect(host.querySelector('foreignObject')).toBeNull()
+      expect(host.querySelector('image')).toBeNull()
+      const path = host.querySelector('path')!
+      expect(path.hasAttribute('onclick')).toBe(false)
+      expect(path.getAttribute('d')).toBe('M0 0 L9 9')
+      expect(path.getAttribute('fill')).toBe('green')
+      expect(host.getAttribute('viewBox')).toBe('0 0 32 32')
+      expect(host.getAttribute('fill')).toBe('blue')
+      expect(host.getAttribute('width')).toBe('32')
+    })
+  })
+
   describe('registerIcon 图标库注册', () => {
     it('注册后 name 可用（自定义注册优先于内置注册表）', () => {
       // 注意：用独有名字避免污染其他测试文件对内置 'check' 的断言（模块级注册表跨文件共享）
@@ -221,7 +542,7 @@ describe('OASIcon', () => {
       }
     })
 
-    it('mutator 在加载内联后调用，收到渲染中的内部 svg 元素', async () => {
+    it('mutator 收到消毒后的内部 svg 元素（内容写入后调用、危险载荷已剔除）', async () => {
       const mutator = vi.fn()
       registerIconLibrary('lib-mut', {
         resolver: (name: string) => `/m/${name}.svg`,
@@ -232,7 +553,10 @@ describe('OASIcon', () => {
         vi.fn(() =>
           Promise.resolve({
             ok: true,
-            text: () => Promise.resolve('<svg viewBox="0 0 24 24"><path d="M1 1"/></svg>'),
+            text: () =>
+              Promise.resolve(
+                '<svg viewBox="0 0 24 24" fill="red"><script>window.__xss=1</script><path d="M1 1"/></svg>',
+              ),
           }),
         ),
       )
@@ -243,8 +567,10 @@ describe('OASIcon', () => {
         })
         const mutatorArg = mutator.mock.calls[0]?.[0]
         expect(mutatorArg).toBe(svg(el))
-        // 内联内容已就位（mutator 在内容写入之后执行）
-        expect(svg(el)!.querySelector('path')?.getAttribute('d')).toBe('M1 1')
+        // 内联内容已就位且已消毒（mutator 在消毒内容写入之后执行）
+        expect(mutatorArg.querySelector('path')?.getAttribute('d')).toBe('M1 1')
+        expect(mutatorArg.querySelector('script')).toBeNull()
+        expect(mutatorArg.getAttribute('fill')).toBe('red')
       } finally {
         vi.unstubAllGlobals()
       }

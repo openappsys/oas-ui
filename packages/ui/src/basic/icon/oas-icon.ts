@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { getIconLibrary, lookupIcon, resolveIconAlias } from '@oas-ui/icons/runtime'
 import { hintUnresolvedIcon } from '../../shared/icon-hint.js'
+import { parseAndRebuildSvg, sanitizeSvgElement } from '../../shared/svg-sanitize.js'
 
 // 注册 / 查询 API 由 `@oas-ui/icons` 运行时统一提供（组件与本模块共用同一注册表，不含内置全量集）；
 // 此处 re-export 保持既有导入路径兼容（`@oas-ui/ui/basic/icon`）。
@@ -229,6 +230,41 @@ const CANVAS: Record<string, { w: string; h: string }> = {
   roomy: { w: '1.5em', h: '1.5em' },
 }
 
+/**
+ * 允许从远程/slot 根 <svg> 复制到宿主 svg 的属性白名单：仅 SVG 表现属性
+ * （fill/stroke 等继承给子图形、viewBox 定坐标系、transform/opacity 参与绘制）。
+ * style/id/class/role/aria-*、data-*、width/height、xmlns/xml:* 一律不复制——
+ * 防止远程源覆盖 syncAppearance 管理的内联 transform/animation/opacity、aria-hidden
+ * 与组件 data-* 标记（style/tabindex 等危险属性另由 svg-sanitize 消毒层剔除）。
+ */
+const HOST_COPY_ATTRS = new Set([
+  'viewBox',
+  'preserveAspectRatio',
+  'fill',
+  'fill-opacity',
+  'fill-rule',
+  'stroke',
+  'stroke-opacity',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'stroke-dasharray',
+  'stroke-dashoffset',
+  'stroke-miterlimit',
+  'stroke-width',
+  'clip-rule',
+  'opacity',
+  'color',
+  'transform',
+  'paint-order',
+  'shape-rendering',
+  'vector-effect',
+])
+
+/** 是否允许复制到宿主 svg（含 marker-* 表现属性前缀） */
+function isHostCopyAttr(name: string): boolean {
+  return HOST_COPY_ATTRS.has(name) || name.startsWith('marker-')
+}
+
 export class OASIcon extends OASElement {
   static override get observedAttributes(): string[] {
     return [
@@ -283,18 +319,18 @@ export class OASIcon extends OASElement {
     return this.querySelector('svg') as SVGSVGElement | null
   }
 
-  /** 将用户 slot 的内联 svg 克隆进内部 svgHost（属性全量复制——fill/stroke 等表现属性
-      继承给子图形，只拷 viewBox 会丢描边变纯填充；width/height 由组件 size/canvas 管理除外） */
+  /** 将用户 slot 的内联 svg 克隆进内部 svgHost（表现属性白名单复制——fill/stroke 等继承给
+      子图形；width/height 由组件 size/canvas 管理除外）。纵深防御：插槽内容同样不可信
+      （宿主页面可能被注入），克隆后过同一消毒器再写入 */
   private renderSlotSvg(host: SVGSVGElement, slotSvg: SVGSVGElement): void {
-    for (const attr of Array.from(slotSvg.attributes)) {
-      if (attr.name === 'width' || attr.name === 'height') continue
+    const clone = slotSvg.cloneNode(true) as SVGSVGElement
+    sanitizeSvgElement(clone)
+    for (const attr of Array.from(clone.attributes)) {
+      if (!isHostCopyAttr(attr.name)) continue
       host.setAttribute(attr.name, attr.value)
     }
     if (!slotSvg.hasAttribute('viewBox')) host.setAttribute('viewBox', '0 0 16 16')
-    host.innerHTML = ''
-    for (const child of Array.from(slotSvg.childNodes)) {
-      host.appendChild(child.cloneNode(true))
-    }
+    host.replaceChildren(...Array.from(clone.childNodes))
   }
 
   /** 通用远程 SVG 加载：fetch 文本 + 防竞态令牌（仅最新一次请求的响应写入），失败静默兜底 */
@@ -324,22 +360,19 @@ export class OASIcon extends OASElement {
     })
   }
 
-  /** 把 fetch 到的 SVG 文本应用到 svgHost：外层 svg 的表现属性（fill/stroke 等，继承给子图形）
-      全量复制——只取 innerHTML 会把描边图标丢成纯填充块；width/height 由 size/canvas 管理除外 */
+  /** 把 fetch 到的 SVG 文本应用到 svgHost：不可信内容先经 XML 模式（inert 文档）解析 +
+      白名单消毒 + 主文档 SVG 命名空间重建（原 div.innerHTML 解析会真实执行 foreignObject 内
+      img onerror 等载荷），再写入。根的表现属性按白名单复制（fill/stroke 等继承给子图形），
+      其余属性（style/id/class/aria 等）一律不复制；width/height 由 size/canvas 管理除外 */
   private applyFetchedSvg(host: SVGSVGElement, text: string): void {
-    const wrapper = document.createElement('div')
-    wrapper.innerHTML = text
-    const outer = wrapper.querySelector('svg')
-    if (!outer) {
-      host.innerHTML = text
-      return
-    }
-    for (const attr of Array.from(outer.attributes)) {
-      if (attr.name === 'width' || attr.name === 'height') continue
+    const svg = parseAndRebuildSvg(text)
+    if (!svg) return
+    for (const attr of Array.from(svg.attributes)) {
+      if (!isHostCopyAttr(attr.name)) continue
       host.setAttribute(attr.name, attr.value)
     }
     if (!host.hasAttribute('viewBox')) host.setAttribute('viewBox', '0 0 16 16')
-    host.innerHTML = outer.innerHTML
+    host.replaceChildren(...Array.from(svg.childNodes))
   }
 
   /**
@@ -487,16 +520,21 @@ export class OASIcon extends OASElement {
     const host = this.svgHost
     if (!host) return
 
+    // 在途请求统一失效：任何属性变化触发的 update 都令旧 src/library fetch 响应作废，
+    // 切到 name / slot / iconfont / 空态后旧响应绝不回写覆盖（回调内比对 fetchId 丢弃）
+    ++this.fetchId
+    // 清理上一轮内容源从根 <svg> 复制来的表现属性（fill/stroke/viewBox 等），
+    // 避免旧 fill="red" 污染后续内置图标/空态；width/height/aria-*/data-* 由 syncAppearance 统一管理
+    for (const attr of Array.from(host.attributes)) {
+      if (isHostCopyAttr(attr.name)) host.removeAttribute(attr.name)
+    }
+
     // 内容源优先级：slot 内联 svg > src 异步加载 > library 注册库 > iconfont-url > name 注册表
     if (slotSvg) {
       this.renderSlotSvg(host, slotSvg)
     } else if (src) {
-      host.innerHTML = ''
-      host.removeAttribute('viewBox')
       this.loadSrc(src)
     } else if (libOptions) {
-      host.innerHTML = ''
-      host.removeAttribute('viewBox')
       this.loadLibrary(library, name, family, variant)
     } else if (iconfontUrl && name) {
       this.renderIconfont(host, iconfontUrl, name)
@@ -504,8 +542,7 @@ export class OASIcon extends OASElement {
       host.innerHTML = content
       host.setAttribute('viewBox', '0 0 16 16')
     } else {
-      host.innerHTML = ''
-      host.removeAttribute('viewBox')
+      host.replaceChildren()
     }
 
     const hasSource = !!slotSvg || !!src || !!libOptions || !!(iconfontUrl && name) || !!content
