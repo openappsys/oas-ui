@@ -1,10 +1,31 @@
 ---
-description: 移动端触觉反馈（haptics 属性、档位、全局开关、reduced-motion 与设备门控）与视口高度单位（vh / svh / dvh 的差异、字面量双声明与 @supports 门控两种回退写法、浏览器下限）。
+description: 移动端触觉反馈（haptics 属性、档位、全局开关、reduced-motion 与设备门控）、视口高度单位（vh / svh / dvh 的差异、字面量双声明与 @supports 门控两种回退写法、浏览器下限）与移动端形态组件（Ⓜ）标识说明：12 个移动端形态组件清单，以及 cart / sku / submit-bar 等双端通用组件不标识的界定。
 ---
 
 # 移动端适配：触觉反馈与视口单位
 
 移动浏览器的两条「手感」差异值得单独说明：**能不能震**（触觉反馈通道，Android 有、iOS 没有）与**可视高度是多少**（地址栏 / 工具栏伸缩导致 `vh` 与真实可见高度不一致）。本页说明 OAS-UI 的两套约定。
+
+## 移动端形态组件（`Ⓜ`）
+
+文档站用 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span> 标识**移动端形态组件**：为移动端 / H5 交互惯例设计，推荐在移动端场景使用；桌面端可正常渲染，但通常有更合适的桌面替代件。标识见组件总览页图例与侧栏。
+
+| 组件 | 一句话定位 |
+| --- | --- |
+| [SafeArea 安全区占位](/components/safe-area) | 按 `env(safe-area-inset-*)` 预留刘海 / 底部手势区高度 |
+| [StatusBar 状态栏占位](/components/status-bar) | 预留顶部状态栏高度，插槽放宿主绘制的状态内容 |
+| [PullRefresh 下拉刷新](/components/pull-refresh) | 列表滚到顶部继续下拉露出指示区，释放触发刷新 |
+| [BottomNavigation 底部导航](/components/bottom-navigation) | 移动 App 式底部导航栏 |
+| [IndexBar 索引栏](/components/index-bar) | 分节列表 + 字母索引导航 |
+| [SwipeCell 滑动操作](/components/swipe-cell) | 列表项横滑露出操作按钮组 |
+| [NumberKeyboard 数字键盘](/components/number-keyboard) | 自定义数字 / 车牌号键盘 |
+| [BottomSheet 底部抽屉](/components/bottom-sheet) | 底部弹出的移动端抽屉承载件 |
+| [Picker 滚轮选择器](/components/picker) | 移动式滚轮列选择（独立多列 / 级联树） |
+| [ShareSheet 分享面板](/components/share-sheet) | 底部弹出宫格渠道 + 取消 |
+| [SearchBar 搜索栏](/components/search-bar) | 移动端搜索惯例封装（胶囊输入 + 历史 / 热门词） |
+| [GoodsAction 商品导航](/components/goods-action) | 商品详情底部导航（icon 按钮组 + 主按钮组） |
+
+`cart` / `sku` / `submit-bar` 以及 `select` / `date-picker` / `sidebar` / `filter` 等是双端通用 / 自适应组件（窄屏自动切形态，或双端都有成熟形态），**不标 `Ⓜ`**。
 
 ## 触觉反馈（haptics）
 

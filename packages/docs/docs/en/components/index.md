@@ -6,6 +6,8 @@ description: OAS-UI provides framework-agnostic Web Components organized into 13
 
 OAS-UI provides framework-agnostic Web Components organized into 13 groups by purpose; this page lists every component doc group by group (the total evolves with releases — the page listing and the sidebar are the source of truth). Click a component name to see its full documentation and examples.
 
+> **Legend**: <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span> marks **mobile-oriented components** — recommended for mobile/H5. They still render on desktop, but desktop alternatives usually fit better (see [Mobile adaptation](/en/guide/mobile)).
+
 ## Basic
 
 - [Badge](/en/components/badge) —— A numeric/status badge, typically used for message counts or new-content indicators.
@@ -29,11 +31,11 @@ OAS-UI provides framework-agnostic Web Components organized into 13 groups by pu
 - [Grid](/en/components/grid) —— A 24-column grid layout system. Pair it with `oas-grid-item` to divide column widths, with support for gap, offset and a custom total column count; setting `columns` switches to an auto equal-width layout (simple-grid).
 - [Layout](/en/components/layout) —— A classic page skeleton of header + sider + content + footer, used with semantic child components.
 - [Masonry](/en/components/masonry) —— A masonry layout container based on CSS columns; child items are automatically distributed across columns without being split.
-- [SafeArea](/en/components/safe-area) — reserves the notch and home-indicator height from `env(safe-area-inset-*)` for embedded mobile hosts, with an explicit `size` override.
+- [SafeArea <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>](/en/components/safe-area) — reserves the notch and home-indicator height from `env(safe-area-inset-*)` for embedded mobile hosts, with an explicit `size` override.
 - [ScrollArea](/en/components/scroll-area) —— A container that wraps content and takes over the scrollbar appearance: a thin custom scrollbar that thickens on hover; with `auto-hide` it is only shown while scrolling or hovering, and scroll events are throttled.
 - [Sidebar](/en/components/sidebar) —— A collapsible side bar: on desktop, `collapsed` narrows it to an icon strip; on mobile (narrower than `mobile-breakpoint`, default 768px) it automatically becomes an overlay drawer with a backdrop. Clicking outside, the close button or Esc collapses it.
 - [Splitter](/en/components/splitter) —— A split component that resizes the left/right panel widths, adjustable via mouse drag or arrow keys.
-- [StatusBar (Mobile)](/en/components/status-bar) —— reserves the top status-bar height with `height` / `color` overrides; the slot holds host-drawn status content.
+- [StatusBar (Mobile) <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>](/en/components/status-bar) —— reserves the top status-bar height with `height` / `color` overrides; the slot holds host-drawn status content.
 
 ## Field
 
@@ -51,9 +53,9 @@ OAS-UI provides framework-agnostic Web Components organized into 13 groups by pu
 - [Input](/en/components/input) —— An enhanced base input built on the native `<input>` element.
 - [InputNumber](/en/components/input-number) —— An enhanced native `<input type="number">` with stepper buttons and range constraints.
 - [Mentions](/en/components/mentions) —— A mention input component that pops a suggestion overlay when typing `@`, suited for @member / @task scenarios.
-- [NumberKeyboard](/en/components/number-keyboard) —— Numeric keyboard: randomized key order, delete/done keys, license-plate layout (province abbreviation + letters + digits), with physical-keyboard input inside the component.
+- [NumberKeyboard <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>](/en/components/number-keyboard) —— Numeric keyboard: randomized key order, delete/done keys, license-plate layout (province abbreviation + letters + digits), with physical-keyboard input inside the component.
 - [PasswordStrength](/en/components/password-strength) —— A standalone password-strength meter: `for` association or slot auto-discovery, built-in 0–4 scoring with weak-password penalties, controlled and custom-scorer modes.
-- [Picker](/en/components/picker) — Mobile-style scroll-wheel column selector: independent columns or cascading tree, native inertial scrolling with snap, keyboard accessible, form-associated.
+- [Picker <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>](/en/components/picker) — Mobile-style scroll-wheel column selector: independent columns or cascading tree, native inertial scrolling with snap, keyboard accessible, form-associated.
 - [PinInput](/en/components/pin-input) —— A segmented code input supporting keyboard arrow navigation, Backspace fallback, and paste auto-distribution.
 - [Select](/en/components/select) —— A dropdown selector supporting single/multiple selection, groups, clearable, remote search, and custom creation, with full keyboard operation.
 - [Textarea](/en/components/textarea) —— An enhanced native `<textarea>` supporting auto-height and resize.
@@ -100,7 +102,7 @@ OAS-UI provides framework-agnostic Web Components organized into 13 groups by pu
 
 - [Alert](/en/components/alert) —— An inline notice bar for success, info, warning, or error messages, with support for a custom title and a close button.
 - [Backdrop](/en/components/backdrop) —— A full-screen semi-transparent overlay with `transparent`/`blur` variants and body scroll locking; the node is automatically unmounted when `open=false`, leaving no orphan DOM.
-- [BottomSheet](/en/components/bottom-sheet) —— feedback Mobile bottom sheet container: close via drag handle / backdrop click / Esc, with safe-area and focus trap built in; `passive` mode serves as a structural placeholder for overlay PC forms.
+- [BottomSheet <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>](/en/components/bottom-sheet) —— feedback Mobile bottom sheet container: close via drag handle / backdrop click / Esc, with safe-area and focus trap built in; `passive` mode serves as a structural placeholder for overlay PC forms.
 - [Confirm](/en/components/confirm) —— Imperative confirmation dialog based on Promises, reusing `oas-modal` under the hood.
 - [Curtain](/en/components/curtain) — a one-time full-screen overlay that opens on first visit and remembers dismissal; `reset()` clears the memory.
 - [Drag](/en/components/drag) — Wrap any children into a draggable block: unified pointer dragging (moves under 4px stay clicks), boundary clamping (viewport or selector), axis restriction, optional inertia and position memory, arrow-key nudging and aria-live position announcements.
@@ -114,9 +116,9 @@ OAS-UI provides framework-agnostic Web Components organized into 13 groups by pu
 - [Offline](/en/components/offline) — follows online/offline events, shows a bar/block while offline and disappears on reconnect, without a first-frame flash.
 - [PageLoading](/en/components/page-loading) — a full-screen mask with spinner/skeleton/progress modes and `show()` / `close()` programmatic control.
 - [Progress](/en/components/progress) —— Shows task progress, supporting line and circle forms, status colors, and hidden text.
-- [PullRefresh](/en/components/pull-refresh) —— A mobile pull-to-refresh container: pull past the top of the list to reveal the indicator (finger-following resistance curve); releasing past the threshold dispatches oas-refresh and parks; when the host finishes it removes refreshing and the component plays the success copy before bouncing back.
+- [PullRefresh <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>](/en/components/pull-refresh) —— A mobile pull-to-refresh container: pull past the top of the list to reveal the indicator (finger-following resistance curve); releasing past the threshold dispatches oas-refresh and parks; when the host finishes it removes refreshing and the component plays the success copy before bouncing back.
 - [Result](/en/components/result) —— A result feedback page supporting four states: success, error, warning, and info.
-- [ShareSheet](/en/components/share-sheet) — a bottom share panel with a channel grid and cancel action; clicking a channel dispatches `oas-select` and closes automatically.
+- [ShareSheet <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>](/en/components/share-sheet) — a bottom share panel with a channel grid and cancel action; clicking a channel dispatches `oas-select` and closes automatically.
 - [Skeleton](/en/components/skeleton) —— A placeholder skeleton for loading states, supporting an avatar, title, multiple paragraph rows, and a shimmer animation.
 - [Snackbar](/en/components/snackbar) —— A lightweight feedback bar that slides in from the bottom (or top). The `open` attribute is controlled; it can include an action button and dispatches `oas-close` after 4 seconds by default, leaving dismissal to the host.
 - [Spin](/en/components/spin) —— A loading indicator that can be used standalone or wrap content with an overlaid mask.
@@ -128,11 +130,11 @@ OAS-UI provides framework-agnostic Web Components organized into 13 groups by pu
 - [Anchor](/en/components/anchor) —— Tracks the current section on scroll and highlights it automatically; clicking an anchor smooth-scrolls to the target.
 - [AppBar](/en/components/app-bar) —— An app bar at the top of the page or toolbar area: title + hamburger button + action area with overflow collapse, scroll hiding, and an extended section; `role="banner"` semantics, with the hamburger button dispatching `oas-menu-toggle` and keeping `aria-expanded` in sync.
 - [BackTop](/en/components/back-top) —— A back-to-top button fixed to a corner of the viewport; clicking it smooth-scrolls back to the top of the page.
-- [BottomNavigation](/en/components/bottom-navigation) —— A mobile bottom navigation bar: `role="navigation"` with the current item marked `aria-current="page"`; every enabled item is Tab-reachable, arrow keys move focus as an enhancement, Enter/Space selects; the active item uses the primary color plus an icon, with a thin top divider.
+- [BottomNavigation <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>](/en/components/bottom-navigation) —— A mobile bottom navigation bar: `role="navigation"` with the current item marked `aria-current="page"`; every enabled item is Tab-reachable, arrow keys move focus as an enhancement, Enter/Space selects; the active item uses the primary color plus an icon, with a thin top divider.
 - [Breadcrumb](/en/components/breadcrumb) —— Shows the page hierarchy path; the last item is the current page (not clickable).
 - [Command](/en/components/command) —— A command palette (⌘K / Ctrl+K) — search filtering, keyboard selection and Enter to execute. `open` is controlled: it can be set externally, and the global ⌘K shortcut or Esc closes it (closing fires `oas-select` / removes `open`).
 - [FloatButton](/en/components/float-button) —— A circular action button fixed to the bottom-right corner of the page by default, for quick actions like "New" and "Feedback"; supports a badge and a custom icon.
-- [IndexBar](/en/components/index-bar) —— A mobile sectioned list with an alphabet index rail: tap/drag a letter to jump to a section, and scrolling highlights the current letter in reverse.
+- [IndexBar <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>](/en/components/index-bar) —— A mobile sectioned list with an alphabet index rail: tap/drag a letter to jump to a section, and scrolling highlights the current letter in reverse.
 - [Menu](/en/components/menu) —— A standalone menu list with selection state and keyboard navigation.
 - [Menubar](/en/components/menubar) —— A desktop-app-style top menu bar (File / Edit / View). Click or hover expands submenus (cascading popups), with arrow key support, `Alt` access keys and a focus trap.
 - [NavigationMenu](/en/components/navigation-menu) —— A website-style multi-level navigation bar: hover / keyboard expands submenus (cascading popups); leaf items with `href` render as links.
@@ -188,7 +190,7 @@ OAS-UI provides framework-agnostic Web Components organized into 13 groups by pu
 - [Scheduler](/en/components/scheduler) — Month-view scheduler: event chips in day cells (title + color bar) + events read/write channel + CRUD methods and events, pure UI state.
 - [Signature](/en/components/signature) — Canvas signature pad: pointer stroke capture + two-way `value` + `oas-change`, multi-pointer filtering / single-point rejection, strokes preserved on resize.
 - [Statistic](/en/components/statistic) —— Displays statistical values with `Intl.NumberFormat` thousands separators and precision (locale-aware), supporting prefix/suffix and a skeleton loading placeholder.
-- [SwipeCell](/en/components/swipe-cell) —— Reveal an action button group by swiping a list item horizontally: the default slot is the content layer and `slot="actions"` the action area, swiped toward inline-start and snapped open/closed by `threshold`; single-open exclusion, outside-click/scroll close, Esc close, and keyboard-reachable action buttons; `oas-open` / `oas-close` dispatched when the state settles.
+- [SwipeCell <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>](/en/components/swipe-cell) —— Reveal an action button group by swiping a list item horizontally: the default slot is the content layer and `slot="actions"` the action area, swiped toward inline-start and snapped open/closed by `threshold`; single-open exclusion, outside-click/scroll close, Esc close, and keyboard-reachable action buttons; `oas-open` / `oas-close` dispatched when the state settles.
 - [Table](/en/components/table) —— Displays structured data in a row-and-column grid with sorting, row selection, multi-select, and a loading state. It can be wired together with a pagination component.
 - [Timeline](/en/components/timeline) —— Displays a series of event nodes in chronological order.
 - [Tree](/en/components/tree) —— Displays hierarchical data with support for selection, expansion, multi-select, lazy loading, and node drag-and-drop.
@@ -203,7 +205,7 @@ OAS-UI provides framework-agnostic Web Components organized into 13 groups by pu
 - [Coupon](/en/components/coupon) —— Coupon card (amount / minimum spend / validity / status colors) plus a selection sheet covering expired, used and not-eligible states.
 - [ECard](/en/components/ecard) —— E-card / stored-value card purchase: card radio list, custom amount, terms acceptance and confirm; cards and amount bounds are host-injected.
 - [Filter](/en/components/filter) —— List page filter loop: sort options (featured / sales / price toggle) + criteria panel (dropdown / half-screen drawer, single- and multi-select groups) + selected-condition chips with per-item undo and one-click reset; conditions JSON dual channel with oas-change.
-- [GoodsAction](/en/components/goods-action) —— Product bottom bar: icon buttons with badges plus main buttons, driven by JSON data.
+- [GoodsAction <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>](/en/components/goods-action) —— Product bottom bar: icon buttons with badges plus main buttons, driven by JSON data.
 - [GoodsList](/en/components/goods-list) —— Product list loop: waterfall (auto / fixed columns, balanced placement into the shortest column by accumulated height) / vertical list; items JSON dual channel renders built-in simple cards with a full-replacement card slot; bottom-reached oas-load-more with loading / no-more states and an empty slot.
 - [Invoice](/en/components/invoice) —— Invoice information form: personal/company title switching, tax ID validation, invoice content selection and a saved-title picker popup.
 - [Logistics](/en/components/logistics) —— Delivery timeline: `steps` JSON dual-channel (newest-first convention, `reverse` to flip) + current-node highlight (`state` derived by default) + collapse (latest 2 only) + copy-tracking / copy-address action slots; legal ol/li timeline semantics.
@@ -212,7 +214,7 @@ OAS-UI provides framework-agnostic Web Components organized into 13 groups by pu
 - [OrderList](/en/components/order-list) —— Order list loop: status tabs (`tabs` JSON dual-channel + keyboard roving tabindex) + order-card list slot (host supplies order-card / custom cards, no built-in rendering) + bottom-reached load-more (sentinel protocol) + empty state; ships with a hand-assembled tabs + order-card recipe, either-or.
 - [Price](/en/components/price) —— Price formatting: currency, thousands separators, original price, ranges and trend arrows.
 - [ProductCard](/en/components/product-card) —— Product card: image with a configurable aspect ratio, two-line clamped title, current plus struck-through price, and tags / promo / actions slots in vertical or horizontal layouts.
-- [SearchBar](/en/components/search-bar) —— Mobile search convention: pill input + clear / cancel / search trigger (Enter or button, empty values never fire) + history & hot-keyword slots (persistence owned by the host) + suggestions slot with automatic empty/filled grouping.
+- [SearchBar <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>](/en/components/search-bar) —— Mobile search convention: pill input + clear / cancel / search trigger (Enter or button, empty values never fire) + history & hot-keyword slots (persistence owned by the host) + suggestions slot with automatic empty/filled grouping.
 - [SKU](/en/components/sku) —— Spec groups and SKU matching with sold-out options, path hints and a quantity stepper.
 - [SubmitBar](/en/components/submit-bar) —— Bottom submit bar with an extra area, formatted total and a primary button covering loading, disabled and danger states.
 - [TimeSelect](/en/components/time-select) — Delivery time selection: a date column (N days from today) plus a slot grid, express and scheduled modes, distinct closed / fully booked states, and roving-tabindex keyboard navigation in both regions.

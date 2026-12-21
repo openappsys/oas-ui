@@ -6,6 +6,8 @@ description: OAS-UI 提供框架无关的 Web Components 组件，按用途划�
 
 OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个分组；本页逐组列出全部组件文档（组件总数随版本演进，以页面清单与侧栏为准）。点击组件名可查看完整文档与示例。
 
+> **标识说明**：组件名后的 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span> 表示**移动端形态组件**——推荐移动端/H5 使用；桌面端可正常渲染，但通常有桌面替代件（详见[移动端适配](/guide/mobile)）。
+
 ## 基础组件
 
 - [Badge 徽标](/components/badge) —— 数字/状态徽标，通常用于消息计数或新内容提示。
@@ -29,11 +31,11 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个�
 - [Grid 栅格](/components/grid) —— 24 栅格布局系统，配合 `oas-grid-item` 划分列宽，支持间距、偏移与自定义总列数；设置 `columns` 后切换为自动等分布局（simple-grid）。
 - [Layout 布局](/components/layout) —— 经典的顶部 + 侧栏 + 内容 + 底部页面骨架，配合语义化子组件使用。
 - [Masonry 瀑布流](/components/masonry) —— 基于 CSS columns 的瀑布流布局容器，子项自动均分到各列且不被拆分。
-- [SafeArea 安全区占位](/components/safe-area) —— 移动端嵌入宿主时按 `env(safe-area-inset-*)` 预留刘海/底部手势区高度，`size` 可显式覆盖。
+- [SafeArea 安全区占位 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/safe-area) —— 移动端嵌入宿主时按 `env(safe-area-inset-*)` 预留刘海/底部手势区高度，`size` 可显式覆盖。
 - [ScrollArea 滚动区域](/components/scroll-area) —— 包裹内容并接管滚动条外观的容器：细条自定义滚动条、hover 变粗，`auto-hide` 时仅在滚动/悬停时显示，滚动事件节流派发。
 - [Sidebar 侧栏](/components/sidebar) —— 可折叠侧栏：桌面端 `collapsed` 收窄为图标条，移动端（窄于 `mobile-breakpoint`，默认 768px）自动切换为覆盖式抽屉 + 遮罩，点击外部 / 关闭按钮 / Esc 收起。
 - [Splitter 分割面板](/components/splitter) —— 可调整左右面板宽度的分割组件，支持鼠标拖拽与键盘方向键调整。
-- [StatusBar 状态栏占位](/components/status-bar) —— 预留顶部状态栏高度，`height` / `color` 覆盖尺寸与前景色，插槽放宿主绘制的状态内容。
+- [StatusBar 状态栏占位 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/status-bar) —— 预留顶部状态栏高度，`height` / `color` 覆盖尺寸与前景色，插槽放宿主绘制的状态内容。
 
 ## 录入组件
 
@@ -51,9 +53,9 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个�
 - [Input 输入框](/components/input) —— 原生 `<input>` 增强的基础输入组件。
 - [InputNumber 数字输入](/components/input-number) —— 原生 `<input type="number">` 增强，带步进按钮并支持范围约束。
 - [Mentions 提及](/components/mentions) —— 输入 `@` 触发建议浮层的提及输入组件，适合 @成员 / @任务 等场景。
-- [NumberKeyboard 数字键盘](/components/number-keyboard) —— 数字键盘：随机乱序、完成/删除键、车牌号布局（省份简称 + 字母 + 数字），组件内支持物理键盘输入。
+- [NumberKeyboard 数字键盘 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/number-keyboard) —— 数字键盘：随机乱序、完成/删除键、车牌号布局（省份简称 + 字母 + 数字），组件内支持物理键盘输入。
 - [PasswordStrength 密码强度](/components/password-strength) —— 密码强度独立指示条：`for` 关联或 slot 自动发现密码输入，内置 0–4 五档评分与弱口令惩罚，受控/自定义评分双模式。
-- [Picker 滚轮选择器](/components/picker) —— 移动式滚轮列选择：独立多列 / 级联树两形态，原生滚动惯性 + 吸附，键盘可达，form-associated 直接进原生表单。
+- [Picker 滚轮选择器 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/picker) —— 移动式滚轮列选择：独立多列 / 级联树两形态，原生滚动惯性 + 吸附，键盘可达，form-associated 直接进原生表单。
 - [PinInput 验证码](/components/pin-input) —— 分格验证码输入，支持键盘方向键移动、Backspace 回退、粘贴自动分发。
 - [Select 选择器](/components/select) —— 下拉选择器，支持单选、多选、分组、可清空、远程搜索与自定义创建，键盘可操作。
 - [Textarea 文本域](/components/textarea) —— 原生 `<textarea>` 增强，支持高度自适应与尺寸调整。
@@ -100,7 +102,7 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个�
 
 - [Alert 警告提示](/components/alert) —— 内嵌式提示条，用于展示成功、信息、警告或错误信息，支持自定义标题与关闭按钮。
 - [Backdrop 遮罩](/components/backdrop) —— 全屏半透明遮罩，支持 `transparent`/`blur` 变体与 body 滚动锁定；`open=false` 时自动卸载节点，不留孤儿 DOM。
-- [BottomSheet 底部抽屉](/components/bottom-sheet) —— feedback 移动端底部抽屉承载件：下滑把手/点遮罩/Esc 关闭、safe-area 与焦点陷阱内置，`passive` 模式作浮层 PC 形态结构占位。
+- [BottomSheet 底部抽屉 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/bottom-sheet) —— feedback 移动端底部抽屉承载件：下滑把手/点遮罩/Esc 关闭、safe-area 与焦点陷阱内置，`passive` 模式作浮层 PC 形态结构占位。
 - [Confirm 确认框](/components/confirm) —— 命令式确认对话框，基于 Promise，底层复用 `oas-modal`。
 - [Curtain 幕帘](/components/curtain) —— 一次性全屏浮层，首次进入自动弹出、关闭后本地记忆不再打扰，支持 `reset()` 清除记忆。
 - [Drag 自由拖拽](/components/drag) —— 任意子元素包装成可拖拽浮块：指针统一拖拽（4px 阈值内视为点击）、边界钳制（视口或选择器）、方向轴限制、可选惯性与位置记忆、键盘方向键微调与 aria-live 位置播报。
@@ -114,9 +116,9 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个�
 - [Offline 断网提示](/components/offline) —— 监听 online/offline 事件，断网显示提示条/块、恢复自动消失，首帧按 `navigator.onLine` 判定不闪。
 - [PageLoading 整页加载](/components/page-loading) —— 全屏遮罩 + 转菊花/骨架/进度三形态，`show()` / `close()` 编程控制并派发 `oas-close`。
 - [Progress 进度条](/components/progress) —— 显示任务执行进度，支持线形与圆环两种形态、状态色与隐藏文字。
-- [PullRefresh 下拉刷新](/components/pull-refresh) —— 移动端下拉刷新容器：列表滚到顶部继续下拉露出指示区（阻力曲线跟手），过阈值释放派发 oas-refresh 并停驻；宿主完成后移除 refreshing，组件播成功文案回弹复位。
+- [PullRefresh 下拉刷新 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/pull-refresh) —— 移动端下拉刷新容器：列表滚到顶部继续下拉露出指示区（阻力曲线跟手），过阈值释放派发 oas-refresh 并停驻；宿主完成后移除 refreshing，组件播成功文案回弹复位。
 - [Result 结果页](/components/result) —— 操作结果反馈页，支持成功、失败、警告、信息四种状态。
-- [ShareSheet 分享面板](/components/share-sheet) —— 底部弹出宫格渠道 + 取消，点击渠道派发 `oas-select` 后自动关闭，支持标题/取消文案覆盖。
+- [ShareSheet 分享面板 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/share-sheet) —— 底部弹出宫格渠道 + 取消，点击渠道派发 `oas-select` 后自动关闭，支持标题/取消文案覆盖。
 - [Skeleton 骨架屏](/components/skeleton) —— 加载时的占位骨架，支持头像、标题、多行段落与流光动画。
 - [Snackbar 消息条](/components/snackbar) —— 底部（或顶部）弹出的轻量反馈条，`open` 属性受控，可带操作按钮，默认 4 秒后派发 `oas-close` 由外部负责关闭。
 - [Spin 加载中](/components/spin) —— 加载指示器，可单独使用，也可包裹内容并叠加遮罩。
@@ -128,11 +130,11 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个�
 - [Anchor 锚点](/components/anchor) —— 滚动监听当前章节并自动高亮，点击锚点平滑滚动定位。
 - [AppBar 应用栏](/components/app-bar) —— 页面顶部应用栏布局条：标题 + 操作区 + overflow 收纳 + 滚动折叠 + 扩展区，`role="banner"`，汉堡钮派发 `oas-menu-toggle` 并同步 `aria-expanded`。
 - [BackTop 回到顶部](/components/back-top) —— 固定于视口角落的回到顶部按钮，点击平滑滚动到页面顶部。
-- [BottomNavigation 底部导航](/components/bottom-navigation) —— 移动端底部导航栏：`role="navigation"` + 当前项 `aria-current="page"` 同步，全部可用项 Tab 可达、方向键增强移动焦点、Enter/Space 选中，激活项主色 + 图标，顶部细分隔线。
+- [BottomNavigation 底部导航 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/bottom-navigation) —— 移动端底部导航栏：`role="navigation"` + 当前项 `aria-current="page"` 同步，全部可用项 Tab 可达、方向键增强移动焦点、Enter/Space 选中，激活项主色 + 图标，顶部细分隔线。
 - [Breadcrumb 面包屑](/components/breadcrumb) —— 展示页面层级路径，末项为当前页（不可点击）。
 - [Command 命令面板](/components/command) —— 命令面板（⌘K / Ctrl+K）——搜索过滤、键盘选择、Enter 执行。`open` 受控：可由外部设置，也可用 ⌘K 全局快捷键或 Esc 关闭（关闭时派发 `oas-select` / 移除 `open`）。
 - [FloatButton 悬浮按钮](/components/float-button) —— 默认固定于页面右下角的圆形操作按钮，常用于「新建」「反馈」等快捷操作，支持角标与自定义图标。
-- [IndexBar 索引栏](/components/index-bar) —— 移动端分节列表 + 字母索引导航：点按/拖拽字母跳转分节，滚动反向联动当前字母高亮。
+- [IndexBar 索引栏 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/index-bar) —— 移动端分节列表 + 字母索引导航：点按/拖拽字母跳转分节，滚动反向联动当前字母高亮。
 - [Menu 菜单](/components/menu) —— 独立的菜单列表，支持选中态与键盘导航。
 - [Menubar 应用菜单栏](/components/menubar) —— 桌面应用式顶部菜单条（文件 / 编辑 / 视图），点击 / 悬停展开子菜单（级联浮出），支持方向键、`Alt` 访问键与焦点陷阱。
 - [NavigationMenu 多级导航](/components/navigation-menu) —— 网站式多级导航栏：悬停 / 键盘展开子菜单（级联浮出），带 `href` 的叶子项渲染为链接。
@@ -188,7 +190,7 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个�
 - [Scheduler 日程](/components/scheduler) —— 月视图日程组件：日格事件芯片（标题 + 色条）+ events 读写通道 + CRUD 方法与事件，纯 UI 态。
 - [Signature 签名板](/components/signature) —— canvas 签名板：pointer 笔迹捕获 + value 双通道受控 + oas-change，多指过滤/单点不成笔，resize 保留笔迹。
 - [Statistic 统计数值](/components/statistic) —— 统计数值展示，`Intl.NumberFormat` 千分位与精度（locale 感知），支持前后缀与骨架屏加载占位。
-- [SwipeCell 滑动操作](/components/swipe-cell) —— 列表项横向滑动露出操作按钮组：默认插槽为内容层、`slot="actions"` 为操作区，向 inline-start 滑开、按 `threshold` 吸附开合；单开互斥、外点/滚动关闭、Esc 关闭、操作按钮键盘可达；`oas-open` / `oas-close` 落定派发。
+- [SwipeCell 滑动操作 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/swipe-cell) —— 列表项横向滑动露出操作按钮组：默认插槽为内容层、`slot="actions"` 为操作区，向 inline-start 滑开、按 `threshold` 吸附开合；单开互斥、外点/滚动关闭、Esc 关闭、操作按钮键盘可达；`oas-open` / `oas-close` 落定派发。
 - [Table 表格](/components/table) —— 用于以行列表格形式展示结构化数据，支持排序、行选中、多选与加载态，可与分页组件联动。
 - [Timeline 时间线](/components/timeline) —— 用于按时间顺序展示一系列事件节点。
 - [Tree 树](/components/tree) —— 用于展示层级数据，支持选中、展开、多选、懒加载与节点拖拽。
@@ -203,7 +205,7 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个�
 - [Coupon 优惠券](/components/coupon) —— 券面卡片（面额 / 门槛 / 有效期 / 状态语义色）+ 选择弹层，过期、已使用、未达门槛等不可用态完整覆盖。
 - [ECard 电子卡](/components/ecard) —— 电子卡 / 储值卡购买：卡面单选列表、自定义面额、协议勾选与确认提交，卡面与面额范围由宿主注入。
 - [Filter 筛选栏](/components/filter) —— 列表页筛选闭环：排序项（综合 / 销量 / 价格升降 toggle）+ 条件面板（下拉 / 半屏抽屉两形态，单选 / 多选组）+ 已选条件 chips 逐项撤销与一键重置；`conditions` JSON 双通道 + `oas-change`。
-- [GoodsAction 商品导航](/components/goods-action) —— 商品底部导航：icon 按钮组（含角标）+ 主按钮组，JSON 数据驱动。
+- [GoodsAction 商品导航 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/goods-action) —— 商品底部导航：icon 按钮组（含角标）+ 主按钮组，JSON 数据驱动。
 - [GoodsList 商品列表容器](/components/goods-list) —— 商品列表闭环：瀑布流（列数自适应 / 固定 + 按累计高度最短列均衡放置）/ 纵向列表两形态；`items` JSON 双通道渲染内建简版卡，卡片位插槽整体替换为自定义卡；触底 `oas-load-more` + loading / 到底态与空态插槽。
 - [Invoice 发票](/components/invoice) —— 发票信息表单：个人 / 企业抬头切换、税号校验、发票内容选择与已保存抬头选择弹层。
 - [Logistics 物流时间线](/components/logistics) —— 物流跟踪时间线：`steps` JSON 双通道（最新在前惯例，`reverse` 可翻转）+ 当前节点高亮（`state` 缺省按序推导）+ 折叠展开（只看最新 2 条）+ 复制单号 / 复制地址动作插槽；`ol/li` 合法时间线语义。
@@ -212,7 +214,7 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个�
 - [OrderList 订单列表容器](/components/order-list) —— 订单列表闭环：状态页签（`tabs` JSON 双通道 + 键盘 roving tabindex）+ 订单卡列表插槽（宿主放 order-card / 自定义卡，本体不内建卡片渲染）+ 触底加载更多（哨兵协议）+ 空态；附 tabs + order-card 手工组装配方版，二选一。
 - [Price 价格](/components/price) —— 价格格式化：币种 / 千分位 / 划线价 / 区间价 + 涨跌趋势箭头。
 - [ProductCard 商品卡片](/components/product-card) —— 商品卡片：图片（比例可配）+ 标题两行截断 + 现价与划线价 + 标签 / 促销 / 按钮插槽，纵向与横向两形态。
-- [SearchBar 搜索栏](/components/search-bar) —— 移动端搜索惯例封装：胶囊输入框 + 清除 / 取消 / 搜索触发（Enter / 搜索钮，空值不派发）+ 历史词与热门词插槽（持久化归宿主）+ 联想位插槽，空值 / 有值自动分组切换。
+- [SearchBar 搜索栏 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/search-bar) —— 移动端搜索惯例封装：胶囊输入框 + 清除 / 取消 / 搜索触发（Enter / 搜索钮，空值不派发）+ 历史词与热门词插槽（持久化归宿主）+ 联想位插槽，空值 / 有值自动分组切换。
 - [SKU 商品规格](/components/sku) —— 规格组与 SKU 组合匹配、缺货置灰、可选路径提示与数量步进。
 - [SubmitBar 结算栏](/components/submit-bar) —— 底部结算栏：扩展区 + 合计金额 + 主按钮（加载 / 禁用 / 危险态）。
 - [TimeSelect 配送时段](/components/time-select) —— 配送时段选择：日期列（今日起 N 天）+ 时段网格，尽快送达 / 预约配送两模式，休息与满约两种不可选语义，日期与时段网格各自 roving tabindex 键盘导航。

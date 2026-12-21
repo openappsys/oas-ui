@@ -352,3 +352,42 @@ oas-float-button [slot='action'] {
   padding: 0;
   border-top: none;
 }
+
+/* ===== 移动端形态组件标识（Ⓜ） =====
+   纯移动端形态的组件在侧栏标题后追加 Ⓜ 提示。用 href 属性后缀选择器命中，
+   不改 sidebar.ts（text/link 是面包屑 JSON-LD 与 llms 生成器的解析源，零侵入）；
+   href$= 同时覆盖中文 /components/... 与英文 /en/components/... 路由。
+   颜色走 VitePress 明暗主题 token：0.75em 小字用 text-2 保 WCAG AA ≥4.5:1
+   （text-3 白底约 3.0:1 / 暗底约 3.2:1，小字不达标，浏览器实测对比度抓到）；
+   RTL 用逻辑属性 margin-inline-start。 */
+.VPSidebarItem a[href$='/components/safe-area'] .text::after,
+.VPSidebarItem a[href$='/components/status-bar'] .text::after,
+.VPSidebarItem a[href$='/components/pull-refresh'] .text::after,
+.VPSidebarItem a[href$='/components/bottom-navigation'] .text::after,
+.VPSidebarItem a[href$='/components/index-bar'] .text::after,
+.VPSidebarItem a[href$='/components/swipe-cell'] .text::after,
+.VPSidebarItem a[href$='/components/number-keyboard'] .text::after,
+.VPSidebarItem a[href$='/components/bottom-sheet'] .text::after,
+.VPSidebarItem a[href$='/components/picker'] .text::after,
+.VPSidebarItem a[href$='/components/share-sheet'] .text::after,
+.VPSidebarItem a[href$='/components/search-bar'] .text::after,
+.VPSidebarItem a[href$='/components/goods-action'] .text::after {
+  content: 'Ⓜ';
+  margin-inline-start: 4px;
+  font-size: 0.75em;
+  line-height: 1;
+  color: var(--vp-c-text-2);
+}
+
+/* markdown 正文里的内联徽标（总览页 / 指南页用 <span class="mobile-badge">Ⓜ</span>），
+   样式口径与侧栏 ::after 一致（缩小字号 + 次要文字色；0.75em 小字用 text-2
+   保 WCAG AA ≥4.5:1），vertical-align 微调基线。 */
+.mobile-badge {
+  display: inline-block;
+  margin-inline-start: 2px;
+  font-size: 0.72em;
+  line-height: 1.2;
+  color: var(--vp-c-text-2);
+  font-style: normal;
+  vertical-align: 0.08em;
+}

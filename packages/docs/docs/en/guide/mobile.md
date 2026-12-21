@@ -1,10 +1,31 @@
 ---
-description: "Mobile haptics (the haptics attribute, levels, global switch, reduced-motion and device gating) and viewport height units (vh / svh / dvh differences, the literal double declaration and the @supports gate as the two fallback forms, and the browser floor)."
+description: "Mobile haptics (the haptics attribute, levels, global switch, reduced-motion and device gating), viewport height units (vh / svh / dvh differences, the literal double declaration and the @supports gate as the two fallback forms, and the browser floor), and the Ⓜ legend for mobile-oriented components: the 12-component list, plus why dual-platform components such as cart / sku / submit-bar are not marked."
 ---
 
 # Mobile adaptation: haptics and viewport units
 
 Two "feel" differences on mobile browsers deserve their own page: **can it vibrate** (the haptic channel exists on Android, not on iOS) and **how tall is the viewport really** (address bar and toolbar collapse make `vh` differ from the visible height). This page documents both conventions in OAS-UI.
+
+## Mobile-oriented components (Ⓜ)
+
+The docs site marks **mobile-oriented components** with <span class="mobile-badge" title="Mobile-oriented component">Ⓜ</span>: they are designed around mobile / H5 interaction conventions and are recommended for mobile scenarios. They still render on desktop, but desktop alternatives usually fit better. See the legend on the component overview page and in the sidebar.
+
+| Component | One-line positioning |
+| --- | --- |
+| [SafeArea](/en/components/safe-area) | Reserves notch / home-indicator height from `env(safe-area-inset-*)` |
+| [StatusBar (Mobile)](/en/components/status-bar) | Reserves the top status-bar height; the slot holds host-drawn status content |
+| [PullRefresh](/en/components/pull-refresh) | Pull past the top of the list to reveal the indicator and trigger a refresh |
+| [BottomNavigation](/en/components/bottom-navigation) | Mobile-app-style bottom navigation bar |
+| [IndexBar](/en/components/index-bar) | Sectioned list + alphabet index navigation |
+| [SwipeCell](/en/components/swipe-cell) | Swipe a list item sideways to reveal its action buttons |
+| [NumberKeyboard](/en/components/number-keyboard) | Custom numeric / license-plate keyboard |
+| [BottomSheet](/en/components/bottom-sheet) | Mobile bottom-sheet container |
+| [Picker](/en/components/picker) | Mobile scroll-wheel column selector (independent / cascading) |
+| [ShareSheet](/en/components/share-sheet) | Bottom share panel with a channel grid + cancel |
+| [SearchBar](/en/components/search-bar) | Mobile search convention (pill input + history / hot keywords) |
+| [GoodsAction](/en/components/goods-action) | Product detail bottom bar (icon buttons + main buttons) |
+
+`cart` / `sku` / `submit-bar` and `select` / `date-picker` / `sidebar` / `filter` are dual-platform / adaptive components (they switch form on narrow screens, or have mature forms on both ends) and are **not** marked with `Ⓜ`.
 
 ## Haptics
 
