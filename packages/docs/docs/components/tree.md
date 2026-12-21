@@ -220,6 +220,8 @@ tree.allowDrop = ({ dragKey, dropKey, position }) => dropKey !== 'grp-1' // 不�
 tree.allowDrag = (node) => node.key !== 'item-1' // 该节点不可被拖动
 ```
 
+> 组件内置防成环保底：拖到节点自身或其任意后代节点（无论 `before` / `after` / `inner`）一律拒绝（不派发 `oas-node-dragover` / `oas-node-drop`、无插入线），即使 `allowDrop` 返回 `true` 也不会放行，避免宿主更新 `data` 后产生循环引用导致子树丢失。
+
 ## 虚拟滚动（万级节点）
 
 <DemoBlock title="万级节点虚拟滚动（10,000 节点）">

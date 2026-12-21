@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(tree)：修复节点拖拽可落入自身后代导致宿主更新数据后子树成环消失的问题**：此前 `oas-tree` 拖拽仅拦截 `dragKey === dropKey`（自身），把父节点拖到其子/孙节点（`before` / `after` / `inner`）仍会派发 `oas-node-dragover` 与 `oas-node-drop`——按文档契约由宿主移动 `data` 后，被拖子树挂到自身后代下，从根数组不可达而在界面整体消失；现于 `guardDrop()` 基于既有 `parentIndex` 沿父链上溯（O(深度)，带异常数据步数上限），内置拒绝拖入自身与任意后代（优先于 `allowDrop`，根空白落点不受影响），拒绝时不派发事件、不显示插入线；中英 `tree.md` 补明防成环契约并补回归单测
+
 - **fix(statistic)：修复非数值 `value` 直出 `NaN` / `∞` 与越界 `precision` 抛 `RangeError` 崩溃**：`formatNumber()` 此前直接 `Number(value)` 传入 `Intl.NumberFormat`——`value="abc"` / `NaN` / `±Infinity` 会渲染出 `"NaN"` 或 `"∞"`，`precision="200"` 等越界值触发未捕获 `RangeError: minimumFractionDigits value is out of range`；现对齐 `number-animation` 契约：`value` 非有限数回落 `0`，`precision` 夹取为 `0~20` 整数，非法输入零异常；中英 `statistic.md` 补明容错口径并补边界单测
 
 - **fix(modal),fix(drawer),fix(sidebar),fix(splitter),fix(table)：修复拖拽/缩放过程中 `pointercancel` 未收尾导致的「幽灵拖拽」**：5 个组件（`modal` 标题栏拖拽、`drawer` 缩放轨与下滑手势、`sidebar` 缩放轨、`splitter` 分栏拖拽、`table` 列设置列宽拖拽）此前仅在 `pointerup` 摘除 `pointermove` 监听——触摸被系统手势抢占或指针捕获丢失（`pointercancel` / `lostpointercapture`）时不触发 `pointerup`，无按键移动鼠标仍持续拖拽/缩放面板；现成对补挂 `pointercancel`（列宽拖拽含 `lostpointercapture`）并与 `pointerup` 共享幂等收尾（`drawer` 下滑手势 cancel 回弹不误关），断开连接清理同步覆盖

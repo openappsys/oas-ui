@@ -221,6 +221,8 @@ tree.allowDrop = ({ dragKey, dropKey, position }) => dropKey !== 'grp-1' // disa
 tree.allowDrag = (node) => node.key !== 'item-1' // this node cannot be dragged
 ```
 
+> Built-in cycle guard: dropping a node onto itself or any of its own descendants (in `before`, `after`, or `inner` position) is always rejected — no `oas-node-dragover` / `oas-node-drop` is emitted and no insertion indicator is shown, even if `allowDrop` returns `true`, preventing cyclic `data` updates that would detach the subtree from the root.
+
 ## Large Data Sets (Virtual Scroll)
 
 <DemoBlock title="Virtual scroll with 10k nodes">

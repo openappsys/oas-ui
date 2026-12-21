@@ -2806,7 +2806,27 @@ export class OASTree extends OASElement {
     }) as EventListener)
   }
 
+  /** 判断 key 是否为 ancestorKey 的后代（沿 parentIndex 父链上溯，带步数上限防御异常含环数据死循环） */
+  private isDescendantOf(ancestorKey: string, key: string): boolean {
+    let cur = this.parentIndex.get(key)
+    let guard = 0
+    const maxSteps = this.parentIndex.size + 1
+    while (cur !== undefined && guard <= maxSteps) {
+      if (cur === ancestorKey) return true
+      cur = this.parentIndex.get(cur)
+      guard++
+    }
+    return false
+  }
+
   private guardDrop(payload: { dragKey: string; dropKey: string; position: 'before' | 'after' | 'inner' }): boolean {
+    // 内置硬守卫：禁止拖到自身或后代节点（树结构不允许成环，宿主 allowDrop 只能进一步收紧；根落点 '' 放行）
+    if (
+      payload.dropKey !== '' &&
+      (payload.dragKey === payload.dropKey || this.isDescendantOf(payload.dragKey, payload.dropKey))
+    ) {
+      return false
+    }
     if (typeof this.allowDrop !== 'function') return true
     return this.allowDrop(payload) !== false
   }

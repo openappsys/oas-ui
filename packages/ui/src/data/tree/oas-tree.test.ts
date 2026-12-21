@@ -994,12 +994,13 @@ describe('OASTree 拖拽（draggable + allowDrop/allowDrag 守卫）', () => {
     const details: unknown[] = []
     el.addEventListener('oas-node-drop', (e: Event) => details.push((e as CustomEvent).detail))
 
-    r[0]!.dispatchEvent(dropEvent('dragstart', 0))
+    // 用无祖先关系的 b → a-1（before）验证落点；a → a-1 属父拖入直接子节点，已被防成环硬守卫拒绝
+    r[3]!.dispatchEvent(dropEvent('dragstart', 0))
     r[1]!.getBoundingClientRect = () => rect100()
     r[1]!.dispatchEvent(dropEvent('dragover', 10))
     expect(r[1]!.classList.contains('drop-before')).toBe(true)
     r[1]!.dispatchEvent(dropEvent('drop', 10))
-    expect(details[0]).toEqual({ dragKey: 'a', dropKey: 'a-1', position: 'before' })
+    expect(details[0]).toEqual({ dragKey: 'b', dropKey: 'a-1', position: 'before' })
 
     r[3]!.dispatchEvent(dropEvent('dragstart', 0))
     r[0]!.getBoundingClientRect = () => rect100()
@@ -1053,14 +1054,155 @@ describe('OASTree 拖拽（draggable + allowDrop/allowDrag 守卫）', () => {
     expect(details[0]).toEqual({ dragKey: 'a', dropKey: 'b', position: 'after' })
   })
 
+  it('防成环硬守卫：父拖入直接子节点（inner）与孙节点（before/after/inner）不派发事件、无插入线且清理旧标记', () => {
+    const deepData = JSON.stringify([
+      {
+        key: 'a',
+        label: '节点 A',
+        children: [
+          {
+            key: 'a1',
+            label: '子节点 A1',
+            children: [
+              {
+                key: 'a11',
+                label: '孙节点 A11',
+                children: [{ key: 'a111', label: '曾孙节点 A111' }],
+              },
+            ],
+          },
+        ],
+      },
+      { key: 'b', label: '节点 B' },
+    ])
+    const el = mount({ draggable: '', expanded: '["a","a1","a11"]', data: deepData })
+    const r = rows(el) // a, a1, a11, a111, b
+    for (const row of r) row.getBoundingClientRect = () => rect100()
+    const dragOvers: unknown[] = []
+    const drops: unknown[] = []
+    el.addEventListener('oas-node-dragover', (e: Event) => dragOvers.push((e as CustomEvent).detail))
+    el.addEventListener('oas-node-drop', (e: Event) => drops.push((e as CustomEvent).detail))
+
+    r[0]!.dispatchEvent(dropEvent('dragstart', 0))
+    // 先落到合法兄弟节点 b（after）产生插入线
+    r[4]!.dispatchEvent(dropEvent('dragover', 90))
+    expect(r[4]!.classList.contains('drop-after')).toBe(true)
+    expect(dragOvers).toHaveLength(1)
+
+    // 父拖入直接子节点 a1（inner）
+    r[1]!.dispatchEvent(dropEvent('dragover', 50))
+    expect(r[4]!.classList.contains('drop-after')).toBe(false)
+    expect(r[1]!.classList.contains('drop-inner')).toBe(false)
+    // 父拖入孙节点 a11（before / inner / after）
+    r[2]!.dispatchEvent(dropEvent('dragover', 10))
+    expect(r[2]!.classList.contains('drop-before')).toBe(false)
+    r[2]!.dispatchEvent(dropEvent('dragover', 50))
+    expect(r[2]!.classList.contains('drop-inner')).toBe(false)
+    r[2]!.dispatchEvent(dropEvent('dragover', 90))
+    expect(r[2]!.classList.contains('drop-after')).toBe(false)
+    expect(dragOvers).toHaveLength(1)
+
+    r[2]!.dispatchEvent(dropEvent('drop', 50))
+    expect(drops).toHaveLength(0)
+    expect(r[0]!.classList.contains('dragging')).toBe(true)
+    r[0]!.dispatchEvent(dropEvent('dragend', 0))
+    expect(r[0]!.classList.contains('dragging')).toBe(false)
+    expect(el.shadowRoot!.querySelectorAll('.drop-before, .drop-after, .drop-inner')).toHaveLength(0)
+  })
+
+  it('防成环硬守卫优先于 allowDrop：宿主恒放行时拖到自身/直接子节点/孙节点仍被拒绝', () => {
+    const deepData = JSON.stringify([
+      {
+        key: 'a',
+        label: '节点 A',
+        children: [
+          {
+            key: 'a1',
+            label: '子节点 A1',
+            children: [{ key: 'a11', label: '孙节点 A11' }],
+          },
+        ],
+      },
+      { key: 'b', label: '节点 B' },
+    ])
+    const el = mount({ draggable: '', expanded: '["a","a1"]', data: deepData })
+    const allowDrop = vi.fn(() => true)
+    el.allowDrop = allowDrop
+    const r = rows(el) // a, a1, a11, b
+    for (const row of r) row.getBoundingClientRect = () => rect100()
+    const drops: unknown[] = []
+    el.addEventListener('oas-node-drop', (e: Event) => drops.push((e as CustomEvent).detail))
+
+    for (const target of [r[0]!, r[1]!, r[2]!]) {
+      r[0]!.dispatchEvent(dropEvent('dragstart', 0))
+      target.dispatchEvent(dropEvent('dragover', 50))
+      target.dispatchEvent(dropEvent('drop', 50))
+      r[0]!.dispatchEvent(dropEvent('dragend', 0))
+    }
+    expect(drops).toHaveLength(0)
+    // 成环落点走内置硬守卫，无需咨询宿主 allowDrop
+    expect(allowDrop).not.toHaveBeenCalled()
+  })
+
+  it('防成环硬守卫不误伤合法落点：兄弟 before/after、无关节点 inner、根空白处正常派发', () => {
+    const deepData = JSON.stringify([
+      {
+        key: 'a',
+        label: '节点 A',
+        children: [
+          {
+            key: 'a1',
+            label: '子节点 A1',
+            children: [{ key: 'a11', label: '孙节点 A11' }],
+          },
+        ],
+      },
+      { key: 'b', label: '节点 B', children: [{ key: 'b1', label: '子节点 B1' }] },
+    ])
+    const el = mount({ draggable: '', expanded: '["a","a1","b"]', data: deepData })
+    const r = rows(el) // a, a1, a11, b, b1
+    for (const row of r) row.getBoundingClientRect = () => rect100()
+    const drops: unknown[] = []
+    el.addEventListener('oas-node-drop', (e: Event) => drops.push((e as CustomEvent).detail))
+
+    // 拖到兄弟节点 b（before / after）
+    r[0]!.dispatchEvent(dropEvent('dragstart', 0))
+    r[3]!.dispatchEvent(dropEvent('dragover', 10))
+    expect(r[3]!.classList.contains('drop-before')).toBe(true)
+    r[3]!.dispatchEvent(dropEvent('drop', 10))
+    expect(drops[0]).toEqual({ dragKey: 'a', dropKey: 'b', position: 'before' })
+
+    r[0]!.dispatchEvent(dropEvent('dragstart', 0))
+    r[3]!.dispatchEvent(dropEvent('dragover', 90))
+    expect(r[3]!.classList.contains('drop-after')).toBe(true)
+    r[3]!.dispatchEvent(dropEvent('drop', 90))
+    expect(drops[1]).toEqual({ dragKey: 'a', dropKey: 'b', position: 'after' })
+
+    // 孙节点拖到无关节点 b（inner）
+    r[2]!.dispatchEvent(dropEvent('dragstart', 0))
+    r[3]!.dispatchEvent(dropEvent('dragover', 50))
+    expect(r[3]!.classList.contains('drop-inner')).toBe(true)
+    r[3]!.dispatchEvent(dropEvent('drop', 50))
+    expect(drops[2]).toEqual({ dragKey: 'a11', dropKey: 'b', position: 'inner' })
+
+    // 父节点拖到根空白处（dropKey: ''）
+    r[0]!.dispatchEvent(dropEvent('dragstart', 0))
+    const tree = el.shadowRoot!.querySelector<HTMLElement>('.tree')!
+    tree.dispatchEvent(dropEvent('dragover', 0))
+    expect(tree.classList.contains('drop-inner')).toBe(true)
+    tree.dispatchEvent(dropEvent('drop', 0))
+    expect(drops[3]).toEqual({ dragKey: 'a', dropKey: '', position: 'inner' })
+  })
+
   it('dragend 清空拖拽反馈标记', () => {
     const el = mount({ draggable: '', expanded: '["a"]', data: CASCADE_DATA })
     const r = rows(el)
-    r[0]!.dispatchEvent(dropEvent('dragstart', 0))
+    // 用无祖先关系的 b → a-1（before）验证标记清理（a → a-1 会被防成环硬守卫拒绝）
+    r[3]!.dispatchEvent(dropEvent('dragstart', 0))
     r[1]!.getBoundingClientRect = () => rect100()
     r[1]!.dispatchEvent(dropEvent('dragover', 10))
     expect(r[1]!.classList.contains('drop-before')).toBe(true)
-    r[0]!.dispatchEvent(dropEvent('dragend', 0))
+    r[3]!.dispatchEvent(dropEvent('dragend', 0))
     expect(r[1]!.classList.contains('drop-before')).toBe(false)
   })
 
@@ -1805,24 +1947,24 @@ describe('OASTree 拖拽生命周期事件组', () => {
         details.push((e as CustomEvent).detail)
       })
     }
-    // dragstart：detail { dragKey }
-    r[0]!.dispatchEvent(dropEvent('dragstart', 0))
+    // dragstart：detail { dragKey }（用无祖先关系的 b → a-1，避开父拖入子节点的防成环硬守卫）
+    r[3]!.dispatchEvent(dropEvent('dragstart', 0))
     expect(kinds).toEqual(['node-dragstart'])
-    expect(details[0]).toEqual({ dragKey: 'a' })
+    expect(details[0]).toEqual({ dragKey: 'b' })
     // dragover：detail { dragKey, dropKey, position }
     r[1]!.getBoundingClientRect = () => rect100()
     r[1]!.dispatchEvent(dropEvent('dragover', 10))
     expect(kinds).toEqual(['node-dragstart', 'node-dragover'])
-    expect(details[1]).toEqual({ dragKey: 'a', dropKey: 'a-1', position: 'before' })
+    expect(details[1]).toEqual({ dragKey: 'b', dropKey: 'a-1', position: 'before' })
     // dragleave：detail 含 dragKey 与离开行 dropKey
     r[1]!.dispatchEvent(dropEvent('dragleave', 10))
     expect(kinds[kinds.length - 1]).toBe('node-dragleave')
-    expect(details[2]!.dragKey).toBe('a')
+    expect(details[2]!.dragKey).toBe('b')
     expect(details[2]!.dropKey).toBe('a-1')
     // dragend：detail { dragKey }
-    r[0]!.dispatchEvent(dropEvent('dragend', 0))
+    r[3]!.dispatchEvent(dropEvent('dragend', 0))
     expect(kinds[kinds.length - 1]).toBe('node-dragend')
-    expect(details[3]).toEqual({ dragKey: 'a' })
+    expect(details[3]).toEqual({ dragKey: 'b' })
   })
 
   it('dragover 守卫拒绝时不派发 dragover 事件（与 drop 同守卫）', () => {
@@ -1859,11 +2001,12 @@ describe('OASTree 拖拽生命周期事件组', () => {
     const r = rows(el)
     let detail: unknown
     el.addEventListener('oas-node-drop', (e: Event) => (detail = (e as CustomEvent).detail))
-    r[0]!.dispatchEvent(dropEvent('dragstart', 0))
+    // 用无祖先关系的 b → a-1（before）回归 detail 形状（a → a-1 会被防成环硬守卫拒绝）
+    r[3]!.dispatchEvent(dropEvent('dragstart', 0))
     r[1]!.getBoundingClientRect = () => rect100()
     r[1]!.dispatchEvent(dropEvent('dragover', 10))
     r[1]!.dispatchEvent(dropEvent('drop', 10))
-    expect(detail).toEqual({ dragKey: 'a', dropKey: 'a-1', position: 'before' })
+    expect(detail).toEqual({ dragKey: 'b', dropKey: 'a-1', position: 'before' })
   })
 })
 
