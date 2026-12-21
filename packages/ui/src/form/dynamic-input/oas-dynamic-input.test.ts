@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import { OASDynamicInput } from './index.js'
 
 function mount(attrs: Record<string, string> = {}): OASDynamicInput {
@@ -475,5 +476,27 @@ describe('OASDynamicInput value property（get/set）', () => {
     expect(Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')).toBeDefined()
     el.value = ['a']
     expect(Object.hasOwn(el, 'value')).toBe(false)
+  })
+})
+
+describe('OASDynamicInput 添加按钮间距', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('有行时添加按钮与末行间距对齐行距（--oas-space-2），0 行空态不额外留顶部空白', () => {
+    const empty = mount()
+    expect(empty.shadowRoot!.querySelector('.rows')!.matches(':empty')).toBe(true)
+    // .add 基础规则不带 margin-top，避免 0 行空态在顶部多出空白
+    const emptyCss = readShadowStyleText(empty.shadowRoot!)
+    expect(emptyCss.match(/\.add\s*\{([^}]*)\}/)![1]).not.toMatch(/margin-top/)
+
+    const el = mount({ 'model-value': '["a"]' })
+    expect(el.shadowRoot!.querySelector('.rows')!.matches(':empty')).toBe(false)
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/\.rows:not\(:empty\)\s*\+\s*\.add\s*\{\s*margin-top:\s*var\(--oas-space-2\)\s*;?\s*\}/)
   })
 })

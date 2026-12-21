@@ -114,6 +114,10 @@ const STYLE = `
   padding: 0 var(--oas-space-3);
   font-family: inherit;
 }
+/* 有行时间距对齐 .rows 行距；0 行空态不额外留顶部空白 */
+.rows:not(:empty) + .add {
+  margin-top: var(--oas-space-2);
+}
 .add:hover:not(:disabled) {
   border-color: var(--oas-color-primary);
   color: var(--oas-color-primary);

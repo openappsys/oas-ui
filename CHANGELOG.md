@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(dynamic-input)：修复「添加」按钮与上方输入框行零间距贴合的问题**：`.rows` 内部行距为 `--oas-space-2`，但末行与 `.add` 虚线按钮之间无任何间距（实测 `0px` 贴合）；现补 `.rows:not(:empty) + .add { margin-top: var(--oas-space-2) }`，有行时与行距一致（对齐 `oas-form-list` 添加按钮），0 行空态不额外产生顶部空白
+
 - **fix(chips-input)：修复 chip 回编辑清空文本后再按 `Backspace` 卡死在空编辑框、无法删除空 chip 的问题**：主输入框为空按 `Backspace` 会将末位 chip 转为 `.chip-edit` 编辑框，但 `onEditKeydown` 仅处理 `Enter` / `Escape`——用户删空编辑文字后再按 `Backspace` 无任何响应，空 chip 残留且焦点无法回到主输入框；现补空值 `Backspace` 分支复用既有 `commitEdit(idx)`（空值即 `removeChip` 并回焦主输入框），支持连续按 `Backspace` 逐个删除 chip，非空编辑态保持原生逐字删除；中英 `chips-input.md` 补明连续删除说明，新增单测与真实浏览器可信按键回归
 
 - **fix(watermark)：修复动态修改 `text` 水印文字不更新与跨 DPR 屏幕不重绘的问题**：`textBackground()` 的 canvas 平铺缓存键此前仅含 `[options, resolved]`（宽高/旋转/字号/字体与解析色），漏了 `text` 本体与 `devicePixelRatio`——运行时把 `text="机密A"` 改为 `text="机密B"` 时缓存键不变，直接复用旧 `tileUrl` 导致水印永远停留在首次文字，窗口跨不同缩放屏拖拽亦不重新按 DPR 绘制；现将 `text` 与 `dpr` 纳入缓存键（与 `imageBackground` 口径一致），文字变更即时重绘、同参重复 `update()` 仍命中缓存零冗余绘制，并补动态改字与 DPR 变化回归单测
