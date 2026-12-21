@@ -4,7 +4,7 @@
 // submit-on-blur）、disabled 不可进入编辑、多行 hidden 挂载的零尺寸守卫（变可见后不塌陷）。
 
 import { test, expect } from '@playwright/test'
-import { up, defocus, realClick } from './helpers'
+import { up, defocus, realClick, gotoFixture } from './helpers'
 
 const PAGE = '/components/editable.html'
 
@@ -272,4 +272,114 @@ test('editable disabled：点击文本不进入编辑态', async ({ page }) => {
   expect(r.displayVisible, 'disabled 下点击文本应保持展示态').toBe(true)
   expect(r.editHidden, '编辑容器应保持隐藏').toBe(true)
   expect(r.editing, '不应反射 editing 属性').toBe(false)
+})
+
+test('editable multiline 展示态保留换行：white-space=pre-line 且两行展示高度大于单行', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-editable'],
+    body: `
+      <oas-editable id="qa-ml-multi" multiline value="第一行&#10;第二行"></oas-editable>
+      <oas-editable id="qa-ml-oneline" multiline value="第一行"></oas-editable>
+      <oas-editable id="qa-ml-single" value="第一行&#10;第二行"></oas-editable>
+    `,
+  })
+  await up(page, '#qa-ml-multi')
+  const measured = await page.evaluate(() => {
+    const read = (id: string) => {
+      const host = document.getElementById(id)!
+      const display = host.shadowRoot!.querySelector<HTMLElement>('.display')!
+      return {
+        whiteSpace: getComputedStyle(display).whiteSpace,
+        height: display.getBoundingClientRect().height,
+      }
+    }
+    return {
+      multi: read('qa-ml-multi'),
+      oneline: read('qa-ml-oneline'),
+      single: read('qa-ml-single'),
+    }
+  })
+  expect(measured.multi.whiteSpace, 'multiline 展示态计算样式应为 pre-line').toBe('pre-line')
+  expect(measured.single.whiteSpace, '单行模式展示态保持默认 normal').toBe('normal')
+  expect(measured.multi.height, 'multiline 两行展示高度应明显大于一行').toBeGreaterThan(measured.oneline.height + 8)
+  expect(measured.multi.height, 'multiline 展示态不应塌成与单行 normal 相同的单行高').toBeGreaterThan(
+    measured.single.height + 8,
+  )
+  expect(errors, `console 应零告警，实际：${errors.join(' | ')}`).toEqual([])
+})
+
+test('editable 受控切换与失焦提交不抢焦：真实鼠标连续点击外部切换按钮两次可进入并退出', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-button', 'oas-editable'],
+    body: `
+      <oas-button id="edit-toggle" size="small">进入/退出编辑</oas-button>
+      <oas-editable id="edit-controlled" value="程序化控制"></oas-editable>
+      <input id="plain-outside" aria-label="外部输入" value="外部焦点" />
+    `,
+  })
+  await up(page, '#edit-toggle')
+  await up(page, '#edit-controlled')
+  await page.evaluate(() => {
+    const btn = document.getElementById('edit-toggle')!
+    const target = document.getElementById('edit-controlled')!
+    const w = window as unknown as { __controlledEvents: Array<{ type: string; detail: unknown }> }
+    w.__controlledEvents = []
+    target.addEventListener('oas-cancel', (e) =>
+      w.__controlledEvents.push({ type: 'oas-cancel', detail: (e as CustomEvent).detail }),
+    )
+    target.addEventListener('oas-editing', (e) =>
+      w.__controlledEvents.push({ type: 'oas-editing', detail: (e as CustomEvent).detail }),
+    )
+    // 与文档受控 demo 一致：mousedown 阻止默认焦点转移，避免 blur 先行提交退出后 click 反向切回
+    btn.addEventListener('mousedown', (e) => e.preventDefault())
+    btn.addEventListener('click', () => {
+      if (target.hasAttribute('editing')) target.removeAttribute('editing')
+      else target.setAttribute('editing', '')
+    })
+  })
+  await defocus(page)
+
+  // 不用 realClick（其内部 defocus 会先 blur 编辑框）；locator.click 走真实 hit-test + CDP 鼠标序列且保留当前焦点
+  const toggle = page.locator('#edit-toggle')
+  const controlled = page.locator('#edit-controlled')
+  const input = page.locator('#edit-controlled input')
+
+  // 第 1 次真实点击：进入编辑态，焦点落在内部 input
+  await toggle.click()
+  await expect(input).toBeVisible()
+  expect(await controlled.evaluate((el) => el.hasAttribute('editing')), '首次点击应进入编辑态').toBe(true)
+  expect(
+    await controlled.evaluate((el) => el.shadowRoot!.activeElement?.tagName === 'INPUT'),
+    '进入编辑后焦点应在内部 input',
+  ).toBe(true)
+
+  // 第 2 次真实点击：成功退出编辑态，未被 blur 提交 + click 竞态反向切回
+  await toggle.click()
+  await expect(input).toBeHidden()
+  const afterSecond = await controlled.evaluate((el) => ({
+    editing: el.hasAttribute('editing'),
+    editHidden: el.shadowRoot!.querySelector<HTMLElement>('.edit')!.hidden,
+    displayHidden: el.shadowRoot!.querySelector<HTMLElement>('.display')!.hidden,
+    events: (window as unknown as { __controlledEvents: Array<{ type: string; detail: unknown }> }).__controlledEvents,
+  }))
+  expect(afterSecond.editing, '第二次点击应成功退出编辑态（不重新进入）').toBe(false)
+  expect(afterSecond.editHidden, '退出后 .edit 容器应隐藏').toBe(true)
+  expect(afterSecond.displayHidden, '退出后 .display 应恢复可见').toBe(false)
+  expect(afterSecond.events).toEqual([
+    { type: 'oas-editing', detail: { editing: true } },
+    { type: 'oas-editing', detail: { editing: false } },
+    { type: 'oas-cancel', detail: { value: '程序化控制' } },
+  ])
+
+  // 普通外部输入框（无 mousedown preventDefault）：真实点击移焦触发 blur 提交，焦点不得被抢回 .display
+  await page.locator('#edit-controlled [part="display"]').click()
+  await expect(input).toBeVisible()
+  await input.fill('失焦提交值')
+  await page.locator('#plain-outside').click()
+  await expect.poll(() => controlled.evaluate((el) => el.getAttribute('value')), '失焦应提交新值').toBe('失焦提交值')
+  expect(await controlled.evaluate((el) => el.hasAttribute('editing')), '失焦提交后应退出编辑态').toBe(false)
+  expect(await page.evaluate(() => document.activeElement?.id), 'blur 提交不得从外部输入框抢回焦点').toBe(
+    'plain-outside',
+  )
+  expect(errors, `console 应零告警，实际：${errors.join(' | ')}`).toEqual([])
 })

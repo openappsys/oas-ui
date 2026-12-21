@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(editable),docs(editable)：修复 `multiline` 展示态换行塌缩为单行，以及失焦/受控退出抢焦导致外部切换按钮无法退出编辑的问题**：① `multiline` 编辑态用 `textarea` 保留换行，但展示态 `.display` 未设 `white-space`，`\n` 被按 `normal` 折叠成空格——现对 `:host([multiline]) .display` 及自定义展示模板 `[data-display-value]` 设 `white-space: pre-line`，展示与编辑换行一致（长行仍正常软换行，单行模式不变）；② `handleBlur` 失焦提交与宿主移除 `editing` 受控退出此前均无条件调用 `focusTrigger()` 抢回焦点——现失焦提交跳过抢焦（对齐 `chips-input` `fromBlur` 先例）、受控移除 `editing` 走不抢焦取消路径，Enter/Esc/确认/取消按钮仍正常回焦；③ 中英 `editable.md` 受控切换示例补 `mousedown` `preventDefault()` 与用法说明，避免外部按钮 `mousedown` 先触发 `blur` 退出、`click` 再读到已退出状态而反向切回编辑；新增单测与真实浏览器连续点击回归
+
 - **fix(dynamic-input)：修复「添加」按钮与上方输入框行零间距贴合的问题**：`.rows` 内部行距为 `--oas-space-2`，但末行与 `.add` 虚线按钮之间无任何间距（实测 `0px` 贴合）；现补 `.rows:not(:empty) + .add { margin-top: var(--oas-space-2) }`，有行时与行距一致（对齐 `oas-form-list` 添加按钮），0 行空态不额外产生顶部空白
 
 - **fix(chips-input)：修复 chip 回编辑清空文本后再按 `Backspace` 卡死在空编辑框、无法删除空 chip 的问题**：主输入框为空按 `Backspace` 会将末位 chip 转为 `.chip-edit` 编辑框，但 `onEditKeydown` 仅处理 `Enter` / `Escape`——用户删空编辑文字后再按 `Backspace` 无任何响应，空 chip 残留且焦点无法回到主输入框；现补空值 `Backspace` 分支复用既有 `commitEdit(idx)`（空值即 `removeChip` 并回焦主输入框），支持连续按 `Backspace` 逐个删除 chip，非空编辑态保持原生逐字删除；中英 `chips-input.md` 补明连续删除说明，新增单测与真实浏览器可信按键回归

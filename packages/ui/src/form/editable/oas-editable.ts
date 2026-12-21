@@ -63,6 +63,11 @@ const STYLE = `
 .display.placeholder {
   color: var(--oas-color-text-secondary);
 }
+/* multiline 展示态保留换行（长行仍正常软换行）；单行模式保持默认 normal */
+:host([multiline]) .display,
+:host([multiline]) .display [data-display-value] {
+  white-space: pre-line;
+}
 /* 自定义展示模板（template[slot="display"]）渲染容器 */
 .display-custom {
   display: inline-flex;
@@ -702,12 +707,13 @@ export class OASEditable extends OASElement {
     this.emit('editing', { editing: false })
   }
 
-  /** 受控退出（宿主移除 editing 属性）：统一走取消路径（非破坏） */
+  /** 受控退出（宿主移除 editing 属性）：统一走取消路径（非破坏）；焦点留在宿主当前目标，不抢回触发器 */
   private exitControlled(): void {
-    this.cancel()
+    this.cancel(false)
   }
 
-  private submit(): void {
+  /** 提交编辑：键盘/按钮发起归还焦点；blur 发起（fromBlur）不抢焦点（对齐 chips-input commitEdit） */
+  private submit(fromBlur = false): void {
     if (!this.editingState) return
     const oldValue = this.getAttr('value', '')
     const next = this.fieldEl?.value ?? ''
@@ -715,21 +721,21 @@ export class OASEditable extends OASElement {
     if (next === '' && !this.hasAttr('allow-empty')) {
       // 默认非破坏：空值提交还原旧值并派发 oas-cancel
       this.emit('cancel', { value: oldValue })
-      this.focusTrigger()
+      if (!fromBlur) this.focusTrigger()
       return
     }
     if (next !== oldValue) {
       this.setAttribute('value', next)
       this.emit('change', { value: next })
     }
-    this.focusTrigger()
+    if (!fromBlur) this.focusTrigger()
   }
 
-  private cancel(): void {
+  private cancel(moveFocus = true): void {
     if (!this.editingState) return
     this.exitEdit()
     this.emit('cancel', { value: this.getAttr('value', '') })
-    this.focusTrigger()
+    if (moveFocus) this.focusTrigger()
   }
 
   /** 提交/取消后焦点归还触发元素（icon 模式还铅笔按钮，text 模式还展示区） */
@@ -770,6 +776,6 @@ export class OASEditable extends OASElement {
     // 焦点移到自身内部的确认/取消/铅笔按钮时交给按钮 click，避免双重提交
     if (related && this.shadow.contains(related)) return
     // submit-on-blur=false：blur 不提交也不退出（必须显式点确认/取消按钮）
-    if (this.submitOnBlurEnabled()) this.submit()
+    if (this.submitOnBlurEnabled()) this.submit(true)
   }
 }

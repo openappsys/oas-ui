@@ -246,6 +246,43 @@ describe('OASEditable submit-on-blur 四态', () => {
     okBtn(el).click()
     expect(el.getAttribute('value')).toBe('b')
   })
+
+  it('blur 提交与空值取消不抢焦点（不调用 displayEl.focus），Enter / Esc 仍回焦触发器', () => {
+    // blur 提交新值：焦点已移往外部目标，不得抢回展示态
+    const el = mount({ value: 'a' })
+    display(el).click()
+    const displayFocus = vi.spyOn(display(el), 'focus')
+    field(el).value = 'b'
+    blurField(el)
+    expect(el.getAttribute('value')).toBe('b')
+    expect(displayFocus).not.toHaveBeenCalled()
+
+    // blur 空值非破坏还原：同样不得抢焦点
+    const elEmpty = mount({ value: 'a' })
+    display(elEmpty).click()
+    const emptyDisplayFocus = vi.spyOn(display(elEmpty), 'focus')
+    field(elEmpty).value = ''
+    let cancelled = false
+    elEmpty.addEventListener('oas-cancel', () => (cancelled = true))
+    blurField(elEmpty)
+    expect(cancelled).toBe(true)
+    expect(elEmpty.getAttribute('value')).toBe('a')
+    expect(emptyDisplayFocus).not.toHaveBeenCalled()
+
+    // Enter 提交：仍回焦展示态触发器
+    const elEnter = mount({ value: 'a' })
+    display(elEnter).click()
+    field(elEnter).value = 'b'
+    pressField(elEnter, 'Enter')
+    expect(elEnter.shadowRoot!.activeElement).toBe(display(elEnter))
+
+    // Esc 取消：仍回焦展示态触发器
+    const elEsc = mount({ value: 'a' })
+    display(elEsc).click()
+    field(elEsc).value = 'c'
+    pressField(elEsc, 'Escape')
+    expect(elEsc.shadowRoot!.activeElement).toBe(display(elEsc))
+  })
 })
 
 describe('OASEditable editing 受控 / default-editing', () => {
@@ -277,6 +314,31 @@ describe('OASEditable editing 受控 / default-editing', () => {
     el.removeAttribute('editing')
     expect(el.getAttribute('value')).toBe('a')
     expect(cancelled).toBe(true)
+    expect(states).toEqual([{ editing: false }])
+  })
+
+  it('受控进入后宿主移除 editing 退出不抢焦点（外部按钮保持焦点），仍走非破坏取消路径', () => {
+    const outside = document.createElement('button')
+    outside.type = 'button'
+    document.body.appendChild(outside)
+    // submit-on-blur=false 隔离失焦自动提交，专测宿主移除 editing 的受控退出路径
+    const el = mount({ value: 'a', 'submit-on-blur': 'false' })
+    el.setAttribute('editing', '')
+    field(el).value = 'changed'
+    outside.focus()
+    expect(el.hasAttribute('editing')).toBe(true)
+    expect(document.activeElement).toBe(outside)
+    const displayFocus = vi.spyOn(display(el), 'focus')
+    let cancelDetail: unknown
+    const states: unknown[] = []
+    el.addEventListener('oas-cancel', (e: Event) => (cancelDetail = (e as CustomEvent).detail))
+    el.addEventListener('oas-editing', (e: Event) => states.push((e as CustomEvent).detail))
+    el.removeAttribute('editing')
+    expect(document.activeElement, '宿主编程退出不得从外部焦点目标抢回焦点').toBe(outside)
+    expect(displayFocus).not.toHaveBeenCalled()
+    expect(el.getAttribute('value'), '受控退出走非破坏取消路径，不改写原值').toBe('a')
+    expect(display(el).textContent).toBe('a')
+    expect(cancelDetail).toEqual({ value: 'a' })
     expect(states).toEqual([{ editing: false }])
   })
 
@@ -410,6 +472,19 @@ describe('OASEditable multiline 多行编辑', () => {
     display(el).click()
     expect(el.shadowRoot!.querySelectorAll('textarea').length).toBe(1)
     expect(el.shadowRoot!.querySelector('input')).toBeNull()
+  })
+
+  it('展示态保留换行：white-space: pre-line 仅挂在 :host([multiline]) 下（含自定义展示值），单行 .display 不覆写', () => {
+    const el = mount({ value: '第一行\n第二行', multiline: '' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    const rule = css.split(':host([multiline]) .display,')[1]?.split('}')[0] ?? ''
+    expect(rule, 'multiline 展示态规则须同时覆盖默认 .display 与自定义模板 [data-display-value]').toContain(
+      ':host([multiline]) .display [data-display-value]',
+    )
+    expect(rule).toMatch(/white-space:\s*pre-line/)
+    // 基础 .display 规则不写 white-space：未设 multiline 的单行模式不命中该宿主选择器，保持默认 normal
+    const baseDisplay = css.match(/(?:^|\})\s*\.display\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(baseDisplay).not.toMatch(/white-space/)
   })
 
   it('Enter 换行不提交，Ctrl+Enter 提交', () => {

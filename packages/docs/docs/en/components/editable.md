@@ -53,6 +53,7 @@ Click the text (or press Enter/Space when focused) to enter edit mode; `Enter` s
 
 - Setting the `editing` attribute enters edit mode; removing it exits through the cancel path (non-destructive, dispatches `oas-cancel`)
 - Internal enter/exit reflects the `editing` attribute; hosts can watch the attribute or the `oas-editing` event (`detail: { editing: boolean }`, dispatched once on enter and once on exit)
+- External controlled toggle buttons should call `preventDefault()` in `mousedown` to keep focus in the edit field, preventing `blur` from submitting and exiting first and then `click` toggling back into edit mode
 
 ## Multiline Editing
 
@@ -60,7 +61,7 @@ Click the text (or press Enter/Space when focused) to enter edit mode; `Enter` s
   <oas-editable multiline value="Line one&#10;Line two"></oas-editable>
 </DemoBlock>
 
-With `multiline` the edit mode renders a textarea: `Enter` inserts a newline, `Ctrl/⌘ + Enter` submits, `Esc` cancels; the height auto-grows with content (minimum one line). Ctrl+Enter during an IME composition (candidate confirmation) does not submit accidentally.
+With `multiline` the edit mode renders a textarea: `Enter` inserts a newline, `Ctrl/⌘ + Enter` submits, `Esc` cancels; the height auto-grows with content (minimum one line). Display mode preserves line breaks (`white-space: pre-line`). Ctrl+Enter during an IME composition (candidate confirmation) does not submit accidentally.
 
 ## Icon Triggering
 
@@ -170,6 +171,7 @@ onMounted(() => {
   // controlled editing demo
   const btn = document.getElementById('edit-toggle')
   const target = document.getElementById('edit-controlled')
+  btn?.addEventListener('mousedown', (e) => e.preventDefault())
   btn?.addEventListener('click', () => {
     if (target.hasAttribute('editing')) target.removeAttribute('editing')
     else target.setAttribute('editing', '')

@@ -53,6 +53,7 @@ description: 点击/回车/空格进入编辑态，Enter 提交、Esc 取消，�
 
 - 宿主设置 `editing` 属性进入编辑态；移除属性走取消路径退出（非破坏，派发 `oas-cancel`）
 - 组件内部进入/退出时 `editing` 属性自动反射，宿主可监听 attribute 或 `oas-editing` 事件（`detail: { editing: boolean }`，进入/退出各派发一次）
+- 外部受控切换按钮请在 `mousedown` 调用 `preventDefault()` 保持编辑框焦点，避免 `blur` 先行提交退出后再被 `click` 反向切回编辑态
 
 ## 多行编辑
 
@@ -60,7 +61,7 @@ description: 点击/回车/空格进入编辑态，Enter 提交、Esc 取消，�
   <oas-editable multiline value="第一行&#10;第二行"></oas-editable>
 </DemoBlock>
 
-`multiline` 时编辑态渲染 textarea：`Enter` 换行、`Ctrl/⌘ + Enter` 提交、`Esc` 取消；高度随内容自适应（最小 1 行）。输入法组合态的 Ctrl+Enter（选词确认）不会误提交。
+`multiline` 时编辑态渲染 textarea：`Enter` 换行、`Ctrl/⌘ + Enter` 提交、`Esc` 取消；高度随内容自适应（最小 1 行）。展示态保留换行（`white-space: pre-line`）。输入法组合态的 Ctrl+Enter（选词确认）不会误提交。
 
 ## 图标触发
 
@@ -170,6 +171,7 @@ onMounted(() => {
   // 受控编辑态 demo
   const btn = document.getElementById('edit-toggle')
   const target = document.getElementById('edit-controlled')
+  btn?.addEventListener('mousedown', (e) => e.preventDefault())
   btn?.addEventListener('click', () => {
     if (target.hasAttribute('editing')) target.removeAttribute('editing')
     else target.setAttribute('editing', '')
