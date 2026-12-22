@@ -2,34 +2,34 @@
 
 版本遵循 SemVer。v1.0.0 为首个正式发布。每个版本 = 一个可独立交付/可试用的里程碑。
 
-## 未发布
+## v2.7.2（2026-12-22）
 
 > 状态 = 实现进度（✅ 已实现待发布 / 🚧 进行中 / 📋 待开发）。每行「范围」链到需求段（PRD）或交付记录（CHANGELOG）；内容列只写一句范围，契约与验收见链接。
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
-| [**chart 数据标签与仪表盘/漏斗图**](./PRD.md#未发布oas-chart-常驻数据标签与仪表盘--漏斗图扩展) | `options.label` 常驻标签 + `gauge` 指针仪表 + `funnel` 漏斗图 | ✅ |
-| [**嵌入布局与浮层上下文收口**](./PRD.md#未发布嵌入任意布局与浮层上下文收口) | 浮层默认 portal + 跨 portal 上下文锚点 + 统一层级账本 | ✅ |
-| [**浮层宿主表面适配**](./PRD.md#未发布浮层宿主表面适配) | Fullscreen 挂载 + 模态背景 inert + 软键盘视口 + 打印矩阵 | ✅ |
-| [**浮层细节与既有缺口收口**](./PRD.md#未发布浮层细节与既有缺口收口) | 浮层上限解析统一 + popover 解耦 + command 补焦 + inert 栈序与动画清理 | ✅ |
-| [**全库可视带定位与模态默认 portal**](./PRD.md#未发布全库可视带定位统一与模态默认-portal) | 20 处视口 API 统一 + modal/drawer 缺省 portal 翻转 | ✅ |
-| [**upload 浮层 portal 与 top-layer 试点**](./PRD.md#未发布upload-浮层-portal-与-top-layer-后端试点) | upload 预览/裁剪默认 portal + modal/drawer top-layer 后端试点 | ✅ |
-| [**交互、动效与门禁加固收尾**](./PRD.md#未发布交互与动效及门禁加固收尾) | drawer reduce / i18n 幂等 / 全屏焦点 / 手势取消 / 门禁与 e2e 加固 | ✅ |
-| [**锚定浮层默认 portal 统一**](./PRD.md#未发布锚定浮层默认-portal-统一与嵌入布局契约校准) | 5 浮层组件与 breadcrumb 默认 portal + 嵌入指南校准 | ✅ |
-| [**tabs 系 Esc 层与嵌入边界收尾**](./PRD.md#未发布tabs-系浮层-esc-层补齐与嵌入边界契约收尾) | tabs more/右键菜单共享 Esc 层 + 不做项契约记档 | ✅ |
-| [**menubar 子菜单默认 portal 与嵌入边界终稿**](./PRD.md#未发布menubar-子菜单默认-portal-与嵌入边界终稿) | menubar 桌面多级子菜单默认 portal + append-to 优先 + 共享 Esc 层 | ✅ |
-| [**单测环境分流与 IME 守卫统一**](./PRD.md#未发布单测环境分流与-ime-守卫统一及-ci-红项修复) | Vitest node/dom 双项目 + core/ime 谓词归一 + CI 红项修复 | ✅ |
-| [**Agent 按需读取契约与宿主接线体检**](./PRD.md#未发布agent-按需读取契约与宿主接线只读体检) | 单页 .md / manifest / deprecations 镜像 + doctor 只读体检 | ✅ |
-| [**组件反例与无障碍对比度语料**](./PRD.md#未发布组件反例与无障碍状态对比度单源语料) | antiPatterns / accessibilityMatrix 单源语料 + 6 高频件回填 | ✅ |
-| [**oas-citation 引用标注**](./PRD.md#未发布oas-citation-引用标注) | 行内 number/label 引用 + 多出处预览卡 + 安全降级 | ✅ |
-| [**单测拆分与轻量 e2e fixture**](./PRD.md#未发布单测拆分与轻量-e2e-fixture-通道) | resource/gantt 拆分 + virtual 最小集 + gotoFixture 首批迁移 | ✅ |
-| [**废弃 API 迁移检查与安全修复**](./PRD.md#未发布废弃-api-迁移检查与安全自动修复) | migrate dry-run / --apply（17 自动 + 5 人工）+ WebKit Tab 契约修正 | ✅ |
-| [**Tailwind v4 桥与样式元数据**](./PRD.md#未发布tailwind-v4-token-桥与-css-变量部件元数据) | theme/tailwind.css + 变量公开/派生标记 + part visualProps | ✅ |
-| [**Shadow DOM 共享样式表迁移**](./PRD.md#未发布shadow-dom-共享样式表adoptedstylesheets迁移) | core 共享 sheet + OASElement 置换 + portal 同步 + DSD 兼容 | ✅ |
-| [**image 预览点图动作与遮罩开关**](./PRD.md#未发布oas-image-预览点图动作与遮罩开关) | preview-image-action 四模式 + preview-mask-closable + 拖拽守卫 | ✅ |
-| [**SSR 快照版本常量与缓存命名空间**](./PRD.md#未发布ssr-快照版本常量导出与宿主缓存命名空间契约) | 导出 SSR_SNAPSHOT_VERSION + 跨部署缓存命名空间契约 | ✅ |
-| [**SSR 闭环与组件格式化上下文**](./PRD.md#未发布ssr-序列化闭环与组件格式化上下文显性化) | 版本单源 + 前缀/重试/缓存边界 + table/rate locale·时区 + tabs 插槽脏标记 | ✅ |
-| [**locale 解析统一与 tabs destroy 签名修复**](./PRD.md#未发布locale-解析全库统一与-tabs-destroy-暂存签名修复) | locale 收敛 + chart/input-number + tabs 零重建 + Next proxy | ✅ |
+| [**chart 数据标签与仪表盘/漏斗图**](./PRD.md#v272oas-chart-常驻数据标签与仪表盘--漏斗图扩展) | `options.label` 常驻标签 + `gauge` 指针仪表 + `funnel` 漏斗图 | ✅ |
+| [**嵌入布局与浮层上下文收口**](./PRD.md#v272嵌入任意布局与浮层上下文收口) | 浮层默认 portal + 跨 portal 上下文锚点 + 统一层级账本 | ✅ |
+| [**浮层宿主表面适配**](./PRD.md#v272浮层宿主表面适配) | Fullscreen 挂载 + 模态背景 inert + 软键盘视口 + 打印矩阵 | ✅ |
+| [**浮层细节与既有缺口收口**](./PRD.md#v272浮层细节与既有缺口收口) | 浮层上限解析统一 + popover 解耦 + command 补焦 + inert 栈序与动画清理 | ✅ |
+| [**全库可视带定位与模态默认 portal**](./PRD.md#v272全库可视带定位统一与模态默认-portal) | 20 处视口 API 统一 + modal/drawer 缺省 portal 翻转 | ✅ |
+| [**upload 浮层 portal 与 top-layer 试点**](./PRD.md#v272upload-浮层-portal-与-top-layer-后端试点) | upload 预览/裁剪默认 portal + modal/drawer top-layer 后端试点 | ✅ |
+| [**交互、动效与门禁加固收尾**](./PRD.md#v272交互与动效及门禁加固收尾) | drawer reduce / i18n 幂等 / 全屏焦点 / 手势取消 / 门禁与 e2e 加固 | ✅ |
+| [**锚定浮层默认 portal 统一**](./PRD.md#v272锚定浮层默认-portal-统一与嵌入布局契约校准) | 5 浮层组件与 breadcrumb 默认 portal + 嵌入指南校准 | ✅ |
+| [**tabs 系 Esc 层与嵌入边界收尾**](./PRD.md#v272tabs-系浮层-esc-层补齐与嵌入边界契约收尾) | tabs more/右键菜单共享 Esc 层 + 不做项契约记档 | ✅ |
+| [**menubar 子菜单默认 portal 与嵌入边界终稿**](./PRD.md#v272menubar-子菜单默认-portal-与嵌入边界终稿) | menubar 桌面多级子菜单默认 portal + append-to 优先 + 共享 Esc 层 | ✅ |
+| [**单测环境分流与 IME 守卫统一**](./PRD.md#v272单测环境分流与-ime-守卫统一及-ci-红项修复) | Vitest node/dom 双项目 + core/ime 谓词归一 + CI 红项修复 | ✅ |
+| [**Agent 按需读取契约与宿主接线体检**](./PRD.md#v272agent-按需读取契约与宿主接线只读体检) | 单页 .md / manifest / deprecations 镜像 + doctor 只读体检 | ✅ |
+| [**组件反例与无障碍对比度语料**](./PRD.md#v272组件反例与无障碍状态对比度单源语料) | antiPatterns / accessibilityMatrix 单源语料 + 6 高频件回填 | ✅ |
+| [**oas-citation 引用标注**](./PRD.md#v272oas-citation-引用标注) | 行内 number/label 引用 + 多出处预览卡 + 安全降级 | ✅ |
+| [**单测拆分与轻量 e2e fixture**](./PRD.md#v272单测拆分与轻量-e2e-fixture-通道) | resource/gantt 拆分 + virtual 最小集 + gotoFixture 首批迁移 | ✅ |
+| [**废弃 API 迁移检查与安全修复**](./PRD.md#v272废弃-api-迁移检查与安全自动修复) | migrate dry-run / --apply（17 自动 + 5 人工）+ WebKit Tab 契约修正 | ✅ |
+| [**Tailwind v4 桥与样式元数据**](./PRD.md#v272tailwind-v4-token-桥与-css-变量部件元数据) | theme/tailwind.css + 变量公开/派生标记 + part visualProps | ✅ |
+| [**Shadow DOM 共享样式表迁移**](./PRD.md#v272shadow-dom-共享样式表adoptedstylesheets迁移) | core 共享 sheet + OASElement 置换 + portal 同步 + DSD 兼容 | ✅ |
+| [**image 预览点图动作与遮罩开关**](./PRD.md#v272oas-image-预览点图动作与遮罩开关) | preview-image-action 四模式 + preview-mask-closable + 拖拽守卫 | ✅ |
+| [**SSR 快照版本常量与缓存命名空间**](./PRD.md#v272ssr-快照版本常量导出与宿主缓存命名空间契约) | 导出 SSR_SNAPSHOT_VERSION + 跨部署缓存命名空间契约 | ✅ |
+| [**SSR 闭环与组件格式化上下文**](./PRD.md#v272ssr-序列化闭环与组件格式化上下文显性化) | 版本单源 + 前缀/重试/缓存边界 + table/rate locale·时区 + tabs 插槽脏标记 | ✅ |
+| [**locale 解析统一与 tabs destroy 签名修复**](./PRD.md#v272locale-解析全库统一与-tabs-destroy-暂存签名修复) | locale 收敛 + chart/input-number + tabs 零重建 + Next proxy | ✅ |
 
 ## v2.7.1（2026-12-09）
 
@@ -53,11 +53,11 @@
 | [**Excel 导入配方**](./CHANGELOG.md) | SheetJS 宿主侧解析（xlsx → 列映射 → 灌入 → 校验回显） | ✅ |
 | [**边角用例加固**](./CHANGELOG.md) | 11 条高风险边角回归（虚拟 × 排序 / 编辑 / 树 / 分组） | ✅ |
 | [**文档叙事补缺**](./CHANGELOG.md) | 《状态管理配方》《数据获取配方》两篇 guide | ✅ |
-| [**card 语义变体**](./PRD.md#v270card-语义状态变体issue-2-用户反馈) | `type` = success / warning / danger / info（tint 单档） | ✅ |
-| [**address 区划 N 级**](./PRD.md#v270oas-address-区划-n-级issue-2-延伸) | 1~10 级自适应 + `regionPath` 全路径（旧三 key 零漂移） | ✅ |
-| [**基础表单三件**](./PRD.md#v270基础表单能力三件issue-2v270) | form phone/email 规则 + input 信用卡格式化 + 国家选择配方 | ✅ |
-| [**无障碍双通道**](./PRD.md#v270无障碍双通道issue-2-无障碍承诺axe-全量--真实读屏) | axe 418 页双语言 + 交互态 axe 187 页 + NVDA 41 场景 + 交互态/读屏真缺陷清零 | ✅ |
-| [**文档站骨架自产自用**](./PRD.md#v270文档站骨架自产自用--静态站点未升级态退化壳issue-2-发现性自用承诺) | DemoBlock 改用 `oas-card` + `theme/fallback.css` + 卡片背景通道 | ✅ |
+| [**card 语义变体**](./PRD.md#v270card-语义状态变体用户反馈) | `type` = success / warning / danger / info（tint 单档） | ✅ |
+| [**address 区划 N 级**](./PRD.md#v270oas-address-区划-n-级) | 1~10 级自适应 + `regionPath` 全路径（旧三 key 零漂移） | ✅ |
+| [**基础表单三件**](./PRD.md#v270基础表单能力三件) | form phone/email 规则 + input 信用卡格式化 + 国家选择配方 | ✅ |
+| [**无障碍双通道**](./PRD.md#v270无障碍双通道无障碍承诺axe-全量--真实读屏) | axe 418 页双语言 + 交互态 axe 187 页 + NVDA 41 场景 + 交互态/读屏真缺陷清零 | ✅ |
+| [**文档站骨架自产自用**](./PRD.md#v270文档站骨架自产自用--静态站点未升级态退化壳发现性自用承诺) | DemoBlock 改用 `oas-card` + `theme/fallback.css` + 卡片背景通道 | ✅ |
 | [**场景映射扩容**](./CHANGELOG.md) | 场景→组件映射 12 → 20 场景（zh/en，锚点全量校验） | ✅ |
 | [**table 三件套 + 读屏通道**](./PRD.md#v270table-对齐三件套--虚拟列表读屏通道) | table sorter/树懒加载/rules + 虚拟列表 NVDA 播报双通道 | ✅ |
 | [**notice-bar 公告条三特性**](./PRD.md#v270notice-bar-站点公告条三特性) | variant solid 实心 + size sm 密度 + link 整条链接 | ✅ |

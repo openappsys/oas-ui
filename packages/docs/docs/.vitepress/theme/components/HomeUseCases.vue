@@ -13,7 +13,7 @@
         </p>
       </header>
       <div class="hc-cases">
-        <!-- 场景卡外壳用自有组件 oas-card（issue #2 应用尽用审计）：描边/圆角/底色由组件提供，
+        <!-- 场景卡外壳用自有组件 oas-card（应用尽用审计）：描边/圆角/底色由组件提供，
              hover 位移与辉光伪元素保留在宿主类上 -->
         <oas-card
           v-for="(c, i) in cases"

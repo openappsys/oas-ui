@@ -1,5 +1,5 @@
 /**
- * DemoBlock 展示代码「构建期源文本注入」插件（issue #2）。
+ * DemoBlock 展示代码「构建期源文本注入」插件。
  *
  * 背景：DemoBlock 旧实现运行时用 bodyEl.innerHTML 重新生成展示代码，但组件升级会改写
  * 宿主属性（如 oas-card 吸收 title 后 removeAttribute 防原生 tooltip），客户端

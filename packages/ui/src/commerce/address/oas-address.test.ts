@@ -608,7 +608,7 @@ describe('OASAddress', () => {
     return last
   }
 
-  it('级联 select 外观契约：每个 select 都有同源 chevron 覆盖层（与 oas-select 箭头一致，issue #2 复核）', () => {
+  it('级联 select 外观契约：每个 select 都有同源 chevron 覆盖层（与 oas-select 箭头一致）', () => {
     const el = mount({ regions: REGIONS_4 })
     const wraps = [...el.shadowRoot!.querySelectorAll('.selects .select-wrap')]
     expect(wraps.length, '每个级联下拉一个包装（网格项）').toBe(4)

@@ -220,7 +220,7 @@ describe('@oas-ui/nuxt module 定义', () => {
       from: '@oas-ui/nuxt/ssr',
     })
     // 回归红线：SSR helper 绝不能再走 universal addImports——@oas-ui/ssr + happy-dom
-    // 会被打进客户端 bundle（实测 5.54MB），页面 setup 调用即浏览器崩溃（issue #2 复核）
+    // 会被打进客户端 bundle（实测 5.54MB），页面 setup 调用即浏览器崩溃
     expect(addImportsMock).not.toHaveBeenCalled()
   })
 

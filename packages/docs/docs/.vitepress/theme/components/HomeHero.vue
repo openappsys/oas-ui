@@ -29,7 +29,7 @@
         </oas-button>
       </div>
       <div class="hh-pills">
-        <!-- 特性 pill 用自有组件 oas-tag（dot 状态点 + 圆角浅底，issue #2 应用尽用审计） -->
+        <!-- 特性 pill 用自有组件 oas-tag（dot 状态点 + 圆角浅底，应用尽用审计） -->
         <oas-tag variant="filled" round dot size="small">{{ isEn ? 'Full TypeScript types' : 'TypeScript 全量类型' }}</oas-tag>
         <oas-tag variant="filled" round dot size="small">tree-shakable</oas-tag>
         <oas-tag variant="filled" round dot size="small">{{ isEn ? 'light/dark themes' : 'light/dark 双主题' }}</oas-tag>

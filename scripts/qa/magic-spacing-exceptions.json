@@ -617,7 +617,7 @@
       "file": "packages/ui/src/commerce/address/oas-address.ts",
       "property": "margin-inline-end",
       "value": "-3px",
-      "reason": "chevron 视觉留白补偿（与 oas-select 的 .chevron 同一几何推导、同源 chevronDownPath）：V 形笔画横跨 4→12（viewBox 16 渲染 12px）两侧各 3px 空白，负外边距使笔画到触发器右缘与左侧文字内距对称；级联下拉与 oas-select 箭头位置逐值对齐（issue #2 复核）"
+      "reason": "chevron 视觉留白补偿（与 oas-select 的 .chevron 同一几何推导、同源 chevronDownPath）：V 形笔画横跨 4→12（viewBox 16 渲染 12px）两侧各 3px 空白，负外边距使笔画到触发器右缘与左侧文字内距对称；级联下拉与 oas-select 箭头位置逐值对齐（复核收口）"
     },
     {
       "file": "packages/ui/src/navigation/index-bar/oas-index-bar.ts",

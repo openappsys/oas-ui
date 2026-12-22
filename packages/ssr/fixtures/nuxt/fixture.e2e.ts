@@ -253,7 +253,7 @@ test.describe('Nuxt fixture', () => {
     expect(problems).toEqual([])
   })
 
-  // 反例固化（issue #2 复核结论）：v-html 承载 DSD 与 Vue 水合本质冲突——该路径不可用。
+  // 反例固化（复核结论）：v-html 承载 DSD 与 Vue 水合本质冲突——该路径不可用。
   // 本用例锁定「useAsyncData + payload + v-html」写法的真实结局，防文档回退误导：
   // SSR 响应确实带 DSD（服务端一半是好的），但水合时 Vue 按 payload 重设 innerHTML，
   // 片段解析不挂载 DSD → 惰性模板残留 + SSR 指纹缺席（客户端全量渲染兜底）。

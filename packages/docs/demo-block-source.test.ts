@@ -1,7 +1,7 @@
 /**
  * DemoBlock 展示代码「构建期源文本注入」门禁测试。
  *
- * 背景（issue #2）：DemoBlock 旧实现运行时用 bodyEl.innerHTML 重新生成展示代码，
+ * 背景：DemoBlock 旧实现运行时用 bodyEl.innerHTML 重新生成展示代码，
  * 但组件升级会改写宿主属性（如 oas-card 吸收 title 后 removeAttribute 防原生 tooltip），
  * 导致展示代码丢失 title="Project Overview" 等属性、与渲染不符。
  * 修复：markdown-it 插件在构建期（core ruler，normalize 之前）从 md 源捕获
@@ -74,7 +74,7 @@ describe('injectDemoBlockSource：基本注入', () => {
     expect(out).toContain('</DemoBlock>')
   })
 
-  it('issue #2 实锤：插槽内 oas-card 的 title 属性必须在展示源文本中存活', () => {
+  it('实锤回归：插槽内 oas-card 的 title 属性必须在展示源文本中存活', () => {
     const src = [
       '<DemoBlock title="Basic card">',
       '  <div style="width: 100%">',

@@ -2,7 +2,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { parseJsonArray } from '../../shared/json-array.js'
 import { devWarn } from '../../shared/dev-warn.js'
 import { regionDepthOf } from './region-depth.js'
-// 下拉箭头 path 与 icons 包同源（与 oas-select 同一几何来源，消除跨组件外观漂移——issue #2 复核：
+// 下拉箭头 path 与 icons 包同源（与 oas-select 同一几何来源，消除跨组件外观漂移——
 // 原生 select 默认箭头位置/形态与 oas-select 自定义 chevron 不一致）
 import { chevronDownPath } from '@oas-ui/icons/icons/chevron-down'
 

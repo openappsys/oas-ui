@@ -13,7 +13,7 @@
  * 3. **SSR helper 自动导入（server-only）**：`renderOasToString` / `useOasRender`（来自
  *    `@oas-ui/nuxt/ssr`）经 `addServerImports` 注册——只在 Nitro 上下文（server/api、
  *    server routes/middleware/utils）可自动导入，不进客户端 bundle（@oas-ui/ssr 依赖
- *    happy-dom，进客户端即崩溃；issue #2 复核：此前用 universal `addImports`，页面 setup
+ *    happy-dom，进客户端即崩溃；此前曾用 universal `addImports`，页面 setup
  *    调用会把 5.54MB 渲染器打进客户端）。Vue 页面与 server components 不在覆盖范围
  *    （实测 Nuxt 4：页面 bundle 不注入 server imports）——这些位置用显式
  *    `import { renderOasToString } from '@oas-ui/nuxt/ssr'`；
@@ -143,7 +143,7 @@ export default defineNuxtPlugin(async () => {
 export function setupOasModule(options: ModuleOptions, nuxt: NuxtLike): void {
   if (options.autoImports !== false) {
     // server-only 注册：@oas-ui/ssr 依赖 happy-dom，universal addImports 会把它打进
-    // 客户端 bundle（issue #2 复核：5.54MB、页面 setup 调用即浏览器崩溃）
+    // 客户端 bundle（实测 5.54MB、页面 setup 调用即浏览器崩溃）
     for (const imp of oasAutoImports()) addServerImports(imp)
   }
 

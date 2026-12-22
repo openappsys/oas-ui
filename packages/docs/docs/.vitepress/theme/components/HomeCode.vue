@@ -45,7 +45,7 @@
       </div>
       <div class="hcode-win home-reveal" :style="{ '--d': '0.15s' }">
         <!-- tab 条用自有组件 oas-tabs（type=card 编辑器页签形态）：键盘导航/aria 由组件承担，
-             视觉经 ::part 融入编辑器窗口（issue #2 应用尽用审计） -->
+             视觉经 ::part 融入编辑器窗口（应用尽用审计） -->
         <oas-tabs class="hcode-tabs" :active="active" @oas-change="onTabChange">
           <oas-tab-panel v-for="t in tabs" :key="t.key" :label="t.label" :value="t.key">
             <pre class="hcode-pre" v-html="snippets[t.key]"></pre>

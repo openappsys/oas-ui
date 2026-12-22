@@ -5,11 +5,11 @@
 
 ---
 
-## 常驻规则：组合组件准入三门槛（issue #2 方向决策）
+## 常驻规则：组合组件准入三门槛
 
 > 常驻段：不属于任何版本，§做的是今后立项的判定口径，随产品档案长期有效。
 
-**背景**：issue #2 批评 oas-address 这类「多组件组合体」应是模板/recipe 而非组件。校准结论：组合件一等公民仅存在于移动端电商品类，桌面综合组件库均无此形态；其建议的基础件（国家选择/手机号/信用卡输入）在通行组件库中亦非一等公民组件（多为 demo 或专业 SDK 领域）。决策：**oas-address 保留并定位收口**，不下线、不拆件（v2.6.9 刚交付，下线即自否，且 breaking）。
+**背景**：组合组件（如地址选择器这类多组件组合体）容易膨胀为业务模板而非通用组件，此类争议需以明确口径收口。校准结论：组合件一等公民仅存在于移动端电商品类，桌面综合组件库均无此形态；此前常被提议的基础件（国家选择/手机号/信用卡输入）在通行组件库中亦非一等公民组件（多为 demo 或专业 SDK 领域）。决策：**oas-address 保留并定位收口**，不下线、不拆件（v2.6.9 刚交付，下线即自否，且 breaking）。
 
 **组合组件准入三门槛**（今后新组合件立项必答，不过者一律走配方层）：
 
@@ -25,7 +25,7 @@
 
 ---
 
-## 未发布：oas-chart 常驻数据标签与仪表盘 / 漏斗图扩展
+## v2.7.2：oas-chart 常驻数据标签与仪表盘 / 漏斗图扩展
 
 - 目标：为统计看板、报表与进度汇报场景补齐三项 `oas-chart` 能力——① 数据点常驻数值标签；② 指针式半圆仪表盘（`type="gauge"`）；③ 纵向转化漏斗图（`type="funnel"`）。全部复用现有自研 SVG 渲染、`options` 配置、`locale` 格式化与 `options.tooltip` 浮层通道，零第三方依赖，既有九型默认渲染零漂移。
 - 形态：
@@ -38,7 +38,7 @@
 
 ---
 
-## 未发布：locale 解析全库统一与 tabs destroy 暂存签名修复
+## v2.7.2：locale 解析全库统一与 tabs destroy 暂存签名修复
 
 - 形态：① **locale 解析单口收敛**：`shared/element-locale.ts` 抽出纯候选解析 `resolveLocaleCandidates`（下划线归一 + BCP 47 规范化 + Intl 支持度校验），`relative-time`、`calendar/date-grid.resolveLocale`（calendar / date-picker / time-picker / gantt / resource / scheduler / statistic / number-animation 共用）、`oas-chart`（新增 `locale` 属性）与 `oas-input-number`（新增 `locale` 属性：Intl 显示、缺省小数分隔符与键入解析同源；数字归一经同源 `Intl.NumberFormat` 反向映射覆盖 `fa` / `ar-EG` 等非拉丁数字；聚焦未编辑失焦不重解析旧文本、编辑态按首次键入 locale 解析；分隔符与数字映射按 locale 键控 64 条 FIFO 缓存，消除 SSR 水合漂移与跨请求污染）全部委托统一实现；消除下划线别名（`zh_CN` / `de_DE`）误弃与非法/不支持标签直传 `Intl` 抛 `RangeError` 或静默漂移；② **`oas-chart` `locale` 属性**：自身 > `config-provider` > 全局，运行时切换即时重绘刻度小数分隔符（刻度轴恒 `useGrouping: false` 设计不变）；③ **`<oas-tabs>` `destroy` / `lazy` 暂存插槽感知**：`panelSlotChild` 同时查 live 子节点与 `stash` Fragment，`slotCloneEqual` 逐等比对恢复插槽与按钮克隆——纯切换零整排重建、插槽标签/图标不回落为 `label` 属性，暂存期间改写则精确重建刷新；④ **Next fixture 与测试跨版本稳健性**：Next 16 fixture `middleware.ts` → `proxy.ts` 消除弃用告警；`oas-table` 瑞士千分位断言改为对照平台 `Intl.NumberFormat` 输出，消除 Node 22 与 Node 24/26 的 CLDR 标点差异误红；⑤ `@oas-ui/core` README 子路径清单补全。
 - 边界与不做项：`relative-time` / `calendar` 等组件导出签名不变（locale 支持度探针按消费者 `NumberFormat` / `RelativeTimeFormat` / `DateTimeFormat` 各自注入）；`oas-chart` 刻度轴禁分组设计不变；`oas-input-number` 保留各 locale 原生数字显示（不强制 `-u-nu-latn`），显式 `decimal-separator` 优先于 locale 缺省分隔符，聚焦中切换 locale 不覆盖键入脏文本；仅迁移 Next fixture 文件约定，不改请求头注入逻辑；不引入实验性模板编译工具链，不发布框架运行时桥接包。
@@ -46,7 +46,7 @@
 
 ---
 
-## 未发布：SSR 序列化闭环与组件格式化上下文显性化
+## v2.7.2：SSR 序列化闭环与组件格式化上下文显性化
 
 - 形态：① **SSR 闭环**：`SSR_SNAPSHOT_VERSION` 收敛至 DOM-free 的 `@oas-ui/core/ssr-version` 单一真相源（core 主入口 / `oas-element` 与 `@oas-ui/ssr` 均 re-export 保持兼容，裸 Node 零 shim 副作用）；嵌套 light DOM 序列化保留 SVG/MathML 带前缀标签（`prefix:localName`）；`ensureTag` 动态装载失败清除缓存允许重试；README `cachedRenderToString` 配方规范化 `attrs`（键排序 + `String` 归一，键与输出字节双规范），补隐性全局态（i18n 文案覆盖 / 动态图标注册表 / 进程默认 ICU locale 与 `TZ`）纳入 `cacheNamespace`、`slotHTML` 未净化信任边界与 `setHTMLUnsafe` 运行期注入提示。② **`oas-table` / `oas-rate` 格式化上下文**：新增 `locale` 属性（自身 > `config-provider` > 全局，非法 BCP 47 标签逐级安全回落不抛错），`oas-table` 新增 `timezone` 属性（缺省 `''` 保持宿主本地时区零破坏；显式合法 IANA 时区经 `Intl.DateTimeFormat.formatToParts` 输出 `YYYY-MM-DD`，展示 / 导出 / ellipsis 三路一致，非法时区回退本地并 `devWarn` 一次）；`rate` 分值 `Intl.NumberFormat` 按 locale 键控重建；`table` 单元格格式化解析外置 `shared/`（核文件行数不超棘轮）。③ **`<oas-tabs>` 插槽脏版本号**：`MutationObserver` 补 `characterData` 监听并统一首连 / 重连挂载工厂，命中直接子面板 `[slot=label|icon|close-icon]` 子树递增 `WeakMap` 脏版本号——切换激活零 `innerHTML` 序列化，插槽内容修改无需切换即时刷新标签；`rebuildTabs` 重建前后保持 `scrollLeft` / `scrollTop`（文档内增删面板等结构重建不归零；脱离文档的重挂滚动归零属浏览器原生行为，由宿主 KeepAlive 层负责）。
 - 边界与不做项：不改 `SSR_SNAPSHOT_VERSION` 现值 `'1'`；`table` / `rate` 缺省 `locale` 与 `table` 缺省 `timezone` 保持既有浏览器端输出；`commerce/coupon` 链贴线仅去重复注释瘦身、不上调体积预算；面板默认插槽内容区变更仍属内容自治不重建标签栏；断连期间无常驻离线 DOM 监听，重连挂载 observer 时对现存插槽统一标记脏版本并随重连 update 即时刷新。
@@ -54,7 +54,7 @@
 
 ---
 
-## 未发布：SSR 快照版本常量导出与宿主缓存命名空间契约
+## v2.7.2：SSR 快照版本常量导出与宿主缓存命名空间契约
 
 - 形态：`@oas-ui/ssr` 导出只读常量 `SSR_SNAPSHOT_VERSION`（当前 `'1'`，与 `@oas-ui/core` 水合版本闸门严格相等、与快照内嵌 `data-oas-ssr-v` 一致，裸 Node 安全），消除宿主 SSR 片段缓存键里的魔法字符串；README「性能与宿主侧缓存」配方更新为两层缓存版本契约——进程内缓存键直接引用该导出常量，跨部署持久缓存（Redis / CDN / KV）键还须加宿主部署命名空间 `cacheNamespace`（应用构建 ID / CI commit SHA / `@oas-ui/ui` 版本）；`@oas-ui/ssr` README（中英）、文档站 SSR 指南（中英）与产品档案 SSR 页同步。
 - 边界与不做项：库不内置片段缓存（`Map` / TTL / worker 池 / CDN 编排），渲染器保持无状态纯函数，编排属宿主职权；不改快照格式与 `data-oas-ssr-v` 现值 `'1'`（本批只导出既有常量，不递增）；不给 `@oas-ui/ui` 新增 `./package.json` 导出。
@@ -62,15 +62,15 @@
 
 ---
 
-## 未发布：Tailwind v4 token 桥与 CSS 变量部件元数据
+## v2.7.2：Tailwind v4 token 桥与 CSS 变量部件元数据
 
 - 形态：① **Tailwind v4 桥**：新增 `@oas-ui/theme/tailwind.css`（`@theme reference inline`），将 14 语义色、5 圆角、7 间距档、5 字号映射到既有 `--oas-*` token；间距档按 Tailwind 标准像素（4/8/12/16/20/24/32px）对齐 `--oas-space-1/2/3/4/4_5/5/6`，单测锁定解析像素；`reference inline` 不重复发变量、工具类内联引用底层 token，暗色/高对比/嵌套作用域自动跟随。② **CSS 变量元数据**：`api:scan` 为 `cssVars` 推导 `visibility`（public/private）、`derived` + `formula`、`defaultToken`，同步进 `api-manifest` 与 `custom-elements.json`；`## API` CSS 变量表过滤 private、标注「派生」。③ **部件视觉属性**：扫描 `part` 并静态推导 `visualProps`（关联公开属性），写入 CEM 并为已有 Parts 表补列。
-- 边界与不做项：Tailwind 类仅作用于宿主 light DOM，不承诺穿透 Shadow DOM 修改组件内部（跨 shadow 仍走 CSS 变量 / `::part()`）；不引入 `@layer` 全局分层；sticky-public 保证既有 `## API` 已发布变量绝不静默删榜（仅 7 个未发布内部几何/JS 测量中间量标 private）；JS 切换 class 的 part 状态不臆造 `visualProps`。
+- 边界与不做项：Tailwind 类仅作用于宿主 light DOM，不承诺穿透 Shadow DOM 修改组件内部（跨 shadow 仍走 CSS 变量 / `::part()`）；不引入 `@layer` 全局分层；sticky-public 保证既有 `## API` 已发布变量绝不静默删榜（仅 7 个未上榜内部几何/JS 测量中间量标 private）；JS 切换 class 的 part 状态不臆造 `visualProps`。
 - 验收：`tailwind-bridge.test.ts` 7 条（token 存在性、零硬编码色值、Tailwind 间距像素对齐、exports/files 接线）全绿；`api:scan && api:gen` 二次运行零漂移，`api:check`、`api:test`、`pack:check`、`perf:size` 全绿；popover 3 个公开变量保留，notice-bar / pull-refresh Parts 表视觉属性列中英同步。
 
 ---
 
-## 未发布：废弃 API 迁移检查与安全自动修复
+## v2.7.2：废弃 API 迁移检查与安全自动修复
 
 - 形态：① **迁移检查脚本**：新增零依赖 `scripts/doctor/migrate.mjs`（`pnpm run migrate <目标> [--apply] [--json]`），以 `docs/deprecations.json` 为唯一台账，按字段推导 `auto-fixable`（17 条非 removed 别名：表单 `prefix`/`suffix`→`prefix-text`/`suffix-text`、`mentions` `prefix`→`trigger`、`opened`/`closed`→`after-open`/`after-close`、`exceed`→`exceed-limit`、`after-show`→`after-open`）与 `manual`（5 条 removed 态方法/导出/CSS 变量/包入口）。② **安全写入**：默认 dry-run 只读输出 `文件:行:列`、状态、`removeIn` 与建议；`--apply` 仅对模板/JSX 中词边界清晰的安全别名机械替换（写前内存全量校验切片/区间/长度、写后复检清零、异常回滚、二次运行幂等）。③ **WebKit 焦点断言契约修正**：`overlay-default-portal.spec.ts` 不再断言 WebKit 原生 Tab 跨嵌套 shadow + slot 边界推进到取消钮，改为断言中间项 Tab 不 `preventDefault` 劫持、不落地 `BODY`，并显式聚焦取消钮验证圈首末确定性回绕，其余同步深焦点读取改 `expect.poll`。
 - 边界与不做项：`removed` 态、方法/导出/CSS 变量/包入口及跨条目映射不唯一的条目一律只报 `manual`，绝不自动改写；扫描范围为 `.html/.vue/.tsx/.jsx/.ts/.js`（不含独立 `.css`）；不改组件运行时行为。
@@ -78,7 +78,7 @@
 
 ---
 
-## 未发布：单测拆分与轻量 e2e fixture 通道
+## v2.7.2：单测拆分与轻量 e2e fixture 通道
 
 - 形态：① **超长单测拆分**：`oas-resource.test.ts` 拆为 basic / leveling / virtual / optin 四件，`oas-gantt.test.ts` 拆为 render / interact / create / schedule / resource 五件（共享辅助提取为 `*-test-utils.ts`），断言计数逐一相等（801 / 1677）。② **虚拟滚动单测提速**：`array-table/virtual.test.ts` 行模板去除与窗口断言无关的 `oas-form-item` 重复包装，超窗行数收敛为语义最小集，保留 1000 行性能冒烟与全部窗口/重编号/越窗边界断言。③ **轻量 e2e fixture**：`qa-regression/helpers.ts` 新增 `gotoFixture`（虚拟路由直出内联 `theme/index.css` 的最小 HTML + 真实 `dist/cdn.js`，支持 `theme` / `dir` / `extraCss` / `waitFor` / `ignoreConsole` 与统一错误收集），配 `fixture-infra.spec.ts` 自测；首批迁移 4 个文档站交互 spec 并收口 2 个私有 fixture spec。
 - 边界与不做项：不删改任何既有断言或跳过用例；不改生产源码；`smoke` / `dark` / `visual` / `console-sweep` / `demo-coverage` / `a11y` / `llms` 等验证文档站与 demo 的 spec 不迁入轻量 fixture，双轨共存。
@@ -86,7 +86,7 @@
 
 ---
 
-## 未发布：oas-image 预览点图动作与遮罩开关
+## v2.7.2：oas-image 预览点图动作与遮罩开关
 
 - 形态：为 `oas-image`（含 `oas-image-group` 共享预览）新增两项预览交互配置：① **`preview-image-action`**（默认 `'none'`，向后兼容）：`'close'` 纯看图单击/轻点大图即关闭；`'zoom-or-close'` 未达最大倍率时以点击点为锚放大、已达最大倍率（不可再放大）时点击关闭；`'zoom'` 点击在 1× 与最大倍率间切换（不关闭）；`'none'` 维持点图无动作。② **`preview-mask-closable`**（默认 `'true'`）：设为 `'false'` 时点击遮罩空白处不关闭（仅 Esc / 关闭钮 / 点图动作可关）。③ **拖拽与捏合守卫**：预览舞台记录指针起点，单指位移 > 4px 或进入双指捏合即标记为非点击，松手不触发点图动作，杜绝拖拽平移/缩放误关。④ **光标与状态同步**：按动作与当前倍率切换 `zoom-in` / `zoom-out` 光标，图集翻页/旋转/翻转状态机互不干扰。
 - 边界与不做项：不改变默认关闭行为（默认 `preview-image-action="none"`、`preview-mask-closable="true"`）；不引入双击缩放与单击延迟定时器；不改变既有公开事件（`oas-preview` / `oas-preview-change`）语义。
@@ -94,7 +94,7 @@
 
 ---
 
-## 未发布：Shadow DOM 共享样式表（adoptedStyleSheets）迁移
+## v2.7.2：Shadow DOM 共享样式表（adoptedStyleSheets）迁移
 
 - 形态：① **共享样式表设施**：`@oas-ui/core` 新增 `getSharedStyleSheet` / `adoptSharedStyle`（按 CSS 文本指纹缓存唯一 `CSSStyleSheet`，懒创建，SSR/不支持环境返回 `null` 回退 `<style>`）。② **基类统一置换**：`OASElement` 在首次 `render()` / DSD `hydrate()` 后与 `update()` 后，将 shadow 顶层静态 `<style>` 幂等置换为共享 `adoptedStyleSheets`（浏览器 CSR 零重复 `<style>` 节点；SSR 运行段保留 `<style>` 供 DSD 快照序列化防 FOUC；`oas-card` 运行中 `render()` 重建自动覆盖）。③ **级联顺序保持**：带实例动态断点样式的 5 组件（flex / grid / grid-item / space / masonry）动态 `<style>` 标记 `data-oas-dynamic-style`，迁移后保持「共享静态 sheet 在前、实例动态 sheet 在后」的原始层叠顺序。④ **浮层宿主同步**：`mountOverlayPortal` 注入浮层宿主 shadow 时同样采用共享 sheet（含 top-layer / print 规则变体），不支持时回退 `<style>`。
 - 边界与不做项：不改变任何组件公开属性/事件/`::part`/CSS 变量契约；不迁移已有「只注入一次」守卫的全局/嵌套列表 `<style>`（toast / select 虚拟行等）；不把 `adoptedStyleSheets` 用于跨 document/iframe（单文档模型边界不变）。
@@ -102,7 +102,7 @@
 
 ---
 
-## 未发布：oas-citation 引用标注
+## v2.7.2：oas-citation 引用标注
 
 - 形态：新增 `oas-citation`（归属 `conversation` 会话组件族），用于 AI 回答与技术文章正文中的行内出处标注与预览。① **双形态 `variant`**：`number`（默认，上标数字角标，紧凑嵌入正文）与 `label`（来源图标 + 来源标题紧凑胶囊，超长省略；多个 `label` 横排换行即组成底部参考来源清单）。② **外置数据契约**：`source`（单来源 `{ title, url, description?, icon?, domain? }`，property / JSON attribute）、`sources`（多来源数组，预览卡纵向列出）、`number`（显示序号）、`open`（受控/非受控双模）、`portal`（缺省 `on`）与 `append-to`（与全库浮层契约一致）。③ **出处预览卡**：悬停（120ms 跨宿主桥）/ 聚焦 / 点击打开，复用共享 `mountOverlayPortal` 与定位引擎；移出、Esc（共享 Esc 层并回焦触发器）、外点收起，断连零孤儿宿主，受控写 `open` 静默吸收不回派。④ **安全与降级**：`url` 经 `shared/safe-url` 白名单校验，合法 `http(s)`/相对地址渲染 `<a target="_blank" rel="noopener noreferrer">`，`javascript:` 或缺失 URL 降级为不可点纯文本；`icon` 加载失败回退内置图标；空 `source` / `sources` 渲染惰性占位。⑤ **无障碍与 SSR**：触发器为原生 `<button type="button">`，可访问名含序号与来源标题（16 语言包），同步 `aria-haspopup` / `aria-expanded`；事件 `oas-click`（`detail: { number, source }`）与 `oas-open-change`（`detail: { open }`）；SSR/DSD 直出原位标记，打开时再挂 portal。
 - 边界与不做项：不内置业务数据源或联网检索（出处数据由宿主注入）；不做多来源轮播与独立来源列表容器（`label` 横排已覆盖）；不解析/渲染外部网页正文；不改变既有组件 API。
@@ -110,7 +110,7 @@
 
 ---
 
-## 未发布：组件反例与无障碍状态对比度单源语料
+## v2.7.2：组件反例与无障碍状态对比度单源语料
 
 - 形态：① **生成链扩展**：`docs/api-descriptions.{zh,en}.json` 每个 tag 支持可选 `antiPatterns: string[]` 与 `accessibilityMatrix: [{ target, criterion, ratio, states }]`（`states` 支持 `{ name, exempt: true }` 豁免标注，豁免项比值填 `—`）；`scripts/api-docs/gen.mjs` 在 `## API` 各 tag 表格之后幂等生成 `#### 反例与边界` 与 `#### 无障碍状态与对比度`（四列表格，单元格竖线自动转义），未填组件输出零变化，`api:check` 可检出 JSON 与 md 漂移。② **高频件回填**：`button` / `input` / `select` / `modal` / `tag` / `table` 中英各 4 条反例与 4~5 条状态×比值矩阵（文字 4.5:1、非文本焦点环/图标 3:1、Disabled 豁免），内容以组件源码与既有 axe/交互测试为据。③ **文档区收束**：`select` / `modal` / `table` 原滞留于 `## API` 末尾的手写说明移至独立 `## 备注` / `## Notes`，`## API` 保持纯生成区。④ **测试挂接**：`scripts/api-docs/gen.test.mjs`（`pnpm api:test`）覆盖双语渲染、豁免态、转义、幂等与漂移检出，并接入 `release:check:test`。
 - 边界与不做项：不引入平行手写 `.doc.mjs` 语料库，全部复用 `api-descriptions` → `api:gen` → `llms:gen` 单源链；矩阵比值为 WCAG 2.1 AA 要求阈值而非各 token 实测值，不替代运行时 axe 门禁；不强制一次性回填全部组件，其余组件按需增量补充。
@@ -118,7 +118,7 @@
 
 ---
 
-## 未发布：Agent 按需读取契约与宿主接线只读体检
+## v2.7.2：Agent 按需读取契约与宿主接线只读体检
 
 - 形态：① **站点结构化契约镜像**：文档站 `buildEnd` 在既有单页 `.md` 镜像之外，将 `docs/api-manifest/*.json` 与 `docs/deprecations.json` 复制进构建产物 `/api-manifest/` 与 `/deprecations.json`（只写 `outDir`、不写 `public/`，避免 dev 路由冲突），纯浏览器 Agent 可同源 HTTP 按需读取。② **按需读取优先级**：`llms.txt` 与 `skills/using-oas-ui/SKILL.md` 统一登记「单页 `.md` 镜像 → `api-manifest/oas-<name>.json` → `deprecations.json` → 跨组件检索再读 `llms-full.txt`」。③ **零依赖宿主只读体检**：`scripts/doctor/check-host.mjs`（`pnpm run doctor <目标> [--json]`）检查 `missing-theme` / `unregistered-tag` / `internal-dist-import`（FAIL）与 `hardcoded-color` / `vue-hijack-attr` / `icon-register`（WARN），标签→注册入口关系从 `@oas-ui/ui` 实际静态 import 与注册调用推导（兼容 `for-of` 元组注册与压缩产物反引号字面量），有 FAIL 退出码 `1`、参数错误 `2`、其余 `0`；自测接入 `release:check:test`。④ **指南页**：新增中英《AI / Agent 接入》页并纳入对比度基线零违规清单。
 - 边界与不做项：不引入独立 CLI 二进制或 MCP server，不把文档锁死在命令行之后；不修改宿主项目任何文件（体检默认只读）；子组件注册豁免严格以实际源码入口依赖为准（如 `oas-form` 不自动注册 `oas-form-item`）；不为对齐工具改组件公开 API。
@@ -126,7 +126,7 @@
 
 ---
 
-## 未发布：单测环境分流与 IME 守卫统一及 CI 红项修复
+## v2.7.2：单测环境分流与 IME 守卫统一及 CI 红项修复
 
 - 形态：① **单测环境分流**：`vitest.config.ts` 以 `test.projects` 划分 `node`（75 个经 import 闭包静态核查与实跑验证的纯逻辑测试，最小 setup 仅注册内置图标集）与 `dom`（`happy-dom` 默认兜底，新增测试零配置安全落入），两项目可独立运行并共享 `VITEST_MAX_WORKERS` 上限。② **IME 组合态守卫归一**：`@oas-ui/core` 新增 `isImeKeyEvent` 纯谓词（`Boolean(e.isComposing) || e.keyCode === 229`，覆盖旧 Safari/IME 组合态 `isComposing` 未置位场景）与 `./ime` 子路径导出；删除 4 处私有拷贝、收敛 20 余处裸 `isComposing` 判定，附静态扫描守卫防回流。③ **模态级联受控语义修正**：`oas-modal` 关闭边沿级联收起跳过 `oas-tooltip` / `oas-popover` / `oas-popconfirm` 的 `virtual` 虚锚点模式（`open` 由宿主完全控制，与 Esc 层/外点关闭同口径），非 `virtual` 浮层保持级联静默收起。④ **高并发 e2e 与体积档位加固**：`message-scroller` 可见性 demo 补 `auto-scroll` 承接首帧后追加行；WebKit 原位 Tab 焦点断言改条件轮询；全量入口链 gzip 天花板按归因由 1330 KB 微调至 1360 KB。
 - 边界与不做项：不引入包装型 IME keydown hook（保留各输入组件 `compositionstart/end` 受控值同步通道，不与 keydown 命令守卫混同）；不把 `select` / `tree-select` / `command` 等表示「虚拟滚动」的 `virtual` 属性误豁免级联收起；不放宽任何既有测试断言或跳过用例；体积基线 `docs/perf-baseline.json` 不随平台差异自动改写。
@@ -134,7 +134,7 @@
 
 ---
 
-## 未发布：menubar 子菜单默认 portal 与嵌入边界终稿
+## v2.7.2：menubar 子菜单默认 portal 与嵌入边界终稿
 
 - 形态：① **子菜单默认 portal**：`oas-menubar` 新增 `portal` 属性（缺省 `on`，`off` 回退局部 `absolute`）与 `append-to`（非空优先于 `portal` 开关，选择器未命中回退原位）；桌面模式（非移动汉堡）、宿主直连 `document` 且（显式 `append-to` 命中或 `portal="on"`）时，打开的各级子菜单（一级下拉、收纳弹层「···」、多级嵌套子菜单）经共享 `mountOverlayPortal` 挂入全屏感知的默认 portal 宿主，逃逸祖先 `transform` / `filter` / `backdrop-filter` / `overflow: hidden` 捕获与裁剪；显式 `append-to` 优先挂入指定容器（`portal="off"` 时同样生效）；移动端汉堡面板、SSR、内嵌他组件 shadow（`getRootNode() !== document`）恒原位，未设有效 `append-to` 的 `portal="off"` 回退组件 shadow 原位。② **深度有序会话与还原**：按子菜单逻辑深度记录会话、锚点（一级为触发器按钮、嵌套为父项 `li`）与层级；关闭、收敛、`items` 重建与断连均按深度从深到浅销毁会话并把面板还回锚点，原位 CSS 零内联残留、零孤儿 `.oas-portal-menubar` 宿主。③ **跨宿主悬停桥与定位**：portal 下菜单栏 `mouseleave` 改为 120ms 延迟收起，进入菜单栏或任一子菜单 portal 宿主取消定时器，嵌套项 `mouseenter` 同步取消；portal 态以锚点视口矩形与可视带（8px 安全边距）计算 `position: fixed` 物理坐标，复用既有 `flip-left/right/up/down` 判定并夹取进可视带，清掉冲突逻辑 inset；原位态清空全部定位内联属性。④ **键盘、焦点与共享 Esc 层**：面板查询、键盘导航、Tab 循环与勾选同步覆盖「组件 shadow + 活跃子菜单宿主 shadow」，Tab 陷阱按逐层下钻的真实焦点判定；开态接入共享 `pushEscapeLayer`，Esc 收起整条级联、焦点在菜单内回焦顶级项、在菜单外不抢焦，按是否有实际收起决定是否消费（不穿透底层 modal）；桌面 portal 开态外点 `pointerdown` 收起（路径含组件或任一子菜单宿主则豁免）。⑤ **嵌入边界定稿**：修订前次「`menubar` 多级子菜单不做 portal」定夺，`menubar` 纳入默认 portal 覆盖清单；其余不做项维持（非模态浮层全面 `top-layer` 化、`slider` 值气泡 portal 化、竖排物理方位翻转、缩放画布等比缩放、跨 iframe/document、第三方 z-index 竞争均不做）。
 - 边界与不做项：不改变 `oas-menubar` 既有公开属性/事件契约（`items` / `value` / `open` / `oas-select` / `oas-open-change` 等语义不变）；未设有效 `append-to` 时 `portal="off"` 保留原位逃逸通道（显式 `append-to` 命中时优先，与全库契约一致）；不改变移动端汉堡面板与 SSR/DSD 直出原位结构；不承诺 `zoom` / `transform: scale()` 画布内等比缩放与 `writing-mode: vertical-rl` 物理方位自动翻转；不跨 iframe/document；显式 `append-to` 用户零变化（选择器未命中回退原位）。
@@ -142,7 +142,7 @@
 
 ---
 
-## 未发布：tabs 系浮层 Esc 层补齐与嵌入边界契约收尾
+## v2.7.2：tabs 系浮层 Esc 层补齐与嵌入边界契约收尾
 
 - 形态：① `oas-tabs`「更多」下拉与 `oas-tabs-manager` 标签右键菜单接入共享 `overlay-stack` Esc 层（开态压栈，Esc 优先收起菜单并消费事件不穿透底层 modal/drawer，焦点在菜单内时回焦对应触发器，关闭/断连幂等释放无幽灵层）。② 中英《响应式布局》指南补记嵌入边界契约：`menubar` 保持工具栏级局部 `absolute` 子菜单（级联与 `barEl.mouseleave` 耦合，卡片内菜单应使用 `oas-dropdown` / `oas-navigation-menu`）、`slider` 值气泡保持原位 `absolute`、`float-button` 菜单态与 `speed-dial` 气泡因固定宿主天然防裁、非模态浮层 `top-layer` 后端保持 `modal`/`drawer` opt-in 试点。
 - 边界与不做项：`menubar` 多级子菜单 portal 化（需重写级联悬停/键盘引擎，副作用大且场景属反模式）、非模态浮层全面 `top-layer` 化（避免顶层栈序与 `overlay-z` 账本冲突及平台差异）、`slider` 值气泡 portal 化（避免拖拽 60fps 跨 shadow 开销）、竖排物理方位翻转、缩放画布等比缩放、跨 iframe/document、第三方 z-index 竞争均不做；不改变 `tabs` 既有公开属性/事件契约。
@@ -150,7 +150,7 @@
 
 ---
 
-## 未发布：锚定浮层默认 portal 统一与嵌入布局契约校准
+## v2.7.2：锚定浮层默认 portal 统一与嵌入布局契约校准
 
 - 形态：① `oas-popover` / `oas-tooltip` / `oas-hover-card` / `oas-command` / `oas-tour` 新增 `portal` 属性（缺省 `on`，`off` 回退原位），未设 `append-to` 且直连 document 打开时经共享 `mountOverlayPortal` 挂入全屏感知的默认宿主（逃逸祖先 `transform` / `filter` / `backdrop-filter` / `overflow: hidden` 捕获与裁剪）；显式 `append-to` 优先，SSR 与内嵌他组件 shadow（`getRootNode() !== document`）恒原位。② `oas-breadcrumb` 折叠「…」与项级下拉菜单新增 `portal`（缺省 `on`）接入共享 portal（本段先立项，后续实现）。③ 中英《响应式布局》指南校准默认 portal 覆盖清单、视口/容器锚定豁免清单、`floating-panel` 原位 `absolute` 定位描述及已知边界（后续实现）。④ `oas-modal` 焦点陷阱与 `overlay-inert` 统一复用 `collectLogicalPortalHosts` 逻辑子树活跃 portal 宿主收集，修复模态内子组件默认 portal 浮层 Tab 被误判逃逸拉回或顶层逃逸。⑤ `oas-modal` 焦点陷阱在合并圈边界让位内层自带 Tab 陷阱的子浮层（`popover[trap-focus]` / `popover[modal]`、`command`），避免监听序差异致内层浮层被拉出误关；`oas-breadcrumb` 下拉接入共享 Esc 层（焦点在菜单外按 Esc 仅收菜单不抢焦，`update` 重建不打乱既有 Esc 层栈位）并在断连时清空展开态，提供 `closeDropdowns()`；`oas-modal` 断开重连幂等重绑全局监听（Tab 陷阱 / `confirm-on-enter` / 指针原点 / `resize`）；`oas-modal` 关闭边沿级联收起逻辑子树内非模态子浮层（覆盖 light DOM 与子组件 shadow 内自建浮层：`open` 属性族静默移除、`select` / `tree-select` 受控与非受控双模写 `open=false` 收起、`command` 调 `closeSilent()` 不抢焦不回派、`breadcrumb` 调 `closeDropdowns()`），嵌套 `oas-modal` / `oas-drawer` 不连带关闭。
 - 边界与不做项：不改动 5 组件既有 `append-to` 语义与公开事件契约；`menubar` 多级嵌套子菜单 portal 化与非模态浮层 `top-layer` 后端扩展另行专项评估；不为 `float-button` / `speed-dial` / `watermark` 等局部作用域组件翻转默认 portal（保持原位以支持容器内嵌，仅补文档豁免说明）；不承诺 `zoom` / `transform: scale()` 画布内浮层等比缩放与 `writing-mode: vertical-rl` 物理方位自动翻转；父模态关闭不级联关闭嵌套子 `oas-modal` / `oas-drawer`（嵌套模态保持独立栈与生命周期）；级联收起按设计不派发 `oas-open-change`（防回声重开），受控宿主在父模态关闭后应同步清理本地 `open` 状态，避免后续重渲染回写重开；`oas-tour` 外部移除 `open` 按既有公开契约派发 `oas-destroy` 生命周期事件（非 `oas-cancel` / `oas-finish` / `oas-open-change`），属预期行为不改。
@@ -158,7 +158,7 @@
 
 ---
 
-## 未发布：交互与动效及门禁加固收尾
+## v2.7.2：交互与动效及门禁加固收尾
 
 - 形态：
   1. **减少动效与全屏焦点修复**：`oas-drawer` 在 `prefers-reduced-motion: reduce` 下开/关过渡均停用（提升媒体查询内选择器特异性，压过 `[data-open]`）；`oas-modal` / `oas-drawer` 在 Firefox 退出全屏（`resize` 先于 `fullscreenchange`）时不因 `resize` 重建 portal 会话，保持宿主与深焦点恢复。
@@ -171,7 +171,7 @@
 
 ---
 
-## 未发布：upload 浮层 portal 与 top-layer 后端试点
+## v2.7.2：upload 浮层 portal 与 top-layer 后端试点
 
 - 形态：① **`upload` 预览/裁剪 portal 化**：新增 `portal` 属性（缺省 `on`，`off` 回退原位），`.preview-mask` 与 `.crop-mask` 打开时经共享 `mountOverlayPortal` 挂入 body 级宿主（逃逸 `transform` / `overflow: hidden` 卡片裁剪）；原 `@container oas-upload` 控制的窄容器舞台缩放（≤400px `zoom:0.85`、≤340px `zoom:0.75`）改由 `ResizeObserver` 测宿主布局宽并写入 `--oas-upload-crop-zoom`（经 `forwardVars` 转发到 portal 宿主），原位与 portal 行为一致，裁剪指针映射、Esc/外点关闭与焦点归还保持。② **原生 top-layer 后端试点（opt-in）**：`mountOverlayPortal` 新增 `backend?: 'portal' | 'top-layer'`（缺省 `portal` 零行为变化）；`modal` / `drawer` 新增 `top-layer` 开关（opt-in），在支持 `HTMLDialogElement.showModal` 的环境以 `<dialog>` 顶层宿主渲染（重置 UA 默认盒样式、`::backdrop` 透明由既有 `.mask` 承载遮罩、`cancel` 事件接入既有 Esc 层栈）；嵌套浮层默认挂载目标解析优先归入所属顶层宿主，避免被原生模态 inert 屏蔽；原生模态激活期间 `overlay-inert` 与原生背景屏蔽协同不重复加锁；SSR / happy-dom / 不支持环境自动回退现有 `portal` 后端。
 - 边界与不做项：`top-layer` 本批为 opt-in 试点，不翻转默认后端；非模态浮层（Popover API）迁移待试点验证后另行评估；不改 `upload` 上传/裁剪业务逻辑与公开事件。
@@ -179,7 +179,7 @@
 
 ---
 
-## 未发布：全库可视带定位统一与模态默认 portal
+## v2.7.2：全库可视带定位统一与模态默认 portal
 
 - 形态：把「可被嵌入任意布局」推进到最后一块默认路径——① **可视带定位全库统一**：所有锚定/收纳浮层（form 下拉族、tooltip / hover-card / popconfirm / dropdown / context-menu、navigation-menu / breadcrumb / tour、sidebar flyout、tabs / tabs-manager、table 过滤面板、avatar-group、chart、filter 等）的定位与二次夹取统一从旧 `getViewport()` / 手写 `window.innerWidth/innerHeight` 切换为 `getViewportRect()`，翻转与夹取边界统一为可视视口矩形 `[offsetLeft, offsetLeft+width] × [offsetTop, offsetTop+height]`（桌面偏移 0 时逐像素不变）；② **`modal` / `drawer` 默认 portal**：新增 `portal` 属性（缺省 `on`，`off` 回退原位），未设 `append-to` 且 `portal="on"` 时打开即挂入 `resolveDefaultPortalTarget` 解析的 body 级（或全屏内）宿主，显式 `append-to` 优先；SSR 渲染段与内嵌他组件 shadow（`getRootNode() !== document`）恒原位；关闭过渡播完再拆会话、插槽逐字节还原、焦点圈禁/归还、背景 `inert`、层级栈与命令式 API 全链路保持。
 - 边界与不做项：`portal="off"` 保留原位逃逸通道；不改动 modal/drawer 既有视觉样式与公开事件契约；`upload` 预览/裁剪因容器查询舞台缩放冲突仍保持原位；不跨 iframe/document。
@@ -187,7 +187,7 @@
 
 ---
 
-## 未发布：浮层细节与既有缺口收口
+## v2.7.2：浮层细节与既有缺口收口
 
 - 形态：收口既有边界缺口——① 浮层高度上限解析单一真源化（新增 `shared/sheet-max-height`，`bottom-sheet` / `share-sheet` 统一消费）：`px` / `%` / `none` 直解，含 `%` 的 `calc()` / `clamp()` 等复杂表达式经同 shadow 瞬时探针由浏览器原生 CSS 引擎求值，以 `computed max-height !== 'none'` 精确区分「未夹取」与「夹取到 `0px` / 超大值」，无布局环境安全回退，显式自定义上限在键盘弹出时只收紧不放大；② `popover` 的 `sticky="off"` 与 `close-on-scroll` 正交解耦（关闭滚动跟随不再连带禁用滚动关闭，拆除时取消挂起帧）；③ `command` 开态热拆 `append-to` 与断连重连（`<KeepAlive>` / StrictMode）非破坏性补焦搜索框，保留搜索词、子页与多选状态、不重发 `open-change`；④ `ssr` 冷装载性能守卫改为「环境兜底宽天花板 + 带绝对下限的二次渲染相对倍率断言」，消除多核并行与快机调度抖动；⑤ 模态背景 `inert` 栈序与豁免根刷新解耦（同模态重复获取原位更新 `getPortalHost` 不重排栈序，仅首开/关闭改变顺序；跳过断连节点）；⑥ `modal` / `drawer` 动画结束回调改单槽待清理句柄（新动画即取消旧定时器与 `transitionend` 监听，过期回调亦先清理，消除快速开关监听累积）。
 - 边界与不做项：不改 `bottom-sheet` / `share-sheet` 的默认 `dvh` 上限与手势/吸附行为；不改 `popover` `sticky="partial"` / `"always"` 既有语义；`command` 重连不重置交互状态；不引入第三方 CSS 表达式解析依赖。
@@ -195,7 +195,7 @@
 
 ---
 
-## 未发布：嵌入任意布局与浮层上下文收口
+## v2.7.2：嵌入任意布局与浮层上下文收口
 
 - 形态：让组件可被嵌入任意布局（捕获祖先 `transform` / `filter` / `contain`、圆角 `overflow: hidden` 卡片、嵌套滚动容器、`config-provider` 作用域）——① 浮层默认 portal：select 下拉族、tooltip / hover-card / popover / popconfirm / dropdown / context-menu、tabs more 下拉与右键菜单、navigation-menu 视口/溢出面板与遮罩、sidebar 移动抽屉/flyout/浮动触发钮、color-picker、modal / drawer / tooltip / hover-card / command / tour 的 `append-to` 统一走共享 `mountOverlayPortal`（缺省 `portal="on"`，`off` 回退原位，内嵌他组件 shadow 恒原位）；② `config-provider` 跨 portal 上下文锚点：桥接子组件沿原 `owner` 逻辑祖先链解析 `disabled` / `size` / `locale` / `config` 注入并响应动态切换（含多跳嵌套 portal），`inheritContext` 补全 11 项排版属性转发；③ 统一浮层层级注册表 `shared/overlay-z`：显式层登记（代次守卫）+ 逻辑子树排除，修 `floating-panel` 内下拉被盖、modal 自抬遮罩盖住内部下拉/tooltip；④ 生命周期收口：断连微任务副作用复活门控、关闭动画播完再拆会话、插槽与嵌套自定义元素焦点圈禁。
 - 边界与不做项：不跨 document / window 交互（iframe 内浮层由 iframe 自身文档承载）；不兜底第三方任意 z-index 军备竞赛（仅协调库内注册层与 modal/drawer）；modal / drawer 默认 portal 翻转已在「全库可视带定位统一与模态默认 portal」段收口（缺省 `portal="on"` 挂 body/全屏宿主，`portal="off"` 回退原位，SSR 与内嵌他组件 shadow 恒原位，DSD 直出快照结构保持原位）。
@@ -203,7 +203,7 @@
 
 ---
 
-## 未发布：浮层宿主表面适配
+## v2.7.2：浮层宿主表面适配
 
 - 形态：补齐浮层在浏览器宿主表面的等价行为——① **Fullscreen 适配**：`owner` 处于 `document.fullscreenElement`（含 `webkitFullscreenElement`）逻辑子树内时，未显式指定 `target` 的 portal 自动挂入该全屏元素（页外被屏蔽组件不挂入，防幽灵浮层）；`fullscreenchange` 时活跃会话无损迁移挂载目标并保焦点，末会话销毁断开监听；显式 `append-to` 优先。② **模态背景 `inert`**：`modal` / `drawer` / `command` / `tour`（dialog 模式）激活时沿模态祖先链对背景兄弟子树施加 `inert`（引用计数 + 原始状态精确还原，嵌套模态仅栈顶路径豁免），阻断读屏虚拟光标 / 页内查找 / 语音控制触达背景；新增 `inert-background`（缺省 `on`，`off` 回退不改背景）。③ **`visualViewport` 偏移与软键盘**：扩展可视视口读取携带 `offsetLeft` / `offsetTop`（保留 `getViewport()` 既有 `{ width, height }` 契约），订阅 `resize` + `scroll`，修捏合缩放与 iOS 软键盘顶起可视区时 modal / drawer / share-sheet / popover / select 的定位、夹取与遮罩覆盖。④ **`@media print` 浮层隐藏**：打印媒体下 portal 宿主与模态遮罩 `display: none !important`，不删 DOM、不派发关闭事件，切回屏幕媒体恢复原开态。⑤ **指南矩阵**：`/guide/responsive`（zh/en）列出精确组件覆盖清单、恒原位/豁免理由与回退开关。
 - 边界与不做项：`oas-modal[fullscreen]` 是 CSS 铺满视口，与浏览器 Fullscreen API 正交，不互相改写；原生 top-layer（`<dialog>` / Popover API）后端迁移不在本批；table / scheduler 等组件内部数据打印视图不受浮层打印隐藏影响；不为第三方非 OAS 浮层施加 inert。
@@ -390,7 +390,7 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：selected 切换 9.7ms → 0.1ms @1×（≈97×）；同值写 no-op 单测；table 全量测试零回归；`perf:size` 与 `perf:browser:check` 不漂移。
 
-## v2.7.0：oas-address 区划 N 级（issue #2 延伸）
+## v2.7.0：oas-address 区划 N 级
 
 **背景**：用户裁决「区划支持 N 级不固定，或最多 10 级；有 breaking 就兼容或走 deprecation」。原实现硬上限 3 级（多余 children 静默裁掉）。
 
@@ -405,9 +405,9 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：≤3 级零漂移（既有 27 测试全绿）+ 4 级真实逐级选择 e2e + 10 级截断/环守卫单测（`regionDepthOf` 纯函数 5 例：自引用/互指/菱形/多分支/空数组）+ 双 key 一致性；zh/en 文档口径同步。
 
-## v2.7.0：基础表单能力三件（issue #2，v2.7.0）
+## v2.7.0：基础表单能力三件
 
-**背景**：issue #2 指出基础件缺口（国家选择/手机号校验/信用卡输入）。决策三件全做，形态各得其所（三者在一等公民组件库中均无独立组件先例，正确形态是规则/配方/表现层预设）。
+**背景**：针对基础件缺口（国家选择/手机号校验/信用卡输入）。决策三件全做，形态各得其所（三者在一等公民组件库中均无独立组件先例，正确形态是规则/配方/表现层预设）。
 
 **① 手机号/邮箱内置校验规则（oas-form）**：`rules` 新增 `phone` / `email` 预设（与 required/minLength/maxLength/pattern/validator 同层），phone 默认中国大陆手机号段（`1[3-9]\d{9}`），email 走实用 RFC 子集；文案走 i18n（16 语言）；可被同名字段级自定义 message 覆盖。
 
@@ -417,9 +417,9 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：①② 组件级（单测 + e2e + i18n + api:scan + zh/en 文档 demo）；③ 文档级（配方页 + 可交互 demo + check:md-code）。
 
-## v2.7.0：无障碍双通道（issue #2 无障碍承诺：axe 全量 + 真实读屏）
+## v2.7.0：无障碍双通道（无障碍承诺：axe 全量 + 真实读屏）
 
-**背景**：issue #2 要求无障碍「后续做到位」。本批补齐自动化覆盖（静态规则 + 感知对比度）并以真实读屏实证补自动化盲区。
+**背景**：无障碍「后续做到位」的要求。本批补齐自动化覆盖（静态规则 + 感知对比度）并以真实读屏实证补自动化盲区。
 
 **契约**：
 
@@ -433,9 +433,9 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：axe 418/418 页面通过 + 基线重生成零新增违规；对比度硬闸零命中；NVDA 41/41 场景通过；交互态 axe 187 页全绿（serious=0 + 三档硬闸）；zh/en 无障碍说明页同步。
 
-## v2.7.0：文档站骨架自产自用 + 静态站点未升级态退化壳（issue #2 发现性/自用承诺）
+## v2.7.0：文档站骨架自产自用 + 静态站点未升级态退化壳（发现性/自用承诺）
 
-**背景**：issue #2 要求「能用自己组件的就尽可能用」。文档站演示块 `DemoBlock` 一直是手写 div + CSS，属平行实现；直接换成 `oas-card` 又暴露两个真实产品缺口——① 静态产物首屏的自定义元素处于 `:not(:defined)`，没有外壳样式；② 卡片 body 的默认内边距/字号会与演示块自己的分区叠加。
+**背景**：「能用自己组件的就尽可能用」的要求。文档站演示块 `DemoBlock` 一直是手写 div + CSS，属平行实现；直接换成 `oas-card` 又暴露两个真实产品缺口——① 静态产物首屏的自定义元素处于 `:not(:defined)`，没有外壳样式；② 卡片 body 的默认内边距/字号会与演示块自己的分区叠加。
 
 **交付**：
 
@@ -448,7 +448,7 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：浅色/暗色 × 展开/收起 四态截图核对；`fallback.test.ts` 3 项通过；全站视觉基线对比无意外差异；zh/en 卡片文档补「静态站点首屏」小节。
 
-## v2.7.0：card 语义状态变体（issue #2 用户反馈）
+## v2.7.0：card 语义状态变体（用户反馈）
 
 **背景**：基础容器缺 success/warning/danger 语义变体（用户眼中「basic」能力）；alert/button/tag 均有语义 `type`，card 只有 `variant="borderless"` 结构变体。
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 反例固化（issue #2 复核结论）：v-html 承载 DSD 与 Vue 水合本质冲突——
+// 反例固化（复核结论）：v-html 承载 DSD 与 Vue 水合本质冲突——
 // DSD 模板只在文档解析期被消费；水合时 Vue 按 payload 字符串重设 innerHTML，
 // 片段解析不再挂载 DSD → 惰性模板残留、已挂载的 shadow 被丢弃、组件走客户端全量渲染。
 // 本页刻意保留「useAsyncData + payload + v-html」写法，e2e 断言上述残留与指纹缺席，

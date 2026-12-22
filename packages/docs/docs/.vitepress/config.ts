@@ -411,7 +411,7 @@ export default defineConfig({
     },
     config(md) {
       // DemoBlock 展示代码构建期注入：从 md 源捕获插槽原文为 source prop，
-      // 根治运行期 innerHTML 受组件升级改写（属性被吸收）导致的展示代码漂移（issue #2）
+      // 根治运行期 innerHTML 受组件升级改写（属性被吸收）导致的展示代码漂移
       registerDemoBlockSource(md)
       // WCAG 1.3.1 表头关联：markdown-it 的 GFM 表格 tbody 全是 td，th 只出现在 thead（列头），
       // 渲染层统一补 scope="col"（行头 th 在 markdown 管线中不存在；手写 HTML 表格走 html 块

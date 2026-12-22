@@ -83,7 +83,7 @@ function decodeSource(b64: string): string {
 
 onMounted(() => {
   // 展示代码优先取构建期注入的 md 源文本（构建期已剥注释/去缩进，多行标签等作者排版原样保留）——
-  // 运行期 innerHTML 会被组件升级改写（如 oas-card 吸收 title 后 removeAttribute），与源码不符（issue #2）。
+  // 运行期 innerHTML 会被组件升级改写（如 oas-card 吸收 title 后 removeAttribute），与源码不符。
   // 无 source（手写用法等）时回落旧路径：light DOM 序列化 + formatHtml 重排。
   let html = ''
   if (props.source) {
@@ -110,7 +110,7 @@ function toggle(): void {
 </script>
 
 <style scoped>
-/* 骨架用自有组件 oas-card（issue #2 自产自用）：外壳（描边/圆角/底色）由 oas-card 提供，
+/* 骨架用自有组件 oas-card（自产自用）：外壳（描边/圆角/底色）由 oas-card 提供，
    标题与折叠钮走卡片的 title/extra 插槽，演示块只管 body/code 分区与折叠状态。
    视觉对齐：标题排版与标题区内边距沿用演示块既有口径（经 slot 属性选择器与 ::part 校准）。 */
 .demo-block {
@@ -139,7 +139,7 @@ function toggle(): void {
 .demo-block__body > * {
   max-width: 100%;
 }
-/* 收起态：body 是最后可见分区，方角背景会顶出卡片圆角边框（issue #2 用户截图实锤）。
+/* 收起态：body 是最后可见分区，方角背景会顶出卡片圆角边框（用户截图实锤）。
    不能靠 .demo-block overflow:hidden 裁（会把 demo 内下拉/浮层一并裁掉），用状态类补下圆角；
    展开态 body 回到中间分区，下圆角归零（code 区自带下圆角负责收尾）。 */
 .demo-block--collapsed .demo-block__body {

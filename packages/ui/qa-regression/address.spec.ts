@@ -276,7 +276,7 @@ test('address 4 级区划（N 级扩展）：真实逐级选择 → regionPath �
   expect(result.fourthLabel, '第 4 级可访问名称走 i18n 插值').toContain('第 4 级')
 })
 
-// issue #2 复核：级联下拉箭头曾与 oas-select 不一致（原生 select 默认箭头位置/形态各浏览器漂移）——
+// 复核回归：级联下拉箭头曾与 oas-select 不一致（原生 select 默认箭头位置/形态各浏览器漂移）——
 // 固化为几何契约：原生箭头关闭 + 同源 chevron 覆盖层与 oas-select 触发器箭头同位（右缘 ≈ 边框内 9~10px、垂直居中）
 test('address 级联下拉箭头：与 oas-select 触发器箭头几何一致', async ({ page }) => {
   await page.goto('/components/address.html', { waitUntil: 'domcontentloaded' })

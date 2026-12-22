@@ -1,4 +1,4 @@
-// 复核回归：DemoBlock issue #2 两连修——展示代码与 md 源一致 + 收起态圆角贴合。
+// 复核回归：DemoBlock 两连修——展示代码与 md 源一致 + 收起态圆角贴合。
 //
 // 背景一（snippet 漂移）：DemoBlock 旧实现运行时用 bodyEl.innerHTML 重新生成展示代码；
 // 组件升级会改写宿主属性（oas-card 吸收 title 后 removeAttribute 防原生 tooltip）→
@@ -8,13 +8,13 @@
 // 收起态 body 是最后可见分区、圆角为 0，方角背景顶出卡片圆角边框。修复走状态类
 // （demo-block--collapsed 时 body 补下圆角），不能用 overflow:hidden。
 // 本 spec 从用户视角锁：
-//  - zh/en card 基础块：snippet 保留 oas-card title 属性（issue 实锤案例）；
+//  - zh/en card 基础块：snippet 保留 oas-card title 属性（实锤案例）；
 //  - :script 块：脚本区（registerIconLibrary）与模板区都不受影响；
 //  - 收起/展开两态的底角圆角归属正确，且 overflow 保持 visible（浮层生命线）。
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
-test('DemoBlock 展示代码：zh card 基础块 snippet 保留 oas-card title 属性（issue #2）', async ({ page }) => {
+test('DemoBlock 展示代码：zh card 基础块 snippet 保留 oas-card title 属性', async ({ page }) => {
   await page.goto('/components/card.html', { waitUntil: 'domcontentloaded' })
   const block = page.locator('.demo-block').filter({ has: page.locator('h3:text-is("基础卡片")') })
   await expect(block).toHaveCount(1)
@@ -26,9 +26,7 @@ test('DemoBlock 展示代码：zh card 基础块 snippet 保留 oas-card title �
   await expect(code).toContainText('<oas-card title="项目概览">')
 })
 
-test('DemoBlock 展示代码：en card 基础块 snippet 保留 title="Project Overview"（issue #2 实锤案例）', async ({
-  page,
-}) => {
+test('DemoBlock 展示代码：en card 基础块 snippet 保留 title="Project Overview"（实锤案例）', async ({ page }) => {
   await page.goto('/en/components/card.html', { waitUntil: 'domcontentloaded' })
   const block = page.locator('.demo-block').filter({ has: page.locator('h3:text-is("Basic card")') })
   await expect(block).toHaveCount(1)
@@ -50,7 +48,7 @@ test('DemoBlock 展示代码：:script 块脚本区与模板区完整（icon CDN
   await expect(code).toContainText('<oas-icon library="lucide" name="heart"')
 })
 
-test('DemoBlock 圆角：收起态 body 补下圆角贴合卡片；展开态 code 区有下圆角（issue #2 视觉）', async ({ page }) => {
+test('DemoBlock 圆角：收起态 body 补下圆角贴合卡片；展开态 code 区有下圆角（视觉）', async ({ page }) => {
   await page.goto('/components/card.html', { waitUntil: 'domcontentloaded' })
   // 等 oas-card 升级：fallback.css 的 :not(:defined) 退化壳带 overflow:hidden（首屏防裸内容），
   // 升级前评估会撞上 overflow=hidden 的水合竞态（本断言守的是升级后的组件态契约）
