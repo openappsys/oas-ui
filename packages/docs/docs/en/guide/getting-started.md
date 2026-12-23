@@ -23,7 +23,7 @@ State management, style isolation and performance have clear answers too: [State
 <oas-button type="primary">Hello OAS-UI</oas-button>
 ```
 
-**Per-family bundles (a middle ground between size and coverage)**: components are grouped into 11 feature families. Each family ships as its own IIFE file and inlines the base (runtime plus config-provider/app/theme-editor), so no extra script is required:
+**Per-family bundles (a middle ground between size and coverage)**: components are grouped into 11 feature families. Each family ships as its own IIFE file and inlines the base (runtime plus config-provider/app), so no extra script is required. The theme editor (`theme-editor`) is no longer bundled with other families — load `cdn/framework.js` or the `@oas-ui/ui/framework/theme-editor` subpath explicitly when needed:
 
 | Bundle | Components covered |
 | --- | --- |

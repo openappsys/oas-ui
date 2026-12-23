@@ -28,6 +28,7 @@
 | `DEP-REMOVED-0003` | `@oas-ui/icons` | export | `iconRegistry / iconNames (root entry)` | `@oas-ui/icons/registry` | removed | 未定 |
 | `DEP-REMOVED-0004` | `@oas-ui/theme` | css-var | `--oas-glass-refraction` | — | removed | 未定 |
 | `DEP-EXPORT-0001` | `@oas-ui/ui` | package-export | `@oas-ui/ui/data/table/core` | `@oas-ui/ui/data/table` | removed | 2.6.5 |
+| `DEP-EXPORT-0002` | `@oas-ui/ui` | package-export | `@oas-ui/ui/dist/cdn/<族>.js 隐式附带 theme-editor（任意族包加载即注册）` | `@oas-ui/ui/framework/theme-editor` | announced | 未定 |
 
 **经批准的非 major 提升例外**（单点豁免，removeIn 须为同 major 且严格高于当前版本的合法 x.y.z）：
 

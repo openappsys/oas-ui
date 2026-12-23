@@ -18,8 +18,10 @@ function parseComponentImports(text: string): string[] {
   return out
 }
 
-/** 基座：框架级三件（config-provider/app/theme-editor，每族都 import，幂等守卫防重复注册） */
-const BASE_MODULES = ['framework/config-provider', 'framework/app', 'framework/theme-editor']
+/** 基座：框架级两件（config-provider/app，每族都 import，幂等守卫防重复注册） */
+const BASE_MODULES = ['framework/config-provider', 'framework/app']
+/** theme-editor 自按需收窄后仅 framework 族内联；其余族禁止内联（CDN 消费方经 framework 族或 @oas-ui/ui/framework/theme-editor 子路径显式引入） */
+const FRAME_ONLY_MODULE = 'framework/theme-editor'
 
 /** 族文件 → 源码顶层目录（源码目录 = 文档站语义组，单一权威） */
 const FAMILY_DIR: Record<string, string> = {
@@ -79,40 +81,43 @@ describe('CDN 按需打包：全族注册文件覆盖全量注册表', () => {
         overlay: 3,
       }
       expect(dirComps.length, `${dir} 族注册组件数`).toBe(EXPECTED_PER_DIR[dir])
-      // 无空目录；framework 目录即基座三件，其余目录不含基座
+      // 无空目录；framework 目录 = 基座两件 + theme-editor（族内唯一），其余目录不含基座
       if (dir === 'framework') {
         expect(BASE_MODULES.every((b) => dirComps.includes(b))).toBe(true)
+        expect(dirComps.includes(FRAME_ONLY_MODULE)).toBe(true)
       } else {
         expect(BASE_MODULES.some((b) => b.startsWith(`${dir}/`))).toBe(false)
+        expect(dirComps.includes(FRAME_ONLY_MODULE)).toBe(false)
       }
     }
   })
 
-  it('每个族文件 import 的组件与其源码顶层目录一一对应（framework 族即基座三件）', () => {
+  it('每个族文件 import 的组件与其源码顶层目录一一对应（framework 族 = 基座两件 + theme-editor）', () => {
     for (const fam of FAMILY_FILES) {
       const dir = FAMILY_DIR[fam]!
       const text = readFileSync(resolve(here, `${fam}.ts`), 'utf8')
       const comps = parseComponentImports(text)
 
-      // 族文件只 import 自己目录的组件 + 基座三件（framework 目录的 config-provider/app/theme-editor）
+      // 族文件只 import 自己目录的组件 + 基座两件 + theme-editor（仅 framework 族）
       for (const p of comps) {
         const inOwnDir = p.startsWith(`${dir}/`)
         const isBase = BASE_MODULES.includes(p)
-        expect(inOwnDir || isBase, `${fam}.ts 误 import ${p}`).toBe(true)
+        const isFrameOnly = fam === 'framework' && p === FRAME_ONLY_MODULE
+        expect(inOwnDir || isBase || isFrameOnly, `${fam}.ts 误 import ${p}`).toBe(true)
       }
-      // 该目录全量组件都在族文件里（framework 目录的三件是自身族内容，亦属基座）
+      // 该目录全量组件都在族文件里（framework 目录的三件 = 基座两件 + theme-editor，均为自身族内容）
       const allComps = parseComponentImports(readFileSync(resolve(srcRoot, 'index.ts'), 'utf8'))
       const dirComps = allComps.filter((p) => p.startsWith(`${dir}/`))
       for (const c of dirComps) {
         expect(comps.includes(c), `${fam}.ts 缺少 ${c}`).toBe(true)
       }
-      // 族文件不 import 别的目录组件（基座三件除外）
+      // 族文件不 import 别的目录组件（基座两件除外；framework/theme-editor 属 framework 目录不算目录外）
       const extra = comps.filter((p) => !p.startsWith(`${dir}/`) && !BASE_MODULES.includes(p))
       expect(extra, `${fam}.ts import 了目录外组件`).toEqual([])
     }
   })
 
-  it('基座三件在每族都 import（多族并用靠幂等守卫防重注册）', () => {
+  it('基座两件在每族都 import（多族并用靠幂等守卫防重注册）', () => {
     for (const fam of FAMILY_FILES) {
       const text = readFileSync(resolve(here, `${fam}.ts`), 'utf8')
       const comps = parseComponentImports(text)
@@ -121,6 +126,20 @@ describe('CDN 按需打包：全族注册文件覆盖全量注册表', () => {
       }
       // @oas-ui/i18n registry 注入（translator）也应存在；默认文案由各组件入口按家族切片注册
       expect(text).toContain("import '@oas-ui/i18n/registry'")
+    }
+  })
+
+  it('theme-editor 按需收窄：仅 framework 族内联，其余族一律不得内联', () => {
+    for (const fam of FAMILY_FILES) {
+      const text = readFileSync(resolve(here, `${fam}.ts`), 'utf8')
+      if (fam === 'framework') {
+        expect(parseComponentImports(text).includes(FRAME_ONLY_MODULE), 'framework.ts 应内联 theme-editor').toBe(true)
+      } else {
+        expect(
+          parseComponentImports(text).includes(FRAME_ONLY_MODULE),
+          `${fam}.ts 不得内联 theme-editor（按需，经 framework 族或子路径显式引入）`,
+        ).toBe(false)
+      }
     }
   })
 
@@ -142,7 +161,7 @@ describe('CDN 按需打包：全族注册文件覆盖全量注册表', () => {
         union.set(p, (union.get(p) ?? 0) + 1)
       }
     }
-    // 每个组件（非基座）恰好出现在一个族文件；基座三件每族各出现一次（每族 1 次）
+    // 每个组件（非基座）恰好出现在一个族文件；基座两件每族各出现一次，theme-editor 仅 framework 族 1 次
     for (const c of all) {
       const count = union.get(c) ?? 0
       if (BASE_MODULES.includes(c)) {
