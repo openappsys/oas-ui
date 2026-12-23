@@ -276,6 +276,18 @@
         "approvedBy": "用户（2026-10-28，发布前明确批准）",
         "reason": "默认入口的等价别名（非独立 API 面，re-export 同一构造器），v2.6.4 已随默认入口语义切换预告 v2.6.5 移除；经用户批准提前一个 minor 移除，属单点例外，不构成任何先例"
       }
+    },
+    {
+      "id": "DEP-EXPORT-0002",
+      "tag": "@oas-ui/ui",
+      "surface": "package-export",
+      "legacy": "@oas-ui/ui/dist/cdn/<族>.js 隐式附带 theme-editor（任意族包加载即注册）",
+      "canonical": "@oas-ui/ui/framework/theme-editor",
+      "kind": "behavior",
+      "state": "announced",
+      "removeIn": null,
+      "warning": "none",
+      "migration": "CDN 消费方需要主题编辑器时显式加载 dist/cdn/framework.js；ESM 消费方按需 import '@oas-ui/ui/framework/theme-editor' 子路径（其余组件 API 面不变）"
     }
   ]
 }

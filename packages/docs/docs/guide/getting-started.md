@@ -23,7 +23,7 @@ description: 整包（最简单，注册全部组件）：cdn.js 是打包好的
 <oas-button type="primary">Hello OAS-UI</oas-button>
 ```
 
-**按族引入（体积与覆盖的折中）**：组件按功能分为 11 个族，每族一个独立 IIFE 文件（内置基座：运行时与 config-provider/app/theme-editor，无需额外引入）：
+**按族引入（体积与覆盖的折中）**：组件按功能分为 11 个族，每族一个独立 IIFE 文件（内置基座：运行时与 config-provider/app 两件，无需额外引入；主题编辑器 theme-editor 已改按需，不随其他族包附带——需要时再引入 `cdn/framework.js` 或 `@oas-ui/ui/framework/theme-editor` 子路径）：
 
 | 族包 | 覆盖组件 |
 | --- | --- |
