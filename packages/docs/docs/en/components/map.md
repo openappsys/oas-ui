@@ -151,7 +151,7 @@ onMounted(async () => {
   // not precise statistics); keys must match the dataset's `name` field exactly
   const worldValues = {
     China: 1410, India: 1430, 'United States of America': 340, Indonesia: 280,
-    Brazil: 220, Nigeria: 220, Russia: 144, Japan: 124, Mexico: 130, Ethiopia: 126,
+    Brazil: 220, Nigeria: 220, Pakistan: 240, Russia: 144, Japan: 124, Mexico: 130, Ethiopia: 126,
     Philippines: 120, Egypt: 112, 'Democratic Republic of the Congo': 100, Vietnam: 100,
     Iran: 90, Turkey: 85, Germany: 84, Thailand: 72, 'United Kingdom': 68, France: 68,
     'United Republic of Tanzania': 65, 'South Africa': 60, Kenya: 55, Myanmar: 55,
