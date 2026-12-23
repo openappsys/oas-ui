@@ -1,5 +1,6 @@
 // 回归固化：map 数据地图——Chromium shadow root 内 viewBox 变换命中测试错位（引擎缺陷）的
-// px 直出修复回归。真引擎里点击 / 悬停必须能解析到具体省份 path（含 0.9px 级的最小 bbox 省级区域），
+// px 直出修复回归。真引擎里点击 / 悬停必须能解析到具体省份 path（含 0.9px 级的最小 bbox
+// 省级区域），
 // 且连续 / bins / 无数据三块 demo 的点击链路全部可用。
 //
 // 口径：真实命中（page.mouse 落 bbox 中心），不用 dispatchEvent 伪造 target——
@@ -70,7 +71,7 @@ async function clickRegion(page: Page, id: string, key: string): Promise<Record<
   const regions = await collectRegions(page, id)
   const target = regions.find((r) => r.key === key)
   expect(target?.key, `${id} 中应存在区域「${key}」`).toBe(key)
-  // 小 bbox 区域：bbox 中心即区域内部（面积≈bbox）；青海等大区域 bbox 中心可能落邻省
+  // 小 bbox 区域：bbox 中心即区域内部（面积≈bbox）；大区域 bbox 中心可能落邻省
   // （凹形），但本回归选点省份为近似凸形——中心即自身。点击前重取一次 bbox（滚动后坐标已变）。
   const fresh = (await collectRegions(page, id)).find((r) => r.key === key)!
   const cx = fresh.x + fresh.width / 2
@@ -115,7 +116,8 @@ test.describe('map px 直出命中回归（Chromium shadow + svg）', () => {
     })
     const regions = await collectRegions(page, 'map-continuous')
     const smallest = regions.reduce((a, b) => (b.width < a.width ? b : a))
-    // 存在性由本断言承担（非弱断言：值断言同时验证 find 命中）
+    // 存在性由本断言承担（非弱断言：key 为剥文案解析结果，空串 = 区域数据缺失会真红；
+    // 列表为空时 reduce 自身抛错，不会静默假绿）
     expect(smallest.key, '全国 GeoJSON 含全部省级区域').not.toBe('')
     expect(
       smallest.width / renderWidth,
