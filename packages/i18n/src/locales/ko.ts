@@ -415,6 +415,8 @@ export const ko: LocaleMessages = {
   'chart.horizontal-bar': '가로 막대 차트',
   'chart.gauge': '게이지 차트',
   'chart.funnel': '퍼널 차트',
+  'map.ariaLabel': '데이터 지도',
+  'map.noData': '데이터 없음',
   'chart.empty': '데이터 없음',
   // code（코드 블록）
   'code.copy': '복사',

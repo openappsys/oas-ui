@@ -180,6 +180,7 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个�
 - [Kanban 看板](/components/kanban) —— 列 + 卡片的看板视图：拖拽换列/列内排序/列重排/WIP 限制/卡片多选/泳道分带，落定派发 oas-change。
 - [List 列表](/components/list) —— 用于展示同类信息集合，可承载标题、描述与扩展操作。
 - [Log 日志流](/components/log) —— 等宽字体的日志展示容器，支持增量追加与"贴底"自动滚动，适合构建控制台/构建输出等场景。
+- [Map 数据地图](/components/map) — 分区着色数据地图（choropleth），区划 GeoJSON 与数值全部宿主注入；连续色阶缺省、bins 分级切换、无数据中性底色，点击派发 `oas-region-click`。事件：`oas-region-click`。
 - [Marquee 跑马灯](/components/marquee) —— 循环水平滚动展示长内容的纯展示组件，内容经 slot 无缝循环；支持悬停暂停与 `prefers-reduced-motion` 静态降级。无事件。
 - [NumberAnimation 数字滚动](/components/number-animation) —— 数字从当前值缓动到目标值的动画组件，到目标值停止并派发 `oas-finish`；`prefers-reduced-motion` 时直接跳目标，断开连接自动取消 rAF 无泄漏。
 - [QRCode 二维码](/components/qrcode) —— 基于**纯 TypeScript 零依赖编码器**（自研）的二维码组件，输出内联 SVG，可扫码、可下载。

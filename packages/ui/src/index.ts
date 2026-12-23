@@ -497,6 +497,7 @@ import './data/marquee/index.js'
 import './data/number-animation/index.js'
 import './data/gradient-text/index.js'
 import './data/chart/index.js'
+import './data/map/index.js'
 import './data/code/index.js'
 import './data/equation/index.js'
 import './data/log/index.js'
@@ -696,6 +697,8 @@ export type {
   ChartData,
   ChartOptions,
 } from './data/chart/oas-chart.js'
+export { OASMap } from './data/map/index.js'
+export type { MapRegionClickDetail, MapValues } from './data/map/index.js'
 export { OASCode, highlightLine } from './data/code/index.js'
 export type { CodeLanguage } from './data/code/oas-code.js'
 export { OASEquation, renderLatex } from './data/equation/index.js'

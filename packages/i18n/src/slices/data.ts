@@ -141,6 +141,8 @@ export const dataMessages: Partial<LocaleMessages> = {
   'chart.horizontal-bar': '横向条形图',
   'chart.gauge': '仪表盘',
   'chart.funnel': '漏斗图',
+  'map.ariaLabel': '数据地图',
+  'map.noData': '暂无数据',
   'chart.empty': '暂无数据',
   'code.copy': '复制',
   'code.copied': '已复制',

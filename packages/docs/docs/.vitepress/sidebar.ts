@@ -223,6 +223,7 @@ export const componentSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Kanban 看板', link: '/components/kanban' },
       { text: 'List 列表', link: '/components/list' },
       { text: 'Log 日志流', link: '/components/log' },
+      { text: 'Map 数据地图', link: '/components/map' },
       { text: 'Marquee 跑马灯', link: '/components/marquee' },
       { text: 'NumberAnimation 数字滚动', link: '/components/number-animation' },
       { text: 'QRCode 二维码', link: '/components/qrcode' },

@@ -416,6 +416,8 @@ export const fr: LocaleMessages = {
   'chart.horizontal-bar': 'Diagramme à barres horizontales',
   'chart.gauge': 'Graphique en jauge',
   'chart.funnel': 'Graphique en entonnoir',
+  'map.ariaLabel': 'Carte de données',
+  'map.noData': 'Aucune donnée',
   'chart.empty': 'Aucune donnée',
   // code (bloc de code)
   'code.copy': 'Copier',

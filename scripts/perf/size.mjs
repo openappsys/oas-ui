@@ -789,6 +789,7 @@ const COMPONENT_ENTRIES = [
   { id: 'gantt', entry: 'data/gantt', spec: '@oas-ui/ui/data/gantt' },
   { id: 'jsonViewer', entry: 'data/json-viewer', spec: '@oas-ui/ui/data/json-viewer' },
   { id: 'diffViewer', entry: 'data/diff-viewer', spec: '@oas-ui/ui/data/diff-viewer' },
+  { id: 'map', entry: 'data/map', spec: '@oas-ui/ui/data/map' },
   // —— commerce 族逐链计量（2026-11-25 包体分级批首建：commerce 本体冻结大众功能集，
   // 逐链预算拦截膨胀；新增 L3 能力子路径另登记 l3-registry + 独立档） ——
   { id: 'commercePrice', entry: 'commerce/price', spec: '@oas-ui/ui/commerce/price' },
@@ -980,6 +981,15 @@ const BUDGETS = [
     limit: 34 * 1024, // 34 KB：实测 gzip 29.9 KB（core + i18n + 自研 Myers/折叠/并排），上浮约 14%
     basis:
       '实测 gzip 30.6 KB（链含 core + i18n + 自研 Myers 行级差异/词级高亮/折叠/并排/虚拟窗口；无第三方 diff 依赖、无图标全量注册），上浮约 11% 定档 34 KB；PRD 目标 ≤32 KB；2026-11-03 core 子路径导入批后实测 21.3 KB（绕开 barrel）',
+  },
+  {
+    name: '@oas-ui/ui/data/map 链 gzip',
+    kind: 'absolute',
+    componentId: 'map',
+    get: () => componentMeasures.map.gzipBytes,
+    limit: 28 * 1024, // 28 KB：实测 gzip 24.7 KB（core + i18n + 组件本体），上浮约 13%
+    basis:
+      'oas-map 数据地图一批 MVP 首档 2026-12-23：实测 gzip 25289 B = 24.7 KB / 15 文件（链含 core + i18n registry + slices/data + element-locale 基座；组件本体 4 文件 5876 B = 5.7 KB——墨卡托投影/path 生成/色阶纯函数 + 组件，数据帧 px 直出 + ResizeObserver 重渲染，i18n slices/data 为 data 族共享切片随族内组件复用），上浮约 13% 定档 28 KB；二批（钻取编排/气泡标注层）与三批（投影选项/TopoJSON 输入）为独立子路径另立档，不进本档（tree-shaking 边界即批次边界）',
   },
   {
     name: '@oas-ui/theme index.css gzip',

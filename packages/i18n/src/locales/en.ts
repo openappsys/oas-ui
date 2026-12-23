@@ -353,6 +353,8 @@ export const en: LocaleMessages = {
   'chart.horizontal-bar': 'Horizontal bar chart',
   'chart.gauge': 'Gauge chart',
   'chart.funnel': 'Funnel chart',
+  'map.ariaLabel': 'Choropleth map',
+  'map.noData': 'No data',
   'chart.empty': 'No data',
   'code.copy': 'Copy',
   'code.copied': 'Copied',

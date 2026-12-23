@@ -411,6 +411,8 @@ export const uk: LocaleMessages = {
   'chart.horizontal-bar': 'Горизонтальна стовпчикова діаграма',
   'chart.gauge': 'Спідометр',
   'chart.funnel': 'Воронка',
+  'map.ariaLabel': 'Карта даних',
+  'map.noData': 'Немає даних',
   'chart.empty': 'Немає даних',
   // code (блок коду)
   'code.copy': 'Копіювати',

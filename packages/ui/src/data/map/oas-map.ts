@@ -1,0 +1,568 @@
+import { escapeText, escapeAttr } from '@oas-ui/core/escape'
+import { OASElement } from '@oas-ui/core/oas-element'
+import { devWarn } from '../../shared/dev-warn.js'
+import { resolveElementLocale } from '../../shared/element-locale.js'
+import {
+  createProjection,
+  featureToPath,
+  normalizeGeoJson,
+  regionKeyOf,
+  type GeoFeatureCollection,
+  type MapProjection,
+} from './map-geometry.js'
+import {
+  binIndex,
+  binRange,
+  legendGradientExpr,
+  normalizeBins,
+  normalizeColors,
+  regionFillExpr,
+  valueExtent,
+  valueRatio,
+} from './color-scale.js'
+
+export type { GeoFeatureCollection, MapProjection }
+
+/** `values` property 的数值映射（区域键 → 数值；非有限值按无数据参与） */
+export interface MapValues {
+  [regionKey: string]: number
+}
+
+/** `oas-region-click` 事件 detail */
+export interface MapRegionClickDetail {
+  /** 区域键（region-key 字段值；缺失为 null） */
+  key: string | null
+  /** 原始 GeoJSON feature.properties（缺失为 null） */
+  properties: Record<string, unknown> | null
+  /** 区域数值（无数据为 null） */
+  value: number | null
+}
+
+const STYLE = `
+:host {
+  display: block;
+  font-family: inherit;
+  color: var(--oas-color-text-primary);
+  font-size: var(--oas-font-size-md);
+}
+:host([hidden]) {
+  display: none;
+}
+[part='wrapper'] {
+  display: block;
+}
+svg {
+  display: block;
+  width: 100%;
+  /* 坐标直出 px（无 viewBox 变换）：高度由 update 按「容器宽 × 数据宽高比」设 attr，
+     resize 时 ResizeObserver 驱动重绘对齐 */
+  /* 地图是坐标语义内容，与书写方向正交（同 chart 的 direction:ltr 先例）：
+     宿主 dir=rtl 会翻转 text-anchor 视觉语义并镜像坐标感知，在此钉死 ltr */
+  direction: ltr;
+}
+[hidden] {
+  display: none !important;
+}
+/* 区域 path：1px 底色描边分隔（与 chart 饼系 slice 同口径）；
+   fill 走内联 color-mix 表达式（token 端点，暗色自动跟随），无数据走中性底色 */
+.region {
+  stroke: var(--oas-color-border);
+  stroke-width: 1;
+  cursor: pointer;
+}
+.region[data-has-value] {
+  stroke: var(--oas-color-bg);
+}
+/* 悬停高亮：主色描边 + 加粗（色阶已编码数值，描边变化不干扰读色） */
+.region:hover {
+  stroke: var(--oas-color-primary);
+  stroke-width: 1.5;
+}
+/* 图例 */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--oas-space-2);
+  margin-top: var(--oas-space-2);
+  font-size: var(--oas-font-size-sm);
+  color: var(--oas-color-text-secondary);
+}
+.legend-bar {
+  width: 120px;
+  height: 10px;
+  border-radius: var(--oas-radius-sm);
+}
+.legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  flex: none;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--oas-space-1);
+}
+/* 空态（非法 geojson） */
+.empty {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  padding: var(--oas-space-4);
+  border-radius: var(--oas-radius-md);
+  background: var(--oas-color-bg-hover);
+  color: var(--oas-color-text-secondary);
+  font-size: var(--oas-font-size-sm);
+}
+/* 悬停描边过渡属装饰动画：prefers-reduced-motion 时整体关闭 */
+@media (prefers-reduced-motion: no-preference) {
+  .region {
+    transition: stroke var(--oas-transition-base) var(--oas-ease-out);
+  }
+}
+/* 高对比模式：色阶与描边被系统色替换后保住区域边界与图例轮廓 */
+@media (forced-colors: active) {
+  .region {
+    stroke: CanvasText;
+  }
+  .legend-bar,
+  .legend-swatch {
+    border: 1px solid CanvasText;
+  }
+}
+`
+
+/** 图例渐变条 5 stop 与 bins 图例色块共用同一占位比映射（12–96 压缩） */
+
+/**
+ * oas-map —— 分区着色数据地图（choropleth，自研纯 SVG，零第三方依赖）。
+ *
+ * 属性（kebab-case attribute）：
+ * - `region-key`：区域键字段名（默认 `name`，可指 `adcode` 等要素属性）
+ * - `bins`：分级段数（2–12 整数；缺省/非法 = 连续色阶）
+ * - `legend`：色阶图例开关（默认开；`legend="false"` 关闭）
+ * - `locale`：数值格式化生效 locale（自身 > config-provider > 全局，非法标签安全回落）
+ * - `aria-label`：宿主显式命名优先，缺省走 i18n
+ *
+ * property 通道（JSON 无法表达的结构数据，只能走 JS）：
+ * - `geojson`：FeatureCollection（只收 Polygon / MultiPolygon 面要素）
+ * - `values`：Record<区域键, number> 数值映射
+ * - `colors`：渐变端点覆盖 `[from, to]`（原样进 color-mix 表达式）
+ *
+ * 渲染：墨卡托投影按数据包围盒自适应，坐标直出 svg 像素（无 viewBox 变换——Chromium 在
+ * shadow root 内对 viewBox 变换的 SVG 子元素命中测试错位的引擎缺陷会让点击 / 悬停 / title
+ * 全部失效，px 直出从根上移除触发条件；容器宽变化由 ResizeObserver 驱动重绘）；连续色阶缺省（token 蓝系渐变）、
+ * `bins` 切分级配色；无数据区域中性 token 底色；悬停高亮 + 每区域原生 `<title>`
+ * （区域名 + 数值，生效 locale 的 Intl.NumberFormat）；点击派发 `oas-region-click`
+ * （detail 含 key / properties / value，钻取编排由宿主消费）。
+ * 颜色只用 token（含暗色变体），零裸色值；空 `values` / 非法 geojson 容错不抛错。
+ */
+export class OASMap extends OASElement {
+  static override get observedAttributes(): string[] {
+    return [
+      'region-key',
+      'bins',
+      'legend',
+      'aria-label',
+      // 数值格式化的生效 locale（自身 > provider > 全局，非法标签安全回落；详见 shared/element-locale）
+      'locale',
+    ]
+  }
+
+  private geojsonProp: GeoFeatureCollection | null = null
+  private valuesProp: MapValues | null = null
+  private colorsProp: [string, string] | null = null
+
+  /**
+   * @apiProperty 区划边界数据：GeoJSON FeatureCollection（只收 `type: 'FeatureCollection'` 且
+   * geometry 为 Polygon / MultiPolygon 的面要素；边界数据由宿主注入，组件不内置任何区划数据）。
+   * 非法输入 devWarn 一次并渲染空态占位，不抛错。赋值即重绘。
+   */
+  get geojson(): GeoFeatureCollection | null {
+    return this.geojsonProp
+  }
+
+  set geojson(value: GeoFeatureCollection | null) {
+    this.geojsonProp = normalizeGeoJson(value)
+    // 数据换新的投影结果未知：退化几何告警的 once 标记随数据变更重置
+    this.projWarned = false
+    if (this.geojsonProp === null && value != null) {
+      devWarn('[oas-map] geojson 不是含面要素（Polygon / MultiPolygon）的 FeatureCollection，已按空态渲染')
+    }
+    if (this.isConnected) this.update()
+  }
+
+  /**
+   * @apiProperty 数值映射：`Record<区域键, number>`（键与 `region-key` 字段值字符串化匹配；
+   * 非有限数值按无数据参与）。空对象 / 非对象输入 = 全部区域无数据底色，不抛错。赋值即重绘。
+   */
+  get values(): MapValues | null {
+    return this.valuesProp
+  }
+
+  set values(value: MapValues | null) {
+    this.valuesProp = value && typeof value === 'object' && !Array.isArray(value) ? value : null
+    if (this.valuesProp === null && value != null) {
+      devWarn('[oas-map] values 不是对象（Record<区域键, number>），已按无数据渲染')
+    }
+    if (this.isConnected) this.update()
+  }
+
+  /**
+   * @apiProperty 渐变端点覆盖：`[from, to]` 二元非空字符串数组（原样进 CSS `color-mix()`
+   * 表达式，hex / rgb / CSS 变量均可；浏览器按当前主题求值）。缺省 / 非法输入走
+   * token 蓝系渐变（底色 → 主色）。赋值即重绘。
+   */
+  get colors(): [string, string] | null {
+    return this.colorsProp
+  }
+
+  set colors(value: [string, string] | null) {
+    this.colorsProp = normalizeColors(value)
+    if (this.colorsProp === null && value != null) {
+      devWarn('[oas-map] colors 应为 [from, to] 非空字符串二元数组，已回退默认 token 渐变')
+    }
+    if (this.isConnected) this.update()
+  }
+
+  /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
+  private template(): string {
+    return `
+      <style>${STYLE}</style>
+      <div class="wrapper" part="wrapper">
+        <svg class="map" part="map" xmlns="http://www.w3.org/2000/svg" role="img" focusable="false"></svg>
+        <div class="legend" part="legend" hidden></div>
+        <div class="empty" part="empty" hidden></div>
+      </div>
+    `
+  }
+
+  /** 容器尺寸监听（坐标直出 px：容器宽变化 → 重算投影重绘），rAF 合并高频回调 */
+  private resizeObserver: ResizeObserver | null = null
+  private resizeRaf = 0
+  /** 上次渲染用的容器宽：宽度未变时 RO 回调跳过重绘（跨帧高度回环不冲掉 hover 态） */
+  private lastRenderWidth = 0
+  /** 退化几何告警 once 标记：同一数据帧内重复 update 只告警一次（文档口径），geojson 换新时重置 */
+  private projWarned = false
+
+  /** 缓存节点引用与事件绑定（render 与水合路径共用，一次生命周期只走其中一条） */
+  private bind(): void {
+    const svg = this.shadow.querySelector('svg')
+    svg?.addEventListener('click', this.handleRegionClick)
+    // 坐标直出 px 后 svg 尺寸跟随容器宽：宿主布局变化（含响应式断点 / 侧栏开合）必须重算。
+    // RO 生命周期必须经基类 onCleanup 注册（断开连接统一清理）——覆写 onCleanup 方法本体
+    // 不会被基类执行（它是注册 API 不是钩子）。
+    if (typeof ResizeObserver !== 'undefined' && !this.resizeObserver) {
+      this.resizeObserver = new ResizeObserver(() => this.scheduleResizeRedraw())
+      this.resizeObserver.observe(this)
+      this.onCleanup(() => this.disposeResize())
+    }
+  }
+
+  /** resize 重绘：rAF 合并（窗口拖拽 / 断点切换时 RO 高频回调，重拼 path 按帧收敛） */
+  private scheduleResizeRedraw(): void {
+    if (this.resizeRaf) return
+    this.resizeRaf = requestAnimationFrame(() => {
+      this.resizeRaf = 0
+      if (!this.isConnected) return
+      // 宽度未变的 RO 回调直接跳过：跨帧高度回环（重绘 → 高度变化 → RO 再回调）会第二次
+      // 全量 innerHTML 重建，冲掉用户悬停中的高亮态。短路只作用于 RO 路径——attr /
+      // locale / values 等变更走 update() 不经此处，重绘语义不受影响。
+      const wrapper = this.shadow.querySelector<HTMLElement>('[part="wrapper"]')
+      const width = wrapper && wrapper.clientWidth > 0 ? wrapper.clientWidth : DEFAULT_MAP_WIDTH
+      if (width === this.lastRenderWidth) return
+      this.update()
+    })
+  }
+
+  /** RO / rAF 清理（经 onCleanup 注册，断开连接执行；重连由 onReconnect 重新 bind） */
+  private disposeResize(): void {
+    this.resizeObserver?.disconnect()
+    this.resizeObserver = null
+    if (this.resizeRaf) {
+      cancelAnimationFrame(this.resizeRaf)
+      this.resizeRaf = 0
+    }
+  }
+
+  protected override onReconnect(): void {
+    this.bind()
+  }
+
+  protected override render(): void {
+    this.shadow.innerHTML = this.template()
+    this.bind()
+    this.update()
+  }
+
+  /** 真水合：校验 SSR 快照结构（svg 骨架存在）后直接接管，跳过 shadow 重建 */
+  protected override hydrate(): boolean {
+    if (!this.shadow.querySelector('svg')) return false
+    this.bind()
+    return true
+  }
+
+  protected override update(): void {
+    const svg = this.shadow.querySelector<SVGSVGElement>('svg')
+    const legend = this.shadow.querySelector<HTMLElement>('[part="legend"]')
+    const empty = this.shadow.querySelector<HTMLElement>('[part="empty"]')
+    if (!svg || !legend || !empty) return
+
+    // aria-label：宿主属性优先，缺省走 i18n（translator 切换时基类自动触发 update 重刷）
+    svg.setAttribute('aria-label', this.getAttribute('aria-label') ?? this.t('map.ariaLabel'))
+
+    const fc = this.resolveGeoJson()
+    if (!fc) {
+      svg.removeAttribute('width')
+      svg.removeAttribute('height')
+      svg.innerHTML = ''
+      legend.hidden = true
+      empty.hidden = false
+      empty.textContent = this.t('map.noData')
+      this.lastRenderWidth = 0
+      return
+    }
+    empty.hidden = true
+
+    // 坐标直出 px：按渲染容器（wrapper）当前内容宽算投影——量宿主 clientWidth 会把宿主
+    // padding 计入，svg width:100% 是 wrapper 内容宽，两侧错位导致地图右缘被裁（实测
+    // 20px padding 裁 18.7px）。SSR / 隐藏态无布局 → 回退默认渲染宽，水合或可见后 RO
+    // 触发重绘对齐真实尺寸。
+    const wrapper = this.shadow.querySelector<HTMLElement>('[part="wrapper"]')!
+    const renderWidth = wrapper.clientWidth > 0 ? wrapper.clientWidth : DEFAULT_MAP_WIDTH
+    this.lastRenderWidth = renderWidth
+
+    const proj = createProjection(fc, renderWidth, null, VIEWBOX_PAD_RATIO)
+    // 退化几何（全部点重合 / 无有效坐标点 → 数据帧宽高为 0）投影帧无法成立：统一回落
+    // 空态分支（含 devWarn，同一数据帧内只告警一次），不渲染空白块
+    if (!proj) {
+      if (!this.projWarned) {
+        this.projWarned = true
+        devWarn('[oas-map] geojson 无有效面要素坐标（空环 / 退化几何），已按空态渲染')
+      }
+      svg.removeAttribute('width')
+      svg.removeAttribute('height')
+      svg.innerHTML = ''
+      legend.hidden = true
+      empty.hidden = false
+      empty.textContent = this.t('map.noData')
+      return
+    }
+    svg.setAttribute('width', String(proj.svgWidth))
+    svg.setAttribute('height', String(proj.svgHeight))
+
+    const locale = this.currentLocale()
+    const regionKey = this.getAttr('region-key', 'name').trim() || 'name'
+    const bins = normalizeBins(this.numAttr('bins'))
+    const colors = this.colorsProp
+    const values = this.valuesProp ?? {}
+    const extent = valueExtent(values)
+
+    // 区域层：每 feature 一条 path（全部环保留为子路径），title 承载区域名 + 数值
+    let inner = ''
+    let hasValueCount = 0
+    for (const feature of fc.features) {
+      const d = featureToPath(feature, proj)
+      if (d === '') continue
+      const key = regionKeyOf(feature, regionKey)
+      const rawValue = key !== null ? values[key] : undefined
+      const hasValue = key !== null && typeof rawValue === 'number' && Number.isFinite(rawValue) && extent !== null
+      const name = this.regionNameOf(feature, regionKey, key)
+      const fill = hasValue ? this.fillExprFor(rawValue as number, extent!, bins, colors) : 'var(--oas-color-bg-hover)'
+      if (hasValue) hasValueCount++
+      const titleText = hasValue
+        ? `${name} ${formatMapValue(rawValue as number, locale)}`
+        : `${name} ${this.t('map.noData')}`
+      inner +=
+        // fill-rule="evenodd"：洞与嵌套岛的覆盖次数奇偶性决定填色，环绕向无关——
+        // 默认 nonzero 下与外环同向的洞会被填实（map-geometry 头注释的契约由消费端兑现）
+        `<path class="region" d="${escapeAttr(d)}" fill="${escapeAttr(fill)}" fill-rule="evenodd"` +
+        (hasValue ? ' data-has-value=""' : '') +
+        (key !== null ? ` data-key="${escapeAttr(key)}"` : '') +
+        `><title>${escapeText(titleText)}</title></path>`
+    }
+    svg.innerHTML = inner
+
+    // 图例：有数据时按模式渲染（连续渐变条 / bins 档位色块），legend="false" 关闭
+    const legendOn = this.getAttr('legend', 'true').trim().toLowerCase() !== 'false'
+    if (legendOn && hasValueCount > 0 && extent !== null) {
+      legend.hidden = false
+      legend.innerHTML =
+        bins > 0 ? this.legendBinsHtml(bins, extent, locale, colors) : this.legendContinuousHtml(extent, locale, colors)
+    } else {
+      legend.hidden = true
+      legend.innerHTML = ''
+    }
+  }
+
+  /** 点击委托：现场从 data-key + 当前 geojson/values 解析 detail（无实例状态，水合路径同样可用） */
+  private handleRegionClick = (e: Event): void => {
+    const target = e.target as Element | null
+    const region = target?.closest?.('.region') as SVGPathElement | null
+    if (!region || !region.classList.contains('region')) return
+    const key = region.getAttribute('data-key')
+    const feature = key !== null ? this.findFeatureByKey(key) : null
+    const rawValue = key !== null && this.valuesProp ? this.valuesProp[key] : undefined
+    const value = typeof rawValue === 'number' && Number.isFinite(rawValue) ? rawValue : null
+    this.emit('region-click', {
+      key,
+      properties: feature?.properties ?? null,
+      value,
+    } satisfies MapRegionClickDetail)
+  }
+
+  /** region-key 匹配的 feature（点击 detail 用；O(features) 单次） */
+  private findFeatureByKey(key: string): GeoFeatureCollection['features'][number] | null {
+    const fc = this.resolveGeoJson()
+    const regionKey = this.getAttr('region-key', 'name').trim() || 'name'
+    if (!fc) return null
+    for (const feature of fc.features) {
+      if (regionKeyOf(feature, regionKey) === key) return feature
+    }
+    return null
+  }
+
+  /** 区域显示名：properties.name 优先，退回区域键值，再退回 aria 缺省（title 不给空名） */
+  private regionNameOf(
+    feature: GeoFeatureCollection['features'][number],
+    regionKey: string,
+    key: string | null,
+  ): string {
+    const props = feature.properties
+    const name = props ? props.name : undefined
+    if (typeof name === 'string' && name.trim() !== '') return name
+    if (key !== null) return key
+    if (typeof name === 'number' && Number.isFinite(name)) return String(name)
+    return this.t('map.ariaLabel')
+  }
+
+  /** 填充表达式：连续模式 t 精确映射；bins 模式取档位代表色（同档同色） */
+  private fillExprFor(
+    value: number,
+    extent: { min: number; max: number },
+    bins: number,
+    colors: readonly [string, string] | null,
+  ): string {
+    const t = valueRatio(value, extent.min, extent.max)
+    if (bins > 0) {
+      const index = binIndex(t, bins)
+      return regionFillExpr((index + 0.5) / bins, colors)
+    }
+    return regionFillExpr(t, colors)
+  }
+
+  /** 连续模式图例：渐变条 + 两端数值（min / max，locale 格式化） */
+  private legendContinuousHtml(
+    extent: { min: number; max: number },
+    locale: string,
+    colors: readonly [string, string] | null,
+  ): string {
+    const gradient = escapeAttr(legendGradientExpr(colors))
+    return (
+      `<span class="legend-item"><span>${escapeText(formatMapValue(extent.min, locale))}</span>` +
+      `<span class="legend-bar" part="legend-bar" style="background:${gradient}"></span>` +
+      `<span>${escapeText(formatMapValue(extent.max, locale))}</span></span>`
+    )
+  }
+
+  /**
+   * bins 模式图例：每档「色块 + 区间标签」各自成独立 .legend-item——外层 .legend 是
+   * flex-wrap，档数多（如 bins=12）时逐项换行不溢出；全部塞单个 inline-flex 容器会
+   * 横向溢出（实测 12 档 668px > 容器 574px）。
+   */
+  private legendBinsHtml(
+    bins: number,
+    extent: { min: number; max: number },
+    locale: string,
+    colors: readonly [string, string] | null,
+  ): string {
+    let html = ''
+    for (let i = 0; i < bins; i++) {
+      // 档位代表色（同档同色，与区域填充同一表达式族）
+      const t = (i + 0.5) / bins
+      const swatchFill = regionFillExpr(t, colors)
+      const range = binRange(i, bins, extent.min, extent.max)
+      const label = `${formatMapValue(range.lo, locale)} – ${formatMapValue(range.hi, locale)}`
+      html +=
+        `<span class="legend-item"><span class="legend-swatch" part="legend-swatch" style="background:${escapeAttr(swatchFill)}"></span>` +
+        `<span>${escapeText(label)}</span></span>`
+    }
+    return html
+  }
+
+  /** 属性 → 数值（非法/缺失 null） */
+  private numAttr(name: string): number | null {
+    const raw = this.getAttribute(name)
+    if (raw === null || raw.trim() === '') return null
+    const n = Number(raw)
+    return Number.isFinite(n) ? n : null
+  }
+
+  /** 归一后的 geojson（set 已归一缓存；attribute 通道不支持，property 优先） */
+  private resolveGeoJson(): GeoFeatureCollection | null {
+    return this.geojsonProp
+  }
+
+  /**
+   * 数值格式化的生效 locale（resolveElementLocale 统一链：下划线别名归一 + BCP 47 规范化 +
+   * Intl 支持度校验；自身 > config-provider > 全局，非法标签安全回落不抛错）
+   */
+  private currentLocale(): string {
+    return resolveElementLocale(this, this.getAttr('locale'))
+  }
+}
+
+/**
+ * 留白 = 数据外延 × 该比例（相对值，与投影数据单位无关）：
+ * 数据占可视域 1/(1+2×ratio)，0.04 → 数据约 92.6%、四周各留数据外延 4%，
+ * 区域描边与 hover 加粗不出界。禁止改回绝对单位——投影空间是墨卡托弧度，
+ * 绝对留白在世界地图（6.28 rad）与小省图（0.0003 rad）下行为天差地别。
+ */
+const VIEWBOX_PAD_RATIO = 0.04
+
+/**
+ * 坐标直出 px 的缺省渲染宽（px）：宿主无布局（SSR / display:none / happy-dom）时
+ * clientWidth 为 0 的回退口径——水合或可见后 ResizeObserver 触发重绘对齐真实尺寸。
+ */
+const DEFAULT_MAP_WIDTH = 520
+
+/** NumberFormat 缓存（locale 键控，FIFO 上限淘汰，防宿主持续注入不同非法 locale 撑爆内存） */
+const VALUE_FORMATTER_CACHE_MAX = 64
+const valueFormatterCache = new Map<string, Intl.NumberFormat>()
+
+/** 构造（或复用）数值 formatter；非法 locale 回退一次 en-US，Intl 整体不可用再退化 toFixed */
+function valueFormatterFor(locale: string): Intl.NumberFormat {
+  const cached = valueFormatterCache.get(locale)
+  if (cached) return cached
+  const options: Intl.NumberFormatOptions = { maximumFractionDigits: 2 }
+  let formatter: Intl.NumberFormat
+  try {
+    formatter = new Intl.NumberFormat(locale, options)
+  } catch {
+    try {
+      formatter = new Intl.NumberFormat('en-US', options)
+    } catch {
+      formatter = { format: (value: number) => value.toFixed(2) } as unknown as Intl.NumberFormat
+    }
+  }
+  if (valueFormatterCache.size >= VALUE_FORMATTER_CACHE_MAX) {
+    const oldest = valueFormatterCache.keys().next().value
+    if (oldest !== undefined) valueFormatterCache.delete(oldest)
+  }
+  valueFormatterCache.set(locale, formatter)
+  return formatter
+}
+
+/**
+ * 数值文案：千分位分组 + 最多 2 位小数（如 `3,600` / `44.16`）。
+ * 非有限值直接字符串化（渲染层哨兵）；非法 locale 固定回退 en-US 不抛错。
+ * 与 chart 的 formatChartValue 协议相同但物理隔离：避免 map 基础链携带 chart 的
+ * 标签布局字节（批次边界即 tree-shaking 边界）。
+ */
+function formatMapValue(value: number, locale: string): string {
+  if (!Number.isFinite(value)) return String(value)
+  return valueFormatterFor(locale).format(value)
+}
