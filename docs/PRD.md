@@ -25,6 +25,28 @@
 
 ---
 
+## 未发布：oas-map 数据地图（choropleth）
+
+- 目标：为统计看板与报表场景补齐数据可视化的地理维度——分区着色地图（choropleth）。与 oas-chart 同族的自研纯 SVG 渲染、零第三方依赖；区划 GeoJSON 与数值序列全部宿主注入（组合组件准入三门槛：数据契约外置——边界数据/业务数值均不内置；模式可裁剪——钻取编排、投影选项、标注层均为独立子路径按需；品类成熟稳定——分区着色是 BI/报表稳定形态）。
+- 形态（一批 MVP，基础链最小闭环）：
+  1. **核心渲染**：`<oas-map>` 经 `geojson` property 注入 GeoJSON FeatureCollection、`values` property 注入数值映射（Record<区域键, number>）；`region-key` 属性指定区域键字段（默认 `name`，可指 `adcode` 等要素属性）；墨卡托投影按数据包围盒自适应 viewBox；投影与区域 path 生成收敛 `data/map/map-geometry.ts` 纯函数模块（SSR 快照逐字节确定，无模块级随机/自增 id）。
+  2. **着色**：连续色阶缺省（token 蓝系渐变，`colors` property 可覆盖端点）；`bins` 属性（2–12 分级段）切换分级配色；无数据区域走中性 token 底色；全部颜色走 CSS 变量 token（含暗色变体），无裸色值。
+  3. **交互与图例**：悬停高亮 + 原生 `<title>` 提示（区域名 + 数值）；`legend` 属性控制色阶图例（默认开）；点击派发 `oas-region-click`（detail 含区域键、特征属性与数值，钻取编排由宿主或二批增强模块消费）；SVG 钉死 `direction: ltr`，`prefers-reduced-motion` 关动画，`forced-colors` 系统色映射，与 chart 同口径。
+  4. **可访问性与 i18n**：svg `role="img"` + i18n 16 语言 `map.ariaLabel` 缺省文案；空 `values`/无数据空态渲染纯底图不报错。
+- 边界与不做项：不做瓦片/交互底图（依赖外部运行时与瓦片服务，归配方与模板层）；不做地名智能避让标注（高难低频，翻案条件=真实需求出现）；不做等值线/热力插值与 3D；不内置任何区划边界数据（数据鲜度与体积宿主负责）；二批（钻取编排：层级栈/面包屑/过渡；气泡与标注层）与三批（等矩形/Natural Earth 投影选项、TopoJSON 输入）均为独立子路径模块——`@oas-ui/ui/data/map` 基础链永不携带二/三批字节，tree-shaking 边界即批次边界。
+- 验收：map-geometry 纯函数与组件单测（投影/路径/连续与分级色阶/无数据空态/非法 GeoJSON 容错/locale 切换）；中英组件文档页含独立 DemoBlock；`perf:size` 为 `data/map` 新立独立预算档（实现实测后定档）；`api:check` / `docs:check` / `llms:check` / `ssr:check` 全绿；三引擎 e2e 与亮/暗截图复核。
+
+---
+
+## 未发布：theme-editor 降按需（族包自包含语义收窄）
+
+- 目标：CDN 族包瘦身——「框架级三件」中的 theme-editor（运行时主题调参面板，每族内联约 7.4 KB gzip）自 10 个非 framework 族包移除，仅保留 framework 族与 `@oas-ui/ui/framework/theme-editor` 子路径按需引入；i18n 与 config-provider/app 为运行时必需，维持框架级内联不变。
+- 形态：10 个非 framework 族入口（basic/commerce/conversation/data/feedback/form/layout/navigation/overlay/workbench）移除 `framework/theme-editor` import；族构成断言（families.test.ts）同步；deprecations 台账登记行为变更；组件文档与 CDN 指南（中英）补「theme-editor 需经 framework 族或子路径显式引入」。
+- 边界与不做项：ESM 消费方（显式子路径 import）零影响；CDN 消费方原依赖「任意族包附带主题编辑器」的需显式加载 framework 族，行为变更在 CHANGELOG 标注；不改 theme-editor 组件本体 API 与面板能力。
+- 验收：族构成断言与全量单测绿；族包产物复测（非 framework 族各约 -7.2 KB gzip）；`api:check` / `deprecations:test` / `deprecations:check` / `docs:check` 全绿。
+
+---
+
 ## v2.7.2：oas-chart 常驻数据标签与仪表盘 / 漏斗图扩展
 
 - 目标：为统计看板、报表与进度汇报场景补齐三项 `oas-chart` 能力——① 数据点常驻数值标签；② 指针式半圆仪表盘（`type="gauge"`）；③ 纵向转化漏斗图（`type="funnel"`）。全部复用现有自研 SVG 渲染、`options` 配置、`locale` 格式化与 `options.tooltip` 浮层通道，零第三方依赖，既有九型默认渲染零漂移。
