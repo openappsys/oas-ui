@@ -4,18 +4,18 @@
     "method": "gzip = zlib gzipSync；brotli = zlib.brotliCompressSync q11；单组件链 = 静态 import 图遍历 + 逐文件压缩求和（上界估计；2026-11-03 起 core 内部消费走模块子路径，barrel 不再连带入链——非表单链因此普遍 -5.9~-6.7 KB，而子路径拆分使逐文件求和口径微涨属正常）",
     "packages": {
       "@oas-ui/ui": {
-        "distTotalBytes": 59788772,
+        "distTotalBytes": 58857287,
         "browserJs": {
-          "files": 638,
-          "rawBytes": 14039123,
-          "gzipBytes": 3554807,
-          "brotliBytes": 2762635
+          "files": 639,
+          "rawBytes": 13808887,
+          "gzipBytes": 3492064,
+          "brotliBytes": 2713886
         },
         "fullEntry": {
-          "files": 662,
-          "rawBytes": 4957820,
-          "gzipBytes": 1405030,
-          "brotliBytes": 1207104,
+          "files": 663,
+          "rawBytes": 4957414,
+          "gzipBytes": 1404703,
+          "brotliBytes": 1206938,
           "fileList": [
             "packages/ui/dist/index.js",
             "packages/ui/dist/framework/theme-editor/index.js",
@@ -163,7 +163,7 @@
             "packages/ui/dist/data/gradient-text/oas-gradient-text.js",
             "packages/ui/dist/data/number-animation/index.js",
             "packages/ui/dist/data/number-animation/oas-number-animation.js",
-            "packages/ui/dist/form/calendar/date-grid.js",
+            "packages/ui/dist/shared/resolve-locale.js",
             "packages/ui/dist/data/marquee/index.js",
             "packages/ui/dist/data/marquee/oas-marquee.js",
             "packages/ui/dist/data/ellipsis/index.js",
@@ -246,6 +246,7 @@
             "packages/ui/dist/data/carousel/oas-carousel.js",
             "packages/ui/dist/data/resource/index.js",
             "packages/ui/dist/data/resource/resource-utils.js",
+            "packages/ui/dist/form/calendar/date-grid.js",
             "packages/ui/dist/data/resource/oas-resource.js",
             "packages/ui/dist/shared/resource-level.js",
             "packages/ui/dist/data/resource/model.js",
@@ -683,9 +684,9 @@
         },
         "cdn": {
           "files": 1,
-          "rawBytes": 4052660,
-          "gzipBytes": 939963,
-          "brotliBytes": 638313
+          "rawBytes": 4052786,
+          "gzipBytes": 940044,
+          "brotliBytes": 638876
         }
       },
       "@oas-ui/theme": {
@@ -702,10 +703,10 @@
         "brotliBytes": 19614
       },
       "@oas-ui/i18n": {
-        "files": 48,
-        "rawBytes": 649674,
-        "gzipBytes": 173534,
-        "brotliBytes": 148160
+        "files": 50,
+        "rawBytes": 670350,
+        "gzipBytes": 179293,
+        "brotliBytes": 153258
       },
       "@oas-ui/icons": {
         "files": 59,
@@ -749,9 +750,9 @@
         "entry": "data/table",
         "spec": "@oas-ui/ui/data/table",
         "files": 55,
-        "rawBytes": 323583,
-        "gzipBytes": 101094,
-        "brotliBytes": 84655,
+        "rawBytes": 323536,
+        "gzipBytes": 101056,
+        "brotliBytes": 84633,
         "fileList": [
           "packages/ui/dist/data/table/index.js",
           "packages/ui/dist/navigation/pagination/index.js",
@@ -814,9 +815,9 @@
         "entry": "data/table/edit",
         "spec": "@oas-ui/ui/data/table/edit",
         "files": 81,
-        "rawBytes": 474104,
-        "gzipBytes": 146230,
-        "brotliBytes": 123436,
+        "rawBytes": 474057,
+        "gzipBytes": 146192,
+        "brotliBytes": 123414,
         "fileList": [
           "packages/ui/dist/data/table/edit/index.js",
           "packages/ui/dist/form/select/index.js",
@@ -1161,22 +1162,16 @@
       "resourceLevel": {
         "entry": "data/resource/level",
         "spec": "@oas-ui/ui/data/resource/level",
-        "files": 12,
-        "rawBytes": 46787,
-        "gzipBytes": 18085,
-        "brotliBytes": 15358,
+        "files": 6,
+        "rawBytes": 24029,
+        "gzipBytes": 9087,
+        "brotliBytes": 7857,
         "fileList": [
           "packages/ui/dist/data/resource/level/index.js",
           "packages/ui/dist/shared/resource-level.js",
           "packages/ui/dist/data/resource/model.js",
           "packages/ui/dist/shared/dev-warn.js",
           "packages/ui/dist/form/calendar/date-grid.js",
-          "packages/ui/dist/shared/element-locale.js",
-          "packages/i18n/dist/registry.js",
-          "packages/i18n/dist/locale-name.js",
-          "packages/core/dist/locale-tag.js",
-          "packages/core/dist/translator.js",
-          "packages/core/dist/config-context.js",
           "packages/ui/dist/data/resource/hints.js"
         ]
       },
@@ -1215,9 +1210,9 @@
         "entry": "form/form",
         "spec": "@oas-ui/ui/form/form",
         "files": 11,
-        "rawBytes": 73367,
-        "gzipBytes": 25120,
-        "brotliBytes": 21069,
+        "rawBytes": 73343,
+        "gzipBytes": 25113,
+        "brotliBytes": 21065,
         "fileList": [
           "packages/ui/dist/form/form/index.js",
           "packages/ui/dist/form/form/oas-form.js",
@@ -1244,10 +1239,10 @@
       "gantt": {
         "entry": "data/gantt",
         "spec": "@oas-ui/ui/data/gantt",
-        "files": 27,
-        "rawBytes": 266441,
-        "gzipBytes": 79329,
-        "brotliBytes": 67018,
+        "files": 28,
+        "rawBytes": 266380,
+        "gzipBytes": 79375,
+        "brotliBytes": 67057,
         "fileList": [
           "packages/ui/dist/data/gantt/index.js",
           "packages/ui/dist/data/gantt/oas-gantt.js",
@@ -1255,12 +1250,6 @@
           "packages/ui/dist/data/gantt/gantt-utils.js",
           "packages/ui/dist/shared/dev-warn.js",
           "packages/ui/dist/form/calendar/date-grid.js",
-          "packages/ui/dist/shared/element-locale.js",
-          "packages/i18n/dist/registry.js",
-          "packages/i18n/dist/locale-name.js",
-          "packages/core/dist/locale-tag.js",
-          "packages/core/dist/translator.js",
-          "packages/core/dist/config-context.js",
           "packages/ui/dist/data/gantt/gantt-helpers.js",
           "packages/ui/dist/data/gantt/gantt-style.js",
           "packages/ui/dist/shared/resource-load.js",
@@ -1268,12 +1257,19 @@
           "packages/ui/dist/shared/slot-template.js",
           "packages/ui/dist/shared/direction.js",
           "packages/ui/dist/shared/direction-dom.js",
+          "packages/i18n/dist/registry.js",
+          "packages/i18n/dist/locale-name.js",
+          "packages/core/dist/locale-tag.js",
+          "packages/core/dist/translator.js",
+          "packages/core/dist/config-context.js",
           "packages/ui/dist/shared/window-data.js",
           "packages/ui/dist/data/virtual-list/oas-virtual-list.js",
           "packages/ui/dist/shared/json-array.js",
           "packages/ui/dist/data/virtual-list/dynamic-height.js",
           "packages/core/dist/oas-element.js",
           "packages/core/dist/ssr-version.js",
+          "packages/ui/dist/shared/resolve-locale.js",
+          "packages/ui/dist/shared/element-locale.js",
           "packages/core/dist/ime.js",
           "packages/i18n/dist/slices/data.js"
         ]
@@ -1327,9 +1323,9 @@
         "entry": "data/map",
         "spec": "@oas-ui/ui/data/map",
         "files": 15,
-        "rawBytes": 64082,
-        "gzipBytes": 25289,
-        "brotliBytes": 21173,
+        "rawBytes": 64169,
+        "gzipBytes": 25319,
+        "brotliBytes": 21201,
         "fileList": [
           "packages/ui/dist/data/map/index.js",
           "packages/ui/dist/data/map/oas-map.js",
@@ -1426,9 +1422,9 @@
         "entry": "commerce/coupon",
         "spec": "@oas-ui/ui/commerce/coupon",
         "files": 22,
-        "rawBytes": 93331,
-        "gzipBytes": 33858,
-        "brotliBytes": 28551,
+        "rawBytes": 93305,
+        "gzipBytes": 33831,
+        "brotliBytes": 28535,
         "fileList": [
           "packages/ui/dist/commerce/coupon/index.js",
           "packages/ui/dist/commerce/coupon/oas-coupon.js",
@@ -1458,9 +1454,9 @@
         "entry": "commerce/sku",
         "spec": "@oas-ui/ui/commerce/sku",
         "files": 31,
-        "rawBytes": 126441,
-        "gzipBytes": 45072,
-        "brotliBytes": 38206,
+        "rawBytes": 126415,
+        "gzipBytes": 45045,
+        "brotliBytes": 38190,
         "fileList": [
           "packages/ui/dist/commerce/sku/index.js",
           "packages/ui/dist/commerce/sku/oas-sku.js",
@@ -1703,9 +1699,9 @@
         "entry": "commerce/filter",
         "spec": "@oas-ui/ui/commerce/filter",
         "files": 24,
-        "rawBytes": 100488,
-        "gzipBytes": 35879,
-        "brotliBytes": 30368,
+        "rawBytes": 100462,
+        "gzipBytes": 35852,
+        "brotliBytes": 30352,
         "fileList": [
           "packages/ui/dist/commerce/filter/index.js",
           "packages/ui/dist/commerce/filter/oas-filter.js",
@@ -1859,9 +1855,9 @@
         "entry": "form/select",
         "spec": "@oas-ui/ui/form/select",
         "files": 45,
-        "rawBytes": 199475,
-        "gzipBytes": 67404,
-        "brotliBytes": 57341,
+        "rawBytes": 199449,
+        "gzipBytes": 67377,
+        "brotliBytes": 57325,
         "fileList": [
           "packages/ui/dist/form/select/index.js",
           "packages/ui/dist/form/select/oas-option.js",
@@ -1964,9 +1960,9 @@
         "entry": "feedback/bottom-sheet",
         "spec": "@oas-ui/ui/feedback/bottom-sheet",
         "files": 20,
-        "rawBytes": 86140,
-        "gzipBytes": 32354,
-        "brotliBytes": 27421,
+        "rawBytes": 86114,
+        "gzipBytes": 32327,
+        "brotliBytes": 27405,
         "fileList": [
           "packages/ui/dist/feedback/bottom-sheet/index.js",
           "packages/ui/dist/feedback/bottom-sheet/oas-bottom-sheet.js",
@@ -1994,39 +1990,39 @@
     "cdnFamilies": {
       "basic": {
         "files": 1,
-        "rawBytes": 210561,
-        "gzipBytes": 47276,
-        "brotliBytes": 38633
+        "rawBytes": 187555,
+        "gzipBytes": 40980,
+        "brotliBytes": 33532
       },
       "commerce": {
         "files": 1,
-        "rawBytes": 376859,
-        "gzipBytes": 85840,
-        "brotliBytes": 68387
+        "rawBytes": 353856,
+        "gzipBytes": 79690,
+        "brotliBytes": 63414
       },
       "conversation": {
         "files": 1,
-        "rawBytes": 162058,
-        "gzipBytes": 40174,
-        "brotliBytes": 33889
+        "rawBytes": 139050,
+        "gzipBytes": 34061,
+        "brotliBytes": 28814
       },
       "data": {
         "files": 1,
-        "rawBytes": 1309813,
-        "gzipBytes": 340212,
-        "brotliBytes": 257407
+        "rawBytes": 1286903,
+        "gzipBytes": 333988,
+        "brotliBytes": 252958
       },
       "feedback": {
         "files": 1,
-        "rawBytes": 480408,
-        "gzipBytes": 113729,
-        "brotliBytes": 83422
+        "rawBytes": 457421,
+        "gzipBytes": 107445,
+        "brotliBytes": 78560
       },
       "form": {
         "files": 1,
-        "rawBytes": 1277417,
-        "gzipBytes": 296557,
-        "brotliBytes": 208895
+        "rawBytes": 1254399,
+        "gzipBytes": 290232,
+        "brotliBytes": 204422
       },
       "framework": {
         "files": 1,
@@ -2036,34 +2032,34 @@
       },
       "layout": {
         "files": 1,
-        "rawBytes": 194643,
-        "gzipBytes": 50823,
-        "brotliBytes": 41948
+        "rawBytes": 171630,
+        "gzipBytes": 44371,
+        "brotliBytes": 36898
       },
       "navigation": {
         "files": 1,
-        "rawBytes": 659557,
-        "gzipBytes": 150315,
-        "brotliBytes": 108665
+        "rawBytes": 636543,
+        "gzipBytes": 144252,
+        "brotliBytes": 103812
       },
       "overlay": {
         "files": 1,
-        "rawBytes": 120388,
-        "gzipBytes": 33805,
-        "brotliBytes": 29129
+        "rawBytes": 97387,
+        "gzipBytes": 27350,
+        "brotliBytes": 23987
       },
       "workbench": {
         "files": 1,
-        "rawBytes": 141058,
-        "gzipBytes": 32144,
-        "brotliBytes": 27542
+        "rawBytes": 118062,
+        "gzipBytes": 26009,
+        "brotliBytes": 22374
       }
     },
     "budgets": [
       {
         "name": "dist/cdn.js gzip",
         "kind": "ceiling",
-        "actualBytes": 939963,
+        "actualBytes": 940044,
         "limitBytes": 947200,
         "warnAtBytes": 852480,
         "pass": true,
@@ -2073,7 +2069,7 @@
       {
         "name": "@oas-ui/ui 全量入口链 gzip",
         "kind": "ceiling",
-        "actualBytes": 1405030,
+        "actualBytes": 1404703,
         "limitBytes": 1464320,
         "warnAtBytes": 1317888,
         "pass": true,
@@ -2095,7 +2091,7 @@
         "name": "@oas-ui/ui/data/table 链 gzip",
         "kind": "absolute",
         "componentId": "table",
-        "actualBytes": 101094,
+        "actualBytes": 101056,
         "limitBytes": 105472,
         "warnAtBytes": 94925,
         "pass": true,
@@ -2117,7 +2113,7 @@
         "name": "@oas-ui/ui/data/table/edit 链 gzip",
         "kind": "absolute",
         "componentId": "tableEdit",
-        "actualBytes": 146230,
+        "actualBytes": 146192,
         "limitBytes": 150528,
         "warnAtBytes": 135475,
         "pass": true,
@@ -2150,7 +2146,7 @@
         "name": "@oas-ui/ui/form/form 链 gzip",
         "kind": "absolute",
         "componentId": "form",
-        "actualBytes": 25120,
+        "actualBytes": 25113,
         "limitBytes": 29696,
         "warnAtBytes": 26726,
         "pass": true,
@@ -2172,7 +2168,7 @@
         "name": "@oas-ui/ui/data/gantt 链 gzip",
         "kind": "absolute",
         "componentId": "gantt",
-        "actualBytes": 79329,
+        "actualBytes": 79375,
         "limitBytes": 81920,
         "warnAtBytes": 73728,
         "pass": true,
@@ -2205,12 +2201,12 @@
         "name": "@oas-ui/ui/data/map 链 gzip",
         "kind": "absolute",
         "componentId": "map",
-        "actualBytes": 25289,
+        "actualBytes": 25319,
         "limitBytes": 28672,
         "warnAtBytes": 25805,
         "pass": true,
         "warn": false,
-        "basis": "oas-map 数据地图一批 MVP 首档 2026-12-23：实测 gzip 25142 B = 24.6 KB / 15 文件（链含 core + i18n registry + slices/data + element-locale 基座；组件本体 4 文件 5.26 KB——墨卡托投影/path 生成/色阶纯函数 + 组件，数据帧 px 直出 + ResizeObserver 重渲染，i18n slices/data 为 data 族共享切片随族内组件复用），上浮约 14% 定档 28 KB；二批（钻取编排/气泡标注层）与三批（投影选项/TopoJSON 输入）为独立子路径另立档，不进本档（tree-shaking 边界即批次边界）"
+        "basis": "oas-map 数据地图一批 MVP 首档 2026-12-23：实测 gzip 25289 B = 24.7 KB / 15 文件（链含 core + i18n registry + slices/data + element-locale 基座；组件本体 4 文件 5876 B = 5.7 KB——墨卡托投影/path 生成/色阶纯函数 + 组件，数据帧 px 直出 + ResizeObserver 重渲染，i18n slices/data 为 data 族共享切片随族内组件复用），上浮约 13% 定档 28 KB；二批（钻取编排/气泡标注层）与三批（投影选项/TopoJSON 输入）为独立子路径另立档，不进本档（tree-shaking 边界即批次边界）"
       },
       {
         "name": "@oas-ui/theme index.css gzip",
@@ -2465,12 +2461,12 @@
         "name": "@oas-ui/ui/data/resource/level 链 gzip",
         "kind": "absolute",
         "componentId": "resourceLevel",
-        "actualBytes": 18085,
-        "limitBytes": 18432,
-        "warnAtBytes": 16589,
+        "actualBytes": 9087,
+        "limitBytes": 10240,
+        "warnAtBytes": 9216,
         "pass": true,
-        "warn": true,
-        "basis": "levelResources 算法核抽核子路径，按需引入；首档 2026-11-06：实测 gzip 13478 B / 7 文件（level 引擎本体 2870 + model 清洗层 3065（算法入参必须清洗后的 RS/RT，清洗层随核同走）+ date-grid 2783 + dev-warn 236 + config-context 1990 + i18n registry/translator 2528——date-grid 为单文件模块，formatToken/isoWeek 的 locale 设施（config-context/i18n）被连带进链，preserveModules 粒度下无法跨文件摇除；后续可拆「纯日历/locale 文案」两层收窄）。抽核前该算法只能随组件模块消费（oas-resource 单文件 16.25 KB gz 起步、桶链 40.88 KB）；抽核后独立瘦链 13.16 KB，组件单文件降至 12.62 KB（-22%）；2026-12-16 跨 portal 上下文保活批后实测 17.2 KB（17608 B）顶穿前档 16 KB——归因：core/config-context 新增逻辑上下文锚点与逻辑子树上溯（跨 portal 注入保活 + 模态逻辑子树排除），单文件 preserveModules 粒度随 date-grid locale 依赖连带进链（+1.3 KB），属真实缺陷修复而非重复代码；按实测留约 4.7% 余量重定档 18 KB"
+        "warn": false,
+        "basis": "levelResources 算法核抽核子路径，按需引入；首档 2026-11-06：实测 gzip 13478 B / 7 文件（level 引擎本体 2870 + model 清洗层 3065（算法入参必须清洗后的 RS/RT，清洗层随核同走）+ date-grid 2783 + dev-warn 236 + config-context 1990 + i18n registry/translator 2528——date-grid 为单文件模块，formatToken/isoWeek 的 locale 设施（config-context/i18n）被连带进链，preserveModules 粒度下无法跨文件摇除；后续可拆「纯日历/locale 文案」两层收窄）。抽核前该算法只能随组件模块消费（oas-resource 单文件 16.25 KB gz 起步、桶链 40.88 KB）；抽核后独立瘦链 13.16 KB，组件单文件降至 12.62 KB（-22%）；2026-12-16 跨 portal 上下文保活批后实测 17.2 KB（17608 B）顶穿前档 16 KB——归因：core/config-context 新增逻辑上下文锚点与逻辑子树上溯（跨 portal 注入保活 + 模态逻辑子树排除），单文件 preserveModules 粒度随 date-grid locale 依赖连带进链（+1.3 KB），属真实缺陷修复而非重复代码；按实测留约 4.7% 余量重定档 18 KB；2026-12-23 locale 收口拆离批：resolveLocale/dateTimeFormatProbe 移出 date-grid 独立 shared/resolve-locale（calendar 系消费方改 import 源），level 链断开 element-locale→config-context/i18n 基座连带（6 基座件共 8864 B 出链），实测 gzip 9087 B / 6 文件（model 3029 + resource-level 2826 + date-grid 2670 + hints 251 + dev-warn 236 + level/index 75），留约 12% 余量重定档 10 KB"
       },
       {
         "name": "@oas-ui/ui/commerce/price 链 gzip",
@@ -2509,7 +2505,7 @@
         "name": "@oas-ui/ui/commerce/coupon 链 gzip",
         "kind": "absolute",
         "componentId": "commerceCoupon",
-        "actualBytes": 33858,
+        "actualBytes": 33831,
         "limitBytes": 35840,
         "warnAtBytes": 32256,
         "pass": true,
@@ -2520,7 +2516,7 @@
         "name": "@oas-ui/ui/commerce/sku 链 gzip",
         "kind": "absolute",
         "componentId": "commerceSku",
-        "actualBytes": 45072,
+        "actualBytes": 45045,
         "limitBytes": 47104,
         "warnAtBytes": 42394,
         "pass": true,
@@ -2619,7 +2615,7 @@
         "name": "@oas-ui/ui/commerce/filter 链 gzip",
         "kind": "absolute",
         "componentId": "commerceFilter",
-        "actualBytes": 35879,
+        "actualBytes": 35852,
         "limitBytes": 37888,
         "warnAtBytes": 34099,
         "pass": true,
@@ -2718,7 +2714,7 @@
         "name": "@oas-ui/ui/form/select 链 gzip",
         "kind": "absolute",
         "componentId": "select",
-        "actualBytes": 67404,
+        "actualBytes": 67377,
         "limitBytes": 70656,
         "warnAtBytes": 63590,
         "pass": true,
@@ -2751,7 +2747,7 @@
         "name": "@oas-ui/ui/feedback/bottom-sheet 链 gzip",
         "kind": "absolute",
         "componentId": "bottomSheet",
-        "actualBytes": 32354,
+        "actualBytes": 32327,
         "limitBytes": 32768,
         "warnAtBytes": 29491,
         "pass": true,
@@ -2761,37 +2757,37 @@
       {
         "name": "CDN 族包 dist/cdn/basic.js gzip",
         "kind": "absolute",
-        "actualBytes": 47276,
+        "actualBytes": 40980,
         "limitBytes": 49152,
         "warnAtBytes": 44237,
         "pass": true,
-        "warn": true,
+        "warn": false,
         "basis": "首档 2026-11-25（复用基建配套批）：实测 gzip 40.8 KB，上浮 ~15% 取整定档 48 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）"
       },
       {
         "name": "CDN 族包 dist/cdn/commerce.js gzip",
         "kind": "absolute",
-        "actualBytes": 85840,
+        "actualBytes": 79690,
         "limitBytes": 90112,
         "warnAtBytes": 81101,
         "pass": true,
-        "warn": true,
+        "warn": false,
         "basis": "首档 2026-11-25（复用基建配套批）：实测 gzip 71.4 KB，上浮 ~15% 取整定档 83 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警——本档即该推演的看守）；2026-12-20 portal 桥接插槽事件回传与双绑定去重批后实测 83.7 KB（85669 B）顶穿前档 83 KB——归因：共享 overlay-portal 桥接事件逻辑回传 + shared/portal-event-origin 叶子模块 + outside-dismiss 同派发链去重随 commerce 族浮层入链，属真实缺陷修复而非重复代码，共享设施多组件复用只计一次；按实测留约 5.2% 余量重定档 88 KB（WARN 照实亮黄，沿先例口径如实记入）"
       },
       {
         "name": "CDN 族包 dist/cdn/conversation.js gzip",
         "kind": "absolute",
-        "actualBytes": 40174,
+        "actualBytes": 34061,
         "limitBytes": 43008,
         "warnAtBytes": 38707,
         "pass": true,
-        "warn": true,
+        "warn": false,
         "basis": "首档 2026-11-25（复用基建配套批）：实测 gzip 26.0 KB，上浮 ~15% 取整定档 30 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-18 新增 oas-citation 引用标注组件后实测 37.1 KB 顶穿前档 30 KB——归因：citation 接入共享 overlay-portal + overlay/floating 定位内核 + overlay-stack/overlay-z（conversation 族此前未带入浮层设施，多组件复用只计一次），属真实能力增量而非重复代码；按实测上浮约 15% 取整定档 42 KB，WARN 照实亮黄，沿先例口径如实记入"
       },
       {
         "name": "CDN 族包 dist/cdn/data.js gzip",
         "kind": "absolute",
-        "actualBytes": 340212,
+        "actualBytes": 333988,
         "limitBytes": 352256,
         "warnAtBytes": 317030,
         "pass": true,
@@ -2801,7 +2797,7 @@
       {
         "name": "CDN 族包 dist/cdn/feedback.js gzip",
         "kind": "absolute",
-        "actualBytes": 113729,
+        "actualBytes": 107445,
         "limitBytes": 114688,
         "warnAtBytes": 103219,
         "pass": true,
@@ -2811,7 +2807,7 @@
       {
         "name": "CDN 族包 dist/cdn/form.js gzip",
         "kind": "absolute",
-        "actualBytes": 296557,
+        "actualBytes": 290232,
         "limitBytes": 304128,
         "warnAtBytes": 273715,
         "pass": true,
@@ -2831,17 +2827,17 @@
       {
         "name": "CDN 族包 dist/cdn/layout.js gzip",
         "kind": "absolute",
-        "actualBytes": 50823,
+        "actualBytes": 44371,
         "limitBytes": 53760,
         "warnAtBytes": 48384,
         "pass": true,
-        "warn": true,
+        "warn": false,
         "basis": "首档 2026-11-25（复用基建配套批）：实测 gzip 39.1 KB，上浮 ~15% 取整定档 46 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-17 top-layer 后端试点批全新构建实测 46.6 KB 顶穿前档 46 KB——归因：共享 overlay-portal 新增 opt-in top-layer 后端与全屏 retarget/逻辑宿主解析随 layout 族浮层承载入链，属真实能力增量而非重复代码；按实测留约 5.2% 余量重定档 49 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-20 portal 桥接插槽事件回传与双绑定去重批后实测 49.6 KB（50782 B）顶穿前档 49 KB——归因：共享 overlay-portal 桥接事件逻辑回传 + shared/portal-event-origin 叶子模块 + outside-dismiss 同派发链去重随 layout 族浮层入链，属真实缺陷修复而非重复代码，共享设施多组件复用只计一次；按实测留约 5.9% 余量重定档 52.5 KB（WARN 照实亮黄，沿先例口径如实记入）"
       },
       {
         "name": "CDN 族包 dist/cdn/navigation.js gzip",
         "kind": "absolute",
-        "actualBytes": 150315,
+        "actualBytes": 144252,
         "limitBytes": 151552,
         "warnAtBytes": 136397,
         "pass": true,
@@ -2851,17 +2847,17 @@
       {
         "name": "CDN 族包 dist/cdn/overlay.js gzip",
         "kind": "absolute",
-        "actualBytes": 33805,
+        "actualBytes": 27350,
         "limitBytes": 35328,
         "warnAtBytes": 31795,
         "pass": true,
-        "warn": true,
+        "warn": false,
         "basis": "首档 2026-11-25（复用基建配套批）：实测 gzip 23.1 KB，上浮 ~15% 取整定档 27 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-16 跨 portal 上下文保活与浮层宿主表面适配批后实测 27.2 KB（27890 B）顶穿前档 27 KB——归因：floating 新增 getViewportRect 可视视口偏移夹取 + config-context 逻辑子树与 overlay-portal 继承/全屏 retarget 入链，属真实能力接线与缺陷修复而非重复代码；按实测留约 4.6% 余量重定档 28.5 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-17 top-layer 后端试点批全新构建实测 28.7 KB 顶穿前档 28.5 KB——归因：overlay-portal 新增 opt-in top-layer 后端（dialog showModal / popover manual + surface shadow 兼容）随 overlay 族入链，属真实能力增量而非重复代码；按实测留约 6.3% 余量重定档 30.5 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-20 portal 桥接插槽事件回传与双绑定去重批后实测 30.8 KB（31537 B）顶穿前档 30.5 KB——归因：共享 overlay-portal 桥接事件逻辑回传 + shared/portal-event-origin 叶子模块 + outside-dismiss 同派发链去重随 overlay 族入链，属真实缺陷修复而非重复代码，共享设施多组件复用只计一次；按实测留约 5.5% 余量重定档 32.5 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-21 icon 远程/插槽 SVG 白名单消毒批后实测 33.0 KB 顶穿前档 32.5 KB——归因：shared/svg-sanitize 白名单消毒设施随 icon 入链，属真实安全缺陷修复而非重复代码；按实测留约 4.5% 余量重定档 34.5 KB（WARN 照实亮黄，沿先例口径如实记入）"
       },
       {
         "name": "CDN 族包 dist/cdn/workbench.js gzip",
         "kind": "absolute",
-        "actualBytes": 32144,
+        "actualBytes": 26009,
         "limitBytes": 36864,
         "warnAtBytes": 33178,
         "pass": true,
