@@ -18,7 +18,7 @@ The same default capability at world scope: region keys still come from the feat
   </div>
 </DemoBlock>
 
-## Continuous Scale (default)
+## Continuous scale (China provinces)
 
 The default continuous scale maps normalized values onto a token blue gradient (background → primary, a `color-mix()` expression that follows dark mode automatically); regions not covered by `values` get a neutral token fill (see the no-data fallback block below for the full no-data demo).
 
