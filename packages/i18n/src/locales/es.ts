@@ -418,6 +418,9 @@ export const es: LocaleMessages = {
   'chart.funnel': 'Gráfico de embudo',
   'map.ariaLabel': 'Mapa de datos',
   'map.noData': 'Sin datos',
+  'map.drillNav': 'Jerarquía de regiones',
+  'map.drillRoot': 'Todas las regiones',
+  'map.drillBack': 'Volver',
   'chart.empty': 'Sin datos',
   // code (bloque de código)
   'code.copy': 'Copiar',

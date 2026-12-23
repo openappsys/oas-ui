@@ -417,6 +417,9 @@ export const ja: LocaleMessages = {
   'chart.funnel': 'ファネルチャート',
   'map.ariaLabel': 'データマップ',
   'map.noData': 'データなし',
+  'map.drillNav': '階層ナビゲーション',
+  'map.drillRoot': '全地域',
+  'map.drillBack': '前の階層へ戻る',
   'chart.empty': 'データなし',
   // code（コードブロック）
   'code.copy': 'コピー',

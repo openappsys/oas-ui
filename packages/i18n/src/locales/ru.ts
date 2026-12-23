@@ -417,6 +417,9 @@ export const ru: LocaleMessages = {
   'chart.funnel': 'Воронка',
   'map.ariaLabel': 'Карта данных',
   'map.noData': 'Нет данных',
+  'map.drillNav': 'Иерархия регионов',
+  'map.drillRoot': 'Все регионы',
+  'map.drillBack': 'Назад',
   'chart.empty': 'Нет данных',
   // code (блок кода)
   'code.copy': 'Копировать',

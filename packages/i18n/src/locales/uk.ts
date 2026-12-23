@@ -413,6 +413,9 @@ export const uk: LocaleMessages = {
   'chart.funnel': 'Воронка',
   'map.ariaLabel': 'Карта даних',
   'map.noData': 'Немає даних',
+  'map.drillNav': 'Ієрархія регіонів',
+  'map.drillRoot': 'Усі регіони',
+  'map.drillBack': 'Назад',
   'chart.empty': 'Немає даних',
   // code (блок коду)
   'code.copy': 'Копіювати',

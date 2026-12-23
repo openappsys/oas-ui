@@ -2921,8 +2921,41 @@
       "colors": "渐变端点覆盖：`[from, to]` 非空字符串二元数组，原样进 CSS `color-mix()` 表达式（hex / rgb / CSS 变量均可，浏览器按当前主题求值）；缺省 / 非法走 token 蓝系渐变（底色 → 主色）。赋值即重绘"
     },
     "events": {
-      "oas-region-click": "点击区域派发，`detail: { key, properties, value }`（区域键 / 原始 feature.properties / 数值，无数据 value 为 null）；钻取编排由宿主消费"
+      "oas-region-click": "点击区域派发，`detail: { key, properties, value }`（区域键 / 原始 feature.properties / 数值，无数据 value 为 null）；钻取编排由宿主消费",
+      "oas-map-render": "每次有效渲染帧后派发（bubbles + composed），`detail: { svgWidth, svgHeight, project }`（当前帧尺寸与绑定帧的投影函数，project 为组件公共 `project()` 同帧引用）；空态帧（非法 / 退化 geojson）不派发；气泡 / 打点等覆盖层监听本事件用 project 重定位"
+    },
+    "methods": {
+      "project": "当前渲染帧的经纬度 → svg 像素坐标。返回坐标与最近一次渲染的 path 同帧同精度（数据换新 / 容器 resize 重绘后自动跟随新帧）；未渲染 / 空态帧 / 非有限经纬度返回 null（超界纬度按 Web 墨卡托边界夹取后仍返回坐标）。配合 `oas-map-render` 事件供气泡 / 打点等覆盖层批量重定位"
     }
+  },
+  "oas-map-drill": {
+    "attrs": {
+      "region-key": "透传内部地图：区域键字段名（默认 `name`，可指 `adcode` 等要素属性）",
+      "bins": "透传内部地图：分级段数（2–12 整数切换分级配色；缺省 / 非法值 = 连续色阶）",
+      "legend": "透传内部地图：色阶图例开关（默认开；`\"false\"` 关闭）",
+      "aria-label": "地图描述（透传内部地图的 aria-label；缺省走 locale「数据地图」）",
+      "locale": "透传内部地图：数值格式化的生效 locale（自身属性 > config-provider > 全局 locale，非法标签安全回落）"
+    },
+    "props": {
+      "geojson": "根层区划边界数据：GeoJSON FeatureCollection（只收 Polygon / MultiPolygon 面要素，归一口径与 oas-map 一致）。赋值即重建层级栈回根层（钻取状态随之重置）",
+      "values": "当前层数值映射：`Record<区域键, number>`（转发内部地图与栈顶条目）。下钻换级时组件重置为 null，宿主在 `oas-region-click`（level = 新层级）后注入下一层数值；面包屑回跳恢复该层缓存值。空对象 / 非对象输入 = 全部区域无数据",
+      "colors": "渐变端点覆盖：`[from, to]` 非空字符串二元数组（透传内部地图）。缺省 / 非法走 token 蓝系渐变。赋值即重绘",
+      "loadLevel": "下一级数据源钩子（必填，宿主职权）：`(key, properties) => Promise<FeatureCollection | null>`；成功返回下一级 FeatureCollection（换级），null / 抛错保持现状并 devWarn。缺失时点击仅 devWarn 一次，不换级、不派发"
+    },
+    "events": {
+      "oas-region-click": "点击区域派发（内部地图事件在 shadow 内被拦截统一转发，宿主只收一次，`detail: { key, properties, value, level }`；level = 结算时层级索引，0 = 根层）。下钻成功在换级完成后派发（level = 新层级，宿主据此注入下一层 values）；失败 / null / 抛错保持现状并派发（level = 原层级）。面包屑回跳不派发（缓存自恢复）"
+    }
+  },
+  "oas-map-points": {
+    "attrs": {
+      "aria-label": "覆盖层可访问名（宿主显式命名；缺省不占名——标注层是地图的辅助层，不与地图争可访问名）"
+    },
+    "props": {
+      "points": "气泡点位数组：`{ lon, lat, value?, label? }[]`（经纬度十进制度）。value 参与半径 6–18px 线性映射与色档，无 value 统一中档；label 作气泡可访问名与原生 `title` 提示。非法项（lon/lat 非有限 / 非对象）逐项剔除并 devWarn 一次；非数组按空态渲染。赋值即重排",
+      "map": "目标地图元素：与气泡层放进同一 relative 容器的 `<oas-map>` 引用（property 通道）。绑定后监听其 `oas-map-render` 重定位气泡；赋值时目标已渲染帧立即定位。换绑解绑旧监听；非元素输入 devWarn + 空态",
+      "colors": "渐变端点覆盖：`[from, to]` 非空字符串二元数组（与地图色阶同一表达式族）。缺省 / 非法走 token 蓝系渐变。赋值即重绘"
+    },
+    "events": {}
   },
   "oas-masonry": {
     "attrs": {

@@ -3028,8 +3028,41 @@
       "colors": "Gradient endpoint override: a `[from, to]` pair of non-empty strings, passed verbatim into a CSS `color-mix()` expression (hex / rgb / CSS variables all work — evaluated per current theme); missing / invalid falls back to the token blue gradient (background → primary). Assigning redraws"
     },
     "events": {
-      "oas-region-click": "Dispatched when a region is clicked, `detail: { key, properties, value }` (region key / original feature.properties / value; `value` is null for no-data); drill-down orchestration is up to the host"
+      "oas-region-click": "Dispatched when a region is clicked, `detail: { key, properties, value }` (region key / original feature.properties / value; `value` is null for no-data); drill-down orchestration is up to the host",
+      "oas-map-render": "Dispatched after every valid rendered frame (bubbles + composed), `detail: { svgWidth, svgHeight, project }` (frame size plus the frame-bound projection, the same reference as the public `project()`); empty-state frames (invalid / degenerate geojson) do not dispatch; bubble / pin overlays listen to reposition via project"
+    },
+    "methods": {
+      "project": "Projects lon/lat (decimal degrees) to svg pixel coordinates for the current rendered frame. The result matches the rendered paths frame-for-frame (follows data swaps / container resizes automatically); returns null when not rendered, on empty-state frames, or for non-finite input (out-of-range latitudes are clamped to the Web Mercator bounds and still return coordinates). Pair with the `oas-map-render` event so overlay layers (bubbles / pins) can reposition in batch"
     }
+  },
+  "oas-map-drill": {
+    "attrs": {
+      "region-key": "Passed to the inner map: region key field (default `name`; can point to `adcode` or another feature property)",
+      "bins": "Passed to the inner map: quantization classes (integer 2–12 switches to the quantized scale; missing / invalid = continuous scale)",
+      "legend": "Passed to the inner map: scale legend toggle (on by default; `\"false\"` hides it)",
+      "aria-label": "Map description (passed to the inner map's aria-label; falls back to the locale string \"Choropleth map\")",
+      "locale": "Passed to the inner map: effective locale for number formatting (own attribute > config-provider > global locale; invalid tags fall back safely)"
+    },
+    "props": {
+      "geojson": "Root-level region boundary data: a GeoJSON FeatureCollection (only Polygon / MultiPolygon geometry is accepted, same normalization as oas-map). Assigning rebuilds the level stack back to the root (drill-down state resets)",
+      "values": "Current-level value mapping: `Record<region key, number>` (forwarded to the inner map and the stack top). Reset to null on drill-down; inject the next level's values via `oas-region-click` (level = new level). Breadcrumb jumps restore the cached level value. An empty object / non-object input renders every region in the neutral no-data fill",
+      "colors": "Gradient endpoint override: a `[from, to]` pair of non-empty strings (passed to the inner map). Missing / invalid falls back to the token blue gradient. Assigning redraws",
+      "loadLevel": "Next-level data source hook (required, host responsibility): `(key, properties) => Promise<FeatureCollection | null>`; resolve with the next level's FeatureCollection to drill down, null / rejection keeps the current level and warns. When missing, a click warns once and neither drills nor dispatches"
+    },
+    "events": {
+      "oas-region-click": "Dispatched when a region is clicked (the inner map event is captured inside the shadow and re-dispatched once, `detail: { key, properties, value, level }`; level = level index at settlement, 0 = root). On successful drill-down it fires after the level switch (level = new level — inject the next level's values there); on failure / null / rejection the current level is kept and it still dispatches (level = previous level). Breadcrumb jumps do not dispatch (cache restores itself)"
+    }
+  },
+  "oas-map-points": {
+    "attrs": {
+      "aria-label": "Overlay accessible name (explicit host naming; absent by default — the overlay is an auxiliary layer and does not compete with the map for the accessible name)"
+    },
+    "props": {
+      "points": "Bubble positions: `{ lon, lat, value?, label? }[]` (lon/lat in decimal degrees). value drives the linear 6–18px radius and the color step; no value uses the mid size; label feeds the bubble accessible name and native `title` tooltip. Invalid entries (non-finite lon/lat / non-object) are dropped one by one with a dev warning; non-array input renders empty. Assigning repositions",
+      "map": "Target map element: the `<oas-map>` reference placed in the same relative container (property channel). Binds its `oas-map-render` event to reposition bubbles; assigning an already-rendered map positions immediately. Rebinding unbinds the old listener; non-element input warns and clears",
+      "colors": "Gradient endpoint override: a `[from, to]` pair of non-empty strings (same expression family as the map scale). Missing / invalid falls back to the token blue gradient. Assigning redraws"
+    },
+    "events": {}
   },
   "oas-masonry": {
     "attrs": {

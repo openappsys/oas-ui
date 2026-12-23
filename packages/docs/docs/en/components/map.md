@@ -65,11 +65,38 @@ el.values = values
 el.colors = ['#e6f4ff', '#0958d9'] // any expressible CSS color (including var(--x))
 ```
 
+## Drill-down orchestration (oas-map-drill)
+
+A drill-down orchestration composite: `<oas-map>` plus a level stack / breadcrumb / level-switch transition, shipped as an opt-in sub-path (`@oas-ui/ui/data/map/drill`, not in the full entry — the batch boundary is the tree-shaking boundary). Data contracts are host-injected: initial boundaries / values and the **next-level data source hook `loadLevel`** (required) all come from the host; `region-key` / `bins` / `colors` / `legend` pass through to the inner map.
+
+Behavior: click a region → `loadLevel(key, properties)` → success switches the level (stack push + breadcrumb append + data swap; the current level's values reset to null); failure / null / throw keeps the current level and warns in dev; while loading the map dims with a spinner (`aria-busy`); clicking a breadcrumb jumps back to any level (cached references in the stack, no repeated loads), and a "back" button appears with stack depth; level switches cross-fade via opacity (`prefers-reduced-motion` disables it); rapid consecutive drills settle on the latest request (stale responses are dropped). Outward it dispatches `oas-region-click` (detail carries the `level` index; the inner event is captured and re-dispatched so the host receives exactly one) — the host injects the next level's values there.
+
+Listen for `oas-region-click` in the default (bubble) phase: a capture-phase listener (`addEventListener(..., true)`) receives the inner map's original event before the internal `stopPropagation` runs, so it would receive both the inner event and the re-dispatched one.
+
+<DemoBlock title="Province → city drill-down (click a province to switch, breadcrumb to jump back)" :script="drillScript">
+  <div style="width: 100%">
+    <oas-map-drill id="map-drill" aria-label="Guangdong city-level drill-down demo" onoas-region-click="message.info('Level ' + event.detail.level + ': ' + (event.detail.key ?? 'root'))"></oas-map-drill>
+  </div>
+</DemoBlock>
+
+## Bubble layer (oas-map-points)
+
+A bubble overlay element: put it in the same `position: relative` container as the target `<oas-map>` and point the `map` property at it; it listens to the map's `oas-map-render` event and uses `project` to place lon/lat points onto the current rendered frame (following data swaps / container resizes automatically). Shipped as an opt-in sub-path (`@oas-ui/ui/data/map/points`).
+
+The `points` property takes `{ lon, lat, value?, label? }[]`: bubble size maps linearly to value (6–18px), no value uses the mid size; the fill shares the same expression family as the map scale (token blue `color-mix`, follows dark mode, `colors` overrides endpoints). The overlay itself does not capture the pointer (clicks / hovers pass through to map regions), only bubbles are interactive; `label` feeds the bubble accessible name and native `title` tooltip; `prefers-reduced-motion` disables the entrance animation and `forced-colors` maps system outlines.
+
+<DemoBlock title="Major-city bubbles (value → bubble size, hover for numbers)" :script="pointsScript">
+  <div style="position: relative; width: 100%">
+    <oas-map id="map-points-base" aria-label="China basemap (city bubble demo)"></oas-map>
+    <oas-map-points id="map-points" aria-label="Major city demo bubbles"></oas-map-points>
+  </div>
+</DemoBlock>
+
 ## Boundaries
 
-- The base chain only ships the choropleth body: no tile / interactive basemap (depends on external runtimes and tile services — belongs to recipes and templates); no smart label collision avoidance; no contour / heat interpolation or 3D.
+- The base chain only ships the choropleth body: no tile / interactive basemap (depends on external runtimes and tile services — belongs to recipes and templates); no smart label collision avoidance (the bubble layer's `label` is a point label — no leader lines / callouts / anti-overlap layout).
 - No region boundary data is bundled — data freshness and size are the host's responsibility (demo data is illustrative only).
-- Drill-down orchestration (level stack / breadcrumb / transitions), bubble and annotation layers are separate follow-up batches; `oas-region-click`'s `detail` already carries the region key / feature properties / value, so hosts can start orchestrating today.
+- Drill-down orchestration (`oas-map-drill`) and the bubble layer (`oas-map-points`) are separate sub-paths: import on demand; the base chain `@oas-ui/ui/data/map` never carries their bytes. The per-level data sources and the semantics of post-drill values are host contracts (the component only orchestrates the level stack and breadcrumb).
 - The projection is fixed Web Mercator (equally-scaled to preserve shape); equal-area / Natural Earth projection options are follow-up batches.
 - Only `type: 'FeatureCollection'` inputs whose geometry is Polygon / MultiPolygon are accepted; point / line features are ignored.
 - If any ring of a feature contains an invalid coordinate, that ring is skipped entirely (shape integrity first, same as mainstream geo renderers); features missing the `region-key` field are treated as no-data.
@@ -116,10 +143,54 @@ const worldScript = `whenTagDefined('oas-map', () => {
   el.values = worldValues                 // country name → population (millions); uncovered countries get the neutral fill
 })`
 
+const drillScript = `whenTagDefined('oas-map-drill', async () => {
+  // Drill-down orchestration is an opt-in sub-path (this page imports '@oas-ui/ui/data/map/drill' at the top)
+  const el = document.getElementById('map-drill')
+  // Root level: China provinces + root values
+  el.geojson = featureCollection
+  el.values = demoValues
+  // Next-level data source hook (required, host responsibility): click "广东省" → return the
+  // Guangdong city-level GeoJSON; other provinces return null (keeps the current level — demo of the failure path)
+  el.loadLevel = async (key) => {
+    if (key !== '广东省') return null
+    const res = await fetch('/demo/guangdong-simplified.json')
+    return res.ok ? res.json() : null
+  }
+  // After the level switch the host injects the next level's values (detail.level = new level index; demo data here)
+  el.addEventListener('oas-region-click', (e) => {
+    if (e.detail.level === 1) {
+      el.values = { 广州市: 118, 深圳市: 96, 东莞市: 52, 佛山市: 44, 湛江市: 18 }
+    }
+  })
+})`
+
+const pointsScript = `whenTagDefined('oas-map-points', () => {
+  // The bubble layer is an opt-in sub-path (this page imports '@oas-ui/ui/data/map/points' at the top)
+  const layer = document.getElementById('map-points')
+  layer.map = document.getElementById('map-points-base')
+  // value = resident population magnitude (10k people, roughly 2023 levels rounded — original demo data, not precise statistics)
+  layer.points = [
+    { lon: 116.41, lat: 39.90, value: 2180, label: '北京' },
+    { lon: 121.47, lat: 31.23, value: 2480, label: '上海' },
+    { lon: 113.26, lat: 23.13, value: 1870, label: '广州' },
+    { lon: 114.06, lat: 22.55, value: 1780, label: '深圳' },
+    { lon: 104.07, lat: 30.57, value: 2140, label: '成都' },
+    { lon: 114.31, lat: 30.59, value: 1370, label: '武汉' },
+    { lon: 108.94, lat: 34.34, value: 1300, label: '西安' },
+    { lon: 126.64, lat: 45.75, value: 980, label: '哈尔滨' },
+    { lon: 87.62, lat: 43.79, value: 410, label: '乌鲁木齐' },
+    { lon: 91.11, lat: 29.65, value: 90, label: '拉萨' },
+  ]
+})`
+
 onMounted(async () => {
   const { message } = await import('@oas-ui/ui')
   window.message = message
-  // Two boundary datasets (China provinces + world countries) feed all four demos
+  // Opt-in sub-paths: drill-down orchestration and the bubble layer are not in the full entry
+  // (the batch boundary is the tree-shaking boundary)
+  void import('@oas-ui/ui/data/map/drill')
+  void import('@oas-ui/ui/data/map/points')
+  // Two boundary datasets (China provinces + world countries) feed the base demos
   // (fetched at runtime, not bundled)
   let fc
   try {
@@ -176,6 +247,46 @@ onMounted(async () => {
     worldEl.geojson = worldFc
     worldEl.values = worldValues             // uncovered countries fall back to the neutral no-data fill
   }
+  // —— Drill-down demo (oas-map-drill): inject after the tag is defined, same as the shown code ——
+  const drillEl = document.getElementById('map-drill')
+  if (drillEl) {
+    customElements.whenDefined('oas-map-drill').then(() => {
+      drillEl.geojson = fc
+      drillEl.values = demoValues
+      drillEl.loadLevel = async (key) => {
+        if (key !== '广东省') return null    // no demo data below other provinces → keep the current level
+        const res = await fetch('/demo/guangdong-simplified.json')
+        return res.ok ? res.json() : null
+      }
+      drillEl.addEventListener('oas-region-click', (e) => {
+        if (e.detail.level === 1) {
+          drillEl.values = { 广州市: 118, 深圳市: 96, 东莞市: 52, 佛山市: 44, 湛江市: 18 }
+        }
+      })
+    })
+  }
+  // —— Bubble layer demo (oas-map-points): basemap + overlay in the same container ——
+  const pointsLayer = document.getElementById('map-points')
+  const pointsBase = document.getElementById('map-points-base')
+  if (pointsLayer && pointsBase) {
+    customElements.whenDefined('oas-map-points').then(() => {
+      pointsBase.geojson = fc
+      pointsLayer.map = pointsBase
+      // value = resident population magnitude (10k people, roughly 2023 levels rounded — original demo data, not precise statistics)
+      pointsLayer.points = [
+        { lon: 116.41, lat: 39.9, value: 2180, label: '北京' },
+        { lon: 121.47, lat: 31.23, value: 2480, label: '上海' },
+        { lon: 113.26, lat: 23.13, value: 1870, label: '广州' },
+        { lon: 114.06, lat: 22.55, value: 1780, label: '深圳' },
+        { lon: 104.07, lat: 30.57, value: 2140, label: '成都' },
+        { lon: 114.31, lat: 30.59, value: 1370, label: '武汉' },
+        { lon: 108.94, lat: 34.34, value: 1300, label: '西安' },
+        { lon: 126.64, lat: 45.75, value: 980, label: '哈尔滨' },
+        { lon: 87.62, lat: 43.79, value: 410, label: '乌鲁木齐' },
+        { lon: 91.11, lat: 29.65, value: 90, label: '拉萨' },
+      ]
+    })
+  }
 })
 </script>
 
@@ -201,8 +312,58 @@ onMounted(async () => {
 | `geojson` | Region boundary data: a GeoJSON FeatureCollection (only Polygon / MultiPolygon geometry is accepted; points and lines are ignored). Structured data cannot be expressed as an attribute — property channel only; invalid input warns once in dev and renders the empty placeholder without throwing. Assigning redraws | `GeoFeatureCollection \| null` | — |
 | `values` | Value mapping: `Record<region key, number>` (keys match the stringified `region-key` field values; non-finite numbers are treated as no data). An empty object / non-object input renders every region in the neutral no-data fill. Assigning redraws | `MapValues \| null` | — |
 
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `project` | `project(lon: number, lat: number): { x: number; y: number } \| null` | Projects lon/lat (decimal degrees) to svg pixel coordinates for the current rendered frame. The result matches the rendered paths frame-for-frame (follows data swaps / container resizes automatically); returns null when not rendered, on empty-state frames, or for non-finite input (out-of-range latitudes are clamped to the Web Mercator bounds and still return coordinates). Pair with the `oas-map-render` event so overlay layers (bubbles / pins) can reposition in batch |
+
 #### Events
 
 | Event | Description |
 | --- | --- |
+| `oas-map-render` | Dispatched after every valid rendered frame (bubbles + composed), `detail: { svgWidth, svgHeight, project }` (frame size plus the frame-bound projection, the same reference as the public `project()`); empty-state frames (invalid / degenerate geojson) do not dispatch; bubble / pin overlays listen to reposition via project |
 | `oas-region-click` | Dispatched when a region is clicked, `detail: { key, properties, value }` (region key / original feature.properties / value; `value` is null for no-data); drill-down orchestration is up to the host |
+
+### oas-map-drill
+
+#### Attributes
+
+| Attribute | Description | Type | Default |
+| --- | --- | --- | --- |
+| `aria-label` | Map description (passed to the inner map's aria-label; falls back to the locale string "Choropleth map") | — | — |
+| `bins` | Passed to the inner map: quantization classes (integer 2–12 switches to the quantized scale; missing / invalid = continuous scale) | — | — |
+| `legend` | Passed to the inner map: scale legend toggle (on by default; `"false"` hides it) | — | — |
+| `locale` | Passed to the inner map: effective locale for number formatting (own attribute > config-provider > global locale; invalid tags fall back safely) | — | — |
+| `region-key` | Passed to the inner map: region key field (default `name`; can point to `adcode` or another feature property) | — | — |
+
+#### Property (JS property; see each row for attribute reflection)
+
+| Property | Description | Type | Default |
+| --- | --- | --- | --- |
+| `colors` | Gradient endpoint override: a `[from, to]` pair of non-empty strings (passed to the inner map). Missing / invalid falls back to the token blue gradient. Assigning redraws | `[string, string] \| null` | — |
+| `geojson` | Root-level region boundary data: a GeoJSON FeatureCollection (only Polygon / MultiPolygon geometry is accepted, same normalization as oas-map). Assigning rebuilds the level stack back to the root (drill-down state resets) | `GeoFeatureCollection \| null` | — |
+| `loadLevel` | Next-level data source hook (required, host responsibility): `(key, properties) => Promise<FeatureCollection \| null>`; resolve with the next level's FeatureCollection to drill down, null / rejection keeps the current level and warns. When missing, a click warns once and neither drills nor dispatches | `MapLoadLevel \| null` | — |
+| `values` | Current-level value mapping: `Record<region key, number>` (forwarded to the inner map and the stack top). Reset to null on drill-down; inject the next level's values via `oas-region-click` (level = new level). Breadcrumb jumps restore the cached level value. An empty object / non-object input renders every region in the neutral no-data fill | `MapValues \| null` | — |
+
+#### Events
+
+| Event | Description |
+| --- | --- |
+| `oas-region-click` | Dispatched when a region is clicked (the inner map event is captured inside the shadow and re-dispatched once, `detail: { key, properties, value, level }`; level = level index at settlement, 0 = root). On successful drill-down it fires after the level switch (level = new level — inject the next level's values there); on failure / null / rejection the current level is kept and it still dispatches (level = previous level). Breadcrumb jumps do not dispatch (cache restores itself) |
+
+### oas-map-points
+
+#### Attributes
+
+| Attribute | Description | Type | Default |
+| --- | --- | --- | --- |
+| `aria-label` | Overlay accessible name (explicit host naming; absent by default — the overlay is an auxiliary layer and does not compete with the map for the accessible name) | — | — |
+
+#### Property (JS property; see each row for attribute reflection)
+
+| Property | Description | Type | Default |
+| --- | --- | --- | --- |
+| `colors` | Gradient endpoint override: a `[from, to]` pair of non-empty strings (same expression family as the map scale). Missing / invalid falls back to the token blue gradient. Assigning redraws | `[string, string] \| null` | — |
+| `map` | Target map element: the `<oas-map>` reference placed in the same relative container (property channel). Binds its `oas-map-render` event to reposition bubbles; assigning an already-rendered map positions immediately. Rebinding unbinds the old listener; non-element input warns and clears | `OASMap \| null` | — |
+| `points` | Bubble positions: `{ lon, lat, value?, label? }[]` (lon/lat in decimal degrees). value drives the linear 6–18px radius and the color step; no value uses the mid size; label feeds the bubble accessible name and native `title` tooltip. Invalid entries (non-finite lon/lat / non-object) are dropped one by one with a dev warning; non-array input renders empty. Assigning repositions | `MapPoint[] \| null` | `[]` |

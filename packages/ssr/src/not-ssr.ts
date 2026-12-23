@@ -155,6 +155,16 @@ export const NOT_SSR: readonly NotSsrEntry[] = [
     reason: 'pending',
     note: 'SSR 白名单化未立项（数据地图 choropleth 新组件，geojson/values 为 property 通道，先登记 pending）',
   },
+  {
+    tag: 'oas-map-drill',
+    reason: 'pending',
+    note: 'SSR 白名单化未立项（map 二批钻取编排组合件，geojson/values/loadLevel 为 property 通道，随 oas-map 一并登记 pending）',
+  },
+  {
+    tag: 'oas-map-points',
+    reason: 'pending',
+    note: 'SSR 白名单化未立项（map 二批气泡标注层，points/map 为 property 通道且定位依赖客户端渲染帧，随 oas-map 一并登记 pending）',
+  },
 ]
 
 export const NOT_SSR_TAGS: ReadonlySet<string> = new Set(NOT_SSR.map((entry) => entry.tag))

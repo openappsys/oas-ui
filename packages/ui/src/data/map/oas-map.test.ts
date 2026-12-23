@@ -601,4 +601,110 @@ describe('OASMap', () => {
     el.setAttribute('legend', 'true')
     expect(Number(svgOf(el).getAttribute('width')), 'svg 宽应为 wrapper 内容宽 400（而非宿主 440）').toBe(400)
   })
+
+  it('project()：当前渲染帧经纬度 → svg px 坐标（与 path 首点同帧同值）', () => {
+    const el = mount({ geojson: FC })
+    // 甲省西南角 (100,30)：与首个渲染 path 的首 M 命令完全同帧（投影帧锁定当前渲染）
+    expect(el.project(100, 30)).toEqual({ x: 19.26, y: 112.81 })
+    // 甲省中心：坐标落在可视域内
+    const c = el.project(101, 31)!
+    expect(Number.isFinite(c.x) && Number.isFinite(c.y)).toBe(true)
+    expect(c.x).toBeGreaterThanOrEqual(0)
+    expect(c.y).toBeGreaterThanOrEqual(0)
+    expect(c.x).toBeLessThanOrEqual(Number(svgOf(el).getAttribute('width')))
+    expect(c.y).toBeLessThanOrEqual(Number(svgOf(el).getAttribute('height')))
+  })
+
+  it('project()：非法输入 / 未渲染 / 空态帧返回 null 不抛错', () => {
+    // 未连接（未渲染）：无渲染帧
+    const detached = new OASMap()
+    expect(detached.project(100, 30)).toBeNull()
+    // 空态帧（非法 geojson）：投影帧不成立
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const el = mount({ geojson: { type: 'FeatureCollection', features: [] } })
+      expect(el.project(100, 30)).toBeNull()
+    } finally {
+      warn.mockRestore()
+    }
+    // 非法经纬度：非有限数值一律 null（NaN / Infinity / 越界类型）
+    const el = mount({ geojson: FC })
+    expect(el.project(Number.NaN, 30)).toBeNull()
+    expect(el.project(100, Number.POSITIVE_INFINITY)).toBeNull()
+    expect(el.project('100' as unknown as number, 30)).toBeNull()
+    // 超界纬度按墨卡托边界夹取仍返回坐标（与投影行为一致，不拒渲染坐标）
+    const clamped = el.project(100, 89)
+    expect(clamped, '超界纬度夹取后仍应返回坐标对象').toEqual({ x: expect.any(Number), y: expect.any(Number) })
+  })
+
+  it('oas-map-render 事件：每次有效渲染帧派发，detail 携带 svgWidth/svgHeight/project 同帧引用', () => {
+    const el = mount({ geojson: FC })
+    const events: Array<CustomEvent> = []
+    el.addEventListener('oas-map-render', (e) => events.push(e as CustomEvent))
+    // 属性变更触发一次重绘 → 一次派发
+    el.setAttribute('legend', 'false')
+    expect(events.length).toBe(1)
+    const detail = events[0]!.detail as {
+      svgWidth: number
+      svgHeight: number
+      project: (lon: number, lat: number) => { x: number; y: number } | null
+    }
+    // detail 与当前渲染帧一致
+    expect(detail.svgWidth).toBe(Number(svgOf(el).getAttribute('width')))
+    expect(detail.svgHeight).toBe(Number(svgOf(el).getAttribute('height')))
+    // detail.project 与组件公共方法同帧同值
+    expect(detail.project(100, 30)).toEqual(el.project(100, 30))
+    expect(detail.project(100, 30)).toEqual({ x: 19.26, y: 112.81 })
+    // bubbles + composed：可穿出 shadow（气泡/打点层在同一 DOM 树监听的前提）
+    expect(events[0]!.bubbles).toBe(true)
+    expect(events[0]!.composed).toBe(true)
+  })
+
+  it('oas-map-render：空态帧不派发（无投影帧可给）', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const el = mount({ geojson: { type: 'FeatureCollection', features: [] } })
+      const events: Array<CustomEvent> = []
+      el.addEventListener('oas-map-render', (e) => events.push(e as CustomEvent))
+      el.setAttribute('legend', 'false') // 触发 update，但空态帧无投影
+      expect(events.length, '空态帧无 svgWidth/svgHeight/project 可给，不派发').toBe(0)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('geojson 换新后 project() 同步切换渲染帧（旧帧坐标失效）', () => {
+    const el = mount({ geojson: FC })
+    const before = el.project(100, 30)
+    // 换一份数据完全不同的 geojson → 投影帧重建
+    const fc2 = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { name: '丙省' },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [0, 0],
+                [2, 0],
+                [2, 2],
+                [0, 2],
+                [0, 0],
+              ],
+            ],
+          },
+        },
+      ],
+    }
+    el.geojson = fc2 as never
+    const after = el.project(0, 0)
+    expect(after, '换新数据后新帧投影应可用').toEqual({ x: expect.any(Number), y: expect.any(Number) })
+    // 新帧以新数据包围盒自适应：原点区域 (0,0) 不再是旧帧值
+    expect(after).not.toEqual(before)
+    // 新帧内投影落点应在可视域内
+    expect(after!.x).toBeGreaterThanOrEqual(0)
+    expect(after!.y).toBeGreaterThanOrEqual(0)
+  })
 })

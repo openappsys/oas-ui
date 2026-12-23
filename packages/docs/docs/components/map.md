@@ -67,11 +67,38 @@ el.values = values
 el.colors = ['#e6f4ff', '#0958d9'] // 任意可表达的 CSS 颜色（含 var(--x)）
 ```
 
+## 钻取编排（oas-map-drill）
+
+钻取编排组合件：`<oas-map>` + 层级栈 / 面包屑 / 切级过渡，独立子路径按需引入（`@oas-ui/ui/data/map/drill`，不进全量入口——批次边界即 tree-shaking 边界）。数据契约外置：初始边界 / 数值与**下一级数据源钩子 `loadLevel`**（必填）全部宿主注入；`region-key` / `bins` / `colors` / `legend` 透传内部地图。
+
+行为：点击区域 → `loadLevel(key, properties)` → 成功换级（压栈 + 面包屑追加 + 数据切换，当前层 values 重置为 null）；失败 / null / 抛错保持现状并 dev 告警；加载中地图降透明 + spinner（`aria-busy`）；面包屑点击回跳任意上级（栈内缓存引用，免重复加载），「返回上一级」按钮随栈深出现；切级为透明度渐变（`prefers-reduced-motion` 关闭）；连续快速下钻按最新请求结算（旧响应丢弃）。对外派发 `oas-region-click`（detail 附 `level` 层级索引，内部事件被拦截转发、宿主只收一次）——宿主据此注入下一层数值。
+
+宿主监听 `oas-region-click` 请用默认冒泡阶段；捕获阶段（`addEventListener(..., true)`）会在 `stopPropagation` 之前先收到内层原始事件，与 re-dispatch 合计双收。
+
+<DemoBlock title="省级 → 市级下钻（点击省份换级，面包屑回跳）" :script="drillScript">
+  <div style="width: 100%">
+    <oas-map-drill id="map-drill" aria-label="广东省市级下钻示例" onoas-region-click="message.info('层级 ' + event.detail.level + '：' + (event.detail.key ?? '根层'))"></oas-map-drill>
+  </div>
+</DemoBlock>
+
+## 气泡标注层（oas-map-points）
+
+气泡标注层元素：与目标 `<oas-map>` 放进同一 `position: relative` 容器，经 `map` property 指向地图；监听其 `oas-map-render` 事件用 `project` 把经纬度点位定位到当前渲染帧（数据换新 / 容器缩放自动跟随）。独立子路径按需引入（`@oas-ui/ui/data/map/points`）。
+
+`points` property 注入 `{ lon, lat, value?, label? }[]`：气泡大小按 value 线性（6–18px），无 value 统一中档；填充色与地图色阶同一表达式族（token 蓝系 `color-mix`，暗色自动跟随，`colors` 可覆盖端点）。覆盖层自身不拦截指针（点击 / 悬停穿透到地图区域），仅气泡可交互；`label` 承载气泡可访问名与原生 `title` 提示；`prefers-reduced-motion` 关入场动画、`forced-colors` 系统色轮廓。
+
+<DemoBlock title="主要城市点位（value 映射气泡大小，悬停看数值）" :script="pointsScript">
+  <div style="position: relative; width: 100%">
+    <oas-map id="map-points-base" aria-label="全国底图（城市点位演示）"></oas-map>
+    <oas-map-points id="map-points" aria-label="主要城市示例点位"></oas-map-points>
+  </div>
+</DemoBlock>
+
 ## 边界
 
-- 只做分区着色（choropleth）本体的基础链：不做瓦片 / 交互底图（依赖外部运行时与瓦片服务，归配方与模板层）；不做地名智能避让标注；不做等值线 / 热力插值与 3D。
+- 只做分区着色（choropleth）本体的基础链：不做瓦片 / 交互底图（依赖外部运行时与瓦片服务，归配方与模板层）；不做地名智能避让标注（气泡层的 `label` 为点位标注，不做连线 / 引导线 / 防重叠布局）。
 - 不内置任何区划边界数据——数据鲜度与体积由宿主负责（demo 数据仅为示例）。
-- 钻取编排（层级栈 / 面包屑 / 过渡动画）、气泡与标注层为后续批次独立子路径；`oas-region-click` 的 `detail` 已含区域键 / 特征属性 / 数值，宿主可先行编排。
+- 钻取编排（`oas-map-drill`）与气泡标注层（`oas-map-points`）为独立子路径：按需 `import`，基础链 `@oas-ui/ui/data/map` 永不携带其字节；多级下钻的逐级数据源、下钻后数值语义由宿主契约决定（组件只编排层级栈与面包屑）。
 - 投影固定 Web 墨卡托（等比缩放保形）；等矩形 / Natural Earth 等投影选项为后续批次。
 - 只收 `type: 'FeatureCollection'` 且 geometry 为 Polygon / MultiPolygon 的面要素；点 / 线要素被忽略。
 - 区域内任一环坐标非法 → 该环整环跳过（形状完整性优先，与主流 geo 渲染同口径）；要素缺失 `region-key` 字段按无数据处理。
@@ -118,9 +145,52 @@ const worldScript = `whenTagDefined('oas-map', () => {
   el.values = worldValues                 // 国家名 → 人口（百万人）；未覆盖国家走无数据底色
 })`
 
+const drillScript = `whenTagDefined('oas-map-drill', async () => {
+  // 钻取编排是独立子路径：按需引入（本页已在顶部 import '@oas-ui/ui/data/map/drill'）
+  const el = document.getElementById('map-drill')
+  // 根层：全国省级边界 + 根层数值
+  el.geojson = featureCollection
+  el.values = demoValues
+  // 下一级数据源钩子（必填，宿主职权）：点击「广东省」→ 返回广东市级 GeoJSON；
+  // 其余省份返回 null（保持现状，演示失败路径）
+  el.loadLevel = async (key) => {
+    if (key !== '广东省') return null
+    const res = await fetch('/demo/guangdong-simplified.json')
+    return res.ok ? res.json() : null
+  }
+  // 换级完成后宿主注入下一层数值（detail.level = 新层级索引；此处为演示数据）
+  el.addEventListener('oas-region-click', (e) => {
+    if (e.detail.level === 1) {
+      el.values = { 广州市: 118, 深圳市: 96, 东莞市: 52, 佛山市: 44, 湛江市: 18 }
+    }
+  })
+})`
+
+const pointsScript = `whenTagDefined('oas-map-points', () => {
+  // 气泡标注层是独立子路径：按需引入（本页已在顶部 import '@oas-ui/ui/data/map/points'）
+  const layer = document.getElementById('map-points')
+  layer.map = document.getElementById('map-points-base')
+  // value = 常住人口量级（万人，约 2023 年量级取整的原创演示数据，非精确统计）
+  layer.points = [
+    { lon: 116.41, lat: 39.90, value: 2180, label: '北京' },
+    { lon: 121.47, lat: 31.23, value: 2480, label: '上海' },
+    { lon: 113.26, lat: 23.13, value: 1870, label: '广州' },
+    { lon: 114.06, lat: 22.55, value: 1780, label: '深圳' },
+    { lon: 104.07, lat: 30.57, value: 2140, label: '成都' },
+    { lon: 114.31, lat: 30.59, value: 1370, label: '武汉' },
+    { lon: 108.94, lat: 34.34, value: 1300, label: '西安' },
+    { lon: 126.64, lat: 45.75, value: 980, label: '哈尔滨' },
+    { lon: 87.62, lat: 43.79, value: 410, label: '乌鲁木齐' },
+    { lon: 91.11, lat: 29.65, value: 90, label: '拉萨' },
+  ]
+})`
+
 onMounted(async () => {
   const { message } = await import('@oas-ui/ui')
   window.message = message
+  // 二批子路径按需引入：钻取编排与气泡标注层不进全量入口（tree-shaking 边界即批次边界）
+  void import('@oas-ui/ui/data/map/drill')
+  void import('@oas-ui/ui/data/map/points')
   // 中国省界 + 世界国界两份数据喂四个 demo（运行时 fetch，不进 bundle）
   let fc
   try {
@@ -173,6 +243,46 @@ onMounted(async () => {
     worldEl.geojson = worldFc
     worldEl.values = worldValues             // 未注入国家自然落无数据灰底
   }
+  // —— 钻取编排 demo（oas-map-drill）：等定义后注入，同展示代码口径 ——
+  const drillEl = document.getElementById('map-drill')
+  if (drillEl) {
+    customElements.whenDefined('oas-map-drill').then(() => {
+      drillEl.geojson = fc
+      drillEl.values = demoValues
+      drillEl.loadLevel = async (key) => {
+        if (key !== '广东省') return null    // 其余省份无下一级演示数据 → 保持现状
+        const res = await fetch('/demo/guangdong-simplified.json')
+        return res.ok ? res.json() : null
+      }
+      drillEl.addEventListener('oas-region-click', (e) => {
+        if (e.detail.level === 1) {
+          drillEl.values = { 广州市: 118, 深圳市: 96, 东莞市: 52, 佛山市: 44, 湛江市: 18 }
+        }
+      })
+    })
+  }
+  // —— 气泡标注层 demo（oas-map-points）：底图 + 覆盖层同容器 ——
+  const pointsLayer = document.getElementById('map-points')
+  const pointsBase = document.getElementById('map-points-base')
+  if (pointsLayer && pointsBase) {
+    customElements.whenDefined('oas-map-points').then(() => {
+      pointsBase.geojson = fc
+      pointsLayer.map = pointsBase
+      // value = 常住人口量级（万人，约 2023 年量级取整的原创演示数据，非精确统计）
+      pointsLayer.points = [
+        { lon: 116.41, lat: 39.9, value: 2180, label: '北京' },
+        { lon: 121.47, lat: 31.23, value: 2480, label: '上海' },
+        { lon: 113.26, lat: 23.13, value: 1870, label: '广州' },
+        { lon: 114.06, lat: 22.55, value: 1780, label: '深圳' },
+        { lon: 104.07, lat: 30.57, value: 2140, label: '成都' },
+        { lon: 114.31, lat: 30.59, value: 1370, label: '武汉' },
+        { lon: 108.94, lat: 34.34, value: 1300, label: '西安' },
+        { lon: 126.64, lat: 45.75, value: 980, label: '哈尔滨' },
+        { lon: 87.62, lat: 43.79, value: 410, label: '乌鲁木齐' },
+        { lon: 91.11, lat: 29.65, value: 90, label: '拉萨' },
+      ]
+    })
+  }
 })
 </script>
 
@@ -198,8 +308,58 @@ onMounted(async () => {
 | `geojson` | 区划边界数据：GeoJSON FeatureCollection（只收 geometry 为 Polygon / MultiPolygon 的面要素，点 / 线忽略）。结构化数据无法用 attribute 表达，只有 property 通道；非法输入 devWarn 一次并渲染空态占位，不抛错。赋值即重绘 | `GeoFeatureCollection \| null` | — |
 | `values` | 数值映射：`Record<区域键, number>`（键与 `region-key` 字段值字符串化匹配；非有限数值按无数据参与）。空对象 / 非对象输入 = 全部区域无数据底色。赋值即重绘 | `MapValues \| null` | — |
 
+#### 方法
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| `project` | `project(lon: number, lat: number): { x: number; y: number } \| null` | 当前渲染帧的经纬度 → svg 像素坐标。返回坐标与最近一次渲染的 path 同帧同精度（数据换新 / 容器 resize 重绘后自动跟随新帧）；未渲染 / 空态帧 / 非有限经纬度返回 null（超界纬度按 Web 墨卡托边界夹取后仍返回坐标）。配合 `oas-map-render` 事件供气泡 / 打点等覆盖层批量重定位 |
+
 #### 事件
 
 | 事件 | 说明 |
 | --- | --- |
+| `oas-map-render` | 每次有效渲染帧后派发（bubbles + composed），`detail: { svgWidth, svgHeight, project }`（当前帧尺寸与绑定帧的投影函数，project 为组件公共 `project()` 同帧引用）；空态帧（非法 / 退化 geojson）不派发；气泡 / 打点等覆盖层监听本事件用 project 重定位 |
 | `oas-region-click` | 点击区域派发，`detail: { key, properties, value }`（区域键 / 原始 feature.properties / 数值，无数据 value 为 null）；钻取编排由宿主消费 |
+
+### oas-map-drill
+
+#### 属性
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| `aria-label` | 地图描述（透传内部地图的 aria-label；缺省走 locale「数据地图」） | — | — |
+| `bins` | 透传内部地图：分级段数（2–12 整数切换分级配色；缺省 / 非法值 = 连续色阶） | — | — |
+| `legend` | 透传内部地图：色阶图例开关（默认开；`"false"` 关闭） | — | — |
+| `locale` | 透传内部地图：数值格式化的生效 locale（自身属性 > config-provider > 全局 locale，非法标签安全回落） | — | — |
+| `region-key` | 透传内部地图：区域键字段名（默认 `name`，可指 `adcode` 等要素属性） | — | — |
+
+#### Property（JS property；是否写回 attribute 见各行说明）
+
+| Property | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| `colors` | 渐变端点覆盖：`[from, to]` 非空字符串二元数组（透传内部地图）。缺省 / 非法走 token 蓝系渐变。赋值即重绘 | `[string, string] \| null` | — |
+| `geojson` | 根层区划边界数据：GeoJSON FeatureCollection（只收 Polygon / MultiPolygon 面要素，归一口径与 oas-map 一致）。赋值即重建层级栈回根层（钻取状态随之重置） | `GeoFeatureCollection \| null` | — |
+| `loadLevel` | 下一级数据源钩子（必填，宿主职权）：`(key, properties) => Promise<FeatureCollection \| null>`；成功返回下一级 FeatureCollection（换级），null / 抛错保持现状并 devWarn。缺失时点击仅 devWarn 一次，不换级、不派发 | `MapLoadLevel \| null` | — |
+| `values` | 当前层数值映射：`Record<区域键, number>`（转发内部地图与栈顶条目）。下钻换级时组件重置为 null，宿主在 `oas-region-click`（level = 新层级）后注入下一层数值；面包屑回跳恢复该层缓存值。空对象 / 非对象输入 = 全部区域无数据 | `MapValues \| null` | — |
+
+#### 事件
+
+| 事件 | 说明 |
+| --- | --- |
+| `oas-region-click` | 点击区域派发（内部地图事件在 shadow 内被拦截统一转发，宿主只收一次，`detail: { key, properties, value, level }`；level = 结算时层级索引，0 = 根层）。下钻成功在换级完成后派发（level = 新层级，宿主据此注入下一层 values）；失败 / null / 抛错保持现状并派发（level = 原层级）。面包屑回跳不派发（缓存自恢复） |
+
+### oas-map-points
+
+#### 属性
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| `aria-label` | 覆盖层可访问名（宿主显式命名；缺省不占名——标注层是地图的辅助层，不与地图争可访问名） | — | — |
+
+#### Property（JS property；是否写回 attribute 见各行说明）
+
+| Property | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| `colors` | 渐变端点覆盖：`[from, to]` 非空字符串二元数组（与地图色阶同一表达式族）。缺省 / 非法走 token 蓝系渐变。赋值即重绘 | `[string, string] \| null` | — |
+| `map` | 目标地图元素：与气泡层放进同一 relative 容器的 `<oas-map>` 引用（property 通道）。绑定后监听其 `oas-map-render` 重定位气泡；赋值时目标已渲染帧立即定位。换绑解绑旧监听；非元素输入 devWarn + 空态 | `OASMap \| null` | — |
+| `points` | 气泡点位数组：`{ lon, lat, value?, label? }[]`（经纬度十进制度）。value 参与半径 6–18px 线性映射与色档，无 value 统一中档；label 作气泡可访问名与原生 `title` 提示。非法项（lon/lat 非有限 / 非对象）逐项剔除并 devWarn 一次；非数组按空态渲染。赋值即重排 | `MapPoint[] \| null` | `[]` |

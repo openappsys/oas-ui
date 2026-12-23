@@ -413,6 +413,9 @@ export const he: LocaleMessages = {
   'chart.funnel': 'תרשים משפך',
   'map.ariaLabel': 'מפת נתונים',
   'map.noData': 'אין נתונים',
+  'map.drillNav': 'היררכיית אזורים',
+  'map.drillRoot': 'כל האזורים',
+  'map.drillBack': 'חזרה',
   'chart.empty': 'אין נתונים',
   // code (בלוק קוד)
   'code.copy': 'העתק',

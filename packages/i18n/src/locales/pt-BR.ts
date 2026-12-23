@@ -418,6 +418,9 @@ export const ptBR: LocaleMessages = {
   'chart.funnel': 'Gráfico de funil',
   'map.ariaLabel': 'Mapa de dados',
   'map.noData': 'Sem dados',
+  'map.drillNav': 'Hierarquia de regiões',
+  'map.drillRoot': 'Todas as regiões',
+  'map.drillBack': 'Voltar',
   'chart.empty': 'Sem dados',
   // code (bloco de código)
   'code.copy': 'Copiar',

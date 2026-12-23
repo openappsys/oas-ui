@@ -420,6 +420,9 @@ export const zhCN = {
   'chart.funnel': '漏斗图',
   'map.ariaLabel': '数据地图',
   'map.noData': '暂无数据',
+  'map.drillNav': '层级导航',
+  'map.drillRoot': '全部',
+  'map.drillBack': '返回上一级',
   'chart.empty': '暂无数据',
   // code（代码块）
   'code.copy': '复制',

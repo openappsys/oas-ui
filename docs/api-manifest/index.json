@@ -253,5 +253,7 @@
   "oas-member-card",
   "oas-config-provider",
   "oas-app",
-  "oas-theme-editor"
+  "oas-theme-editor",
+  "oas-map-drill",
+  "oas-map-points"
 ]

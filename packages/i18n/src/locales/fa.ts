@@ -414,6 +414,9 @@ export const fa: LocaleMessages = {
   'chart.funnel': 'نمودار قیف',
   'map.ariaLabel': 'نقشه داده',
   'map.noData': 'بدون داده',
+  'map.drillNav': 'سلسله‌مراتب مناطق',
+  'map.drillRoot': 'همه مناطق',
+  'map.drillBack': 'بازگشت',
   'chart.empty': 'داده‌ای وجود ندارد',
   // code (بلوک کد)
   'code.copy': 'کپی',

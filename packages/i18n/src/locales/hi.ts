@@ -413,6 +413,9 @@ export const hi: LocaleMessages = {
   'chart.funnel': 'फ़नल चार्ट',
   'map.ariaLabel': 'डेटा मैप',
   'map.noData': 'कोई डेटा नहीं',
+  'map.drillNav': 'क्षेत्र पदानुक्रम',
+  'map.drillRoot': 'सभी क्षेत्र',
+  'map.drillBack': 'वापस',
   'chart.empty': 'कोई डेटा नहीं',
   // code (कोड ब्लॉक)
   'code.copy': 'कॉपी करें',

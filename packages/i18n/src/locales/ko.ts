@@ -417,6 +417,9 @@ export const ko: LocaleMessages = {
   'chart.funnel': '퍼널 차트',
   'map.ariaLabel': '데이터 지도',
   'map.noData': '데이터 없음',
+  'map.drillNav': '계층 탐색',
+  'map.drillRoot': '전체 지역',
+  'map.drillBack': '이전 단계로',
   'chart.empty': '데이터 없음',
   // code（코드 블록）
   'code.copy': '복사',

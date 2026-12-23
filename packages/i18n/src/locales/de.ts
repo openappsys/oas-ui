@@ -417,6 +417,9 @@ export const de: LocaleMessages = {
   'chart.funnel': 'Trichterdiagramm',
   'map.ariaLabel': 'Kartendarstellung',
   'map.noData': 'Keine Daten',
+  'map.drillNav': 'Regionenhierarchie',
+  'map.drillRoot': 'Alle Regionen',
+  'map.drillBack': 'Zurück',
   'chart.empty': 'Keine Daten',
   // code (Codeblock)
   'code.copy': 'Kopieren',

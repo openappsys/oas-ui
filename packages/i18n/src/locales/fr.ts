@@ -418,6 +418,9 @@ export const fr: LocaleMessages = {
   'chart.funnel': 'Graphique en entonnoir',
   'map.ariaLabel': 'Carte de données',
   'map.noData': 'Aucune donnée',
+  'map.drillNav': 'Hiérarchie des régions',
+  'map.drillRoot': 'Toutes les régions',
+  'map.drillBack': 'Retour',
   'chart.empty': 'Aucune donnée',
   // code (bloc de code)
   'code.copy': 'Copier',

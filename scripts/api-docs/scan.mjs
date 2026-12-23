@@ -673,6 +673,14 @@ function listComponentDirs() {
     const m = line.match(/^import '\.\/(.+)\/index\.js'/)
     if (m) dirs.push(m[1].replace(/\\/g, '/'))
   }
+  // 独立子路径组件（显式清单）：注册 custom element 但**不进全量入口 src/index.ts**
+  // （tree-shaking 边界即批次边界——消费方显式 `@oas-ui/ui/<子路径>` 按需引入），
+  // API 扫描清单在此补齐，保证 manifest / api:gen 门禁链与全量入口解耦。
+  // 新批次增补独立子路径组件时同步维护本清单。
+  const EXTRA_COMPONENT_DIRS = ['data/map/drill', 'data/map/points']
+  for (const dir of EXTRA_COMPONENT_DIRS) {
+    if (!dirs.includes(dir)) dirs.push(dir)
+  }
   return dirs
 }
 

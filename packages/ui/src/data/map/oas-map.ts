@@ -28,6 +28,16 @@ export interface MapValues {
   [regionKey: string]: number
 }
 
+/** `oas-map-render` 事件 detail（每帧一次，气泡 / 打点等覆盖层的重定位数据源） */
+export interface MapRenderDetail {
+  /** 当前帧 svg 输出宽（px） */
+  svgWidth: number
+  /** 当前帧 svg 输出高（px） */
+  svgHeight: number
+  /** 绑定当前渲染帧的投影函数（与组件公共 project() 同帧同精度） */
+  project: (lon: number, lat: number) => { x: number; y: number } | null
+}
+
 /** `oas-region-click` 事件 detail */
 export interface MapRegionClickDetail {
   /** 区域键（region-key 字段值；缺失为 null） */
@@ -240,6 +250,9 @@ export class OASMap extends OASElement {
     `
   }
 
+  /** 当前渲染帧的投影（update 成功帧锁定；未渲染 / 空态帧为 null——project() 据此判定 null） */
+  private frameProjection: MapProjection | null = null
+
   /** 容器尺寸监听（坐标直出 px：容器宽变化 → 重算投影重绘），rAF 合并高频回调 */
   private resizeObserver: ResizeObserver | null = null
   private resizeRaf = 0
@@ -323,6 +336,8 @@ export class OASMap extends OASElement {
       empty.hidden = false
       empty.textContent = this.t('map.noData')
       this.lastRenderWidth = 0
+      // 空态帧不成立：投影引用失效（project() 返回 null），不派发渲染帧事件
+      this.frameProjection = null
       return
     }
     empty.hidden = true
@@ -349,6 +364,7 @@ export class OASMap extends OASElement {
       legend.hidden = true
       empty.hidden = false
       empty.textContent = this.t('map.noData')
+      this.frameProjection = null
       return
     }
     svg.setAttribute('width', String(proj.svgWidth))
@@ -396,6 +412,30 @@ export class OASMap extends OASElement {
       legend.hidden = true
       legend.innerHTML = ''
     }
+
+    // 渲染帧锁定 + 派发 oas-map-render（每帧一次，供气泡 / 打点等覆盖层用 project() 重定位；
+    // 空态帧无投影可给，不派发——空态分支已提前 return）
+    this.frameProjection = proj
+    const detail: MapRenderDetail = {
+      svgWidth: proj.svgWidth,
+      svgHeight: proj.svgHeight,
+      project: (lon: number, lat: number) => this.project(lon, lat),
+    }
+    this.emit('map-render', detail)
+  }
+
+  /**
+   * @apiMethod 当前渲染帧的经纬度 → svg 像素坐标投影。返回坐标与最近一次渲染的 path 坐标
+   * 同帧同精度（数据换新 / 容器 resize 重绘后自动跟随新帧）；未渲染 / 空态帧 / 非有限
+   * 经纬度返回 null（超界纬度按 Web 墨卡托边界夹取后仍返回坐标，与渲染行为一致）。
+   * 配合 `oas-map-render` 事件使用：覆盖层（气泡 / 打点）在该事件后用 `detail.project`
+   * 批量重定位。
+   */
+  project(lon: number, lat: number): { x: number; y: number } | null {
+    const proj = this.frameProjection
+    if (!proj || typeof lon !== 'number' || typeof lat !== 'number') return null
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null
+    return proj.project(lon, lat)
   }
 
   /** 点击委托：现场从 data-key + 当前 geojson/values 解析 detail（无实例状态，水合路径同样可用） */

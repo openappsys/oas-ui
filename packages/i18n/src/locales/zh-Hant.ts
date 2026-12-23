@@ -416,6 +416,9 @@ export const zhHant: LocaleMessages = {
   'chart.funnel': '漏斗圖',
   'map.ariaLabel': '數據地圖',
   'map.noData': '暫無數據',
+  'map.drillNav': '層級導航',
+  'map.drillRoot': '全部',
+  'map.drillBack': '返回上一級',
   'chart.empty': '暫無資料',
   // code（程式碼塊）
   'code.copy': '複製',

@@ -37336,6 +37336,13 @@
           ],
           "events": [
             {
+              "name": "oas-map-render",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": ""
+            },
+            {
               "name": "oas-region-click",
               "type": {
                 "text": "CustomEvent"
@@ -37388,6 +37395,10 @@
                 "text": "[string, string] | null"
               },
               "privacy": "public"
+            },
+            {
+              "kind": "method",
+              "name": "project"
             }
           ]
         }
@@ -43200,6 +43211,187 @@
           "name": "OASThemeEditor",
           "declaration": {
             "name": "OASThemeEditor"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "./dist/data/map/drill/oas-map-drill.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "OASMapDrill",
+          "tagName": "oas-map-drill",
+          "customElement": true,
+          "attributes": [
+            {
+              "name": "region-key"
+            },
+            {
+              "name": "bins"
+            },
+            {
+              "name": "legend"
+            },
+            {
+              "name": "aria-label"
+            },
+            {
+              "name": "locale"
+            }
+          ],
+          "events": [
+            {
+              "name": "oas-region-click",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "{ key, properties, value, level: this.levels.length - 1, } satisfies MapDrillRegionClickDetail"
+            }
+          ],
+          "slots": [],
+          "parts": [
+            {
+              "name": "back"
+            },
+            {
+              "name": "breadcrumb"
+            },
+            {
+              "name": "crumb"
+            },
+            {
+              "name": "map"
+            },
+            {
+              "name": "map-holder"
+            },
+            {
+              "name": "spinner"
+            },
+            {
+              "name": "wrapper"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "geojson",
+              "type": {
+                "text": "GeoFeatureCollection | null"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "values",
+              "type": {
+                "text": "MapValues | null"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "colors",
+              "type": {
+                "text": "[string, string] | null"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "loadLevel",
+              "type": {
+                "text": "MapLoadLevel | null"
+              },
+              "privacy": "public"
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "oas-map-drill",
+          "declaration": {
+            "name": "OASMapDrill"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "OASMapDrill",
+          "declaration": {
+            "name": "OASMapDrill"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "./dist/data/map/points/oas-map-points.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "OASMapPoints",
+          "tagName": "oas-map-points",
+          "customElement": true,
+          "attributes": [
+            {
+              "name": "aria-label"
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "parts": [
+            {
+              "name": "bubble"
+            },
+            {
+              "name": "layer"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "points",
+              "type": {
+                "text": "MapPoint[] | null"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "colors",
+              "type": {
+                "text": "[string, string] | null"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "map",
+              "type": {
+                "text": "OASMap | null"
+              },
+              "privacy": "public"
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "oas-map-points",
+          "declaration": {
+            "name": "OASMapPoints"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "OASMapPoints",
+          "declaration": {
+            "name": "OASMapPoints"
           }
         }
       ]

@@ -1,0 +1,81 @@
+{
+  "className": "OASMapDrill",
+  "sourceFile": "packages/ui/src/data/map/drill/oas-map-drill.ts",
+  "attrs": [
+    {
+      "name": "region-key",
+      "observed": true
+    },
+    {
+      "name": "bins",
+      "observed": true
+    },
+    {
+      "name": "legend",
+      "observed": true
+    },
+    {
+      "name": "aria-label",
+      "observed": true
+    },
+    {
+      "name": "locale",
+      "observed": true
+    }
+  ],
+  "props": [
+    {
+      "name": "geojson",
+      "type": "GeoFeatureCollection | null",
+      "api": true
+    },
+    {
+      "name": "values",
+      "type": "MapValues | null",
+      "api": true
+    },
+    {
+      "name": "colors",
+      "type": "[string, string] | null",
+      "api": true
+    },
+    {
+      "name": "loadLevel",
+      "type": "MapLoadLevel | null",
+      "api": true
+    }
+  ],
+  "methods": [],
+  "events": [
+    {
+      "name": "oas-region-click",
+      "detail": "{ key, properties, value, level: this.levels.length - 1, } satisfies MapDrillRegionClickDetail"
+    }
+  ],
+  "slots": [],
+  "parts": [
+    {
+      "name": "back"
+    },
+    {
+      "name": "breadcrumb"
+    },
+    {
+      "name": "crumb"
+    },
+    {
+      "name": "map"
+    },
+    {
+      "name": "map-holder"
+    },
+    {
+      "name": "spinner"
+    },
+    {
+      "name": "wrapper"
+    }
+  ],
+  "cssVars": [],
+  "unresolved": []
+}

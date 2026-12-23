@@ -1,0 +1,41 @@
+{
+  "className": "OASMapPoints",
+  "sourceFile": "packages/ui/src/data/map/points/oas-map-points.ts",
+  "attrs": [
+    {
+      "name": "aria-label",
+      "observed": true
+    }
+  ],
+  "props": [
+    {
+      "name": "points",
+      "type": "MapPoint[] | null",
+      "default": "[]",
+      "api": true
+    },
+    {
+      "name": "colors",
+      "type": "[string, string] | null",
+      "api": true
+    },
+    {
+      "name": "map",
+      "type": "OASMap | null",
+      "api": true
+    }
+  ],
+  "methods": [],
+  "events": [],
+  "slots": [],
+  "parts": [
+    {
+      "name": "bubble"
+    },
+    {
+      "name": "layer"
+    }
+  ],
+  "cssVars": [],
+  "unresolved": []
+}

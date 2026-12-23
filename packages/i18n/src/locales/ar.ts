@@ -417,6 +417,9 @@ export const ar: LocaleMessages = {
   'chart.funnel': 'مخطط القمع',
   'map.ariaLabel': 'خريطة البيانات',
   'map.noData': 'لا توجد بيانات',
+  'map.drillNav': 'تسلسل المناطق',
+  'map.drillRoot': 'كل المناطق',
+  'map.drillBack': 'رجوع',
   'chart.empty': 'لا توجد بيانات',
   // code (كتلة تعليمات برمجية)
   'code.copy': 'نسخ',

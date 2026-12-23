@@ -44,8 +44,17 @@
       "api": true
     }
   ],
-  "methods": [],
+  "methods": [
+    {
+      "name": "project",
+      "signature": "project(lon: number, lat: number): { x: number; y: number } | null",
+      "description": "同帧同精度（数据换新 / 容器 resize 重绘后自动跟随新帧）；未渲染 / 空态帧 / 非有限"
+    }
+  ],
   "events": [
+    {
+      "name": "oas-map-render"
+    },
     {
       "name": "oas-region-click",
       "detail": "{ key, properties: feature?.properties ?? null, value, } satisfies MapRegionClickDetail"

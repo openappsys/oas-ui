@@ -790,6 +790,10 @@ const COMPONENT_ENTRIES = [
   { id: 'jsonViewer', entry: 'data/json-viewer', spec: '@oas-ui/ui/data/json-viewer' },
   { id: 'diffViewer', entry: 'data/diff-viewer', spec: '@oas-ui/ui/data/diff-viewer' },
   { id: 'map', entry: 'data/map', spec: '@oas-ui/ui/data/map' },
+  // data/map 二批独立子路径（钻取编排 / 气泡标注层）：注册 custom element 但不进全量入口
+  // src/index.ts（tree-shaking 边界即批次边界），逐链独立预算档
+  { id: 'mapDrill', entry: 'data/map/drill', spec: '@oas-ui/ui/data/map/drill' },
+  { id: 'mapPoints', entry: 'data/map/points', spec: '@oas-ui/ui/data/map/points' },
   // —— commerce 族逐链计量（2026-11-25 包体分级批首建：commerce 本体冻结大众功能集，
   // 逐链预算拦截膨胀；新增 L3 能力子路径另登记 l3-registry + 独立档） ——
   { id: 'commercePrice', entry: 'commerce/price', spec: '@oas-ui/ui/commerce/price' },
@@ -989,7 +993,25 @@ const BUDGETS = [
     get: () => componentMeasures.map.gzipBytes,
     limit: 28 * 1024, // 28 KB：实测 gzip 24.7 KB（core + i18n + 组件本体），上浮约 13%
     basis:
-      'oas-map 数据地图一批 MVP 首档 2026-12-23：实测 gzip 25289 B = 24.7 KB / 15 文件（链含 core + i18n registry + slices/data + element-locale 基座；组件本体 4 文件 5876 B = 5.7 KB——墨卡托投影/path 生成/色阶纯函数 + 组件，数据帧 px 直出 + ResizeObserver 重渲染，i18n slices/data 为 data 族共享切片随族内组件复用），上浮约 13% 定档 28 KB；二批（钻取编排/气泡标注层）与三批（投影选项/TopoJSON 输入）为独立子路径另立档，不进本档（tree-shaking 边界即批次边界）',
+      'oas-map 数据地图一批 MVP 首档 2026-12-23：实测 gzip 25289 B = 24.7 KB / 15 文件（链含 core + i18n registry + slices/data + element-locale 基座；组件本体 4 文件 5876 B = 5.7 KB——墨卡托投影/path 生成/色阶纯函数 + 组件，数据帧 px 直出 + ResizeObserver 重渲染，i18n slices/data 为 data 族共享切片随族内组件复用），上浮约 13% 定档 28 KB；二批（钻取编排/气泡标注层）与三批（投影选项/TopoJSON 输入）为独立子路径另立档，不进本档（tree-shaking 边界即批次边界）。2026-12-23 二批接线后复核：基础链新增 project() 公共方法 + oas-map-render 事件（约 +0.1 KB，公共 API 与覆盖层协作的最小增量），实测仍在档内',
+  },
+  {
+    name: '@oas-ui/ui/data/map/drill 链 gzip',
+    kind: 'absolute',
+    componentId: 'mapDrill',
+    get: () => componentMeasures.mapDrill.gzipBytes,
+    limit: 32 * 1024, // 32 KB：实测 gzip 28.6 KB，上浮约 12%
+    basis:
+      'oas-map 二批钻取编排首档 2026-12-23：实测 gzip 29296 B = 28.6 KB / 18 文件（链 = map 基础链全量 + drill 编排层：层级栈纯函数 + 组件本体 + i18n 三键——组合件形态随 import ../index.js 携带基础链，与族包/全量入口解耦），上浮约 12% 定档 32 KB；预警线 28.8 KB',
+  },
+  {
+    name: '@oas-ui/ui/data/map/points 链 gzip',
+    kind: 'absolute',
+    componentId: 'mapPoints',
+    get: () => componentMeasures.mapPoints.gzipBytes,
+    limit: 18.5 * 1024, // 18.5 KB：实测 gzip 16.2 KB，上浮约 14%
+    basis:
+      'oas-map 二批气泡标注层首档 2026-12-23：实测 gzip 16599 B = 16.2 KB / 11 文件（松耦合链：core + i18n registry + slices/data + element-locale 基座 + color-scale 纯函数复用 + 半径映射纯函数 + 组件本体；**不含 map 组件本体**——目标地图经 map property 松耦合传入，localName 判定 + import type 类型通道），上浮约 14% 定档 18.5 KB；预警线 16.7 KB',
   },
   {
     name: '@oas-ui/theme index.css gzip',
