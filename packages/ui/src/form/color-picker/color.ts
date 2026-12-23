@@ -8,7 +8,7 @@
  */
 
 /** CSS 命名颜色 → 24 位 RGB（CSS Color Module 标准色名表；'transparent' 单独按 rgba(0,0,0,0) 处理） */
-export const NAMED_COLORS: Record<string, number> = {
+const NAMED_COLORS: Record<string, number> = {
   aliceblue: 0xf0f8ff,
   antiquewhite: 0xfaebd7,
   aqua: 0x00ffff,
@@ -385,14 +385,14 @@ function toHexByte(v: number): string {
 }
 
 /** hex 序列化：#rrggbb；alpha 开启 → 8 位 #rrggbbaa（含不透明 ff 尾，通道恒定） */
-export function formatHex(rgba: RGBA, uppercase = false): string {
+function formatHex(rgba: RGBA, uppercase = false): string {
   let out = `#${toHexByte(rgba.r)}${toHexByte(rgba.g)}${toHexByte(rgba.b)}`
   if (uppercase) out = out.toUpperCase()
   return out
 }
 
 /** rgb 序列化：rgb(r, g, b)；alpha 开启 → rgba(r, g, b, a) */
-export function formatRgb(rgba: RGBA, alpha = false): string {
+function formatRgb(rgba: RGBA, alpha = false): string {
   const r = clamp255(rgba.r)
   const g = clamp255(rgba.g)
   const b = clamp255(rgba.b)

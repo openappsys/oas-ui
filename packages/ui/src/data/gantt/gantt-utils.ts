@@ -69,9 +69,9 @@ export const SCALE_STRIDES: Record<GanttScale, number[]> = {
   year: [1, 2, 5, 10],
 }
 /** 标签估宽（px）：xs 字号下 ASCII 数字/字母/冒号/连字符的平均字宽 */
-export const LABEL_CHAR_W = 6.6
+const LABEL_CHAR_W = 6.6
 /** 相邻可见标签之间的最小间隙（px） */
-export const LABEL_GAP = 6
+const LABEL_GAP = 6
 /** 起始留白（档位数）：保持小值——旧值 7 天在窄容器下把首个任务推到可见区右缘、左侧大片空白，
  *  今日线/里程碑随之滚出视口；起始留白只需留出条缘手柄的呼吸位。 */
 export const SCALE_PAD_START: Record<GanttScale, number> = { hour: 1, day: 1, week: 1, month: 1, quarter: 1, year: 1 }
@@ -120,7 +120,7 @@ export const ganttRenderDiag = { rowBuilds: 0, unitBuilds: 0, cpComputes: 0 }
 export const DEP_TYPES = new Set(['fs', 'ss', 'ff', 'sf'])
 
 /** 任务约束白名单（asap 等同无约束，清洗层丢弃，不落数据） */
-export const CONSTRAINTS = new Set(['asap', 'snet', 'mso', 'fnlt'])
+const CONSTRAINTS = new Set(['asap', 'snet', 'mso', 'fnlt'])
 /** 组件已知字段（清洗时按各自口径处理）；此外的键视为宿主自定义字段，原样透传 */
 export const RESERVED_TASK_KEYS = new Set([
   'id',
@@ -213,7 +213,7 @@ export function dayIndex(s: unknown): number | null {
 }
 
 /** 结束日索引：带时刻且恰为 00:00 时按前一日（渲染的 end 为右缘、日精度含端） */
-export function endDayIndex(s: unknown): number | null {
+function endDayIndex(s: unknown): number | null {
   const idx = dayIndex(s)
   if (idx === null) return null
   return typeof s === 'string' && s.length > 10 && s.slice(11, 16) === '00:00' ? idx - 1 : idx
@@ -276,7 +276,7 @@ export function parseProgress(v: unknown): number | undefined {
  * 条内 start 晚于 end 时按渲染语义交换（同单 baseline 口径）。不做去重：同 id 保留首个
  * （baseline-id 取数按首个命中，后续同 id 条目不参与）。
  */
-export function sanitizeBaselines(v: unknown): GanttBaseline[] | null {
+function sanitizeBaselines(v: unknown): GanttBaseline[] | null {
   if (!Array.isArray(v)) return null
   const out: GanttBaseline[] = []
   const seen = new Set<string>()
@@ -312,7 +312,7 @@ export function sanitizeBaselines(v: unknown): GanttBaseline[] | null {
  * 单 baseline 字段 → GanttBaseline 的归一（纯函数）：id 固定 'default'，end/progress 缺省省略。
  * taskBaselines（读侧）与未来清洗侧共用同一条归一路径，避免双实现漂移。
  */
-export function normalizeSingleBaseline(b: { start: string; end?: string; progress?: number }): GanttBaseline {
+function normalizeSingleBaseline(b: { start: string; end?: string; progress?: number }): GanttBaseline {
   const one: GanttBaseline = { id: 'default', start: b.start }
   if (b.end !== undefined) one.end = b.end
   if (b.progress !== undefined) one.progress = b.progress
@@ -337,7 +337,7 @@ export function taskBaselines(t: GanttTask | undefined | null): GanttBaseline[] 
  * `asap` 等同无约束（丢弃）；`snet`/`mso`/`fnlt` 必须携带可解析的 constraintDate，
  * 否则整体丢弃该约束并告警一次（key `constraint:${id}` 由调用方 warnOnce 去重）。
  */
-export function sanitizeConstraint(
+function sanitizeConstraint(
   raw: Record<string, unknown>,
   id: string,
   onWarn?: (key: string, msg: string) => void,
@@ -388,7 +388,7 @@ export function parseWorkdays(raw: string): Set<number> | null {
  * 旧上限 1e15 ms 实为 ≈1.15e7 天（≈3.17 万年）：lag=1e7 天即可写出 29405-…（5 位年份），
  * parseTaskDate 无法回读 → `el.tasks = el.tasks` 这类回写会静默丢任务。
  */
-export const LAG_MS_LIMIT = 1e12
+const LAG_MS_LIMIT = 1e12
 
 /**
  * lag 清洗（纯函数，三条入口共用：sanitizeDeps / addDependency / updateDependency）：
@@ -435,7 +435,7 @@ export function sanitizeDeps(
 }
 
 /** 展开中的嵌套输入先拍平（保 DFS 序：父在前、子随后），再统一清洗；fromNest 标记 parent 来自嵌套推导 */
-export function flattenInput(
+function flattenInput(
   v: unknown,
   out: Array<{ raw: Record<string, unknown>; parent: string | null; fromNest: boolean }>,
   parent: string | null,

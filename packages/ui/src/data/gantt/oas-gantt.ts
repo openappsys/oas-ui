@@ -6,10 +6,10 @@ import {
   getWeekStart,
   isoWeek,
   parseISODate,
-  resolveLocale,
   startOfDay,
   toISODate,
 } from '../../form/calendar/date-grid.js'
+import { resolveLocale } from '../../shared/resolve-locale.js'
 import { computeVirtualWindow } from '../virtual-list/oas-virtual-list.js'
 // 服务端行窗口协议（windowed 模式）：与宿主交换行区间/时间范围的共享契约（类型 + 纯工具），
 // 与 oas-table 同源同语义；emit 用字面量 'window-request' / 'range-request'（api:scan 解析锚点）

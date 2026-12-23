@@ -6,7 +6,7 @@ import { devWarn } from '../../shared/dev-warn.js'
 export type LabelPresetColor =
   'magenta' | 'red' | 'volcano' | 'orange' | 'gold' | 'lime' | 'green' | 'cyan' | 'blue' | 'geekblue' | 'purple'
 
-export const LABEL_PRESET_COLORS: readonly LabelPresetColor[] = [
+const LABEL_PRESET_COLORS: readonly LabelPresetColor[] = [
   'magenta',
   'red',
   'volcano',

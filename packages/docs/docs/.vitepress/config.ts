@@ -261,7 +261,7 @@ type VPSidebarPatchConfig = DefaultTheme.Config & {
  * 构建期改写为 themeConfig 插值：root locale 提供中文键，en locale 不提供 → 回落英文原串，
  * 双语互不影响。与 translateSidebarAriaLabel 同纪律：上游结构变化时抛错而不是静默失效。
  */
-export function translateThemeHardcodedLabels(): {
+function translateThemeHardcodedLabels(): {
   name: string
   enforce: 'pre'
   transform: (code: string, id: string) => string | undefined

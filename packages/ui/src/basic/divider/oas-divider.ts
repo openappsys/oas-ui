@@ -12,7 +12,7 @@ export type DividerSize = 'small' | 'medium' | 'large'
 export type DividerPresetColor =
   'magenta' | 'red' | 'volcano' | 'orange' | 'gold' | 'lime' | 'green' | 'cyan' | 'blue' | 'geekblue' | 'purple'
 
-export const DIVIDER_PRESET_COLORS: readonly DividerPresetColor[] = [
+const DIVIDER_PRESET_COLORS: readonly DividerPresetColor[] = [
   'magenta',
   'red',
   'volcano',

@@ -1,5 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
-import { resolveLocale } from '../../form/calendar/date-grid.js'
+import { resolveLocale } from '../../shared/resolve-locale.js'
 
 const STYLE = `
 :host {

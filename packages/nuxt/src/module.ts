@@ -77,7 +77,7 @@ export function mergeIsCustomElement(existing: unknown): (tag: string) => boolea
 }
 
 /** 把 isCustomElement 配置写进 vite 的 vue compilerOptions（就地修改 config） */
-export function applyVueIsCustomElement(config: unknown): void {
+function applyVueIsCustomElement(config: unknown): void {
   const viteConfig = config as ViteConfigLike
   const vue = viteConfig.vue ?? (viteConfig.vue = {})
   const compilerOptions = (vue.compilerOptions ??= {}) as { isCustomElement?: unknown }
@@ -92,7 +92,7 @@ export function applyVueIsCustomElement(config: unknown): void {
  * 在 Nuxt 4 实测不生效（模板里的 `oas-*` 被当作未解析组件，SSR 输出只剩注释占位）。
  * 两条路径都保留：Nuxt 3 早期版本仍走 vite hook。
  */
-export function applyNuxtVueIsCustomElement(options: { vue?: ViteVueOptionsLike }): void {
+function applyNuxtVueIsCustomElement(options: { vue?: ViteVueOptionsLike }): void {
   const vue = options.vue ?? (options.vue = {})
   const compilerOptions = (vue.compilerOptions ??= {}) as { isCustomElement?: unknown }
   compilerOptions.isCustomElement = mergeIsCustomElement(compilerOptions.isCustomElement)

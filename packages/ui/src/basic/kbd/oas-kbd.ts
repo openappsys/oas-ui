@@ -11,7 +11,7 @@ const VALID_VARIANTS = ['raised', 'outline', 'subtle', 'plain'] as const
 export type KbdPresetColor =
   'magenta' | 'red' | 'volcano' | 'orange' | 'gold' | 'lime' | 'green' | 'cyan' | 'blue' | 'geekblue' | 'purple'
 
-export const KBD_PRESET_COLORS: readonly KbdPresetColor[] = [
+const KBD_PRESET_COLORS: readonly KbdPresetColor[] = [
   'magenta',
   'red',
   'volcano',

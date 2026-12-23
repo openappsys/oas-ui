@@ -4,7 +4,6 @@ import { chevronLeftPath } from '@oas-ui/icons/icons/chevron-left'
 import { chevronRightPath } from '@oas-ui/icons/icons/chevron-right'
 import { parseJsonArray } from '../../shared/json-array.js'
 import {
-  resolveLocale,
   startOfDay,
   toISODate,
   parseISODate,
@@ -20,6 +19,7 @@ import {
   getWeekStart,
   isSameDay,
 } from './date-grid.js'
+import { resolveLocale } from '../../shared/resolve-locale.js'
 import { isRtl } from '../../shared/direction.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
 

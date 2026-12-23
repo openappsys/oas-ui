@@ -279,7 +279,7 @@ if (!lookupIcon('question')) {
 }
 
 /** 出场动画兜底超时（animationend 未按时到达时的强制移除） */
-export const MESSAGE_EXIT_FALLBACK = 250
+const MESSAGE_EXIT_FALLBACK = 250
 
 export class OASMessage extends OASElement {
   static override get observedAttributes(): string[] {

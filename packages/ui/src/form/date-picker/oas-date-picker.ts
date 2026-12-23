@@ -2,7 +2,6 @@ import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { escapeHtml } from '@oas-ui/core/escape'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import {
-  resolveLocale,
   startOfDay,
   toISODate,
   parseISODate,
@@ -16,6 +15,7 @@ import {
   getWeekStart,
   isoWeek,
 } from '../calendar/date-grid.js'
+import { resolveLocale } from '../../shared/resolve-locale.js'
 import {
   formatWeekValue,
   parseWeekValue,

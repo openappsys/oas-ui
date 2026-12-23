@@ -8,11 +8,11 @@ import {
   getWeekStart,
   isSameDay,
   parseISODate,
-  resolveLocale,
   startOfDay,
   toISODate,
   weekdayLabels,
 } from '../../form/calendar/date-grid.js'
+import { resolveLocale } from '../../shared/resolve-locale.js'
 import { isRtl } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
 import {

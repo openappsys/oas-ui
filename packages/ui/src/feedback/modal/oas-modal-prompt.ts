@@ -23,7 +23,7 @@ import {
  * 差异点：prompt 是命令式一次性会话——宿主元素由命令式层（modal.ts 的 createCommandModal）
  * 按次创建并连接，本 controller 在宿主构造时注入、绑定该元素执行完整输入流程。
  * 与 confirm 共用的生命周期（元素创建/挂载/loading/关闭销毁/焦点、destroyAll 收口）不在此
- * 重复实现：经 modal.js 导出的 createCommandModal / trackCommandModal / isPromiseLike 复用。
+ * 重复实现：经 modal.js 导出的 normalizeOptions / trackCommandModal / isPromiseLike 复用。
  */
 
 /** prompt 默认错误文案：走 locale（form.validationFailed，中英均有翻译） */

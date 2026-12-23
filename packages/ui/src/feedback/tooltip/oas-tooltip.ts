@@ -375,7 +375,7 @@ function onTipKey(e: KeyboardEvent): void {
 // ============ 全局单例 skipDelay：记录上次关闭时刻，连续悬停跳过 open-delay ============
 let lastCloseAt = 0
 
-export function shouldSkipDelay(duration: number): boolean {
+function shouldSkipDelay(duration: number): boolean {
   if (duration <= 0) return false
   return Date.now() - lastCloseAt < duration
 }

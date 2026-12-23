@@ -136,7 +136,7 @@ function normalizeNumber(raw: string, fallback: number, min?: number): number {
 }
 
 /** 文本行宽启发式估算（CJK/全角按 1em，其余按 0.55em）——SSR/无 canvas 环境的 tile 自适应用 */
-export function estimateLineWidth(line: string, fontSize: number): number {
+function estimateLineWidth(line: string, fontSize: number): number {
   // CJK 统一表意/兼容/全角/中文标点等宽字形按 1em；其余按 0.55em 近似
   const wide = /[⺀-鿿豈-﫿＀-￼　-〿]/
   let w = 0

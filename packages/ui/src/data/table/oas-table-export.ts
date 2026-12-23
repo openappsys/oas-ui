@@ -13,7 +13,7 @@
 export type ExportFormat = 'csv' | 'excel'
 
 /** 合法格式全集（顺序即工具栏默认渲染顺序） */
-export const EXPORT_FORMATS: readonly ExportFormat[] = ['csv', 'excel']
+const EXPORT_FORMATS: readonly ExportFormat[] = ['csv', 'excel']
 
 /** 各格式下载 MIME（CSV 带 charset，Excel 用 SpreadsheetML 的 ms-excel 类型） */
 export const EXPORT_MIME: Record<ExportFormat, string> = {

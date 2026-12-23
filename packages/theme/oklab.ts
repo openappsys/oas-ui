@@ -35,7 +35,7 @@ export function hexToRgb(hex: string): Rgb {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
-export function rgbToHex(rgb: Rgb): string {
+function rgbToHex(rgb: Rgb): string {
   return `#${rgb
     .map((c) =>
       Math.round(clamp01(c / 255) * 255)
@@ -46,7 +46,7 @@ export function rgbToHex(rgb: Rgb): string {
 }
 
 /** sRGB 8bit 分量 → 线性光 [0,1]（sRGB 传输函数反解） */
-export function srgbToLinear(c8: number): number {
+function srgbToLinear(c8: number): number {
   const c = c8 / 255
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
 }
@@ -57,7 +57,7 @@ export function linearToSrgb(c: number): number {
   return v * 255
 }
 
-export function srgbToOklab(rgb: Rgb): Oklab {
+function srgbToOklab(rgb: Rgb): Oklab {
   const r = srgbToLinear(rgb[0])
   const g = srgbToLinear(rgb[1])
   const b = srgbToLinear(rgb[2])
@@ -88,7 +88,7 @@ export function oklabToSrgb(lab: Oklab): Rgb {
   return [linearToSrgb(r), linearToSrgb(g), linearToSrgb(b)]
 }
 
-export function oklabToOklch(lab: Oklab): Oklch {
+function oklabToOklch(lab: Oklab): Oklch {
   const C = Math.sqrt(lab.a * lab.a + lab.b * lab.b)
   let h = (Math.atan2(lab.b, lab.a) * 180) / Math.PI
   if (h < 0) h += 360
@@ -105,12 +105,12 @@ export function hexToOklch(hex: string): Oklch {
 }
 
 /** 是否落在 sRGB 色域内（容差吸收浮点误差） */
-export function inGamut(lab: Oklab): boolean {
+function inGamut(lab: Oklab): boolean {
   return oklabToLinearRgb(lab).every((c) => c >= -1e-4 && c <= 1 + 1e-4)
 }
 
 /** 色域映射：保持 L 与 h，二分降低 C 直到落入 sRGB 色域（OKLCH 标准做法） */
-export function gamutMap(lch: Oklch): Oklch {
+function gamutMap(lch: Oklch): Oklch {
   if (inGamut(oklchToOklab(lch))) return lch
   let lo = 0
   let hi = lch.C
@@ -197,9 +197,9 @@ export const ADJACENT_PRESET_PAIRS: readonly (readonly [PresetName, PresetName])
 ]
 
 /** light 目标底：白底 + 灰卡底（与既有 `-text` 注释口径一致） */
-export const LIGHT_TEXT_BGS = ['#ffffff', '#f5f5f5'] as const
+const LIGHT_TEXT_BGS = ['#ffffff', '#f5f5f5'] as const
 /** dark 目标底：页面底 + `color-mix(elevated 12%, bg)` 软底（既有 `-text` 注释口径） */
-export const DARK_TEXT_BGS = ['#18181b', '#1d1d20'] as const
+const DARK_TEXT_BGS = ['#18181b', '#1d1d20'] as const
 
 /** `-text` 目标底感知分下限：既有 a11y 硬闸为 60，取 65 留 5 分余量 */
 export const TEXT_MIN_SCORE = 65
@@ -296,7 +296,7 @@ export type SemanticTextName = (typeof SEMANTIC_TEXT_NAMES)[number]
  * info 无色板本色 token，取 light/dark 现有 `info-text` 色相（223.1° / 211.5°）的中值作锚：
  * 两主题各自可漂移 ≤ TEXT_MAX_HUE_DRIFT，且不会出现「只改一侧色相导致双主题不是同一语义色」。
  */
-export const INFO_TEXT_HUE_ANCHOR = 217.3
+const INFO_TEXT_HUE_ANCHOR = 217.3
 
 export interface SemanticTokens {
   /** 本色锚（info 缺省：无 `--oas-color-info`） */
@@ -355,8 +355,8 @@ export function presetTextHexAt(baseHex: string, L: number): string {
 }
 
 /** L 轴取样下限/上限（避免 L=0/1 处色相信息退化） */
-export const MIN_L = 0.02
-export const MAX_L = 0.99
+const MIN_L = 0.02
+const MAX_L = 0.99
 
 /**
  * 对比度可行 L 区间（保持本色相与彩度，全部底约束均达标）：light 为 [0.02, L*]（越深越达标）、

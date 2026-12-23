@@ -14,9 +14,9 @@
 import { readFormControlValue, writeFormControlValue } from '../form/index.js'
 
 /** 行 wrapper 标记（schema-form 的 DOM 契约依赖它，两个容器都必须满足） */
-export const ROW_ATTR = 'data-oas-form-list-item'
+const ROW_ATTR = 'data-oas-form-list-item'
 /** 数组容器标记（schema-form 按它索引数组路径） */
-export const ARRAY_ATTR = 'data-schema-array-key'
+const ARRAY_ATTR = 'data-schema-array-key'
 
 const INDEX_PLACEHOLDER = '{index}'
 const UPLOAD_TAG = 'oas-upload'
@@ -59,7 +59,7 @@ export function rowCount(container: ParentNode): number {
  * 行数收敛到目标值：容器实现 `setRowCount` 时走它（可增可减），否则退回 `rows` 属性（只增）。
  * 用于「行值里带了内层数组」的复制/交换场景——内层行必须先存在，叶子值才有落点。
  */
-export function setContainerRowCount(container: Element, target: number): void {
+function setContainerRowCount(container: Element, target: number): void {
   const sized = container as Element & { setRowCount?: (count: number) => void }
   if (typeof sized.setRowCount === 'function') {
     sized.setRowCount(target)
@@ -69,7 +69,7 @@ export function setContainerRowCount(container: Element, target: number): void {
 }
 
 /** 值 → 内核字符串语义（数字/布尔转字符串，数组/对象出 JSON 串，空值出空串） */
-export function serializeLeafValue(value: unknown): string {
+function serializeLeafValue(value: unknown): string {
   if (value === null || value === undefined) return ''
   if (typeof value === 'string') return value
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
@@ -143,7 +143,7 @@ function kernelValues(container: Element): Record<string, unknown> | null {
  * 读取数组某行的值（深拷贝：内核字符串语义的快照，之后写入互不影响）。
  * 取不到内核通道（独立使用 / 无 name）时返回 `undefined`，调用方退回结构快照。
  */
-export function readRowValue(container: Element, arrayPath: string, index: number): unknown {
+function readRowValue(container: Element, arrayPath: string, index: number): unknown {
   if (arrayPath === '') return undefined
   const values = kernelValues(container)
   if (!values) return undefined
@@ -157,7 +157,7 @@ export interface RowStructureSnapshot {
   values: Array<string | null>
 }
 
-export function snapshotRowStructure(row: ParentNode): RowStructureSnapshot {
+function snapshotRowStructure(row: ParentNode): RowStructureSnapshot {
   const lists = Array.from(row.querySelectorAll<HTMLElement>(`[${ARRAY_ATTR}]`))
   return {
     counts: lists.map((list) => rowCount(list)),
@@ -165,7 +165,7 @@ export function snapshotRowStructure(row: ParentNode): RowStructureSnapshot {
   }
 }
 
-export function restoreRowStructure(row: ParentNode, snapshot: RowStructureSnapshot): void {
+function restoreRowStructure(row: ParentNode, snapshot: RowStructureSnapshot): void {
   const lists = Array.from(row.querySelectorAll<HTMLElement>(`[${ARRAY_ATTR}]`))
   lists.forEach((list, index) => setContainerRowCount(list, snapshot.counts[index] ?? 0))
   // 行数变化后重新取字段：新建行的字段是新元素（前面的快照下标按同构模板仍一一对应）
@@ -182,7 +182,7 @@ export function restoreRowStructure(row: ParentNode, snapshot: RowStructureSnaps
  * 把一份行值写进行 DOM（按绝对路径匹配字段 / 内层数组容器）。
  * 内层数组先按值长度收敛行数，再递归写叶子；字段名不存在（列被自定义 widget 接管等）静默跳过。
  */
-export function writeRowValue(row: ParentNode, rowPath: string, value: unknown): void {
+function writeRowValue(row: ParentNode, rowPath: string, value: unknown): void {
   writeNode(row, rowPath, value)
 }
 

@@ -15,7 +15,8 @@ import {
 } from '../../shared/window-data.js'
 import type { RangeRequestDetail, WindowRequestDetail, WindowRequestReason } from '../../shared/window-data.js'
 import { computeVirtualWindow } from '../virtual-list/oas-virtual-list.js'
-import { formatToken, getWeekStart, isoWeek, resolveLocale, toISODate } from '../../form/calendar/date-grid.js'
+import { formatToken, getWeekStart, isoWeek, toISODate } from '../../form/calendar/date-grid.js'
+import { resolveLocale } from '../../shared/resolve-locale.js'
 // 算法核（levelResources）已抽核至 level/ 子路径：本模块保持 re-export（桶导出与
 // 消费方 import 路径零漂移），组件本体只保留渲染/虚拟化/负载统计。
 import {

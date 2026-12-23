@@ -32,7 +32,7 @@ const VALID_VARIANTS = ['subtle', 'outline', 'plain', 'solid'] as const
 export type CodePresetColor =
   'magenta' | 'red' | 'volcano' | 'orange' | 'gold' | 'lime' | 'green' | 'cyan' | 'blue' | 'geekblue' | 'purple'
 
-export const CODE_PRESET_COLORS: readonly CodePresetColor[] = [
+const CODE_PRESET_COLORS: readonly CodePresetColor[] = [
   'magenta',
   'red',
   'volcano',

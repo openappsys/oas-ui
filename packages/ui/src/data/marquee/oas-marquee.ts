@@ -154,7 +154,7 @@ const STYLE = `
 `
 
 /** 默认滚动速度（像素/秒）；speed 非法/非正数时回退 */
-export const DEFAULT_SPEED_PX = 48
+const DEFAULT_SPEED_PX = 48
 
 /** 克隆份包裹节点的标记属性（light DOM 直系子节点；源内容枚举排除 + ::slotted 盒模型选择器） */
 const CLONE_ATTR = 'data-oas-marquee-copy'
@@ -181,7 +181,7 @@ function mod(a: number, n: number): number {
  * auto-fill 克隆份数上限：窄容器 + 极短内容时 ceil(容器/内容) 可达数十，
  * 克隆组 DOM 随份数线性膨胀（图片墙场景尤甚），封顶防失控；超出后宁可留 seam。
  */
-export const MAX_AUTO_FILL_REPEAT = 50
+const MAX_AUTO_FILL_REPEAT = 50
 
 /** speed 归一：非正数/非法回退默认 48px/s */
 export function resolveSpeedPx(raw: string | null): number {

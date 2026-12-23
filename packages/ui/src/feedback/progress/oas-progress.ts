@@ -5,7 +5,7 @@ import { lookupIcon } from '@oas-ui/icons/runtime'
 export type ProgressPresetColor =
   'magenta' | 'red' | 'volcano' | 'orange' | 'gold' | 'lime' | 'green' | 'cyan' | 'blue' | 'geekblue' | 'purple'
 
-export const PROGRESS_PRESET_COLORS: readonly ProgressPresetColor[] = [
+const PROGRESS_PRESET_COLORS: readonly ProgressPresetColor[] = [
   'magenta',
   'red',
   'volcano',

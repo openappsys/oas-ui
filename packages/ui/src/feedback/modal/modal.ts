@@ -183,9 +183,10 @@ export function isPromiseLike(value: unknown): value is Promise<unknown> {
  * - focus-ok（打开聚焦「确定」按钮，语义变体的唯一按钮）
  * - deferOkClose（确定点击不自动关，由本模块在 onOk resolve/reject 后决定关闭/保持）
  *
- * 导出供 prompt 能力包（feedback/modal/prompt）复用——共享生命周期不重复实现。
+ * 模块内私有：confirm / options / prompt 等命令式变体共用；与 prompt 能力包的生命周期共享
+ * 走导出的 trackCommandModal / normalizeOptions / isPromiseLike（能力经注册表注入宿主，不经本工厂）。
  */
-export function createCommandModal(extraAttr?: Record<string, string>): OASModal {
+function createCommandModal(extraAttr?: Record<string, string>): OASModal {
   const el = document.createElement('oas-modal') as OASModal
   el.setAttribute('visible', '')
   el.setAttribute('role', 'alertdialog')

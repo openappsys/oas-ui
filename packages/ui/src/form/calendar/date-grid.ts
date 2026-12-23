@@ -9,7 +9,6 @@
  *
  * 约定：全部使用本地时区（组件 value 存 ISO 字符串，展示用本地 Date）。
  */
-import { resolveElementLocale, type LocaleSupportProbe } from '../../shared/element-locale.js'
 
 export interface GridCell {
   date: Date
@@ -37,19 +36,6 @@ export interface MonthGridRenderOptions {
   range?: { start: Date | null; end: Date | null } | null
   onSelect: (d: Date) => void
   onCellHover?: (d: Date) => void
-}
-
-/** 就近读取组件生效 locale：宿主自身 `locale` 属性 > config-provider 注入 > 全局 locale
- *  （resolveElementLocale 统一链：下划线归一 + BCP 47 规范化 + 支持度校验，非法/不支持
- *  标签安全回落，不再原样直传 Intl 抛 RangeError）。支持度探针注入
- *  `Intl.DateTimeFormat.supportedLocalesOf`——本模块全部格式化走 DateTimeFormat，
- *  其支持集与 NumberFormat 存在差异（如 lag/za 等仅 DTF/RTF 支持），探针须与构造器同源。
- *  calendar / date-picker / time-picker / gantt / resource / scheduler / number-animation
- *  等共享消费（组件自身 `locale` 属性经此统一收口，不得再自行短路直传原始值）。 */
-const dateTimeFormatProbe: LocaleSupportProbe = (tag) => Intl.DateTimeFormat.supportedLocalesOf([tag]).length > 0
-
-export function resolveLocale(el: Element): string {
-  return resolveElementLocale(el, el.getAttribute('locale'), dateTimeFormatProbe)
 }
 
 /**

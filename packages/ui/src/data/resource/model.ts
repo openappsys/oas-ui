@@ -174,7 +174,7 @@ export const RESERVED_TASK_KEYS = new Set([
 export const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
 /** 属性读取哨兵：accessor getter 抛异常时返回（与合法的 undefined 值区分，供调用方按无效丢弃） */
-export const READ_FAILED: unique symbol = Symbol('oas-resource-read-failed')
+const READ_FAILED: unique symbol = Symbol('oas-resource-read-failed')
 
 /**
  * 安全读取对象属性：宿主传入的对象可能带**抛异常的 accessor getter**（`Object.entries`/直接取键
@@ -195,7 +195,7 @@ export function safeGet(obj: object, key: string): unknown {
  * 经 onInvalid 走既有无效告警通道（实例级 / 模块级去重），兑现「全链路防抛」；
  * 非数组的正常输入仍静默返回 false（不误报为结构性损坏）。
  */
-export function isArraySafe(v: unknown, onInvalid?: () => void): v is unknown[] {
+function isArraySafe(v: unknown, onInvalid?: () => void): v is unknown[] {
   try {
     return Array.isArray(v)
   } catch {
@@ -302,7 +302,7 @@ function sanitizeCostRate(v: unknown): number | null {
   return v
 }
 
-export function hasCalendar(r: RS): boolean {
+function hasCalendar(r: RS): boolean {
   // workdays 空数组是「显式全不可用」；空 holidays / 空 capacityOverrides 视为未声明，
   // 避免宿主用默认空配置时把旧「每档 capacity」语义悄悄切换成逐日语义。
   return r.workdays !== null || r.holidays.size > 0 || (r.capacityOverrides?.size ?? 0) > 0

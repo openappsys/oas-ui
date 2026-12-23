@@ -81,7 +81,7 @@ const HOST_ATTR_PREFIX = 'data-oas-'
 /** portal 宿主类名前缀：`oas-portal-<component>`（宿主级 ::part 定位钩子） */
 const HOST_CLASS_PREFIX = 'oas-portal-'
 /** top-layer 宿主标记属性（嵌套浮层归属解析标记） */
-export const TOP_LAYER_HOST_ATTR = 'data-oas-top-layer-host'
+const TOP_LAYER_HOST_ATTR = 'data-oas-top-layer-host'
 /** top-layer 宿主 `::backdrop` 透明：视觉遮罩统一由内部 `.mask` 承载，避免双重变暗 */
 const TOP_LAYER_BACKDROP_CSS = ':host::backdrop { background: transparent; }\n::backdrop { background: transparent; }'
 /** 普通 portal 宿主盒模型防御声明 */

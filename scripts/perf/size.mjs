@@ -1191,9 +1191,9 @@ const BUDGETS = [
     kind: 'absolute',
     componentId: 'resourceLevel',
     get: () => componentMeasures.resourceLevel.gzipBytes,
-    limit: 18 * 1024, // 18 KB（2026-12-16 跨 portal 上下文保活批：实测 17.2 KB 顶穿前档 16 KB，归因后微调 18 KB）
+    limit: 10 * 1024, // 10 KB（2026-12-23 locale 收口拆离批：兑现前档预告的「拆纯日历/locale 两层收窄」，实测 8.9 KB 重定档）
     basis:
-      'levelResources 算法核抽核子路径，按需引入；首档 2026-11-06：实测 gzip 13478 B / 7 文件（level 引擎本体 2870 + model 清洗层 3065（算法入参必须清洗后的 RS/RT，清洗层随核同走）+ date-grid 2783 + dev-warn 236 + config-context 1990 + i18n registry/translator 2528——date-grid 为单文件模块，formatToken/isoWeek 的 locale 设施（config-context/i18n）被连带进链，preserveModules 粒度下无法跨文件摇除；后续可拆「纯日历/locale 文案」两层收窄）。抽核前该算法只能随组件模块消费（oas-resource 单文件 16.25 KB gz 起步、桶链 40.88 KB）；抽核后独立瘦链 13.16 KB，组件单文件降至 12.62 KB（-22%）；2026-12-16 跨 portal 上下文保活批后实测 17.2 KB（17608 B）顶穿前档 16 KB——归因：core/config-context 新增逻辑上下文锚点与逻辑子树上溯（跨 portal 注入保活 + 模态逻辑子树排除），单文件 preserveModules 粒度随 date-grid locale 依赖连带进链（+1.3 KB），属真实缺陷修复而非重复代码；按实测留约 4.7% 余量重定档 18 KB',
+      'levelResources 算法核抽核子路径，按需引入；首档 2026-11-06：实测 gzip 13478 B / 7 文件（level 引擎本体 2870 + model 清洗层 3065（算法入参必须清洗后的 RS/RT，清洗层随核同走）+ date-grid 2783 + dev-warn 236 + config-context 1990 + i18n registry/translator 2528——date-grid 为单文件模块，formatToken/isoWeek 的 locale 设施（config-context/i18n）被连带进链，preserveModules 粒度下无法跨文件摇除；后续可拆「纯日历/locale 文案」两层收窄）。抽核前该算法只能随组件模块消费（oas-resource 单文件 16.25 KB gz 起步、桶链 40.88 KB）；抽核后独立瘦链 13.16 KB，组件单文件降至 12.62 KB（-22%）；2026-12-16 跨 portal 上下文保活批后实测 17.2 KB（17608 B）顶穿前档 16 KB——归因：core/config-context 新增逻辑上下文锚点与逻辑子树上溯（跨 portal 注入保活 + 模态逻辑子树排除），单文件 preserveModules 粒度随 date-grid locale 依赖连带进链（+1.3 KB），属真实缺陷修复而非重复代码；按实测留约 4.7% 余量重定档 18 KB；2026-12-23 locale 收口拆离批：resolveLocale/dateTimeFormatProbe 移出 date-grid 独立 shared/resolve-locale（calendar 系消费方改 import 源），level 链断开 element-locale→config-context/i18n 基座连带（6 基座件共 8864 B 出链），实测 gzip 9087 B / 6 文件（model 3029 + resource-level 2826 + date-grid 2670 + hints 251 + dev-warn 236 + level/index 75），留约 12% 余量重定档 10 KB',
   },
   // —— commerce 族逐链预算档（2026-11-25 包体分级批首建，实测上浮 ~15% 取整定档） ——
   // 链底常数：core（oas-element/config-context）+ i18n registry/translator ≈ 16 KB——

@@ -122,7 +122,7 @@ export function parseNamePath(name: string): string[] | null {
  * `users.0.name`）。保留键段返回 null（与 parseNamePath 同判据）。
  * setErrors / clearErrors / 注入错误与字段匹配统一走该键。
  */
-export function canonicalNamePath(name: string): string | null {
+function canonicalNamePath(name: string): string | null {
   const segments = parseNamePath(name)
   return segments === null ? null : segments.join('.')
 }

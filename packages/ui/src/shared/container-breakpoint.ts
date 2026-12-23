@@ -27,7 +27,7 @@
  */
 
 /** 断点名（移动优先升序） */
-export const BREAKPOINT_NAMES = ['sm', 'md', 'lg', 'xl'] as const
+const BREAKPOINT_NAMES = ['sm', 'md', 'lg', 'xl'] as const
 
 export type BreakpointName = (typeof BREAKPOINT_NAMES)[number]
 

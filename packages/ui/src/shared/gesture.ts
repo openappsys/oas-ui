@@ -22,7 +22,7 @@
 export const DEFAULT_LOCK_THRESHOLD = 8
 
 /** 速度窗口默认采样点数（2 = 与「最近两点」口径一致） */
-export const DEFAULT_VELOCITY_SAMPLES = 2
+const DEFAULT_VELOCITY_SAMPLES = 2
 
 /** 速度窗口 dt 下限（ms）：低于它视为同刻连发，速度不可信 */
 export const DEFAULT_DT_FLOOR = 8

@@ -12,7 +12,7 @@ export type LinkSize = 'small' | 'medium' | 'large'
 export type LinkPresetColor =
   'magenta' | 'red' | 'volcano' | 'orange' | 'gold' | 'lime' | 'green' | 'cyan' | 'blue' | 'geekblue' | 'purple'
 
-export const LINK_PRESET_COLORS: readonly LinkPresetColor[] = [
+const LINK_PRESET_COLORS: readonly LinkPresetColor[] = [
   'magenta',
   'red',
   'volcano',

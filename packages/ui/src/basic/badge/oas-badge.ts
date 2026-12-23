@@ -41,7 +41,7 @@ export type BadgeShape = 'round' | 'square' | 'pill'
 export type BadgePresetColor =
   'magenta' | 'red' | 'volcano' | 'orange' | 'gold' | 'lime' | 'green' | 'cyan' | 'blue' | 'geekblue' | 'purple'
 
-export const BADGE_PRESET_COLORS: readonly BadgePresetColor[] = [
+const BADGE_PRESET_COLORS: readonly BadgePresetColor[] = [
   'magenta',
   'red',
   'volcano',

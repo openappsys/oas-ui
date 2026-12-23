@@ -49,7 +49,7 @@ export interface SizePair {
 
 export const DEFAULT_RECT: PanelRect = { x: 48, y: 48, width: 420, height: 300 }
 export const DEFAULT_MIN_SIZE: SizePair = { width: 160, height: 96 }
-export const DEFAULT_KEYBOARD_STEP = 8
+const DEFAULT_KEYBOARD_STEP = 8
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)

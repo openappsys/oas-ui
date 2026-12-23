@@ -19,8 +19,8 @@ import {
   clampDate,
   getWeekStart,
   normalizeWeekStart,
-  resolveLocale,
 } from './date-grid.js'
+import { resolveLocale } from '../../shared/resolve-locale.js'
 
 describe('date-grid 共享模块（纯函数）', () => {
   it('toISODate 输出本地时区 yyyy-MM-dd（非 UTC 偏移）', () => {

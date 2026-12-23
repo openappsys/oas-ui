@@ -129,7 +129,7 @@ function boxSpan(b: LabelBox): { left: number; right: number } {
 }
 
 /** 两盒是否相交（含 gap 间距扩张：任一方向净距不足 gap 即视为相交） */
-export function boxesOverlap<T extends LabelBox, U extends LabelBox>(a: T, b: U, gap: number): boolean {
+function boxesOverlap<T extends LabelBox, U extends LabelBox>(a: T, b: U, gap: number): boolean {
   const sa = boxSpan(a)
   const sb = boxSpan(b)
   const horizontal = sa.left <= sb.right + gap && sb.left <= sa.right + gap

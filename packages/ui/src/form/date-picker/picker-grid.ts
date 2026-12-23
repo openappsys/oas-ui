@@ -72,7 +72,7 @@ export function parseWeekValue(s: string): Date | null {
 }
 
 /** 任意周起始的月网格展开（含前后月补位） */
-export function buildPickerCells(viewDate: Date, weekStart: number): GridCell[] {
+function buildPickerCells(viewDate: Date, weekStart: number): GridCell[] {
   const ws = normalizeWeekStart(weekStart)
   const first = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1)
   const offset = (first.getDay() + 7 - ws) % 7
@@ -90,7 +90,7 @@ export function buildPickerCells(viewDate: Date, weekStart: number): GridCell[] 
 }
 
 /** 周头标签（narrow，locale 感知），按任意周起始轮转 */
-export function pickerWeekdayLabels(locale: string, weekStart: number): string[] {
+function pickerWeekdayLabels(locale: string, weekStart: number): string[] {
   const base: string[] = []
   for (let i = 0; i < 7; i++) {
     // 2026-01-04 为周日，作为基准行
