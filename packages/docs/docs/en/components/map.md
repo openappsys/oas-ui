@@ -6,11 +6,11 @@ description: A choropleth data map (self-developed pure SVG rendering, zero thir
 
 A choropleth data map. Self-developed pure SVG rendering with zero third-party dependencies; token-based coloring and dark-mode adaptation in the same family as the chart component. **Region boundary data and business values are fully host-injected** (the component ships no region data); the Web Mercator projection proportionally fits the data bounding box. Hover highlighting plus a native per-region `<title>` (region name + value); clicking dispatches `oas-region-click` (drill-down orchestration is up to the host); `prefers-reduced-motion` disables animation and `forced-colors` maps system colors, same as the chart component.
 
-> The region boundary data on this page comes from the public **DataV.GeoAtlas** (China provinces); world country boundaries come from **Natural Earth** (110m, both simplified). All numbers are **demo data**, not real statistics.
+> The region boundary data on this page comes from the public **DataV.GeoAtlas** (China provinces); world country boundaries come from **Natural Earth** (110m, both simplified), and China country boundaries use the DataV.GeoAtlas China dataset. All numbers are **demo data**, not real statistics.
 
 ## World Map
 
-The same default capability at world scope: region keys still come from the feature `properties.name` field (English country names here), and countries without injected values take the neutral no-data fill. Numbers are public **population magnitudes as demo data** (unit: millions, roughly 2023 levels rounded, not precise statistics). Note: Web Mercator noticeably stretches areas at high latitudes (large high-latitude countries look especially distorted); equal-area / Natural Earth projection options are planned — see the "Boundaries" section below.
+The same default capability at world scope: region keys still come from the feature `properties.name` field (English country names here), and countries without injected values take the neutral no-data fill. Numbers are public **population magnitudes as demo data** (unit: millions, roughly 2023 levels rounded, not precise statistics). Note: Web Mercator noticeably stretches areas at high latitudes (large high-latitude countries look especially distorted); equal-area / Natural Earth projection options are planned — see the "Boundaries" section below. Data source: world boundaries are simplified Natural Earth 110m; China country boundaries use the DataV.GeoAtlas China dataset (same source as the provincial demo above).
 
 <DemoBlock title="World map (population magnitudes)" :script="worldScript">
   <div style="width: 100%">
@@ -112,7 +112,7 @@ const noDataScript = `whenTagDefined('oas-map', () => {
 
 const worldScript = `whenTagDefined('oas-map', () => {
   const el = document.getElementById('map-world')
-  el.geojson = worldFeatureCollection     // world boundaries (Natural Earth 110m simplified, fetched at runtime)
+  el.geojson = worldFeatureCollection     // world boundaries (Natural Earth 110m simplified; China boundaries from DataV, fetched at runtime)
   el.values = worldValues                 // country name → population (millions); uncovered countries get the neutral fill
 })`
 

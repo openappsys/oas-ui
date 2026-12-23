@@ -6,11 +6,11 @@ description: 分区着色数据地图（choropleth，自研纯 SVG 渲染零第�
 
 分区着色数据地图（choropleth）。自研纯 SVG 渲染、零第三方依赖，与图表同族的 token 配色与暗色适配；**区划边界数据与业务数值全部宿主注入**（组件不内置任何区划数据），墨卡托投影按数据包围盒等比适配。悬停高亮 + 每区域原生 `<title>`（区域名 + 数值）；点击派发 `oas-region-click`（钻取编排由宿主消费）；`prefers-reduced-motion` 关动画、`forced-colors` 系统色映射，与图表同口径。
 
-> 本页示例的区划边界数据来自公开 **DataV.GeoAtlas**（中国省级）；世界国界来自 **Natural Earth**（110m，均已抽稀）。页面数值均为**演示数据**，非真实统计。
+> 本页示例的区划边界数据来自公开 **DataV.GeoAtlas**（中国省级）；世界国界来自 **Natural Earth**（110m，均已抽稀），中国国界采用 **DataV.GeoAtlas** 中国区划数据。页面数值均为**演示数据**，非真实统计。
 
 ## 世界地图
 
-同一套缺省能力换世界尺度演示：区域键仍取要素 `properties.name`（此处的键是英文国家名），未注入数值的国家走无数据中性底色。数值为公开人口量级**示例数据**（单位：百万人，约 2023 年量级取整，非精确统计）。注意：墨卡托投影下高纬地区面积有明显拉伸（高纬大国观感尤其失真）；等面积 / Natural Earth 投影选项规划见下文「边界」段。
+同一套缺省能力换世界尺度演示：区域键仍取要素 `properties.name`（此处的键是英文国家名），未注入数值的国家走无数据中性底色。数值为公开人口量级**示例数据**（单位：百万人，约 2023 年量级取整，非精确统计）。注意：墨卡托投影下高纬地区面积有明显拉伸（高纬大国观感尤其失真）；等面积 / Natural Earth 投影选项规划见下文「边界」段。数据源：世界国界 Natural Earth 110m 抽稀，中国国界采用 DataV.GeoAtlas 中国区划数据（与上方省级示例同源）。
 
 <DemoBlock title="世界地图（人口量级示例）" :script="worldScript">
   <div style="width: 100%">
@@ -114,7 +114,7 @@ const noDataScript = `whenTagDefined('oas-map', () => {
 
 const worldScript = `whenTagDefined('oas-map', () => {
   const el = document.getElementById('map-world')
-  el.geojson = worldFeatureCollection     // 世界国界（Natural Earth 110m 抽稀，运行时 fetch）
+  el.geojson = worldFeatureCollection     // 世界国界（Natural Earth 110m 抽稀，中国国界为 DataV 区划数据，运行时 fetch）
   el.values = worldValues                 // 国家名 → 人口（百万人）；未覆盖国家走无数据底色
 })`
 
