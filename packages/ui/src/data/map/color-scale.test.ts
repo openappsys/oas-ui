@@ -93,20 +93,20 @@ describe('blendExpr / regionFillExpr（端点插值表达式）', () => {
     expect(blendExpr(0.5, '#111', '#222')).toBe('color-mix(in srgb, #222 50%, #111)')
   })
 
-  it('默认 token 端点：低值近底色、高值近主色（占比压缩 12–96 防与无数据底色混淆）', () => {
+  it('默认 token 端点：低值近底色、高值近主色（占比压缩 25–96，防最低值隐形）', () => {
     const low = regionFillExpr(0, null)
     const high = regionFillExpr(1, null)
     expect(low).toContain('var(--oas-color-bg)')
     expect(low).toContain('var(--oas-color-primary)')
-    expect(low).toContain(' 12%')
+    expect(low).toContain(' 25%')
     expect(high).toContain(' 96%')
     expect(low).not.toBe(high)
   })
 
   it('colors 覆盖端点生效', () => {
     const expr = regionFillExpr(0.25, ['#aaa', '#bbb'])
-    // scalePct(0.25) = 12 + round(21) = 33
-    expect(expr).toBe('color-mix(in srgb, #bbb 33%, #aaa)')
+    // scalePct(0.25) = 25 + round(0.25×71) = 25 + 18 = 43
+    expect(expr).toBe('color-mix(in srgb, #bbb 43%, #aaa)')
   })
 
   it('t 非有限夹到 0（渲染防御）', () => {
@@ -139,8 +139,9 @@ describe('binIndex（档位离散）', () => {
 
   it('档位代表色与连续端点色不同（离散化生效）', () => {
     expect(regionFillExpr(0, null)).not.toBe(binFillExpr(0, 4, null))
-    expect(binFillExpr(0, 4, null)).toBe('color-mix(in srgb, var(--oas-color-primary) 23%, var(--oas-color-bg))')
-    expect(binFillExpr(3, 4, null)).toBe('color-mix(in srgb, var(--oas-color-primary) 86%, var(--oas-color-bg))')
+    // 档位代表点 t=0.125 → 25 + round(0.125×71) = 34；t=0.875 → 25 + round(62.125) = 87
+    expect(binFillExpr(0, 4, null)).toBe('color-mix(in srgb, var(--oas-color-primary) 34%, var(--oas-color-bg))')
+    expect(binFillExpr(3, 4, null)).toBe('color-mix(in srgb, var(--oas-color-primary) 87%, var(--oas-color-bg))')
   })
 })
 

@@ -6,8 +6,10 @@
  *   主题求值——默认端点 `var(--oas-color-bg)` → `var(--oas-color-primary)`（token 蓝系渐变，
  *   暗色 / 高对比自动跟随），零裸色值；`colors` property 覆盖端点同样原样进表达式（含
  *   CSS 变量），不做 JS 端解析（SSR / 客户端同一字符串，逐字节确定）；
- * - 占位比压缩到 12–96%（而非 0–100%）：最低值保留可辨色差（不与无数据中性底色混淆），
- *   最高值保留一点底色柔化（纯主色块视觉过硬）；
+ * - 占位比压缩到 25–96%（而非 0–100%）：**下限 25% 保证最低值区域在白色海图底上可辨**
+ *   （12% 的 `color-mix(primary 12%, bg)` ≈ 近白微蓝，小面积 / 小尺度渲染的最低值区域配白描边
+ *   视觉完全消失——真浏览器截图实锤），且与无数据灰底（--oas-color-bg-hover）可区分；
+ *   上限 96% 保留一点底色柔化（纯主色块视觉过硬）；
  * - 连续色阶 = t 精确映射占位比；bins 分级 = 等宽分箱后取档位代表点 (i+0.5)/N 的占位比；
  * - `bins` 非法（非 2–12 整数）回退 0 = 连续。
  */
@@ -17,7 +19,16 @@ export const BIN_MIN = 2
 export const BIN_MAX = 12
 
 /** 占位比压缩区间（%） */
-const PCT_FLOOR = 12
+/**
+ * 占位比压缩区间下限（%）。
+ *
+ * **25 是可辨性下限，不是可调品味值**：最低值区域（t=0）落在 `color-mix(primary 25%, bg)`，
+ * 在白色海图底上有明确可辨的蓝色成分，且与无数据灰底（--oas-color-bg-hover）可区分——
+ * 曾用 12% 时最低值档的小面积 / 小尺度区域 ≈ 近白微蓝，视觉完全消失（真浏览器截图实锤）。
+ * 上限同理：96% 给最高值保留一点底色柔化（纯主色块视觉过硬）。
+ * 全部着色路径（连续 / bins 档位 / 图例渐变）共用本常量，改一处全局统一。
+ */
+const PCT_FLOOR = 25
 const PCT_CEIL = 96
 
 /** 默认渐变端点（token 蓝系：底色 → 主色） */
@@ -64,7 +75,7 @@ export function valueRatio(v: number, min: number, max: number): number {
   return Math.min(1, Math.max(0, t))
 }
 
-/** t（0..1）→ 占位比 %（12–96 压缩）；非有限按 0 */
+/** t（0..1）→ 占位比 %（25–96 压缩，下限动机见 PCT_FLOOR）；非有限按 0 */
 function scalePct(t: number): number {
   const clamped = Number.isFinite(t) ? Math.min(1, Math.max(0, t)) : 0
   return PCT_FLOOR + Math.round(clamped * (PCT_CEIL - PCT_FLOOR))

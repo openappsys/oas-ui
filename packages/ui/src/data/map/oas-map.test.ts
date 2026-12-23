@@ -141,23 +141,23 @@ describe('OASMap', () => {
     const el = mount({ geojson: FC, values: { 甲省: 10, 乙省: 90 } }, { bins: '4' })
     const regions = regionsOf(el)
     const fills = [regions[0]!.getAttribute('fill'), regions[1]!.getAttribute('fill')]
-    // 4 档代表点 t=(i+0.5)/4：档 0 → pct 23、档 3 → pct 86（12 + round(t×84)）
-    expect(fills[0]).toContain(' 23%')
-    expect(fills[1]).toContain(' 86%')
+    // 4 档代表点 t=(i+0.5)/4：档 0 → pct 34、档 3 → pct 87（25 + round(t×71)）
+    expect(fills[0]).toContain(' 34%')
+    expect(fills[1]).toContain(' 87%')
   })
 
-  it('bins 非法值回退连续色阶（t 精确映射 12–96）', () => {
+  it('bins 非法值回退连续色阶（t 精确映射 25–96）', () => {
     const el = mount({ geojson: FC, values: { 甲省: 10, 乙省: 90 } }, { bins: '99' })
     const fills = [...regionsOf(el)].map((r) => r.getAttribute('fill'))
     expect(fills[0]).not.toBe(fills[1])
-    expect(fills[0]).toContain(' 12%')
+    expect(fills[0]).toContain(' 25%')
     expect(fills[1]).toContain(' 96%')
   })
 
   it('colors property 覆盖渐变端点', () => {
     const el = mount({ geojson: FC, values: { 甲省: 0, 乙省: 10 }, colors: ['#aaa', '#bbb'] })
     const fills = [...regionsOf(el)].map((r) => r.getAttribute('fill'))
-    expect(fills[0]).toBe('color-mix(in srgb, #bbb 12%, #aaa)')
+    expect(fills[0]).toBe('color-mix(in srgb, #bbb 25%, #aaa)')
     expect(fills[1]).toBe('color-mix(in srgb, #bbb 96%, #aaa)')
     // 图例渐变同步覆盖端点
     expect(legendOf(el).innerHTML).toContain('#aaa')
