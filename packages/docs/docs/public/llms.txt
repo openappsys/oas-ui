@@ -243,6 +243,7 @@
 - [Kanban 看板](https://oas-ui.dev/components/kanban): 列 + 卡片的看板视图：卡片在列间拖拽换列、列内拖拽排序，支持列拖拽重排、WIP 限制、卡片多选与泳道分带，落定后派发 oas-change 供宿主同步数据。
 - [List 列表](https://oas-ui.dev/components/list): 用于展示同类信息集合，可承载标题、描述与扩展操作。
 - [Log 日志流](https://oas-ui.dev/components/log): 等宽字体的日志展示容器，支持增量追加与"贴底"自动滚动，适合构建控制台/构建输出等场景。
+- [Map 数据地图](https://oas-ui.dev/components/map): 分区着色数据地图（choropleth）。
 - [Marquee 跑马灯](https://oas-ui.dev/components/marquee): 循环无缝滚动展示长内容的纯展示组件，内容经 slot 无缝循环；支持悬停暂停、prefers-reduced-motion 静态降级。
 - [NumberAnimation 数字滚动](https://oas-ui.dev/components/number-animation): 数字从当前值缓动到目标值的动画组件，到目标值停止并派发 oas-finish；prefers-reduced-motion 时直接跳目标，断开连接自动取消 rAF 无泄漏。
 - [QRCode 二维码](https://oas-ui.dev/components/qrcode): 基于纯 TypeScript 零依赖编码器（自研）的二维码组件，输出内联 SVG，可扫码、可下载。

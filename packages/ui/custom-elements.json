@@ -37302,6 +37302,115 @@
     },
     {
       "kind": "javascript-module",
+      "path": "./dist/data/map/oas-map.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "OASMap",
+          "tagName": "oas-map",
+          "customElement": true,
+          "attributes": [
+            {
+              "name": "region-key",
+              "type": {
+                "text": "string"
+              },
+              "default": "name"
+            },
+            {
+              "name": "bins"
+            },
+            {
+              "name": "legend",
+              "type": {
+                "text": "string"
+              },
+              "default": "true"
+            },
+            {
+              "name": "aria-label"
+            },
+            {
+              "name": "locale"
+            }
+          ],
+          "events": [
+            {
+              "name": "oas-region-click",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "{ key, properties: feature?.properties ?? null, value, } satisfies MapRegionClickDetail"
+            }
+          ],
+          "slots": [],
+          "parts": [
+            {
+              "name": "empty"
+            },
+            {
+              "name": "legend"
+            },
+            {
+              "name": "legend-bar"
+            },
+            {
+              "name": "legend-swatch"
+            },
+            {
+              "name": "map"
+            },
+            {
+              "name": "wrapper"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "geojson",
+              "type": {
+                "text": "GeoFeatureCollection | null"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "values",
+              "type": {
+                "text": "MapValues | null"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "colors",
+              "type": {
+                "text": "[string, string] | null"
+              },
+              "privacy": "public"
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "oas-map",
+          "declaration": {
+            "name": "OASMap"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "OASMap",
+          "declaration": {
+            "name": "OASMap"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "./dist/data/code/oas-code.js",
       "declarations": [
         {

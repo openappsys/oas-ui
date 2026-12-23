@@ -412,6 +412,8 @@ export const fa: LocaleMessages = {
   'chart.horizontal-bar': 'نمودار میله‌ای افقی',
   'chart.gauge': 'نمودار گیج',
   'chart.funnel': 'نمودار قیف',
+  'map.ariaLabel': 'نقشه داده',
+  'map.noData': 'بدون داده',
   'chart.empty': 'داده‌ای وجود ندارد',
   // code (بلوک کد)
   'code.copy': 'کپی',

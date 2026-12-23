@@ -415,6 +415,8 @@ export const de: LocaleMessages = {
   'chart.horizontal-bar': 'Horizontales Balkendiagramm',
   'chart.gauge': 'Messdiagramm',
   'chart.funnel': 'Trichterdiagramm',
+  'map.ariaLabel': 'Kartendarstellung',
+  'map.noData': 'Keine Daten',
   'chart.empty': 'Keine Daten',
   // code (Codeblock)
   'code.copy': 'Kopieren',

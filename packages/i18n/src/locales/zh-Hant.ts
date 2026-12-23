@@ -414,6 +414,8 @@ export const zhHant: LocaleMessages = {
   'chart.horizontal-bar': '橫向條形圖',
   'chart.gauge': '儀表板',
   'chart.funnel': '漏斗圖',
+  'map.ariaLabel': '數據地圖',
+  'map.noData': '暫無數據',
   'chart.empty': '暫無資料',
   // code（程式碼塊）
   'code.copy': '複製',

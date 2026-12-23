@@ -411,6 +411,8 @@ export const hi: LocaleMessages = {
   'chart.horizontal-bar': 'क्षैतिज बार चार्ट',
   'chart.gauge': 'गेज चार्ट',
   'chart.funnel': 'फ़नल चार्ट',
+  'map.ariaLabel': 'डेटा मैप',
+  'map.noData': 'कोई डेटा नहीं',
   'chart.empty': 'कोई डेटा नहीं',
   // code (कोड ब्लॉक)
   'code.copy': 'कॉपी करें',

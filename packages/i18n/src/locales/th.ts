@@ -335,6 +335,8 @@ export const th: LocaleMessages = {
   'chart.horizontal-bar': 'แผนภูมิแท่งแนวนอน',
   'chart.gauge': 'แผนภูมิเกจ',
   'chart.funnel': 'แผนภูมิกรวย',
+  'map.ariaLabel': 'แผนที่ข้อมูล',
+  'map.noData': 'ไม่มีข้อมูล',
   'chart.empty': 'ไม่มีข้อมูล',
   'code.copy': 'คัดลอก',
   'code.copied': 'คัดลอกแล้ว',

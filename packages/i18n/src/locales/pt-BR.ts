@@ -416,6 +416,8 @@ export const ptBR: LocaleMessages = {
   'chart.horizontal-bar': 'Gráfico de barras horizontais',
   'chart.gauge': 'Gráfico de medidor',
   'chart.funnel': 'Gráfico de funil',
+  'map.ariaLabel': 'Mapa de dados',
+  'map.noData': 'Sem dados',
   'chart.empty': 'Sem dados',
   // code (bloco de código)
   'code.copy': 'Copiar',

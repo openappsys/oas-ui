@@ -8,8 +8,8 @@
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
-| [**oas-map 数据地图**](./PRD.md#未发布oas-map-数据地图choropleth) | GeoJSON 注入分区着色 + tooltip/图例/事件，纯 SVG 零依赖 | 🚧 |
-| [**theme-editor 降按需**](./PRD.md#未发布theme-editor-降按需族包自包含语义收窄) | 非 framework 族不再内联主题编辑器，framework 族与子路径按需 | 📋 |
+| [**oas-map 数据地图**](./PRD.md#未发布oas-map-数据地图choropleth) | GeoJSON 注入分区着色 + tooltip/图例/事件，纯 SVG 零依赖 | ✅ |
+| [**theme-editor 降按需**](./PRD.md#未发布theme-editor-降按需族包自包含语义收窄) | 非 framework 族不再内联主题编辑器，framework 族与子路径按需 | ✅ |
 
 ## v2.7.2（2026-12-22）
 

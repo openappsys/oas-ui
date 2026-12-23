@@ -180,6 +180,7 @@ OAS-UI provides framework-agnostic Web Components organized into 13 groups by pu
 - [Kanban](/en/components/kanban) — Column + card kanban board: drag across columns / reorder within / column reorder / WIP limits / multi-select / swimlanes, fires oas-change on drop.
 - [List](/en/components/list) —— Displays a collection of related items, capable of carrying a title, description, and extra actions.
 - [Log](/en/components/log) —— A monospace log display container that supports incremental appending and "stick-to-bottom" auto-scrolling, suitable for consoles / build output scenarios.
+- [Map](/en/components/map) — A choropleth data map with host-injected region GeoJSON and values; continuous scale by default, bins quantization, neutral no-data fill, and `oas-region-click` for drill-down. Event: `oas-region-click`.
 - [Marquee](/en/components/marquee) —— A purely presentational component that scrolls long content horizontally in a loop; content cycles seamlessly via a slot. Supports pause on hover and static fallback under `prefers-reduced-motion`. No events.
 - [NumberAnimation](/en/components/number-animation) —— An animation component that eases a number from its current value to the target value, stops at the target and emits `oas-finish`; under `prefers-reduced-motion` it jumps straight to the target, and disconnecting cancels the rAF without leaks.
 - [QRCode](/en/components/qrcode) —— A QR code component based on a **pure TypeScript, zero-dependency encoder** (built in-house) that outputs inline SVG and is scannable and downloadable.

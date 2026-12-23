@@ -415,6 +415,8 @@ export const ru: LocaleMessages = {
   'chart.horizontal-bar': 'Горизонтальная столбчатая диаграмма',
   'chart.gauge': 'Спидометр',
   'chart.funnel': 'Воронка',
+  'map.ariaLabel': 'Карта данных',
+  'map.noData': 'Нет данных',
   'chart.empty': 'Нет данных',
   // code (блок кода)
   'code.copy': 'Копировать',

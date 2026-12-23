@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "totals": {
-    "components": 254,
+    "components": 255,
     "whitelist": 178,
-    "noSsr": 76
+    "noSsr": 77
   },
   "components": [
     {
@@ -3641,6 +3641,23 @@
       "hasHydrate": true,
       "unitTest": true,
       "dsdFixture": true,
+      "docsZh": true,
+      "docsEn": true
+    },
+    {
+      "tag": "oas-map",
+      "family": "data",
+      "dir": "data/map",
+      "className": "OASMap",
+      "ssr": "no-ssr",
+      "reason": "pending",
+      "parent": null,
+      "note": "SSR 白名单化未立项（数据地图 choropleth 新组件，geojson/values 为 property 通道，先登记 pending）",
+      "entry": null,
+      "hasTemplate": true,
+      "hasHydrate": true,
+      "unitTest": true,
+      "dsdFixture": false,
       "docsZh": true,
       "docsEn": true
     },

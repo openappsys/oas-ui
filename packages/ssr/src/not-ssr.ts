@@ -150,6 +150,11 @@ export const NOT_SSR: readonly NotSsrEntry[] = [
   { tag: 'oas-barrage', reason: 'client-only', note: '轨道排期依赖 DOM 测量与计时器' },
   { tag: 'oas-safe-area', reason: 'pending', note: 'SSR 白名单化未立项（移动端与工具组件批先登记 pending）' },
   { tag: 'oas-status-bar', reason: 'pending', note: 'SSR 白名单化未立项（移动端与工具组件批先登记 pending）' },
+  {
+    tag: 'oas-map',
+    reason: 'pending',
+    note: 'SSR 白名单化未立项（数据地图 choropleth 新组件，geojson/values 为 property 通道，先登记 pending）',
+  },
 ]
 
 export const NOT_SSR_TAGS: ReadonlySet<string> = new Set(NOT_SSR.map((entry) => entry.tag))

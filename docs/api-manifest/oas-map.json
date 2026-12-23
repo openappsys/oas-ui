@@ -1,0 +1,77 @@
+{
+  "className": "OASMap",
+  "sourceFile": "packages/ui/src/data/map/oas-map.ts",
+  "attrs": [
+    {
+      "name": "region-key",
+      "type": "string",
+      "default": "name",
+      "observed": true
+    },
+    {
+      "name": "bins",
+      "observed": true
+    },
+    {
+      "name": "legend",
+      "type": "string",
+      "default": "true",
+      "observed": true
+    },
+    {
+      "name": "aria-label",
+      "observed": true
+    },
+    {
+      "name": "locale",
+      "observed": true
+    }
+  ],
+  "props": [
+    {
+      "name": "geojson",
+      "type": "GeoFeatureCollection | null",
+      "api": true
+    },
+    {
+      "name": "values",
+      "type": "MapValues | null",
+      "api": true
+    },
+    {
+      "name": "colors",
+      "type": "[string, string] | null",
+      "api": true
+    }
+  ],
+  "methods": [],
+  "events": [
+    {
+      "name": "oas-region-click",
+      "detail": "{ key, properties: feature?.properties ?? null, value, } satisfies MapRegionClickDetail"
+    }
+  ],
+  "slots": [],
+  "parts": [
+    {
+      "name": "empty"
+    },
+    {
+      "name": "legend"
+    },
+    {
+      "name": "legend-bar"
+    },
+    {
+      "name": "legend-swatch"
+    },
+    {
+      "name": "map"
+    },
+    {
+      "name": "wrapper"
+    }
+  ],
+  "cssVars": [],
+  "unresolved": []
+}

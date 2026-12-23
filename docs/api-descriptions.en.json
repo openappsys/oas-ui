@@ -3014,6 +3014,23 @@
       "": "Scrolling content"
     }
   },
+  "oas-map": {
+    "attrs": {
+      "region-key": "Region key field: which feature `properties` field to use as the numeric matching key (default `name`; can point to `adcode` or another feature property; features missing it are treated as no-data)",
+      "bins": "Quantization classes: an integer 2–12 switches to the quantized scale (equal-width buckets, one representative color per class; the legend becomes class swatches with range labels); missing / invalid = continuous scale",
+      "legend": "Scale legend toggle (on by default): a gradient bar with min/max labels in continuous mode, class swatches with range labels in bins mode; `\"false\"` hides it",
+      "aria-label": "Map description (falls back to the locale string \"Choropleth map\")",
+      "locale": "Effective locale for number formatting (own attribute > config-provider > global locale; invalid tags fall back safely without throwing). Drives the grouping / decimal separators of `<title>` and legend numbers; switching the attribute or the global locale at runtime redraws immediately"
+    },
+    "props": {
+      "geojson": "Region boundary data: a GeoJSON FeatureCollection (only Polygon / MultiPolygon geometry is accepted; points and lines are ignored). Structured data cannot be expressed as an attribute — property channel only; invalid input warns once in dev and renders the empty placeholder without throwing. Assigning redraws",
+      "values": "Value mapping: `Record<region key, number>` (keys match the stringified `region-key` field values; non-finite numbers are treated as no data). An empty object / non-object input renders every region in the neutral no-data fill. Assigning redraws",
+      "colors": "Gradient endpoint override: a `[from, to]` pair of non-empty strings, passed verbatim into a CSS `color-mix()` expression (hex / rgb / CSS variables all work — evaluated per current theme); missing / invalid falls back to the token blue gradient (background → primary). Assigning redraws"
+    },
+    "events": {
+      "oas-region-click": "Dispatched when a region is clicked, `detail: { key, properties, value }` (region key / original feature.properties / value; `value` is null for no-data); drill-down orchestration is up to the host"
+    }
+  },
   "oas-masonry": {
     "attrs": {
       "columns": "Number of columns (default 4); supports breakpoint shorthand: a base value plus space-separated `breakpoint:value` pairs (e.g. `1 md:2 lg:4`; breakpoints `sm`=640px / `md`=768px / `lg`=1024px / `xl`=1280px, mobile-first min-width, base below breakpoints); breakpoints are measured against **this component's host width** (container scope, following the container it is placed in rather than the window); invalid values (non-positive integers / decimals / 0 / negatives) fall back to 1",

@@ -29,7 +29,7 @@
 
 - 目标：为统计看板与报表场景补齐数据可视化的地理维度——分区着色地图（choropleth）。与 oas-chart 同族的自研纯 SVG 渲染、零第三方依赖；区划 GeoJSON 与数值序列全部宿主注入（组合组件准入三门槛：数据契约外置——边界数据/业务数值均不内置；模式可裁剪——钻取编排、投影选项、标注层均为独立子路径按需；品类成熟稳定——分区着色是 BI/报表稳定形态）。
 - 形态（一批 MVP，基础链最小闭环）：
-  1. **核心渲染**：`<oas-map>` 经 `geojson` property 注入 GeoJSON FeatureCollection、`values` property 注入数值映射（Record<区域键, number>）；`region-key` 属性指定区域键字段（默认 `name`，可指 `adcode` 等要素属性）；墨卡托投影按数据包围盒自适应 viewBox；投影与区域 path 生成收敛 `data/map/map-geometry.ts` 纯函数模块（SSR 快照逐字节确定，无模块级随机/自增 id）。
+  1. **核心渲染**：`<oas-map>` 经 `geojson` property 注入 GeoJSON FeatureCollection、`values` property 注入数值映射（Record<区域键, number>）；`region-key` 属性指定区域键字段（默认 `name`，可指 `adcode` 等要素属性）；墨卡托投影按数据包围盒等比适配，渲染帧随宿主容器宽度直出 px 坐标（`ResizeObserver` 驱动重绘）；投影与区域 path 生成收敛 `data/map/map-geometry.ts` 纯函数模块（SSR 快照逐字节确定，无模块级随机/自增 id）。
   2. **着色**：连续色阶缺省（token 蓝系渐变，`colors` property 可覆盖端点）；`bins` 属性（2–12 分级段）切换分级配色；无数据区域走中性 token 底色；全部颜色走 CSS 变量 token（含暗色变体），无裸色值。
   3. **交互与图例**：悬停高亮 + 原生 `<title>` 提示（区域名 + 数值）；`legend` 属性控制色阶图例（默认开）；点击派发 `oas-region-click`（detail 含区域键、特征属性与数值，钻取编排由宿主或二批增强模块消费）；SVG 钉死 `direction: ltr`，`prefers-reduced-motion` 关动画，`forced-colors` 系统色映射，与 chart 同口径。
   4. **可访问性与 i18n**：svg `role="img"` + i18n 16 语言 `map.ariaLabel` 缺省文案；空 `values`/无数据空态渲染纯底图不报错。

@@ -415,6 +415,8 @@ export const ja: LocaleMessages = {
   'chart.horizontal-bar': '横棒グラフ',
   'chart.gauge': 'ゲージチャート',
   'chart.funnel': 'ファネルチャート',
+  'map.ariaLabel': 'データマップ',
+  'map.noData': 'データなし',
   'chart.empty': 'データなし',
   // code（コードブロック）
   'code.copy': 'コピー',

@@ -411,6 +411,8 @@ export const he: LocaleMessages = {
   'chart.horizontal-bar': 'תרשים עמודות אופקי',
   'chart.gauge': 'תרשים מד',
   'chart.funnel': 'תרשים משפך',
+  'map.ariaLabel': 'מפת נתונים',
+  'map.noData': 'אין נתונים',
   'chart.empty': 'אין נתונים',
   // code (בלוק קוד)
   'code.copy': 'העתק',

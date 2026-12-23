@@ -2907,6 +2907,23 @@
       "": "滚动内容"
     }
   },
+  "oas-map": {
+    "attrs": {
+      "region-key": "区域键字段名：取要素 `properties` 的哪个字段作为数值匹配键（默认 `name`，可指 `adcode` 等要素属性；属性值缺失的要素按无数据参与）",
+      "bins": "分级段数：2–12 整数切换分级配色（数值等宽分箱、每档代表色，图例换档位色块 + 区间标签）；缺省 / 非法值 = 连续色阶",
+      "legend": "色阶图例开关（默认开）：连续模式为渐变条 + 两端数值，bins 模式为档位色块 + 区间标签；`\"false\"` 关闭",
+      "aria-label": "地图描述（缺省走 locale「数据地图」）",
+      "locale": "数值格式化的生效 locale（自身属性 > config-provider > 全局 locale，非法标签安全回落不抛错）。`<title>` 与图例数值的千分位 / 小数分隔符形态随之；运行时切换属性或全局 locale 均即时重绘"
+    },
+    "props": {
+      "geojson": "区划边界数据：GeoJSON FeatureCollection（只收 geometry 为 Polygon / MultiPolygon 的面要素，点 / 线忽略）。结构化数据无法用 attribute 表达，只有 property 通道；非法输入 devWarn 一次并渲染空态占位，不抛错。赋值即重绘",
+      "values": "数值映射：`Record<区域键, number>`（键与 `region-key` 字段值字符串化匹配；非有限数值按无数据参与）。空对象 / 非对象输入 = 全部区域无数据底色。赋值即重绘",
+      "colors": "渐变端点覆盖：`[from, to]` 非空字符串二元数组，原样进 CSS `color-mix()` 表达式（hex / rgb / CSS 变量均可，浏览器按当前主题求值）；缺省 / 非法走 token 蓝系渐变（底色 → 主色）。赋值即重绘"
+    },
+    "events": {
+      "oas-region-click": "点击区域派发，`detail: { key, properties, value }`（区域键 / 原始 feature.properties / 数值，无数据 value 为 null）；钻取编排由宿主消费"
+    }
+  },
   "oas-masonry": {
     "attrs": {
       "columns": "列数（默认 4）；支持断点简写：空格分隔的基础值 + 若干 `断点:值`（如 `1 md:2 lg:4`，断点表 `sm`=640px / `md`=768px / `lg`=1024px / `xl`=1280px，移动优先 min-width，低于断点用基础值）；断点判定基准 = **本组件宿主宽度**（容器口径，随组件被放置的容器宽度变化，与窗口宽无关）；非正整数/非数字回退 1",

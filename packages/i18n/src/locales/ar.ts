@@ -415,6 +415,8 @@ export const ar: LocaleMessages = {
   'chart.horizontal-bar': 'مخطط أعمدة أفقي',
   'chart.gauge': 'مخطط القياس',
   'chart.funnel': 'مخطط القمع',
+  'map.ariaLabel': 'خريطة البيانات',
+  'map.noData': 'لا توجد بيانات',
   'chart.empty': 'لا توجد بيانات',
   // code (كتلة تعليمات برمجية)
   'code.copy': 'نسخ',
