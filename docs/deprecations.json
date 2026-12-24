@@ -285,7 +285,11 @@
       "canonical": "@oas-ui/ui/framework/theme-editor",
       "kind": "behavior",
       "state": "announced",
-      "removeIn": null,
+      "removeIn": "2.7.5",
+      "minorException": {
+        "approvedBy": "用户（2026-12-24 会话口头批准）",
+        "reason": "CDN 族包隐式附带 theme-editor 属未文档化的副作用耦合（非公共 API）；2.7.3 公告、2.7.4 完整警告期、2.7.5 移除，迁移窗 2 个 patch"
+      },
       "warning": "none",
       "migration": "CDN 消费方需要主题编辑器时显式加载 dist/cdn/framework.js；ESM 消费方按需 import '@oas-ui/ui/framework/theme-editor' 子路径（其余组件 API 面不变）"
     }

@@ -28,8 +28,9 @@
 | `DEP-REMOVED-0003` | `@oas-ui/icons` | export | `iconRegistry / iconNames (root entry)` | `@oas-ui/icons/registry` | removed | 未定 |
 | `DEP-REMOVED-0004` | `@oas-ui/theme` | css-var | `--oas-glass-refraction` | — | removed | 未定 |
 | `DEP-EXPORT-0001` | `@oas-ui/ui` | package-export | `@oas-ui/ui/data/table/core` | `@oas-ui/ui/data/table` | removed | 2.6.5 |
-| `DEP-EXPORT-0002` | `@oas-ui/ui` | package-export | `@oas-ui/ui/dist/cdn/<族>.js 隐式附带 theme-editor（任意族包加载即注册）` | `@oas-ui/ui/framework/theme-editor` | announced | 未定 |
+| `DEP-EXPORT-0002` | `@oas-ui/ui` | package-export | `@oas-ui/ui/dist/cdn/<族>.js 隐式附带 theme-editor（任意族包加载即注册）` | `@oas-ui/ui/framework/theme-editor` | announced | 2.7.5 |
 
 **经批准的非 major 提升例外**（单点豁免，removeIn 须为同 major 且严格高于当前版本的合法 x.y.z）：
 
 - `DEP-EXPORT-0001`（@oas-ui/ui/data/table/core，removeIn 2.6.5）：默认入口的等价别名（非独立 API 面，re-export 同一构造器），v2.6.4 已随默认入口语义切换预告 v2.6.5 移除；经用户批准提前一个 minor 移除，属单点例外，不构成任何先例（批准：用户（2026-10-28，发布前明确批准））
+- `DEP-EXPORT-0002`（@oas-ui/ui/dist/cdn/<族>.js 隐式附带 theme-editor（任意族包加载即注册），removeIn 2.7.5）：CDN 族包隐式附带 theme-editor 属未文档化的副作用耦合（非公共 API）；2.7.3 公告、2.7.4 完整警告期、2.7.5 移除，迁移窗 2 个 patch（批准：用户（2026-12-24 会话口头批准））
