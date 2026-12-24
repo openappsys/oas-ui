@@ -123,12 +123,23 @@ Boundary data can also be TopoJSON (topology encoding, shared arc segments — s
   </div>
 </DemoBlock>
 
+## Inset windows (insets)
+
+The print-map inset convention: when a region is too small at the main viewport scale (sub-pixel, physically invisible), open a small window beside the main map and render the given lon/lat rectangle with an **independent zoomed projection**. The `insets` property (max 2 windows) takes `{ region, position?, width?, label? }` items — `region` is a decimal-degree rectangle `{ lonMin, latMin, lonMax, latMax }`, `position` is the window corner within the map area (default `bottom-right`, four corners available), `width` is the window content width in px (default 30% of the map width), `label` is the window caption. Each window builds an independent projection frame from the same geojson/values; features outside the region are not rendered; the main map draws a dashed indicator box for the region (token dashes); regions inside the window are **fully interactive** (hover highlight / title / click — the `oas-region-click` detail carries `inset: true` and the `insetIndex` window ordinal); invalid items are skipped with one dev warning. The demo below zooms into the low-latitude ring area in a bottom-right window (same data and values as the world map above) — that band is under 1px wide in the world viewport, while the window makes hover / click reachable.
+
+<DemoBlock title="Inset window (bottom-right, zoomed low-latitude band)" :script="insetScript">
+  <div style="width: 100%">
+    <oas-map id="map-inset" aria-label="World map inset window demo (bottom-right low-latitude zoom)"></oas-map>
+  </div>
+</DemoBlock>
+
 ## Boundaries
 
 - The base chain only ships the choropleth body: no tile / interactive basemap (depends on external runtimes and tile services — belongs to recipes and templates); no smart label collision avoidance (the bubble layer's `label` is a point label — no leader lines / callouts / anti-overlap layout).
 - No region boundary data is bundled — data freshness and size are the host's responsibility (demo data is illustrative only).
 - Drill-down orchestration (`oas-map-drill`) and the bubble layer (`oas-map-points`) are separate sub-paths: import on demand; the base chain `@oas-ui/ui/data/map` never carries their bytes. The per-level data sources and the semantics of post-drill values are host contracts (the component only orchestrates the level stack and breadcrumb).
 - The projection defaults to Web Mercator (equally-scaled to preserve shape); the `projection` attribute switches to any registered projection (the projections sub-path bundles equirectangular / Natural Earth; unregistered names warn once and fall back to Mercator; custom projections register via `registerMapProjection`).
+- `insets` allows at most 2 windows; invalid items (bad region / position / width / label types) are skipped with one dev warning; multiple windows on the same corner overlap (pick different corners per window); a region intersecting no feature renders an empty window (ocean areas are a normal semantic); the window coordinate frame is independent of the main map — `project()` only serves the main frame (no public projection method for windows).
 - TopoJSON input goes through `topoToGeo` (topojson sub-path) which decodes it into a FeatureCollection before injection; the component itself does not parse TopoJSON.
 - Only `type: 'FeatureCollection'` inputs whose geometry is Polygon / MultiPolygon are accepted; point / line features are ignored.
 - If any ring of a feature contains an invalid coordinate, that ring is skipped entirely (shape integrity first, same as mainstream geo renderers); features missing the `region-key` field are treated as no-data.
@@ -202,6 +213,23 @@ const topoScript = `whenTagDefined('oas-map', async () => {
   const res = await fetch('/demo/world-110m.json')   // world-atlas countries-110m (Natural Earth 110m)
   el.geojson = res.ok ? topoToGeo(await res.json()) : null
   el.values = worldValues                            // country name → population (millions); properties.name direct match
+})`
+
+const insetScript = `whenTagDefined('oas-map', () => {
+  const el = document.getElementById('map-inset')
+  el.geojson = worldFeatureCollection     // world boundaries (same source as the world map above, fetched at runtime)
+  el.values = worldValues                 // same population magnitude demo values
+  el.insets = [                           // inset window: independent zoom of a region at the map's bottom-right
+    {
+      region: { lonMin: 106, latMin: 2, lonMax: 122, latMax: 24 },  // low-latitude band region
+      position: 'bottom-right',            // default is bottom-right (four corners available)
+      label: 'South enlarged',
+    },
+  ]
+  // Regions inside the window dispatch oas-region-click too: detail carries inset: true and insetIndex
+  el.addEventListener('oas-region-click', (e) => {
+    if (e.detail.inset) message.info('Inset click: ' + (e.detail.key ?? 'unnamed region') + ' (window ' + e.detail.insetIndex + ')')
+  })
 })`
 
 const drillScript = `whenTagDefined('oas-map-drill', async () => {
@@ -355,6 +383,17 @@ onMounted(async () => {
       }
     })
   }
+  // —— Inset window demo (insets property): world map + bottom-right low-latitude zoom, same as the shown code ——
+  const insetEl = document.getElementById('map-inset')
+  if (insetEl && worldFc) {
+    customElements.whenDefined('oas-map').then(() => {
+      insetEl.geojson = worldFc
+      insetEl.values = worldValues
+      insetEl.insets = [
+        { region: { lonMin: 106, latMin: 2, lonMax: 122, latMax: 24 }, position: 'bottom-right', label: 'South enlarged' },
+      ]
+    })
+  }
   // —— Drill-down demo (oas-map-drill): inject after the tag is defined, same as the shown code ——
   const drillEl = document.getElementById('map-drill')
   if (drillEl) {
@@ -419,6 +458,7 @@ onMounted(async () => {
 | --- | --- | --- | --- |
 | `colors` | Gradient endpoint override: a `[from, to]` pair of non-empty strings, passed verbatim into a CSS `color-mix()` expression (hex / rgb / CSS variables all work — evaluated per current theme); missing / invalid falls back to the token blue gradient (background → primary). Assigning redraws | `[string, string] \| null` | — |
 | `geojson` | Region boundary data: a GeoJSON FeatureCollection (only Polygon / MultiPolygon geometry is accepted; points and lines are ignored). Structured data cannot be expressed as an attribute — property channel only; invalid input warns once in dev and renders the empty placeholder without throwing. Assigning redraws | `GeoFeatureCollection \| null` | — |
+| `insets` | Inset window config: `MapInsetConfig[]` (max 2 windows), each item `{ region, position?, width?, label? }` — `region` is a decimal-degree rectangle `{ lonMin, latMin, lonMax, latMax }` (min < max, longitudes within ±180 / latitudes within ±90); `position` is the window corner within the map area (`bottom-right` / `bottom-left` / `top-right` / `top-left`, default `bottom-right`); `width` is the window content width in px (default 30% of the map render width, capped at the map width); `label` is the window caption (missing / blank renders none). Each window renders the region with an independent zoomed projection from the same geojson/values (the print-map inset convention), features outside the region are not rendered, and the main map draws a dashed indicator box; invalid items are skipped with one dev warning (no repeat within the same config frame). Assigning redraws | `MapInsetConfig[] \| null` | — |
 | `values` | Value mapping: `Record<region key, number>` (keys match the stringified `region-key` field values; non-finite numbers are treated as no data). An empty object / non-object input renders every region in the neutral no-data fill. Assigning redraws | `MapValues \| null` | — |
 
 #### Methods
@@ -432,7 +472,7 @@ onMounted(async () => {
 | Event | Description |
 | --- | --- |
 | `oas-map-render` | Dispatched after every valid rendered frame (bubbles + composed), `detail: { svgWidth, svgHeight, project }` (frame size plus the frame-bound projection, the same reference as the public `project()`); empty-state frames (invalid / degenerate geojson) do not dispatch; bubble / pin overlays listen to reposition via project |
-| `oas-region-click` | Dispatched when a region is clicked, `detail: { key, properties, value }` (region key / original feature.properties / value; `value` is null for no-data); drill-down orchestration is up to the host |
+| `oas-region-click` | Dispatched when a region is clicked, `detail: { key, properties, value }` (region key / original feature.properties / value; `value` is null for no-data); when the click lands inside an inset window the detail additionally carries `inset: true` and `insetIndex` (window ordinal, starting at 0); drill-down orchestration is up to the host |
 
 ### oas-map-drill
 

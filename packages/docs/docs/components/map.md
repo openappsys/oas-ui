@@ -125,12 +125,23 @@ el.colors = ['#e6f4ff', '#0958d9'] // 任意可表达的 CSS 颜色（含 var(--
   </div>
 </DemoBlock>
 
+## 插图小窗（insets）
+
+印刷地图的 inset 惯例：主视口尺度下过小的区域仅剩亚像素不可见时，在主图旁开小窗、对指定经纬度区域**独立投影放大渲染**。`insets` property（最多 2 窗）：每项 `{ region, position?, width?, label? }`——`region` 为十进制度矩形 `{ lonMin, latMin, lonMax, latMax }`，`position` 为窗在主图区内的角位（缺省 `bottom-right`，四角可选），`width` 为窗内容宽 px（缺省主图宽 30%），`label` 为窗顶标签。每窗用同一 geojson/values 建独立投影帧，区域外要素不渲染；主图上同步绘制该区域的虚线指示框（token 虚线）；小窗内区域**全交互**（悬停高亮 / title / 点击，点击 `oas-region-click` 的 detail 附 `inset: true` 与 `insetIndex` 窗序号）；非法项跳过并 dev 告警一次。下方演示右下角小窗放大低纬环带区域（与上方世界图同一份数据与数值）——该环带在世界视口下宽度不足 1px，窗内放大后悬停 / 点击均可达。
+
+<DemoBlock title="插图小窗（inset：右下角放大低纬环带）" :script="insetScript">
+  <div style="width: 100%">
+    <oas-map id="map-inset" aria-label="世界地图插图小窗演示（右下角低纬环带放大）"></oas-map>
+  </div>
+</DemoBlock>
+
 ## 边界
 
 - 只做分区着色（choropleth）本体的基础链：不做瓦片 / 交互底图（依赖外部运行时与瓦片服务，归配方与模板层）；不做地名智能避让标注（气泡层的 `label` 为点位标注，不做连线 / 引导线 / 防重叠布局）。
 - 不内置任何区划边界数据——数据鲜度与体积由宿主负责（demo 数据仅为示例）。
 - 钻取编排（`oas-map-drill`）与气泡标注层（`oas-map-points`）为独立子路径：按需 `import`，基础链 `@oas-ui/ui/data/map` 永不携带其字节；多级下钻的逐级数据源、下钻后数值语义由宿主契约决定（组件只编排层级栈与面包屑）。
 - 投影默认 Web 墨卡托（等比缩放保形）；`projection` 属性可切换注册过的投影（projections 子路径内置等矩形 / Natural Earth，未注册名 devWarn 一次回落墨卡托；自定义投影经 `registerMapProjection` 注册）。
+- `insets` 最多 2 窗，非法项（region 非法 / position / width / label 类型错）跳过并 devWarn 一次；多窗同角位会重叠（宿主为各窗选不同角位）；区域与任何要素都不相交时渲染空窗（海洋区域属正常语义）；窗内坐标系与主图独立，`project()` 只对主图帧负责（小窗定位无公共投影方法）。
 - TopoJSON 输入经 `topoToGeo`（topojson 子路径）解码为 FeatureCollection 后注入，组件本体不解析 TopoJSON。
 - 只收 `type: 'FeatureCollection'` 且 geometry 为 Polygon / MultiPolygon 的面要素；点 / 线要素被忽略。
 - 区域内任一环坐标非法 → 该环整环跳过（形状完整性优先，与主流 geo 渲染同口径）；要素缺失 `region-key` 字段按无数据处理。
@@ -203,6 +214,23 @@ const topoScript = `whenTagDefined('oas-map', async () => {
   const res = await fetch('/demo/world-110m.json')   // world-atlas countries-110m（Natural Earth 110m 系）
   el.geojson = res.ok ? topoToGeo(await res.json()) : null
   el.values = worldValues                            // 国家名 → 人口（百万人）；properties.name 直配
+})`
+
+const insetScript = `whenTagDefined('oas-map', () => {
+  const el = document.getElementById('map-inset')
+  el.geojson = worldFeatureCollection     // 世界国界（与上方世界图同一份数据源，运行时 fetch）
+  el.values = worldValues                 // 同一套人口量级示例数值
+  el.insets = [                           // 插图小窗：主图右下角独立放大指定区域
+    {
+      region: { lonMin: 106, latMin: 2, lonMax: 122, latMax: 24 },  // 低纬环带区域
+      position: 'bottom-right',            // 缺省即 bottom-right（四角可选）
+      label: '南部放大',
+    },
+  ]
+  // 小窗内区域同样派发 oas-region-click：detail 附 inset: true 与 insetIndex（窗序号）
+  el.addEventListener('oas-region-click', (e) => {
+    if (e.detail.inset) message.info('小窗点击：' + (e.detail.key ?? '未命名区域') + '（窗 ' + e.detail.insetIndex + '）')
+  })
 })`
 
 const drillScript = `whenTagDefined('oas-map-drill', async () => {
@@ -343,6 +371,17 @@ onMounted(async () => {
       }
     })
   }
+  // —— 插图小窗 demo（insets property）：世界图 + 右下角低纬环带放大窗，同展示代码口径 ——
+  const insetEl = document.getElementById('map-inset')
+  if (insetEl && worldFc) {
+    customElements.whenDefined('oas-map').then(() => {
+      insetEl.geojson = worldFc
+      insetEl.values = worldValues
+      insetEl.insets = [
+        { region: { lonMin: 106, latMin: 2, lonMax: 122, latMax: 24 }, position: 'bottom-right', label: '南部放大' },
+      ]
+    })
+  }
   // —— 钻取编排 demo（oas-map-drill）：等定义后注入，同展示代码口径 ——
   const drillEl = document.getElementById('map-drill')
   if (drillEl) {
@@ -407,6 +446,7 @@ onMounted(async () => {
 | --- | --- | --- | --- |
 | `colors` | 渐变端点覆盖：`[from, to]` 非空字符串二元数组，原样进 CSS `color-mix()` 表达式（hex / rgb / CSS 变量均可，浏览器按当前主题求值）；缺省 / 非法走 token 蓝系渐变（底色 → 主色）。赋值即重绘 | `[string, string] \| null` | — |
 | `geojson` | 区划边界数据：GeoJSON FeatureCollection（只收 geometry 为 Polygon / MultiPolygon 的面要素，点 / 线忽略）。结构化数据无法用 attribute 表达，只有 property 通道；非法输入 devWarn 一次并渲染空态占位，不抛错。赋值即重绘 | `GeoFeatureCollection \| null` | — |
+| `insets` | 插图小窗配置：`MapInsetConfig[]`（最多 2 窗），每项 `{ region, position?, width?, label? }`——`region` 为十进制度经纬度矩形 `{ lonMin, latMin, lonMax, latMax }`（min < max，经度 ±180 / 纬度 ±90 内）；`position` 为窗在主图区内的角位（`bottom-right` / `bottom-left` / `top-right` / `top-left`，缺省 `bottom-right`）；`width` 为窗内容宽 px（缺省主图渲染宽 30%，超主图宽截断）；`label` 为窗顶标签（缺省 / 空白不渲染）。每窗对 `region` 用同一 geojson/values 独立投影放大渲染（印刷地图 inset 惯例），区域外要素不渲染，主图同步绘制虚线指示框；非法项跳过并 devWarn 一次（同一配置帧不重复告警）。赋值即重绘 | `MapInsetConfig[] \| null` | — |
 | `values` | 数值映射：`Record<区域键, number>`（键与 `region-key` 字段值字符串化匹配；非有限数值按无数据参与）。空对象 / 非对象输入 = 全部区域无数据底色。赋值即重绘 | `MapValues \| null` | — |
 
 #### 方法
@@ -420,7 +460,7 @@ onMounted(async () => {
 | 事件 | 说明 |
 | --- | --- |
 | `oas-map-render` | 每次有效渲染帧后派发（bubbles + composed），`detail: { svgWidth, svgHeight, project }`（当前帧尺寸与绑定帧的投影函数，project 为组件公共 `project()` 同帧引用）；空态帧（非法 / 退化 geojson）不派发；气泡 / 打点等覆盖层监听本事件用 project 重定位 |
-| `oas-region-click` | 点击区域派发，`detail: { key, properties, value }`（区域键 / 原始 feature.properties / 数值，无数据 value 为 null）；钻取编排由宿主消费 |
+| `oas-region-click` | 点击区域派发，`detail: { key, properties, value }`（区域键 / 原始 feature.properties / 数值，无数据 value 为 null）；点击发生在插图小窗内时另附 `inset: true` 与 `insetIndex`（窗序号，0 起）；钻取编排由宿主消费 |
 
 ### oas-map-drill
 

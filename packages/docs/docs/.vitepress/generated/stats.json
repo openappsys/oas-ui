@@ -1,12 +1,12 @@
 {
   "components": 194,
-  "cdnGzipKB": 918.4,
+  "cdnGzipKB": 920.7,
   "locales": 16,
-  "tests": 18994,
+  "tests": 19027,
   "version": "2.7.2",
   "perf": {
-    "cdnGzipKB": 918.4,
+    "cdnGzipKB": 920.7,
     "buttonChainKB": 22.6,
-    "fullEntryKB": 1373.2
+    "fullEntryKB": 1376.4
   }
 }

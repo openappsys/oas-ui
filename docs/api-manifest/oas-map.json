@@ -48,6 +48,11 @@
       "name": "colors",
       "type": "[string, string] | null",
       "api": true
+    },
+    {
+      "name": "insets",
+      "type": "MapInsetConfig[] | null",
+      "api": true
     }
   ],
   "methods": [
@@ -63,13 +68,19 @@
     },
     {
       "name": "oas-region-click",
-      "detail": "{ key, properties: feature?.properties ?? null, value, } satisfies MapRegionClickDetail"
+      "detail": "{ key, properties: feature?.properties ?? null, value, ...(inset ? { inset: true, insetIndex: insetIndex as number } : {}), } satisfies MapRegionClickDetail"
     }
   ],
   "slots": [],
   "parts": [
     {
       "name": "empty"
+    },
+    {
+      "name": "inset"
+    },
+    {
+      "name": "insets"
     },
     {
       "name": "legend"

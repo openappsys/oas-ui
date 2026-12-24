@@ -37354,13 +37354,19 @@
               "type": {
                 "text": "CustomEvent"
               },
-              "description": "{ key, properties: feature?.properties ?? null, value, } satisfies MapRegionClickDetail"
+              "description": "{ key, properties: feature?.properties ?? null, value, ...(inset ? { inset: true, insetIndex: insetIndex as number } : {}), } satisfies MapRegionClickDetail"
             }
           ],
           "slots": [],
           "parts": [
             {
               "name": "empty"
+            },
+            {
+              "name": "inset"
+            },
+            {
+              "name": "insets"
             },
             {
               "name": "legend"
@@ -37400,6 +37406,14 @@
               "name": "colors",
               "type": {
                 "text": "[string, string] | null"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "insets",
+              "type": {
+                "text": "MapInsetConfig[] | null"
               },
               "privacy": "public"
             },

@@ -33,6 +33,7 @@
   2. **着色**：连续色阶缺省（token 蓝系渐变，`colors` property 可覆盖端点）；`bins` 属性（2–12 分级段）切换分级配色；无数据区域走中性 token 底色；全部颜色走 CSS 变量 token（含暗色变体），无裸色值。
   3. **交互与图例**：悬停高亮 + 原生 `<title>` 提示（区域名 + 数值）；`legend` 属性控制色阶图例（默认开）；点击派发 `oas-region-click`（detail 含区域键、特征属性与数值，钻取编排由宿主或二批增强模块消费）；SVG 钉死 `direction: ltr`，`prefers-reduced-motion` 关动画，`forced-colors` 系统色映射，与 chart 同口径。
   4. **可访问性与 i18n**：svg `role="img"` + i18n 16 语言 `map.ariaLabel` 缺省文案；空 `values`/无数据空态渲染纯底图不报错。
+  5. **插图小窗（insets，二批后能力增补进基础链）**：`insets` property 注入 1–2 个附属放大视口（宿主指定经纬度区域/角位/宽度/标签），窗内对同一份 geojson/values 独立投影帧渲染、区域外要素不渲染；窗内区域全交互（hover/title/点击，`oas-region-click` detail 附 `inset` 与 `insetIndex`）；主图对 inset 区域画虚线指示框；非法项跳过 + devWarn 一次。解决主视口尺度下小范围区域不可辨的问题（印刷地图 inset 惯例的组件化）。
 - 边界与不做项：不做瓦片/交互底图（依赖外部运行时与瓦片服务，归配方与模板层）；不做地名智能避让标注（高难低频，翻案条件=真实需求出现）；不做等值线/热力插值与 3D；不内置任何区划边界数据（数据鲜度与体积宿主负责）；二批（钻取编排：层级栈/面包屑/过渡；气泡与标注层）与三批（等矩形/Natural Earth 投影选项、TopoJSON 输入）均为独立子路径模块——`@oas-ui/ui/data/map` 基础链永不携带二/三批字节，tree-shaking 边界即批次边界。
 - 验收：map-geometry 纯函数与组件单测（投影/路径/连续与分级色阶/无数据空态/非法 GeoJSON 容错/locale 切换）；中英组件文档页含独立 DemoBlock；`perf:size` 为 `data/map` 新立独立预算档（实现实测后定档）；`api:check` / `docs:check` / `llms:check` / `ssr:check` 全绿；三引擎 e2e 与亮/暗截图复核。
 

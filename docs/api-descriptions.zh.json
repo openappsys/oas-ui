@@ -2919,10 +2919,11 @@
     "props": {
       "geojson": "区划边界数据：GeoJSON FeatureCollection（只收 geometry 为 Polygon / MultiPolygon 的面要素，点 / 线忽略）。结构化数据无法用 attribute 表达，只有 property 通道；非法输入 devWarn 一次并渲染空态占位，不抛错。赋值即重绘",
       "values": "数值映射：`Record<区域键, number>`（键与 `region-key` 字段值字符串化匹配；非有限数值按无数据参与）。空对象 / 非对象输入 = 全部区域无数据底色。赋值即重绘",
-      "colors": "渐变端点覆盖：`[from, to]` 非空字符串二元数组，原样进 CSS `color-mix()` 表达式（hex / rgb / CSS 变量均可，浏览器按当前主题求值）；缺省 / 非法走 token 蓝系渐变（底色 → 主色）。赋值即重绘"
+      "colors": "渐变端点覆盖：`[from, to]` 非空字符串二元数组，原样进 CSS `color-mix()` 表达式（hex / rgb / CSS 变量均可，浏览器按当前主题求值）；缺省 / 非法走 token 蓝系渐变（底色 → 主色）。赋值即重绘",
+      "insets": "插图小窗配置：`MapInsetConfig[]`（最多 2 窗），每项 `{ region, position?, width?, label? }`——`region` 为十进制度经纬度矩形 `{ lonMin, latMin, lonMax, latMax }`（min < max，经度 ±180 / 纬度 ±90 内）；`position` 为窗在主图区内的角位（`bottom-right` / `bottom-left` / `top-right` / `top-left`，缺省 `bottom-right`）；`width` 为窗内容宽 px（缺省主图渲染宽 30%，超主图宽截断）；`label` 为窗顶标签（缺省 / 空白不渲染）。每窗对 `region` 用同一 geojson/values 独立投影放大渲染（印刷地图 inset 惯例），区域外要素不渲染，主图同步绘制虚线指示框；非法项跳过并 devWarn 一次（同一配置帧不重复告警）。赋值即重绘"
     },
     "events": {
-      "oas-region-click": "点击区域派发，`detail: { key, properties, value }`（区域键 / 原始 feature.properties / 数值，无数据 value 为 null）；钻取编排由宿主消费",
+      "oas-region-click": "点击区域派发，`detail: { key, properties, value }`（区域键 / 原始 feature.properties / 数值，无数据 value 为 null）；点击发生在插图小窗内时另附 `inset: true` 与 `insetIndex`（窗序号，0 起）；钻取编排由宿主消费",
       "oas-map-render": "每次有效渲染帧后派发（bubbles + composed），`detail: { svgWidth, svgHeight, project }`（当前帧尺寸与绑定帧的投影函数，project 为组件公共 `project()` 同帧引用）；空态帧（非法 / 退化 geojson）不派发；气泡 / 打点等覆盖层监听本事件用 project 重定位"
     },
     "methods": {

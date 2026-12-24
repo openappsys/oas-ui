@@ -55,15 +55,16 @@ const FC = {
 }
 
 function mount(
-  props: { geojson?: unknown; values?: unknown; colors?: unknown } = {},
+  props: { geojson?: unknown; values?: unknown; colors?: unknown; insets?: unknown } = {},
   attrs: Record<string, string> = {},
 ): OASMap {
   const el = new OASMap()
   // 容错用例会注入非法输入（string / 畸形对象），helper 侧放宽通道类型
-  const ch = el as unknown as { geojson: unknown; values: unknown; colors: unknown }
+  const ch = el as unknown as { geojson: unknown; values: unknown; colors: unknown; insets: unknown }
   if (props.geojson !== undefined) ch.geojson = props.geojson
   if (props.values !== undefined) ch.values = props.values
   if (props.colors !== undefined) ch.colors = props.colors
+  if (props.insets !== undefined) ch.insets = props.insets
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   document.body.appendChild(el)
   return el
@@ -74,7 +75,8 @@ function svgOf(el: OASMap): SVGSVGElement {
 }
 
 function regionsOf(el: OASMap): NodeListOf<SVGPathElement> {
-  return el.shadowRoot!.querySelectorAll('svg .region')
+  // 显式限定主图 svg（svg.map）：inset 小窗 svg 内的 .region（data-inset 标记）不混入
+  return el.shadowRoot!.querySelectorAll('svg.map .region')
 }
 
 function legendOf(el: OASMap): HTMLElement {
@@ -859,5 +861,224 @@ describe('world-110m fixture 数值着色链（真实 demo 数据口径）', () 
     // 同一 fc 不注入 values → 全部无数据（demo 回退口径）
     const bare = mount({ geojson: fc })
     expect(bare.shadowRoot!.querySelectorAll('path[data-has-value]').length).toBe(0)
+  })
+})
+
+// —— inset 插图小窗（主图 + 附属放大视口，通用能力批）——
+// 区域矩形独立投影帧（复用 createProjection 契约）+ 区域外要素不渲染 + 全交互
+// （点击 detail 附 inset/insetIndex）+ 主图虚线指示框。纯函数几何在 inset.test.ts。
+describe('insets property（插图小窗）', () => {
+  /** 区域只覆盖甲省内部（100–102°E, 30–32°N 的子矩形，完全落在主图数据范围内） */
+  const JIA_REGION = { lonMin: 100.4, latMin: 30.3, lonMax: 101.6, latMax: 31.7 }
+  /** 区域只覆盖乙省 */
+  const YI_REGION = { lonMin: 110.4, latMin: 30.3, lonMax: 111.6, latMax: 31.7 }
+
+  function insetsContainerOf(el: OASMap): HTMLElement {
+    return el.shadowRoot!.querySelector('[part="insets"]')!
+  }
+
+  function insetWindowsOf(el: OASMap): NodeListOf<HTMLElement> {
+    return el.shadowRoot!.querySelectorAll('.insets .inset')
+  }
+
+  function insetRegionsOf(el: OASMap): NodeListOf<SVGPathElement> {
+    return el.shadowRoot!.querySelectorAll('.inset-svg .region')
+  }
+
+  it('单窗渲染：窗容器可见、独立投影帧 svg（宽 = 主图宽 30%）、区域内要素才渲染 path', () => {
+    const el = mount({ geojson: FC, values: { 甲省: 5 }, insets: [{ region: JIA_REGION }] })
+    const container = insetsContainerOf(el)
+    expect(container.hasAttribute('hidden'), '有配置帧后容器应可见').toBe(false)
+    const windows = insetWindowsOf(el)
+    expect(windows.length).toBe(1)
+    // 缺省宽 = round(520 × 0.3) = 156（happy-dom 无布局 → 主图回退默认渲染宽 520）
+    expect(windows[0]!.getAttribute('data-inset-index')).toBe('0')
+    const insetSvg = windows[0]!.querySelector('svg')!
+    expect(insetSvg.getAttribute('width')).toBe('156')
+    // 帧高按区域宽高比独立重算（墨卡托定义 + 4% 留白，与组件实现解耦的精确期望）
+    const mercY = (latDeg: number): number => Math.log(Math.tan(Math.PI / 4 + (latDeg * Math.PI) / 360))
+    const lonSpan = ((JIA_REGION.lonMax - JIA_REGION.lonMin) * Math.PI) / 180
+    const latSpan = mercY(JIA_REGION.latMax) - mercY(JIA_REGION.latMin)
+    const padRad = Math.max(lonSpan, latSpan) * 0.04
+    const expectedHeight = Math.round(((latSpan + padRad * 2) * 156) / (lonSpan + padRad * 2))
+    expect(Number(insetSvg.getAttribute('height'))).toBe(expectedHeight)
+    // 区域外要素不渲染：窗内只有甲省（data-inset 标记窗归属）
+    const regions = insetRegionsOf(el)
+    expect(regions.length).toBe(1)
+    expect(regions[0]!.getAttribute('data-key')).toBe('甲省')
+    expect(regions[0]!.getAttribute('data-inset')).toBe('0')
+    // 主图仍渲染全部区域（两省），且不含 data-inset 标记
+    expect(regionsOf(el).length).toBe(2)
+    for (const r of regionsOf(el)) expect(r.getAttribute('data-inset')).toBeNull()
+    // 有值区域着色链路在小窗内同样成立
+    expect(regions[0]!.getAttribute('fill')).toContain('color-mix')
+    expect(regions[0]!.hasAttribute('data-has-value')).toBe(true)
+    // 原生 title 同口径（区域名 + 数值）
+    expect(regions[0]!.querySelector('title')!.textContent).toContain('甲省')
+  })
+
+  it('主图虚线指示框：区域矩形在主图帧内的 rect（与主图投影帧逐值一致 + 窗序号）', () => {
+    const el = mount({ geojson: FC, insets: [{ region: JIA_REGION }] })
+    const svg = svgOf(el)
+    const rect = svg.querySelector('rect.inset-indicator')
+    // 现算同帧期望：区域四角经组件公共 project()（与主图渲染同帧同精度，返回值已按
+    // 帧精度 2 位小数舍入，min/max 即 format 后精确值；rect 为 null 时解引用失败即红）
+    const corners = [
+      el.project(JIA_REGION.lonMin, JIA_REGION.latMin)!,
+      el.project(JIA_REGION.lonMax, JIA_REGION.latMin)!,
+      el.project(JIA_REGION.lonMax, JIA_REGION.latMax)!,
+      el.project(JIA_REGION.lonMin, JIA_REGION.latMax)!,
+    ]
+    const xs = corners.map((c) => c.x)
+    const ys = corners.map((c) => c.y)
+    const minX = Math.min(...xs)
+    const minY = Math.min(...ys)
+    expect(rect?.getAttribute('data-inset-index')).toBe('0')
+    expect(Number(rect?.getAttribute('x'))).toBe(minX)
+    expect(Number(rect?.getAttribute('y'))).toBe(minY)
+    expect(Number(rect?.getAttribute('width'))).toBe(Number((Math.max(...xs) - minX).toFixed(2)))
+    expect(Number(rect?.getAttribute('height'))).toBe(Number((Math.max(...ys) - minY).toFixed(2)))
+    // 坐标直出 px：指示框完整落在主图帧内
+    const w = Number(svg.getAttribute('width'))
+    const h = Number(svg.getAttribute('height'))
+    expect(Number(rect?.getAttribute('x'))).toBeGreaterThanOrEqual(0)
+    expect(Number(rect?.getAttribute('y'))).toBeGreaterThanOrEqual(0)
+    expect(Number(rect?.getAttribute('x')) + Number(rect?.getAttribute('width'))).toBeLessThanOrEqual(w)
+    expect(Number(rect?.getAttribute('y')) + Number(rect?.getAttribute('height'))).toBeLessThanOrEqual(h)
+  })
+
+  it('点击小窗区域 → oas-region-click detail 附 inset=true 与 insetIndex=0（key/value 同口径）', () => {
+    const el = mount({ geojson: FC, values: { 甲省: 42 }, insets: [{ region: JIA_REGION }] })
+    const events: Array<CustomEvent> = []
+    el.addEventListener('oas-region-click', (e) => events.push(e as CustomEvent))
+    const region = insetRegionsOf(el)[0]!
+    region.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(events.length).toBe(1)
+    const detail = events[0]!.detail
+    expect(detail.key).toBe('甲省')
+    expect(detail.inset).toBe(true)
+    expect(detail.insetIndex).toBe(0)
+    expect(detail.value).toBe(42)
+    expect(detail.properties).toEqual({ name: '甲省', adcode: 100 })
+    // 主图区域点击不带 inset 字段（回归：detail 形态不变）
+    const mainEvents: Array<CustomEvent> = []
+    el.addEventListener('oas-region-click', (e) => mainEvents.push(e as CustomEvent))
+    regionsOf(el)[1]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(mainEvents[0]!.detail.key).toBe('乙省')
+    expect(mainEvents[0]!.detail.inset).toBeUndefined()
+    expect(mainEvents[0]!.detail.insetIndex).toBeUndefined()
+  })
+
+  it('双窗：窗序号递增、角位类与标签按配置；窗内区域点击 insetIndex 对应窗号', () => {
+    const el = mount({
+      geojson: FC,
+      insets: [
+        { region: JIA_REGION, label: '窗一' },
+        { region: YI_REGION, position: 'top-left', width: 200, label: '窗二' },
+      ],
+    })
+    const windows = Array.from(insetWindowsOf(el))
+    expect(windows.length).toBe(2)
+    expect(windows[0]!.getAttribute('data-inset-index')).toBe('0')
+    expect(windows[1]!.getAttribute('data-inset-index')).toBe('1')
+    // 角位类（物理角位 class）与显式宽
+    expect(windows[0]!.classList.contains('pos-bottom-right')).toBe(true)
+    expect(windows[1]!.classList.contains('pos-top-left')).toBe(true)
+    expect(windows[1]!.style.width).toBe('200px')
+    // 标签渲染（原生转义通道）
+    expect(windows[0]!.querySelector('.inset-label')!.textContent).toBe('窗一')
+    expect(windows[1]!.querySelector('.inset-label')!.textContent).toBe('窗二')
+    // 无标签窗不渲染标签节点
+    expect(windows[0]!.getAttribute('data-inset-index')).toBe('0')
+    // 窗内区域归属标记与窗序号一致
+    const regions = Array.from(insetRegionsOf(el))
+    expect(regions.length).toBe(2)
+    expect(regions.map((r) => r.getAttribute('data-key'))).toEqual(['甲省', '乙省'])
+    expect(regions.map((r) => r.getAttribute('data-inset'))).toEqual(['0', '1'])
+    // 事件 detail.insetIndex 对应窗号
+    const events: Array<CustomEvent> = []
+    el.addEventListener('oas-region-click', (e) => events.push(e as CustomEvent))
+    regions[1]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(events[0]!.detail.insetIndex).toBe(1)
+    // 主图指示框双份（每窗一条）
+    expect(svgOf(el).querySelectorAll('rect.inset-indicator').length).toBe(2)
+  })
+
+  it('非法项跳过 + devWarn 一次：同帧重复 update 不重复告警，重新赋值可再告警', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const el = mount({
+        geojson: FC,
+        insets: [{ region: JIA_REGION }, { region: { lonMin: 103, latMin: 29, lonMax: 99, latMax: 33 } }],
+      })
+      expect(warn, '非法项应告警一次').toHaveBeenCalledTimes(1)
+      // 合法项照常渲染（一项非法不拖累其余）
+      expect(insetRegionsOf(el).length).toBe(1)
+      expect(insetWindowsOf(el).length).toBe(1)
+      // 同一配置帧重复 update（属性变更触发）→ once 标记短路
+      el.setAttribute('legend', 'false')
+      expect(warn, '同一配置帧重复 update 不得重复告警').toHaveBeenCalledTimes(1)
+      // 重新赋值（新配置含非法项）→ 告警允许复发
+      ;(el as unknown as { insets: unknown }).insets = [{ region: { lonMin: 5, latMin: 0, lonMax: 1, latMax: 1 } }]
+      expect(warn, '新配置含非法项应再告警一次').toHaveBeenCalledTimes(2)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('insets 非数组 devWarn 忽略；null 清空小窗与指示框（不抛错）', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const el = mount({ geojson: FC, insets: [{ region: JIA_REGION }] })
+      expect(insetWindowsOf(el).length).toBe(1)
+      // 非数组：devWarn + 全清
+      ;(el as unknown as { insets: unknown }).insets = 'oops'
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(insetsContainerOf(el).hasAttribute('hidden')).toBe(true)
+      expect(svgOf(el).querySelectorAll('rect.inset-indicator').length).toBe(0)
+      // null：清空且不告警（属性未设语义）
+      ;(el as unknown as { insets: unknown }).insets = [{ region: JIA_REGION }]
+      expect(insetWindowsOf(el).length).toBe(1)
+      const before = warn.mock.calls.length
+      ;(el as unknown as { insets: unknown }).insets = null
+      expect(warn.mock.calls.length).toBe(before)
+      expect(insetsContainerOf(el).hasAttribute('hidden')).toBe(true)
+      expect(svgOf(el).querySelectorAll('rect.inset-indicator').length).toBe(0)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('空态（非法 geojson）小窗隐藏：inset 帧随 update 同生命周期', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const el = mount({ geojson: FC, insets: [{ region: JIA_REGION }] })
+      expect(insetWindowsOf(el).length).toBe(1)
+      ;(el as unknown as { geojson: unknown }).geojson = { type: 'FeatureCollection', features: [] }
+      expect(emptyOf(el).hasAttribute('hidden')).toBe(false)
+      expect(insetsContainerOf(el).hasAttribute('hidden'), '空态帧无 inset 窗可给').toBe(true)
+      expect(insetsContainerOf(el).innerHTML).toBe('')
+      // 数据恢复 → 小窗随新帧重建
+      ;(el as unknown as { geojson: unknown }).geojson = FC
+      expect(insetWindowsOf(el).length).toBe(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('legend 与 inset 解耦：图例按主图数值渲染，小窗不改变图例行为', () => {
+    const el = mount({ geojson: FC, values: { 甲省: 10, 乙省: 90 }, insets: [{ region: JIA_REGION }] })
+    expect(legendOf(el).hasAttribute('hidden')).toBe(false)
+    expect(legendOf(el).textContent).toContain('10')
+    expect(legendOf(el).textContent).toContain('90')
+  })
+
+  it('inset 样式口径：direction ltr / forced-colors / token 边框底色（CSS 文本断言）', () => {
+    const el = mount({ geojson: FC, insets: [{ region: JIA_REGION }] })
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css, 'inset 容器物理角位钉死 ltr（与 svg 同口径）').toContain('direction: ltr')
+    expect(css, '高对比模式系统色映射覆盖 inset 窗与指示框').toContain('forced-colors')
+    expect(css, '指示框虚线走 token').toContain('.inset-indicator')
+    expect(css, '窗底色走 token').toContain('var(--oas-color-bg)')
   })
 })

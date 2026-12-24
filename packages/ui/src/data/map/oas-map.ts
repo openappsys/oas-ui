@@ -9,10 +9,22 @@ import {
   regionKeyOf,
   resolveMapProjection,
   mercatorRaw,
+  type GeoFeature,
   type GeoFeatureCollection,
   type MapProjection,
   type MapRawProjection,
 } from './map-geometry.js'
+import {
+  createInsetProjection,
+  filterFeaturesInRegion,
+  insetIndicatorRect,
+  MAP_INSET_MAX,
+  normalizeMapInsets,
+  type MapInsetConfig,
+  type MapInsetFrame,
+  type MapInsetPosition,
+  type MapInsetRegion,
+} from './inset.js'
 import {
   binIndex,
   binRange,
@@ -24,7 +36,7 @@ import {
   valueRatio,
 } from './color-scale.js'
 
-export type { GeoFeatureCollection, MapProjection }
+export type { GeoFeatureCollection, GeoFeature, MapProjection, MapInsetConfig, MapInsetPosition, MapInsetRegion }
 
 /** `values` property 的数值映射（区域键 → 数值；非有限值按无数据参与） */
 export interface MapValues {
@@ -49,6 +61,10 @@ export interface MapRegionClickDetail {
   properties: Record<string, unknown> | null
   /** 区域数值（无数据为 null） */
   value: number | null
+  /** 点击发生在插图小窗内（主图区域点击无此字段） */
+  inset?: boolean
+  /** 插图小窗序号（0 起，按 insets 有效项保留顺序；仅 inset: true 时存在） */
+  insetIndex?: number
 }
 
 const STYLE = `
@@ -62,6 +78,11 @@ const STYLE = `
   display: none;
 }
 [part='wrapper'] {
+  display: block;
+}
+/* 主图区（svg + inset 覆盖层的定位基准）：inset 角位相对地图可视区，不相对含图例的 wrapper */
+.map-area {
+  position: relative;
   display: block;
 }
 svg {
@@ -117,6 +138,59 @@ svg {
   align-items: center;
   gap: var(--oas-space-1);
 }
+/* —— inset 插图小窗（印刷地图 inset 惯例：主图角位覆盖层，窗内独立放大渲染）——
+   覆盖层不拦截指针（pointer-events: none），仅窗本体可交互（与地图区域共存于主图区）；
+   物理角位与书写方向正交（direction: ltr，同 svg 先例），dir=rtl 下角位不翻转 */
+.insets {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  direction: ltr;
+}
+.inset {
+  position: absolute;
+  pointer-events: auto;
+  /* content-box：width 语义 = 窗内 svg 内容宽（配置 width 直通投影帧目标宽，不混入边框） */
+  box-sizing: content-box;
+  overflow: hidden;
+  border: 1px solid var(--oas-color-border-strong);
+  border-radius: var(--oas-radius-sm);
+  background: var(--oas-color-bg);
+  box-shadow: var(--oas-shadow-sm);
+}
+.inset-label {
+  padding: var(--oas-space-1) var(--oas-space-2);
+  border-bottom: 1px solid var(--oas-color-border);
+  font-size: var(--oas-font-size-sm);
+  color: var(--oas-color-text-secondary);
+}
+.inset-svg {
+  display: block;
+}
+.pos-bottom-right {
+  right: var(--oas-space-3);
+  bottom: var(--oas-space-3);
+}
+.pos-bottom-left {
+  left: var(--oas-space-3);
+  bottom: var(--oas-space-3);
+}
+.pos-top-right {
+  right: var(--oas-space-3);
+  top: var(--oas-space-3);
+}
+.pos-top-left {
+  left: var(--oas-space-3);
+  top: var(--oas-space-3);
+}
+/* 主图上的区域指示框：token 虚线描边（印刷地图 inset 指示惯例），纯指示不可命中 */
+.inset-indicator {
+  fill: none;
+  stroke: var(--oas-color-border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
 /* 空态（非法 geojson） */
 .empty {
   box-sizing: border-box;
@@ -136,7 +210,8 @@ svg {
     transition: stroke var(--oas-transition-base) var(--oas-ease-out);
   }
 }
-/* 高对比模式：色阶与描边被系统色替换后保住区域边界与图例轮廓 */
+/* 高对比模式：色阶与描边被系统色替换后保住区域边界与图例轮廓；
+   inset 窗边框 / 指示框虚线同步映射系统色 */
 @media (forced-colors: active) {
   .region {
     stroke: CanvasText;
@@ -144,6 +219,15 @@ svg {
   .legend-bar,
   .legend-swatch {
     border: 1px solid CanvasText;
+  }
+  .inset {
+    border-color: CanvasText;
+  }
+  .inset-label {
+    border-bottom-color: CanvasText;
+  }
+  .inset-indicator {
+    stroke: CanvasText;
   }
 }
 `
@@ -166,13 +250,16 @@ svg {
  * - `geojson`：FeatureCollection（只收 Polygon / MultiPolygon 面要素）
  * - `values`：Record<区域键, number> 数值映射
  * - `colors`：渐变端点覆盖 `[from, to]`（原样进 color-mix 表达式）
+ * - `insets`：插图小窗配置数组（最多 2 窗；主图角位独立放大渲染指定经纬度区域，
+ *   印刷地图 inset 惯例——世界图尺度下低纬环带等小区域在主视口仅亚像素不可见，
+ *   窗内独立投影帧放大可达；区域外要素不渲染，主图同步绘制虚线指示框）
  *
  * 渲染：墨卡托投影按数据包围盒自适应，坐标直出 svg 像素（无 viewBox 变换——Chromium 在
  * shadow root 内对 viewBox 变换的 SVG 子元素命中测试错位的引擎缺陷会让点击 / 悬停 / title
  * 全部失效，px 直出从根上移除触发条件；容器宽变化由 ResizeObserver 驱动重绘）；连续色阶缺省（token 蓝系渐变）、
  * `bins` 切分级配色；无数据区域中性 token 底色；悬停高亮 + 每区域原生 `<title>`
  * （区域名 + 数值，生效 locale 的 Intl.NumberFormat）；点击派发 `oas-region-click`
- * （detail 含 key / properties / value，钻取编排由宿主消费）。
+ * （detail 含 key / properties / value，小窗内点击另附 inset / insetIndex，钻取编排由宿主消费）。
  * 颜色只用 token（含暗色变体），零裸色值；空 `values` / 非法 geojson 容错不抛错。
  */
 export class OASMap extends OASElement {
@@ -246,12 +333,43 @@ export class OASMap extends OASElement {
     if (this.isConnected) this.update()
   }
 
+  private insetsProp: MapInsetConfig[] | null = null
+  /** insets 非法项告警 once 标记：同一赋值帧内重复 update 只告警一次，重新赋值重置 */
+  private insetWarned = false
+
+  /**
+   * @apiProperty 插图小窗配置：`MapInsetConfig[]`（最多 2 窗）。每项
+   * `{ region, position?, width?, label? }`——`region` 为十进制度经纬度矩形
+   * `{ lonMin, latMin, lonMax, latMax }`（min < max，经度 ±180 / 纬度 ±90 内）；
+   * `position` 为窗在主图区内的物理角位（缺省 `bottom-right`）；`width` 为窗内容宽 px
+   * （缺省主图渲染宽 30%，超主图宽截断）；`label` 为窗顶标签（缺省/空白不渲染）。
+   * 每窗对 `region` 用同一 geojson/values 独立投影放大渲染，区域外要素不渲染；
+   * 小窗区域 path 全交互，点击 `oas-region-click` detail 附 `inset: true` 与
+   * `insetIndex`（窗序号），主图上同步绘制该区域虚线指示框。非法项跳过并 devWarn
+   * 一次（同一配置帧不重复告警，重新赋值重置）。赋值即重绘。
+   */
+  get insets(): MapInsetConfig[] | null {
+    return this.insetsProp
+  }
+
+  set insets(value: MapInsetConfig[] | null) {
+    this.insetsProp = Array.isArray(value) ? value : null
+    this.insetWarned = false
+    if (this.insetsProp === null && value != null) {
+      devWarn('[oas-map] insets 应为数组（MapInsetConfig[]），已忽略')
+    }
+    if (this.isConnected) this.update()
+  }
+
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
   private template(): string {
     return `
       <style>${STYLE}</style>
       <div class="wrapper" part="wrapper">
-        <svg class="map" part="map" xmlns="http://www.w3.org/2000/svg" role="img" focusable="false"></svg>
+        <div class="map-area">
+          <svg class="map" part="map" xmlns="http://www.w3.org/2000/svg" role="img" focusable="false"></svg>
+          <div class="insets" part="insets" hidden></div>
+        </div>
         <div class="legend" part="legend" hidden></div>
         <div class="empty" part="empty" hidden></div>
       </div>
@@ -273,8 +391,10 @@ export class OASMap extends OASElement {
 
   /** 缓存节点引用与事件绑定（render 与水合路径共用，一次生命周期只走其中一条） */
   private bind(): void {
-    const svg = this.shadow.querySelector('svg')
-    svg?.addEventListener('click', this.handleRegionClick)
+    // 点击委托挂在 wrapper（主图与小窗区域 path 统一冒泡入口；非区域点击在
+    // handleRegionClick 内按 .region 判定短路）
+    const wrapper = this.shadow.querySelector('[part="wrapper"]')
+    wrapper?.addEventListener('click', this.handleRegionClick)
     // 坐标直出 px 后 svg 尺寸跟随容器宽：宿主布局变化（含响应式断点 / 侧栏开合）必须重算。
     // RO 生命周期必须经基类 onCleanup 注册（断开连接统一清理）——覆写 onCleanup 方法本体
     // 不会被基类执行（它是注册 API 不是钩子）。
@@ -349,7 +469,8 @@ export class OASMap extends OASElement {
     const svg = this.shadow.querySelector<SVGSVGElement>('svg')
     const legend = this.shadow.querySelector<HTMLElement>('[part="legend"]')
     const empty = this.shadow.querySelector<HTMLElement>('[part="empty"]')
-    if (!svg || !legend || !empty) return
+    const insetsEl = this.shadow.querySelector<HTMLElement>('[part="insets"]')
+    if (!svg || !legend || !empty || !insetsEl) return
 
     // aria-label：宿主属性优先，缺省走 i18n（translator 切换时基类自动触发 update 重刷）
     svg.setAttribute('aria-label', this.getAttribute('aria-label') ?? this.t('map.ariaLabel'))
@@ -362,6 +483,8 @@ export class OASMap extends OASElement {
       legend.hidden = true
       empty.hidden = false
       empty.textContent = this.t('map.noData')
+      // 空态帧无 inset 窗可给：小窗随 update 同生命周期清空（与主图口径一致）
+      this.clearInsets(insetsEl)
       this.lastRenderWidth = 0
       // 空态帧不成立：投影引用失效（project() 返回 null），不派发渲染帧事件
       this.frameProjection = null
@@ -377,7 +500,8 @@ export class OASMap extends OASElement {
     const renderWidth = wrapper.clientWidth > 0 ? wrapper.clientWidth : DEFAULT_MAP_WIDTH
     this.lastRenderWidth = renderWidth
 
-    const proj = createProjection(fc, renderWidth, null, VIEWBOX_PAD_RATIO, this.resolveRawProjection())
+    const rawProj = this.resolveRawProjection()
+    const proj = createProjection(fc, renderWidth, null, VIEWBOX_PAD_RATIO, rawProj)
     // 退化几何（全部点重合 / 无有效坐标点 → 数据帧宽高为 0）投影帧无法成立：统一回落
     // 空态分支（含 devWarn，同一数据帧内只告警一次），不渲染空白块
     if (!proj) {
@@ -391,6 +515,7 @@ export class OASMap extends OASElement {
       legend.hidden = true
       empty.hidden = false
       empty.textContent = this.t('map.noData')
+      this.clearInsets(insetsEl)
       this.frameProjection = null
       return
     }
@@ -408,26 +533,26 @@ export class OASMap extends OASElement {
     let inner = ''
     let hasValueCount = 0
     for (const feature of fc.features) {
-      const d = featureToPath(feature, proj)
-      if (d === '') continue
-      const key = regionKeyOf(feature, regionKey)
-      const rawValue = key !== null ? values[key] : undefined
-      const hasValue = key !== null && typeof rawValue === 'number' && Number.isFinite(rawValue) && extent !== null
-      const name = this.regionNameOf(feature, regionKey, key)
-      const fill = hasValue ? this.fillExprFor(rawValue as number, extent!, bins, colors) : 'var(--oas-color-bg-hover)'
-      if (hasValue) hasValueCount++
-      const titleText = hasValue
-        ? `${name} ${formatMapValue(rawValue as number, locale)}`
-        : `${name} ${this.t('map.noData')}`
+      const built = this.regionPathHtml(feature, proj, { regionKey, values, extent, bins, colors, locale })
+      if (!built) continue
+      if (built.hasValue) hasValueCount++
+      inner += built.html
+    }
+
+    // 插图小窗配置归一（非法项 devWarn 一次）→ 每窗在主图上画区域虚线指示框
+    const frames = this.resolveInsetFrames(renderWidth)
+    for (const frame of frames) {
+      const rect = insetIndicatorRect(frame.region, proj)
+      if (!rect) continue
       inner +=
-        // fill-rule="evenodd"：洞与嵌套岛的覆盖次数奇偶性决定填色，环绕向无关——
-        // 默认 nonzero 下与外环同向的洞会被填实（map-geometry 头注释的契约由消费端兑现）
-        `<path class="region" d="${escapeAttr(d)}" fill="${escapeAttr(fill)}" fill-rule="evenodd"` +
-        (hasValue ? ' data-has-value=""' : '') +
-        (key !== null ? ` data-key="${escapeAttr(key)}"` : '') +
-        `><title>${escapeText(titleText)}</title></path>`
+        `<rect class="inset-indicator" data-inset-index="${frame.index}"` +
+        ` x="${escapeAttr(rect.x)}" y="${escapeAttr(rect.y)}"` +
+        ` width="${escapeAttr(rect.width)}" height="${escapeAttr(rect.height)}"></rect>`
     }
     svg.innerHTML = inner
+
+    // 小窗渲染（每窗独立投影帧，随 update 同生命周期重建；SSR 快照路径共用同一模板）
+    this.renderInsetWindows(insetsEl, fc, frames, { regionKey, values, extent, bins, colors, locale, raw: rawProj })
 
     // 图例：有数据时按模式渲染（连续渐变条 / bins 档位色块），legend="false" 关闭
     const legendOn = this.getAttr('legend', 'true').trim().toLowerCase() !== 'false'
@@ -467,7 +592,8 @@ export class OASMap extends OASElement {
     return proj.project(lon, lat)
   }
 
-  /** 点击委托：现场从 data-key + 当前 geojson/values 解析 detail（无实例状态，水合路径同样可用） */
+  /** 点击委托：现场从 data-key + 当前 geojson/values 解析 detail（无实例状态，水合路径同样可用）；
+   *  小窗区域 path（data-inset 属性）另附 inset / insetIndex 字段 */
   private handleRegionClick = (e: Event): void => {
     const target = e.target as Element | null
     const region = target?.closest?.('.region') as SVGPathElement | null
@@ -476,11 +602,129 @@ export class OASMap extends OASElement {
     const feature = key !== null ? this.findFeatureByKey(key) : null
     const rawValue = key !== null && this.valuesProp ? this.valuesProp[key] : undefined
     const value = typeof rawValue === 'number' && Number.isFinite(rawValue) ? rawValue : null
+    // 小窗归属：data-inset="窗序号"，主图区域无该属性（detail 形态保持不变）
+    const insetAttr = region.getAttribute('data-inset')
+    const insetIndex = insetAttr !== null ? Number(insetAttr) : null
+    const inset = insetIndex !== null && Number.isInteger(insetIndex) && insetIndex >= 0
     this.emit('region-click', {
       key,
       properties: feature?.properties ?? null,
       value,
+      ...(inset ? { inset: true, insetIndex: insetIndex as number } : {}),
     } satisfies MapRegionClickDetail)
+  }
+
+  /**
+   * 单 feature → 区域 path HTML（主图与小窗共用同一构建口径：fill 色阶 / evenodd /
+   * data-key / data-has-value / 原生 title；`insetIndex` 非 null 时附 `data-inset`
+   * 窗归属标记）。d 为空串（无有效环）返回 null = 跳过该要素。
+   */
+  private regionPathHtml(
+    feature: GeoFeature,
+    proj: MapProjection,
+    o: {
+      regionKey: string
+      values: MapValues
+      extent: { min: number; max: number } | null
+      bins: number
+      colors: [string, string] | null
+      locale: string
+      insetIndex?: number
+    },
+  ): { html: string; hasValue: boolean } | null {
+    const d = featureToPath(feature, proj)
+    if (d === '') return null
+    const key = regionKeyOf(feature, o.regionKey)
+    const rawValue = key !== null ? o.values[key] : undefined
+    const hasValue = key !== null && typeof rawValue === 'number' && Number.isFinite(rawValue) && o.extent !== null
+    const name = this.regionNameOf(feature, o.regionKey, key)
+    const fill = hasValue
+      ? this.fillExprFor(rawValue as number, o.extent!, o.bins, o.colors)
+      : 'var(--oas-color-bg-hover)'
+    const titleText = hasValue
+      ? `${name} ${formatMapValue(rawValue as number, o.locale)}`
+      : `${name} ${this.t('map.noData')}`
+    const html =
+      // fill-rule="evenodd"：洞与嵌套岛的覆盖次数奇偶性决定填色，环绕向无关——
+      // 默认 nonzero 下与外环同向的洞会被填实（map-geometry 头注释的契约由消费端兑现）
+      `<path class="region" d="${escapeAttr(d)}" fill="${escapeAttr(fill)}" fill-rule="evenodd"` +
+      (hasValue ? ' data-has-value=""' : '') +
+      (key !== null ? ` data-key="${escapeAttr(key)}"` : '') +
+      (o.insetIndex !== undefined ? ` data-inset="${o.insetIndex}"` : '') +
+      `><title>${escapeText(titleText)}</title></path>`
+    return { html, hasValue }
+  }
+
+  /** insets 配置归一：非法项跳过 + devWarn 一次（同一配置帧不重复告警，重新赋值重置） */
+  private resolveInsetFrames(renderWidth: number): MapInsetFrame[] {
+    if (!this.insetsProp) return []
+    const { insets, invalidCount } = normalizeMapInsets(this.insetsProp, renderWidth)
+    if (invalidCount > 0 && !this.insetWarned) {
+      this.insetWarned = true
+      devWarn(
+        `[oas-map] insets 配置含 ${invalidCount} 项非法已跳过（最多 ${MAP_INSET_MAX} 窗；每项须为对象：` +
+          'region 经纬度矩形 min < max 且经度 ±180 / 纬度 ±90 内，position 为四角位字面量，' +
+          'width 为正数，label 为字符串）',
+      )
+    }
+    return insets
+  }
+
+  /** 小窗清空（空态帧 / 无有效配置帧：容器隐藏 + 内容清空，与主图口径同生命周期） */
+  private clearInsets(insetsEl: HTMLElement): void {
+    insetsEl.hidden = true
+    insetsEl.innerHTML = ''
+  }
+
+  /**
+   * 小窗渲染：每窗对 region 用同一 geojson/values 建独立投影帧（createInsetProjection），
+   * 区域外要素不渲染（filterFeaturesInRegion 要素级过滤，越界部分由 svg 视口裁剪）；
+   * 帧随 update 同生命周期重建。区域矩形已由归一保证非退化，帧不成立的唯一来源是
+   * 自定义 raw 对区域角返回 null——跳过该窗不抛错。
+   */
+  private renderInsetWindows(
+    insetsEl: HTMLElement,
+    fc: GeoFeatureCollection,
+    frames: MapInsetFrame[],
+    o: {
+      regionKey: string
+      values: MapValues
+      extent: { min: number; max: number } | null
+      bins: number
+      colors: [string, string] | null
+      locale: string
+      raw: MapRawProjection
+    },
+  ): void {
+    if (frames.length === 0) {
+      this.clearInsets(insetsEl)
+      return
+    }
+    let html = ''
+    for (const frame of frames) {
+      const proj = createInsetProjection(frame.region, frame.width, null, o.raw)
+      if (!proj) continue
+      let inner = ''
+      for (const feature of filterFeaturesInRegion(fc, frame.region, o.raw)) {
+        const built = this.regionPathHtml(feature, proj, { ...o, insetIndex: frame.index })
+        if (!built) continue
+        inner += built.html
+      }
+      html +=
+        `<div class="inset pos-${frame.position}" part="inset" data-inset-index="${frame.index}"` +
+        ` style="width:${frame.width}px">` +
+        (frame.label !== null ? `<div class="inset-label">${escapeText(frame.label)}</div>` : '') +
+        // 小窗与主图同为「整图一幅」语义：role=img 命名（label 优先，缺省回落地图名）
+        `<svg class="inset-svg" xmlns="http://www.w3.org/2000/svg" role="img" focusable="false"` +
+        ` aria-label="${escapeAttr(frame.label ?? this.t('map.ariaLabel'))}"` +
+        ` width="${proj.svgWidth}" height="${proj.svgHeight}">${inner}</svg></div>`
+    }
+    if (html === '') {
+      this.clearInsets(insetsEl)
+      return
+    }
+    insetsEl.hidden = false
+    insetsEl.innerHTML = html
   }
 
   /** region-key 匹配的 feature（点击 detail 用；O(features) 单次） */

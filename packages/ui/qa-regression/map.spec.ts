@@ -797,3 +797,189 @@ test.describe('map 三批：投影切换 + TopoJSON 输入', () => {
     expect(mercState.firstD, '重绘后 path 坐标必须更新').not.toBe(ne.firstD)
   })
 })
+
+// —— inset 批（插图小窗）真浏览器回归 ——
+// 印刷地图 inset 惯例：主图旁小窗独立放大渲染指定经纬度区域。本回归守住：
+// ① 小窗真渲染（窗容器 / 独立投影帧 svg / 区域外要素不渲染 / 缺省宽与角位）；
+// ② 主图虚线指示框恰一条且几何非退化；
+// ③ 小窗内区域**真实命中**（page.mouse 落点）派发 oas-region-click 且 detail 附
+//    inset: true 与 insetIndex —— 地图组件铁律：真点击断言，不 dispatchEvent 伪造。
+
+test.describe('map inset 批：插图小窗', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(PAGE, { waitUntil: 'domcontentloaded' })
+    await up(page, 'oas-map')
+  })
+
+  test('⑩ 小窗渲染 + 主图指示框 + 窗内区域真点（detail.inset=true + insetIndex=0 + key 命中）', async ({ page }) => {
+    // ① 等 demo 注入（fetch world-simplified + whenDefined → 小窗内出现区域 path）
+    await page.waitForFunction(
+      () => {
+        const el = document.getElementById('map-inset') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+        return (el?.shadowRoot?.querySelectorAll('.inset-svg path.region').length ?? 0) > 0
+      },
+      undefined,
+      { timeout: 30_000 },
+    )
+
+    // ② 结构断言：主图指示框恰 1 条（窗序号 0、几何与主图投影帧逐值一致）；缺省宽 = 主图
+    //    渲染宽 30%、缺省角位右下、标签按配置渲染、窗帧高按区域宽高比独立重算
+    const structure = await page.evaluate(() => {
+      const el = document.getElementById('map-inset') as
+        | (HTMLElement & {
+            shadowRoot: ShadowRoot
+            project: (lon: number, lat: number) => { x: number; y: number } | null
+          })
+        | null
+      if (!el?.shadowRoot) return null
+      const mainSvg = el.shadowRoot.querySelector('svg.map')!
+      const rects = Array.from(el.shadowRoot.querySelectorAll('svg.map rect.inset-indicator'))
+      const insetSvg = el.shadowRoot.querySelector('svg.inset-svg')!
+      const windowEl = el.shadowRoot.querySelector<HTMLElement>('.insets .inset')!
+      // 现算同帧期望：区域四角经组件公共 project()（与主图渲染同帧同精度）
+      const REGION = { lonMin: 106, latMin: 2, lonMax: 122, latMax: 24 }
+      const corners = [
+        el.project(REGION.lonMin, REGION.latMin)!,
+        el.project(REGION.lonMax, REGION.latMin)!,
+        el.project(REGION.lonMax, REGION.latMax)!,
+        el.project(REGION.lonMin, REGION.latMax)!,
+      ]
+      const xs = corners.map((c) => c.x)
+      const ys = corners.map((c) => c.y)
+      const minX = Math.min(...xs)
+      const minY = Math.min(...ys)
+      // 窗帧高独立重算（墨卡托定义 + 4% 留白，与组件实现解耦的精确期望）
+      const mercY = (latDeg: number): number => Math.log(Math.tan(Math.PI / 4 + (latDeg * Math.PI) / 360))
+      const lonSpan = ((REGION.lonMax - REGION.lonMin) * Math.PI) / 180
+      const latSpan = mercY(REGION.latMax) - mercY(REGION.latMin)
+      const padRad = Math.max(lonSpan, latSpan) * 0.04
+      const insetWidth = Number(insetSvg.getAttribute('width'))
+      return {
+        indicators: rects.map((r) => ({
+          index: r.getAttribute('data-inset-index'),
+          x: r.getAttribute('x'),
+          y: r.getAttribute('y'),
+          w: r.getAttribute('width'),
+          h: r.getAttribute('height'),
+        })),
+        expectIndicator: {
+          x: minX.toFixed(2),
+          y: minY.toFixed(2),
+          w: (Math.max(...xs) - minX).toFixed(2),
+          h: (Math.max(...ys) - minY).toFixed(2),
+        },
+        mainWidth: Number(mainSvg.getAttribute('width')),
+        insetWidth,
+        expectedInsetHeight: Math.round(((latSpan + padRad * 2) * insetWidth) / (lonSpan + padRad * 2)),
+        insetHeight: Number(insetSvg.getAttribute('height')),
+        windowClass: windowEl.className,
+        label: windowEl.querySelector('.inset-label')?.textContent ?? '',
+        insetRegionCount: el.shadowRoot.querySelectorAll('.inset-svg path.region').length,
+      }
+    })
+    expect(structure !== null, 'map-inset 应已渲染（svg / 小窗骨架齐全）').toBe(true)
+    expect(structure!.indicators.length, '主图应有恰一条 inset 指示框（单窗配置）').toBe(1)
+    expect(structure!.indicators[0]!.index, '指示框窗序号应为 0').toBe('0')
+    // 指示框几何与主图投影帧逐值一致（同帧同精度，非退化由现算期望的正值承担）
+    expect(structure!.indicators[0]!.x, '指示框 x 应与同帧现算一致').toBe(structure!.expectIndicator.x)
+    expect(structure!.indicators[0]!.y, '指示框 y 应与同帧现算一致').toBe(structure!.expectIndicator.y)
+    expect(structure!.indicators[0]!.w, '指示框宽应与同帧现算一致').toBe(structure!.expectIndicator.w)
+    expect(structure!.indicators[0]!.h, '指示框高应与同帧现算一致').toBe(structure!.expectIndicator.h)
+    expect(
+      structure!.insetWidth,
+      `窗内容宽应为主图渲染宽 30%（${structure!.insetWidth} vs round(${structure!.mainWidth}×0.3)）`,
+    ).toBe(Math.round(structure!.mainWidth * 0.3))
+    expect(structure!.insetHeight, '窗帧高应按区域宽高比推导（独立重算精确值）').toBe(structure!.expectedInsetHeight)
+    expect(structure!.windowClass, '缺省角位应为右下（pos-bottom-right）').toContain('pos-bottom-right')
+    expect(structure!.label, '窗标签应按配置渲染').toContain('南部放大')
+    // 区域外要素不渲染：世界 176 国远多于窗内要素数（低纬环带窗只保留 bbox 相交要素）
+    expect(structure!.insetRegionCount, '小窗只渲染 bbox 与区域相交的要素（远少于全量 176）').toBeLessThan(60)
+
+    // ③ 滚进视口并等滚动静默（探针 / mouse 坐标都是视口坐标；同 ⑨ 的滚动静默口径——
+    //    Firefox 的 instant scrollIntoView 异步生效，必须等 scrollY 稳定 ≥300ms）
+    await page.evaluate(() => {
+      document.getElementById('map-inset')?.scrollIntoView({ block: 'center', behavior: 'instant' })
+    })
+    await page.waitForFunction(
+      () => {
+        const w = window as unknown as { __oasScY?: number; __oasScT?: number }
+        if (w.__oasScY !== window.scrollY) {
+          w.__oasScY = window.scrollY
+          w.__oasScT = performance.now()
+          return false
+        }
+        return performance.now() - (w.__oasScT ?? 0) >= 300
+      },
+      undefined,
+      { timeout: 15_000, polling: 60 },
+    )
+
+    // ④ 网格探针：小窗可视区内用 shadow elementFromPoint 真实命中语义找中国要素落点。
+    //    坐标一律取整且内缩 2px（避开窗缘 / 标签条）——firefox / webkit 的合成 mouse 事件
+    //    把坐标量化到整数像素，小数探针点（易落在海岸线边缘像素）在 chromium 可命中而
+    //    其余引擎点击即脱靶（实测三引擎差异）；整数点命中即点击点命中，跨引擎口径一致。
+    const probe = await page.evaluate(() => {
+      const el = document.getElementById('map-inset') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+      if (!el?.shadowRoot) return { found: false, x: 0, y: 0, hits: 0 }
+      const insetSvg = el.shadowRoot.querySelector('svg.inset-svg')
+      if (!insetSvg) return { found: false, x: 0, y: 0, hits: 0 }
+      const r = insetSvg.getBoundingClientRect()
+      // 命中判定：窗内中国要素（data-inset=0 + data-key=China）
+      const hitChina = (x: number, y: number): boolean => {
+        const hit = el.shadowRoot.elementFromPoint(x, y)
+        return (
+          hit != null &&
+          hit.classList.contains('region') &&
+          hit.getAttribute('data-inset') === '0' &&
+          hit.getAttribute('data-key') === 'China'
+        )
+      }
+      let fallback: { x: number; y: number } | null = null
+      const startX = Math.ceil(r.x) + 2
+      const startY = Math.ceil(r.y) + 2
+      const endX = Math.floor(r.x + r.width) - 2
+      const endY = Math.floor(r.y + r.height) - 2
+      for (let y = startY; y <= endY; y += 4) {
+        for (let x = startX; x <= endX; x += 4) {
+          if (!hitChina(x, y)) continue
+          // 深内点优先：十字 4 邻域全命中 → 点击坐标 1–2px 漂移不脱靶（边缘命中点点击易飘出）
+          if (hitChina(x - 1, y) && hitChina(x + 1, y) && hitChina(x, y - 1) && hitChina(x, y + 1)) {
+            return { found: true, x, y, hits: 1 }
+          }
+          fallback ??= { x, y }
+        }
+      }
+      return fallback ? { found: true, x: fallback.x, y: fallback.y, hits: 1 } : { found: false, x: 0, y: 0, hits: 0 }
+    })
+    expect(probe.found, `小窗可视区内应能真实命中中国要素（命中格点数 ${probe.hits}）`).toBe(true)
+
+    // ⑤ 宿主侧监听 + 真实点击（steps 插值移动：firefox 合成事件在 shadow SVG 上对无
+    //    steps 的瞬移可能不刷新命中，同 ⑨ 的实践）→ detail.inset / insetIndex / key 断言
+    await page.evaluate(() => {
+      const el = document.getElementById('map-inset') as HTMLElement & { shadowRoot: ShadowRoot }
+      const w = window as unknown as { __insetClicks?: Array<Record<string, unknown>> }
+      w.__insetClicks = []
+      el.addEventListener('oas-region-click', (e) => {
+        const d = (e as CustomEvent).detail as Record<string, unknown>
+        w.__insetClicks!.push({ key: d.key, inset: d.inset, insetIndex: d.insetIndex })
+      })
+    })
+    await page.mouse.move(probe.x, probe.y, { steps: 4 })
+    await page.mouse.click(probe.x, probe.y)
+    await page.waitForFunction(
+      () => {
+        const w = window as unknown as { __insetClicks?: Array<Record<string, unknown>> }
+        return (w.__insetClicks?.length ?? 0) >= 1
+      },
+      undefined,
+      { timeout: 10_000 },
+    )
+    const clicks = await page.evaluate(
+      () => (window as unknown as { __insetClicks: Array<Record<string, unknown>> }).__insetClicks,
+    )
+    expect(clicks.length, '真点应派发恰好一次 oas-region-click').toBe(1)
+    expect(clicks[0]!['key'], '小窗内命中应解析到中国要素（detail.key）').toBe('China')
+    expect(clicks[0]!['inset'], '小窗点击 detail 应附 inset: true').toBe(true)
+    expect(clicks[0]!['insetIndex'], '小窗点击 detail 应附窗序号 insetIndex=0').toBe(0)
+  })
+})
