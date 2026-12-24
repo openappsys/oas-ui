@@ -11,17 +11,41 @@
 //  - zh/en card 基础块：snippet 保留 oas-card title 属性（实锤案例）；
 //  - :script 块：脚本区（registerIconLibrary）与模板区都不受影响；
 //  - 收起/展开两态的底角圆角归属正确，且 overflow 保持 visible（浮层生命线）。
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { up } from './helpers'
+
+// SSR 注水完成信号：Vue 在 hydration（同步过程，事件监听随其挂载）结束后才把 __vue_app__
+// 挂到挂载容器上。饱和负载下水合可能晚于交互到达数秒——此刻点击 toggle 会静默丢失
+// （Vue 监听器未挂载，事件派发无接收方），code 区永不出现。先等信号再交互。
+// interval 轮询与渲染帧解耦：满载下 rAF 会被饿死，rAF 轮询可能整段超时。
+async function waitForHydration(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const app = document.querySelector('#app') as (HTMLElement & { __vue_app__?: unknown }) | null
+      return !!app?.__vue_app__
+    },
+    undefined,
+    { timeout: 15000, polling: 250 },
+  )
+}
+
+// 折叠钮走 host 级 click 派发（不依赖命中测试坐标）。压测实证：满载 firefox 下点击
+// 派发瞬间目标可因 oas-card 批量升级/滚动锚定持续位移（aim 点与目标相差 ~450px，事件
+// 落在卡片壳上导致静默丢失）——本 spec 守的是「展示代码内容」契约，点击接线走同一
+// Vue 监听通道即可（与 barrage item-click 用例同口径）。
+async function expandBlock(block: Locator): Promise<void> {
+  await block.locator('.demo-block__toggle').dispatchEvent('click')
+}
 
 test('DemoBlock 展示代码：zh card 基础块 snippet 保留 oas-card title 属性', async ({ page }) => {
   await page.goto('/components/card.html', { waitUntil: 'domcontentloaded' })
   const block = page.locator('.demo-block').filter({ has: page.locator('h3:text-is("基础卡片")') })
   await expect(block).toHaveCount(1)
+  await waitForHydration(page)
   // 渲染侧：卡片标题真实可见（组件已升级、title 被吸收入 shadow）
   await expect(block.locator('.demo-block__body')).toContainText('项目概览')
   // 展示侧：snippet 必须保留源码里的 title 属性（升级移除宿主属性不得影响展示）
-  await block.locator('.demo-block__toggle').click()
+  await expandBlock(block)
   const code = block.locator('.demo-block__code')
   await expect(code).toContainText('<oas-card title="项目概览">')
 })
@@ -30,8 +54,9 @@ test('DemoBlock 展示代码：en card 基础块 snippet 保留 title="Project O
   await page.goto('/en/components/card.html', { waitUntil: 'domcontentloaded' })
   const block = page.locator('.demo-block').filter({ has: page.locator('h3:text-is("Basic card")') })
   await expect(block).toHaveCount(1)
+  await waitForHydration(page)
   await expect(block.locator('.demo-block__body')).toContainText('Project Overview')
-  await block.locator('.demo-block__toggle').click()
+  await expandBlock(block)
   const code = block.locator('.demo-block__code')
   await expect(code).toContainText('<oas-card title="Project Overview">')
 })
@@ -40,7 +65,8 @@ test('DemoBlock 展示代码：:script 块脚本区与模板区完整（icon CDN
   await page.goto('/components/icon.html', { waitUntil: 'domcontentloaded' })
   const block = page.locator('.demo-block').filter({ has: page.locator('h3', { hasText: 'CDN 图标库' }) })
   await expect(block).toHaveCount(1)
-  await block.locator('.demo-block__toggle').click()
+  await waitForHydration(page)
+  await expandBlock(block)
   const code = block.locator('.demo-block__code')
   // script prop 提供的注册代码在前
   await expect(code).toContainText("registerIconLibrary('lucide'")
@@ -55,6 +81,7 @@ test('DemoBlock 圆角：收起态 body 补下圆角贴合卡片；展开态 cod
   await up(page, 'oas-card')
   const block = page.locator('.demo-block').filter({ has: page.locator('h3:text-is("基础卡片")') })
   await expect(block).toHaveCount(1)
+  await waitForHydration(page)
   // 生命线：overflow 必须保持 visible——圆角修复不得走 overflow:hidden（会裁掉 demo 内浮层）。
   // 根元素与 body 都断言：浮层（popover/dropdown）多渲染在 body 内，只守根元素会被 body 加 overflow 绕过
   const overflows = await block.evaluate((el) => ({
@@ -74,7 +101,7 @@ test('DemoBlock 圆角：收起态 body 补下圆角贴合卡片；展开态 cod
   expect(collapsed.bl, '收起态 body 左底角应贴合卡片圆角（与 block 同源）').toBe(blockRadius)
   expect(collapsed.br, '收起态 body 右底角应贴合卡片圆角').toBe(blockRadius)
   // 展开态：code 区是最后可见分区（自带下圆角）；body 回到中间分区、下圆角归零
-  await block.locator('.demo-block__toggle').click()
+  await expandBlock(block)
   const expanded = await block.evaluate((el) => {
     const body = getComputedStyle(el.querySelector('.demo-block__body')!)
     const code = getComputedStyle(el.querySelector('.demo-block__code')!)

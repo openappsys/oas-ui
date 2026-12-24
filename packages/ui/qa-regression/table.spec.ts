@@ -6344,19 +6344,38 @@ test('table auto-height windowed：切片回填保留实测行高（总高不塌
     el.setAttribute('data', JSON.stringify(full.slice(0, 17)))
     document.body.prepend(el)
   })
+  // 字体确定性门（smoke/visual 等 spec 既有惯例）：等文档站 web 字体落地后再取几何基线，
+  // 避免回退字体度量被字体切换后的 RO 重测改写。稳定性采样（下方）作二道保险
+  await page.evaluate(() => document.fonts.ready)
   const t = page.locator('#table-autowin-slice-e2e')
-  // RO 测量回填：行 2 撑高（切片内实测）
+  // RO 测量回填 + 几何静默基线：文档站 web 字体落地前，RO 用回退字体度量行高（压测实证
+  // 基线可虚高 ~54px），字体切换后重测会把总高改写。若基线在字体切换前捕获，与回访后的
+  // settled 总高跨时序比对必抖（−54 超出原 −40 容差 = 本用例 webkit 复发根源）。fonts.ready
+  // 之上再等测量流静默（行 2 已撑高 + scrollHeight/行 2 高连续采样一致，含建基线样本：
+  // 首次建基线 + 3 次匹配）取基线，与回访重测同源同值。
+  // 行 2 必须 >200 才算有效采样：实测回填失效（旧的失效缺陷）时静默条件永不成立 → 超时红灯。
+  let lastSample = ''
+  let stableRounds = 0
   await expect
     .poll(
       async () => {
-        if ((await t.locator('tbody tr[data-row-index="2"]').count()) === 0) return 0
-        return t.locator('tbody tr[data-row-index="2"]').evaluate((tr) => Math.round(tr.getBoundingClientRect().height))
+        const s = await t.evaluate((el) => {
+          const tr = el.shadowRoot!.querySelector('tbody tr[data-row-index="2"]')
+          return {
+            h: el.shadowRoot!.querySelector('.table-scroll')!.scrollHeight,
+            row2: tr ? Math.round(tr.getBoundingClientRect().height) : -1,
+          }
+        })
+        const key = JSON.stringify(s)
+        stableRounds = s.row2 > 200 && key === lastSample ? stableRounds + 1 : 0
+        lastSample = key
+        return stableRounds
       },
       { timeout: 15_000 },
     )
-    .toBeGreaterThan(200)
-  const scrollBefore = await t.evaluate((el) => el.shadowRoot!.querySelector('.table-scroll')!.scrollHeight)
-  expect(scrollBefore, '总高含行 2 实测增量').toBeGreaterThan(500 * 40 + 150)
+    .toBeGreaterThanOrEqual(3)
+  const scrollBefore = JSON.parse(lastSample) as { h: number; row2: number }
+  expect(scrollBefore.h, '总高含行 2 实测增量').toBeGreaterThan(500 * 40 + 150)
   // 宿主回填下一段切片（window-start 位移；行 2 不在新切片内，RO 不会重测它）
   await t.evaluate(() => {
     const el = document.querySelector('#table-autowin-slice-e2e') as HTMLElement
@@ -6365,21 +6384,23 @@ test('table auto-height windowed：切片回填保留实测行高（总高不塌
     el.setAttribute('data', JSON.stringify(full.slice(100, 117)))
   })
   // 回访原切片：行 2 同帧即取到实测高（清空后须等 RO 重测才会变高 = 旧的失效缺陷）。
-  // 注：切片 100 与可视区（scrollTop=0）不重叠，该渲染只剩占位——不在此断言总高（口径不同）；
-  // 总高断言放在回访原切片后（同一窗口口径下与基线可比）。
+  // 行高走渲染缓存、update 同步落盘，同帧读是刻意的（等 RO 反而会放过缓存清空缺陷）。
   const back = await t.evaluate(() => {
     const el = document.querySelector('#table-autowin-slice-e2e') as HTMLElement
     const full = (window as unknown as { __qaSliceRows: unknown[] }).__qaSliceRows
     el.setAttribute('window-start', '0')
     el.setAttribute('data', JSON.stringify(full.slice(0, 17)))
     const tr = el.shadowRoot!.querySelector('tbody tr[data-row-index="2"]')
-    return {
-      row2: tr ? Math.round(tr.getBoundingClientRect().height) : -1,
-      scrollH: el.shadowRoot!.querySelector('.table-scroll')!.scrollHeight,
-    }
+    return tr ? Math.round(tr.getBoundingClientRect().height) : -1
   })
-  expect(back.row2, '回访切片行高沿用实测值（不重新回退预估档）').toBeGreaterThan(200)
-  expect(back.scrollH, '切片回填后滚动总高不塌陷').toBeGreaterThan(scrollBefore - 40)
+  expect(back, '回访切片行高沿用实测值（不重新回退预估档）').toBeGreaterThan(200)
+  // 总高不塌陷 = 回到含实测行高的基线（不低于基线一个预估档）。行高/总高在回访重渲染后
+  // 仍可能经一轮 RO 重测微调（测量回填 refeed 是异步帧），按条件轮询收敛而非瞬时单读。
+  // 轮询窗收窄到 1s：上方 back>200 已守缓存回填契约（同帧读），此处只容瞬时一帧级重排，
+  // 不留长窗放过真塌陷。注：切片 100 与可视区（scrollTop=0）不重叠，该渲染只剩占位——不在中途断言总高（口径不同）。
+  await expect
+    .poll(() => t.evaluate((el) => el.shadowRoot!.querySelector('.table-scroll')!.scrollHeight), { timeout: 1000 })
+    .toBeGreaterThan(scrollBefore.h - 40)
   expect(errors, 'console 零 error').toEqual([])
 })
 

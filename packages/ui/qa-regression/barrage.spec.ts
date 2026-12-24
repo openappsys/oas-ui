@@ -62,26 +62,29 @@ test('barrage 断开重连：在场弹幕保留，动画按剩余时间定位（
     })
 
   await expect.poll(async () => (await read())?.count ?? 0).toBe(1)
-  // 等动画真正漂离进场位（条件等待，不用固定 sleep）
+  // 等动画真正漂离进场位（条件等待，不用固定 sleep）。interval 轮询与渲染帧解耦：
+  // 满载下 rAF 会被饿死，条件已成立却轮询不到（rAF 轮询会一直等不到下一帧）
   await page.waitForFunction(
     () => {
       const item = document.querySelector('#bg-single')?.shadowRoot?.querySelector('.item') as HTMLElement | null
       return !!item && new DOMMatrix(getComputedStyle(item).transform).m41 < -100
     },
     undefined,
-    { timeout: 8000 },
+    { timeout: 8000, polling: 250 },
   )
-  const before = await read()
 
-  // 摘挂宿主（路由缓存 / 条件渲染）：CSS 动画在重挂后从头播放，组件须按剩余时间校正进度。
-  // 摘挂前在页面内记时间戳，重挂后按实测流逝时长换算期望位移——不依赖固定等待值。
-  const detachedAt = await page.evaluate(() => {
+  // 摘挂前在同一 evaluate 里原子完成「读位移 + 记时戳 + 摘除」：弹幕在两轮 evaluate 之间
+  // 仍会前进（speed=200px/s），「读数」与「摘除」分属两个 evaluate 时，中间的未计量间隙
+  // （满载下 CDP 往返可达百毫秒级）会直接变成定位断言的误差
+  const before = await page.evaluate(() => {
     const w = window as unknown as { __bgSingle?: { el: Element; parent: Element } }
     const el = document.getElementById('bg-single')!
+    const item = el.shadowRoot!.querySelector('.item') as HTMLElement
+    const x = new DOMMatrix(getComputedStyle(item).transform).m41
     w.__bgSingle = { el, parent: el.parentElement! }
     const t = performance.now()
     el.remove()
-    return t
+    return { x, t }
   })
   // 真实时间流逝 ≥600ms 后才挂回（CSS 动画进度由合成器时钟驱动，必须等真实时间）
   await page.evaluate(
@@ -107,13 +110,23 @@ test('barrage 断开重连：在场弹幕保留，动画按剩余时间定位（
       count: el!.shadowRoot!.querySelectorAll('.item').length,
       elapsed: performance.now() - t0,
     }
-  }, detachedAt)
+  }, before.t)
 
   expect(after!.count, '重连不得清空在场弹幕').toBe(1)
   expect(after!.delay, 'CSS 动画必须按剩余时间负向延迟').toMatch(/^-\d+(?:\.\d+)?ms$/)
+  // 机制锚点：负延迟幅度必须等于「摘挂前已流逝进度（线性关键帧 x=-speed·t）+ 摘挂时长」。
+  // 读数/时戳/摘挂原子化后，残差 = 组件 mount→CSS 首帧的一帧级延迟（webkit 一帧量级、
+  // 实测 ±17ms 内，firefox +2~+7，chromium −13~+10；重负载下同量级），与下方 x 断言同物理源。此处 getComputedStyle
+  // 读数在 performance.now() 记时之前，残差按 T_t≈T_x 近似。容差取 150ms（= x 断言 30px
+  // 在 speed=200px/s 下的时间等价），慢 runner 下不成为新 flake 源；锚点保留作属性/位移双通道交叉校验
+  const progressedMs = (-before.x / 200) * 1000 + after!.elapsed
+  expect(
+    Math.abs(-Number.parseFloat(after!.delay) - progressedMs),
+    '负延迟必须等于实测已流逝进度（回到起点会差出整个已流逝时长）',
+  ).toBeLessThan(150)
   // 重挂后位移 = 摘挂时位移 - 摘挂期间应走的距离（speed=200px/s）；重置到起点会差一整个已流逝距离
   const travel = (200 * after!.elapsed) / 1000
-  expect(Math.abs(after!.x - (before!.x - travel)), '重连后动画必须续接到原进度').toBeLessThan(30)
+  expect(Math.abs(after!.x - (before.x - travel)), '重连后动画必须续接到原进度').toBeLessThan(30)
 
   // JS 离场计时同口径：之后按原定时刻消失（不滞留、不提前）
   await expect.poll(async () => (await read())?.count ?? 0, { timeout: 15000 }).toBe(0)
@@ -145,27 +158,35 @@ test('barrage RTL 断开重连：镜像关键帧保持 + 负延迟续播（自�
     })
 
   await expect.poll(async () => (await read())?.count ?? 0).toBe(1)
-  // RTL 弹幕向右推进（正向位移）：等它真正离开进场位
+  // RTL 弹幕向右推进（正向位移）：等它真正离开进场位。interval 轮询与渲染帧解耦：
+  // 满载下 rAF 会被饿死，条件已成立却轮询不到
   await page.waitForFunction(
     () => {
       const item = document.querySelector('#bg-rtl')?.shadowRoot?.querySelector('.item') as HTMLElement | null
       return !!item && new DOMMatrix(getComputedStyle(item).transform).m41 > 60
     },
     undefined,
-    { timeout: 8000 },
+    { timeout: 8000, polling: 250 },
   )
-  const before = (await read())!
-  expect(before.name, 'RTL 下必须使用镜像关键帧').toBe('oas-barrage-move-rtl')
-  expect(before.rtl).toBe(true)
 
-  const detachedAt = await page.evaluate(() => {
+  // 读位移/关键帧/RTL 标记与摘挂在同一 evaluate 原子完成：两轮 evaluate 之间的未计量间隙
+  // （弹幕仍按 200px/s 前进）会直接变成定位断言的误差
+  const before = await page.evaluate(() => {
     const w = window as unknown as { __bgRtl?: { el: Element; parent: Element } }
     const el = document.getElementById('bg-rtl')!
+    const item = el.shadowRoot!.querySelector('.item') as HTMLElement
+    const snap = {
+      x: new DOMMatrix(getComputedStyle(item).transform).m41,
+      name: getComputedStyle(item).animationName,
+      rtl: el.hasAttribute('data-rtl'),
+    }
     w.__bgRtl = { el, parent: el.parentElement! }
     const t = performance.now()
     el.remove()
-    return t
+    return { ...snap, t }
   })
+  expect(before.name, 'RTL 下必须使用镜像关键帧').toBe('oas-barrage-move-rtl')
+  expect(before.rtl).toBe(true)
   await page.evaluate(
     (target) =>
       new Promise<void>((resolve) => {
@@ -191,15 +212,22 @@ test('barrage RTL 断开重连：镜像关键帧保持 + 负延迟续播（自�
       count: el!.shadowRoot!.querySelectorAll('.item').length,
       elapsed: performance.now() - t0,
     }
-  }, detachedAt)
+  }, before.t)
 
   expect(after!.count, 'RTL 重连不得清空在场弹幕').toBe(1)
   expect(after!.rtl, '重连后 RTL 标记仍在（镜像关键帧不回落 LTR）').toBe(true)
   expect(after!.name, '重连后仍是 RTL 镜像关键帧').toBe('oas-barrage-move-rtl')
   expect(after!.delay, 'RTL 重连同样按剩余时间负向延迟').toMatch(/^-\d+(?:\.\d+)?ms$/)
+  // 机制锚点：负延迟幅度 = 摘挂前已流逝进度（x=+speed·t）+ 摘挂时长，与 LTR 用例同口径。
+  // 残差 = 组件 mount→CSS 首帧的一帧级延迟，与 x 断言同物理源（详见 LTR 用例注释）；容差 150ms 同理
+  const progressedMs = (before.x / 200) * 1000 + after!.elapsed
+  expect(
+    Math.abs(-Number.parseFloat(after!.delay) - progressedMs),
+    '负延迟必须等于实测已流逝进度（回到起点会差出整个已流逝时长）',
+  ).toBeLessThan(150)
   // 向右位移继续累加（speed=200px/s）；重置到起点会明显偏小
   const travel = (200 * after!.elapsed) / 1000
-  expect(Math.abs(after!.x - (before!.x + travel)), 'RTL 重连后动画必须续接到原进度').toBeLessThan(30)
+  expect(Math.abs(after!.x - (before.x + travel)), 'RTL 重连后动画必须续接到原进度').toBeLessThan(30)
   await expect.poll(async () => (await read())?.count ?? 0, { timeout: 15000 }).toBe(0)
 })
 
