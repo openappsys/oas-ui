@@ -57,6 +57,8 @@ pnpm test:e2e:ssr                # 全部（两个 webServer 都起）
 
 > **`reuseExistingServer` 风险**：本地（`CI` 未设置）默认复用已存在的 4301/4302 服务。若端口上残留的是**陈旧进程/旧构建**，e2e 会对着旧产物跑（常见表现：旧 HTML 引用已删除的 chunk → 批量 404 或离奇失败）。遇到此类失败先杀掉端口进程再重跑；CI 下 `reuseExistingServer: false`，不复用。
 
+> **预构建产物陈旧风险（三 fixture 通用）**：fixture 页面跑的都是各自 `dist`/`.output` 等**预构建产物**，`preview` 不会重新打包。修改主仓 `@oas-ui/*`（尤其 `@oas-ui/ui` / `@oas-ui/ssr`）后必须重跑对应 fixture 的 `pnpm build`，否则 e2e 会跑在旧客户端 bundle 上——旧产物缺少当前水合语义（如静态 `<style>` 置换为共享 `adoptedStyleSheets`），会让「水合复用 DSD shadow root」类用例误红（2026-12-24 astro 实证：dist 停留在 12-05 导致单独误红）。
+
 ## 包边界（Next fixture ≠ npm 安装的 `@oas-ui/next`）
 
 Next fixture **不通过 `@oas-ui/next` 包入口**运行，而是由 `lib/ssr-runtime.ts` 在 Node 运行时按**绝对文件 URL** 加载主仓 `packages/ssr/dist/index.js`（linked 包 + Turbopack 无法处理渲染器按 tag 的动态导入表）。因此它验证的是「主仓 dist 的 SSR 行为」；**fixture 不覆盖 npm 安装 / `exports` 路径**（包 `exports`、`react-server` 条件、client reference 与 peer 解析均不在验收内），**当前无 pack smoke**。Nuxt fixture 则通过 `link:` 直接消费 `@oas-ui/nuxt` 入口。

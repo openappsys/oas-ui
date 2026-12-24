@@ -11,6 +11,10 @@ import { test, expect, type Page } from '@playwright/test'
  *    **同一个 ShadowRoot 对象**、style 标记仍在、指纹 meta 被消费（真水合复用，不重建不重复注入样式）；
  * 4. tool-call 真实点击：展开/收起各一次，`oas-toggle` 每次点击恰好一次；
  * 5. 多 locale 导航 console error/warning 与 pageerror 均为零。
+ *
+ * 构建前提：`astro preview` 只服务 `dist/` 的预构建产物。修改主仓 `@oas-ui/*` 后必须先在本目录
+ * `pnpm build`；旧客户端 bundle 缺少当前水合语义（如静态 `<style>` 置换为共享 `adoptedStyleSheets`），
+ * 会让水合用例误红。
  */
 
 const CASES = [

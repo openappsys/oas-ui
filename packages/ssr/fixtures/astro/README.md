@@ -46,5 +46,9 @@ SSR_FIXTURE=astro pnpm test:e2e:ssr --project=astro
 
 ## 注意
 
+- `astro preview` 只服务 `dist/` 里的预构建产物，启动时不会重新打包。修改主仓 `@oas-ui/*`
+  （尤其 `@oas-ui/ui` / `@oas-ui/ssr`）后必须重跑本目录 `pnpm build`，否则 e2e 会跑在旧客户端 bundle 上：
+  旧产物不具备当前水合语义（例如未把 SSR 快照的静态 `<style>` 置换为共享 `adoptedStyleSheets`），
+  会让「水合复用 DSD shadow root」用例误红。
 - 本地（`CI` 未设置）`playwright.ssr.config.ts` 默认复用 4303 上已存在的服务；若端口上是陈旧构建，
   e2e 会对着旧产物跑，先杀掉端口进程再重跑。CI 下 `reuseExistingServer: false`。
