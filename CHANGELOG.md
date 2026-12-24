@@ -2,6 +2,10 @@
 
 ## [未发布]
 
+- **feat(map)：oas-map 插图小窗（insets，基础链能力增补）**：`insets` property 注入 1–2 个附属放大视口（宿主指定经纬度区域/角位/宽度/标签），窗内对同一份 geojson/values 独立投影帧渲染、区域外要素不渲染；窗内区域全交互（hover 高亮/title/点击——`oas-region-click` detail 附 `inset` 与 `insetIndex`）；主图对 inset 区域画虚线指示框；非法项跳过 + devWarn 一次；点击委托收敛至 wrapper（主图+小窗统一通道，既有 detail 语义零漂移）；forced-colors/direction/reduced-motion 同口径；文档中英加「插图小窗（insets）」节（世界图 + 低纬环带放大窗演示）；单测 192（inset 纯函数 15 + 组件 8）+ qa-regression ⑩ 真浏览器回归（整数深内点探针十字邻域全命中、指示框与投影帧逐值一致，三引擎 36 用例）；map 链实测 25.0 KB / 16 文件（档 28 KB 内，WARN 解除）
+
+- **perf(i18n)：slices/data 域切片收口批（10 域全迁 + resource 真实建域）**：域映射扩至 10 具名域（+resource/scheduler/jsonViewer/diffViewer/kanban/image，建域口径 = ≥12 键且消费方收敛）；28 个 data 族入口全部迁出聚合壳（专属域 11 + core 16 + tree 特例双域 core+table——其全选标签真实复用 table.selectAll）；聚合壳保留（仅 i18n 根入口与测试消费）+ 聚合壳回退回归锁（RED 实证）；链收益：table/edit -3.6 / json-viewer -3.8 / diff-viewer -3.8 / map -1.7 KB（map/drill WARN 解除）；cdn.js 重建实测 920.7 KB（档内，键集零变化）；cdn-i18n 重写器 camelCase 域名修复（e2e 实抓）；新增 7 条用户可见 zh 文案锁；独立 review 归因三处全部闭环
+
 - **fix(map)：世界图中国要素几何补全与绘制顺序校正（两份 world fixture）**：`world-110m.json` 管线中国要素几何补全（3→13 面、南缘 3.40°N，与 world-simplified 同源指纹一致）；两 fixture 的 China 要素均排至数组末位（最后绘制）——邻国粗化多边形不再压住中国低纬环带，hover/命中归属中国（低纬环带真实坐标 e2e 固化，三引擎 33 用例）；数据层完整性护栏（China 拓扑面数 = 13）+ 单测护栏（低纬环 ≥6 / 最南缘 3.4°N）+ 像素级改前后 diff 实证
 
 - **perf(i18n)：slices/data 按组件域细分（gantt 链 -2.7 KB / table 链 -2.7 KB，单链口径）**：`@oas-ui/i18n/slices/data` 由单一大切片拆为 `data/{core,gantt,table,chart,map}` 域切片 + 全量聚合壳（并集 = 原 218 键零丢键、零文案变化、既有消费者向后兼容）；gen-slices 管线新增 `DATA_KEY_DOMAINS` 域划分映射（单一真相源）；仅迁移两高收益消费方（gantt 入口 30 键域切片 / table 入口 25 键含 dynamicInput）；独立 review 实抓 resource 误归 gantt（运行期闭包 0 命中，归位 core、gantt 再降 137 B）与恒真测试路径（改 registry 直引 + RED 实证）与 sideEffect 记账假绿判据（改目标入口实际注册键集 + 哨兵断言）——全部闭环；`package.json` 显式补 `./slices/data/*` 导出（Node/Vite/TS 双 mode/自研解析器五方实测）；新增 data-domains 回归锁（并集/互斥/前缀/聚合等价）与 gantt 空态、table 分页 zh 文案 e2e 断言；覆盖判据升级后 161 入口全绿

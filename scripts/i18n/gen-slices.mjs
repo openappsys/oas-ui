@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /**
- * 生成 @oas-ui/i18n 的家族默认文案切片：packages/i18n/src/slices/<family>.ts（10 个）。
- * data 家族额外按组件域细分：packages/i18n/src/slices/data/<domain>.ts（5 个，
- * gantt/table/chart/map/core），slices/data.ts 保留为全量聚合（向后兼容零破坏）。
+ * 生成 @oas-ui/i18n 的家族默认文案切片：packages/i18n/src/slices/<family>.ts
+ * （FAMILIES 共 11 个家族目录；data 家族不产单文件切片，单文件切片 10 个）。
+ * data 家族按组件域细分：packages/i18n/src/slices/data/<domain>.ts（11 个，
+ * core/gantt/table/chart/map/resource/scheduler/jsonViewer/diffViewer/kanban/image），
+ * slices/data.ts 保留为全量聚合（向后兼容零破坏）。
  *
  * 单一事实源：packages/i18n/src/locales/zh-CN.ts（只读，不改）。
  * 消费侧事实源：packages/ui/src 下的全部 .ts（排除 .test.ts）。
@@ -17,12 +19,14 @@
  * - 未被任何家族引用的 key（死键）全部归 framework，并在报告里列出，禁止静默丢键；
  * - 非 11 家族目录（shared/families/根文件）出现 key 引用 → 报错退出（需人工决策归属）。
  *
- * data 域划分（减重专项 #3，2026-12-23）：
+ * data 域划分（减重专项 #3，2026-12-23；#3 收尾批 2026-12-24 全量迁出聚合片）：
  * - 单一真相源 = 下方 DATA_KEY_DOMAINS 映射表（键首段前缀 → 域），未列入映射的前缀一律归 core；
  * - 域切片内容 = data 家族切片键集按映射拆分（域间互斥，并集恒等于聚合片）；
- * - gantt/table 主入口改引各自域切片后，按需链只携带所需键（gantt 域 30 键，
- *   运行期口径为 data 大切片 218 键的 ~13.8%；链计量审计见 size.mjs 预算档 basis）；
- * - 其余 data 族消费者继续用聚合片，下批再迁。
+ * - 全部 data 族组件入口已迁各自域切片（gantt/table/chart/map/resource/scheduler/
+ *   jsonViewer/diffViewer/kanban/image 直迁专属域；其余小前缀组件迁 core 域切片；
+ *   tree 因全选标签复用 table.selectAll 双引 core+table 两域）；聚合片仅
+ *   @oas-ui/i18n 根入口（packages/i18n/src/index.ts）与测试消费——families/data.ts
+ *   CDN 族包与全量链经组件入口域切片自注册，组件全量 import 图已不含聚合片；
  *
  * 用法：
  *   node scripts/i18n/gen-slices.mjs            # 生成 / 覆盖切片（输出摘要报告）
@@ -64,10 +68,14 @@ const DEAD_KEY_FAMILY = 'framework'
 /**
  * data 家族域划分（单一真相源）：键首段前缀 → 域切片；未列入映射的前缀一律归 core。
  * - table 域含 dynamicInput 前缀：表格行上移/下移按钮复用 dynamicInput.moveUp/moveDown；
- * - resource 前缀暂归 core：经独立审实测，gantt 运行期 import 闭包（剥 type-only 后）
- *   命中 0 个 `resource.*` 键——12 个 resource 键全部由 oas-resource 组件（data/resource
- *   入口）消费，该入口现仍引全量聚合片，运行时覆盖不变；resource.* 在真实闭包证据
- *   支持建域时再单独立域（以运行期闭包计量为准，不按语义直觉划片）；
+ * - image 域含 imageGroup 前缀：图集网格复用 image.* 全套预览/加载文案（image-group
+ *   闭包经共享 oas-image 实现命中 image.* 键），单独 1 键的 imageGroup 并入 image 域；
+ * - resource 域（2026-12-24 建域）：12 个 resource.* 键全部由 oas-resource 组件
+ *   （data/resource 入口）消费（运行期 import 闭包计量实证），入口已迁专属域切片；
+ * - 建域口径（≥12 键 / 单链收益 ≥~1 KB 才单独立域）：scheduler 16 / jsonViewer 16 /
+ *   diffViewer 12 / kanban 12 键各自唯一消费组件，各自迁专属域；8 键以下的
+ *   scanner/qrcode/barcode 等小前缀留在 core（拆分税 > 单链收益，翻案条件：出现只含
+ *   该类组件的独立按需链）；
  * - 调整映射表后重跑本脚本即可重新划片，消费方无需改键名（零文案变化）。
  */
 const DATA_KEY_DOMAINS = [
@@ -75,8 +83,14 @@ const DATA_KEY_DOMAINS = [
   { domain: 'table', prefixes: ['table', 'dynamicInput'] },
   { domain: 'chart', prefixes: ['chart'] },
   { domain: 'map', prefixes: ['map'] },
+  { domain: 'resource', prefixes: ['resource'] },
+  { domain: 'scheduler', prefixes: ['scheduler'] },
+  { domain: 'jsonViewer', prefixes: ['jsonViewer'] },
+  { domain: 'diffViewer', prefixes: ['diffViewer'] },
+  { domain: 'kanban', prefixes: ['kanban'] },
+  { domain: 'image', prefixes: ['image', 'imageGroup'] },
 ]
-/** data 家族其余组件（list/kanban/tree/scheduler/json-viewer/…）归 core 域 */
+/** data 家族小前缀组件（list/tree/carousel/qrcode/scanner/…，各 ≤8 键）归 core 域 */
 const DATA_CORE_DOMAIN = 'core'
 
 /** 键首段前缀 → data 域（映射表查询；未命中归 core） */
@@ -423,7 +437,7 @@ function analyze(entries) {
 
   /** key → Set<family>（引用关系） */
   const owners = new Map(keys.map((k) => [k, new Set()]))
-  /** 非 9 家族目录的 key 引用（应恒为空，出现即报错） */
+  /** 非 11 家族目录的 key 引用（应恒为空，出现即报错） */
   const outsideRefs = new Map()
 
   for (const file of collectTsFiles(UI_SRC)) {
@@ -518,8 +532,10 @@ function renderDataAggregate(orderedDomains) {
   lines.push(' * 重新生成：node scripts/i18n/gen-slices.mjs')
   lines.push(' *')
   lines.push(' * 事实源：packages/i18n/src/locales/zh-CN.ts。本文件是 slices/data/<domain>.ts')
-  lines.push(' * 五个域切片（core/gantt/table/chart/map）的聚合 re-export（键集 = 各域并集），')
-  lines.push(' * 供未迁移消费方与 CDN 全量链零破坏使用；gantt/table 主入口已改引各自域切片。')
+  lines.push(' * 各域切片（core/gantt/table/chart/map/resource/scheduler/jsonViewer/diffViewer/')
+  lines.push(' * kanban/image）的聚合 re-export（键集 = 各域并集），仅 @oas-ui/i18n 根入口')
+  lines.push(' * 与测试消费：data 族组件入口已全量迁各自域切片，CDN 族包/全量链经组件入口')
+  lines.push(' * 域切片自注册，组件全量 import 图不含本文件（仅向后兼容零破坏保留）。')
   lines.push(' * 纯数据模块（无副作用）：消费方显式 `registerDefaultMessages(dataMessages)` 注册。')
   lines.push(' */')
   lines.push("import type { LocaleMessages } from '../types.js'")
@@ -570,7 +586,7 @@ function main() {
 
   const perFamily = new Map(FAMILIES.map((f) => [f, keys.filter((k) => sliceOwners.get(k).has(f)).length]))
 
-  // data 域划分：data 家族切片键集按映射表拆分到 5 个域切片（域间互斥、并集 = 聚合片）
+  // data 域划分：data 家族切片键集按映射表拆分到 11 个域切片（core + 具名 10；域间互斥、并集 = 聚合片）
   const dataFamilyEntries = entries.filter(({ key }) => sliceOwners.get(key).has('data'))
   const domainGroups = new Map(
     [DATA_CORE_DOMAIN, ...DATA_KEY_DOMAINS.map((d) => d.domain)].map((domain) => [domain, []]),

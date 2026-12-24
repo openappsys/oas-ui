@@ -1,6 +1,8 @@
 import { registerDefaultMessages } from '@oas-ui/i18n/registry'
-import { dataMessages } from '@oas-ui/i18n/slices/data'
-registerDefaultMessages(dataMessages)
+// data 域切片：按需链只携带 table 域键，不携带 data 全量聚合片（覆盖性由
+// i18n-entry-registration 静态测试与 scripts/i18n/gen-slices.mjs 域映射共同守卫）
+import { tableMessages } from '@oas-ui/i18n/slices/data/table'
+registerDefaultMessages(tableMessages)
 import { registerTableCapability } from '../oas-table-capability.js'
 import { TableEditController, createEditController, type TableEditHost } from '../oas-table-edit.js'
 // type='checkbox' 列的编辑器走 oas-switch（editComponent 组件通道）——副作用注册随能力包

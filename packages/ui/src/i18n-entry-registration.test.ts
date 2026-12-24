@@ -19,8 +19,9 @@
  *   读屏文案不随能力包注册（避免重复注册与包体膨胀），豁免登记于此，
  *   防其被当作「缺失注册」误报；若闭包命中的 key 集合发生变化须回到设计评审。
  *
- * data 域切片（2026-12-23 减重批）：data 家族切片按组件域细分为
- * `@oas-ui/i18n/slices/data/<domain>`（gantt/table/chart/map/core），域内容 =
+ * data 域切片（2026-12-23 减重批；2026-12-24 收尾批全量迁出）：data 家族切片按组件域细分为
+ * `@oas-ui/i18n/slices/data/<domain>`（core/gantt/table/chart/map/resource/scheduler/
+ * jsonViewer/diffViewer/kanban/image 共 11 域），域内容 =
  * data 家族键集按 gen-slices.mjs DATA_KEY_DOMAINS 映射拆分。本测试同样解析域切片导入：
  * - 域切片只能被**本族**（data）入口导入，与家族切片同受「不允许跨族注册」约束；
  * - 覆盖性判据升级为「闭包命中键 ⊆ 已导入切片（家族 + 域）键集并集」——
@@ -28,6 +29,9 @@
  * - 跨族覆盖（闭包内相对 import 命中的其他入口：副作用与值导入同口径）按目标入口
  *   **实际注册键集**并入（零注册目标跳过 + 一层递归），不按「家族全量键集」虚并——
  *   旧口径在域细分后会假绿（如把 data 家族 218 键全记覆盖），哨兵测试锁死该回归。
+ * - 聚合壳回退回归锁（2026-12-24 收口修复批）：组件入口一律不得 import 聚合片
+ *   `@oas-ui/i18n/slices/data`——聚合片仅 @oas-ui/i18n 根入口与测试消费，CDN 族包/
+ *   全量链经组件入口域切片自注册（families/data.ts 全量 import 图已不含聚合片）。
  *
  * 根入口 `src/index.ts` 是全家族聚合入口：其闭包覆盖全库（哨兵断言保证分析未
  * 静默失效），注册职责由闭包内的各组件子入口承担（子入口同样在本测试的枚举与
@@ -46,6 +50,12 @@ import { chartMessages } from '@oas-ui/i18n/slices/data/chart'
 import { mapMessages } from '@oas-ui/i18n/slices/data/map'
 import { tableMessages } from '@oas-ui/i18n/slices/data/table'
 import { ganttMessages } from '@oas-ui/i18n/slices/data/gantt'
+import { resourceMessages } from '@oas-ui/i18n/slices/data/resource'
+import { schedulerMessages } from '@oas-ui/i18n/slices/data/scheduler'
+import { jsonViewerMessages } from '@oas-ui/i18n/slices/data/jsonViewer'
+import { diffViewerMessages } from '@oas-ui/i18n/slices/data/diffViewer'
+import { kanbanMessages } from '@oas-ui/i18n/slices/data/kanban'
+import { imageMessages } from '@oas-ui/i18n/slices/data/image'
 import { feedbackMessages } from '@oas-ui/i18n/slices/feedback'
 import { formMessages } from '@oas-ui/i18n/slices/form'
 import { frameworkMessages } from '@oas-ui/i18n/slices/framework'
@@ -92,6 +102,12 @@ const DATA_DOMAIN_SLICES: Record<string, Record<string, string>> = {
   map: mapMessages,
   table: tableMessages,
   gantt: ganttMessages,
+  resource: resourceMessages,
+  scheduler: schedulerMessages,
+  jsonViewer: jsonViewerMessages,
+  diffViewer: diffViewerMessages,
+  kanban: kanbanMessages,
+  image: imageMessages,
 }
 
 /** 全量 key 全集（10 个切片并集；completeness 测试已保证并集 === zh-CN 全集） */
@@ -742,6 +758,22 @@ describe('i18n 入口注册完备性（静态：入口 import 闭包 × 切片 k
       violations,
       `\n以下入口不需要文案却被注册（共 ${violations.length} 处）：\n${violations.join('\n')}`,
     ).toEqual([])
+  })
+
+  it('聚合壳回退回归锁：组件入口不得 import @oas-ui/i18n/slices/data 聚合片（仅 @oas-ui/i18n 根入口与测试消费）', {
+    timeout: 60_000,
+  }, () => {
+    const violations: string[] = []
+    for (const entry of ENTRY_FILES) {
+      // @oas-ui/i18n 包根入口（packages/i18n/src/index.ts）不在本枚举内，天然豁免；
+      // 精确闭合引号保证域切片 @oas-ui/i18n/slices/data/<domain> 不被误伤
+      if (/['"]@oas-ui\/i18n\/slices\/data['"]/.test(factsOf(entry).stripped)) {
+        violations.push(
+          `  ${relOf(entry)}: import 了聚合片 @oas-ui/i18n/slices/data——应引各自域切片 @oas-ui/i18n/slices/data/<domain>（CDN 族包/全量链经组件入口域切片自注册，聚合片仅 @oas-ui/i18n 根入口与测试消费）`,
+        )
+      }
+    }
+    expect(violations, `\n以下入口仍引聚合片（共 ${violations.length} 处）：\n${violations.join('\n')}`).toEqual([])
   })
 
   it('helper 白名单零注册（table 五 helper / scroll-area infinite / config-provider）', { timeout: 60_000 }, () => {

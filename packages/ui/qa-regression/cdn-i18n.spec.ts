@@ -87,7 +87,8 @@ async function mockI18nEsm(page: import('@playwright/test').Page): Promise<void>
  *  语句——字符串字面量（Symbol.for 键、devWarn 提示、报错文案）保持原样。 */
 function rewriteBareSpecifiers(js: string): string {
   return js.replace(
-    /(from\s*|import\s*\(\s*|import\s*)(['"])(@oas-ui\/[a-z0-9/@._-]+)\2/g,
+    // 包名段含大写（i18n 域切片 jsonViewer/diffViewer）：字符类须含 A-Z
+    /(from\s*|import\s*\(\s*|import\s*)(['"])(@oas-ui\/[A-Za-z0-9/@._-]+)\2/g,
     (whole, head: string, quote: string, spec: string) => {
       let mapped: string
       if (spec === '@oas-ui/core') mapped = '/__oas-pkg__/core/index.js'

@@ -5,11 +5,12 @@
  * 生成器负责「漂移」（--check 逐字节比对，由 completeness.test.ts 覆盖）；本测试负责「边界」——
  * 1. 域切片并集 === data 聚合切片键集（拆分零丢键/零新增，值与 zh-CN 一致）；
  * 2. 域间键互斥（跨域键按映射唯一归属，不允许一个键写进两个域）；
- * 3. 前缀口径：每个键的首段前缀落在其域的映射前缀集内（gantt/table/chart/map 域各自
- *    持具名前缀，table 域含 dynamicInput；core = 其余全部前缀——resource 前缀经运行期
- *    闭包计量归 core，gantt 运行期闭包命中 0 个 resource.* 键）；
- * 4. 聚合片必须保留 gantt/table 域键（零破坏向后兼容：旧消费者与 CDN 全量链依赖全集）；
- * 5. 运行时：域切片注册后其键全部可解析（t() 不回退 raw key）。
+ * 3. 前缀口径：每个键的首段前缀落在其域的映射前缀集内（gantt/table/chart/map/
+ *    resource/scheduler/jsonViewer/diffViewer/kanban/image 域各自持具名前缀，
+ *    table 域含 dynamicInput、image 域含 imageGroup；core = 其余全部小前缀——
+ *    建域口径 ≥12 键且唯一消费组件，小前缀留 core）；
+ * 4. 聚合片必须保留各域键（零破坏向后兼容：CDN 全量链与 @oas-ui/i18n 根入口依赖全集）；
+ * 5. 运行时：全部域切片注册后其键全部可解析（t() 不回退 raw key）。
  */
 import { describe, expect, it } from 'vitest'
 import { zhCN } from '../locales/zh-CN.js'
@@ -22,6 +23,12 @@ import { chartMessages } from './data/chart.js'
 import { mapMessages } from './data/map.js'
 import { tableMessages } from './data/table.js'
 import { ganttMessages } from './data/gantt.js'
+import { resourceMessages } from './data/resource.js'
+import { schedulerMessages } from './data/scheduler.js'
+import { jsonViewerMessages } from './data/jsonViewer.js'
+import { diffViewerMessages } from './data/diffViewer.js'
+import { kanbanMessages } from './data/kanban.js'
+import { imageMessages } from './data/image.js'
 import { dataMessages } from './data.js'
 
 /** 域 → 键首段前缀映射（独立实现，与生成器映射表互为对照；core = 其余全部前缀） */
@@ -30,6 +37,12 @@ const DOMAIN_PREFIXES: Record<string, readonly string[]> = {
   table: ['table', 'dynamicInput'],
   chart: ['chart'],
   map: ['map'],
+  resource: ['resource'],
+  scheduler: ['scheduler'],
+  jsonViewer: ['jsonViewer'],
+  diffViewer: ['diffViewer'],
+  kanban: ['kanban'],
+  image: ['image', 'imageGroup'],
 }
 const DOMAIN_SLICES: Record<string, Record<string, string>> = {
   core: coreMessages,
@@ -37,6 +50,12 @@ const DOMAIN_SLICES: Record<string, Record<string, string>> = {
   map: mapMessages,
   table: tableMessages,
   gantt: ganttMessages,
+  resource: resourceMessages,
+  scheduler: schedulerMessages,
+  jsonViewer: jsonViewerMessages,
+  diffViewer: diffViewerMessages,
+  kanban: kanbanMessages,
+  image: imageMessages,
 }
 
 /** 键 → 域（首段前缀命中映射表；未命中一律 core） */
@@ -96,34 +115,55 @@ describe('i18n data 域切片边界（减重专项 #3 回归锁）', () => {
   })
 
   it('core 域 = 其余前缀（不得混入具名域前缀）', () => {
-    const named = new Set(['gantt', 'table', 'dynamicInput', 'chart', 'map'])
+    const named = new Set([
+      'gantt',
+      'table',
+      'dynamicInput',
+      'chart',
+      'map',
+      'resource',
+      'scheduler',
+      'jsonViewer',
+      'diffViewer',
+      'kanban',
+      'image',
+      'imageGroup',
+    ])
     const bad = Object.keys(coreMessages).filter((k) => named.has(k.slice(0, k.indexOf('.'))))
     expect(bad, 'core 域混入具名域前缀的键').toEqual([])
   })
 
-  it('聚合片保留 gantt/table 域键（零破坏向后兼容：旧消费者与 CDN 全量链依赖全集）', () => {
-    for (const k of Object.keys(ganttMessages)) {
-      expect(k in dataMessages, `聚合片丢失 gantt 域键 ${k}`).toBe(true)
+  it('聚合片保留全部域键（零破坏向后兼容：CDN 全量链与根入口依赖全集）', () => {
+    for (const [domain, messages] of Object.entries(DOMAIN_SLICES)) {
+      if (domain === 'core') continue // core 本身并入聚合片，无「域→聚合」对应断言意义
+      for (const k of Object.keys(messages)) {
+        expect(k in dataMessages, `聚合片丢失 ${domain} 域键 ${k}`).toBe(true)
+      }
     }
-    for (const k of Object.keys(tableMessages)) {
-      expect(k in dataMessages, `聚合片丢失 table 域键 ${k}`).toBe(true)
-    }
-    // 迁移入口的覆盖下限（新键会增长；当前实测 gantt 30 / table 25 / chart 12 / map 5；
-    // gantt 域 42→30：resource 12 键经运行期闭包计量归 core，见 gen-slices DATA_KEY_DOMAINS）
+    // 各域覆盖下限（新键会增长；当前实测 core 63 / gantt 30 / table 25 / chart 12 /
+    // map 5 / resource 12 / scheduler 16 / jsonViewer 16 / diffViewer 12 / kanban 12 /
+    // image 15；建域口径 ≥12 键且唯一消费组件，小前缀留 core）
+    expect(Object.keys(coreMessages).length).toBeGreaterThanOrEqual(63)
     expect(Object.keys(ganttMessages).length).toBeGreaterThanOrEqual(30)
     expect(Object.keys(tableMessages).length).toBeGreaterThanOrEqual(25)
     expect(Object.keys(chartMessages).length).toBeGreaterThanOrEqual(12)
     expect(Object.keys(mapMessages).length).toBeGreaterThanOrEqual(5)
+    expect(Object.keys(resourceMessages).length).toBeGreaterThanOrEqual(12)
+    expect(Object.keys(schedulerMessages).length).toBeGreaterThanOrEqual(16)
+    expect(Object.keys(jsonViewerMessages).length).toBeGreaterThanOrEqual(16)
+    expect(Object.keys(diffViewerMessages).length).toBeGreaterThanOrEqual(12)
+    expect(Object.keys(kanbanMessages).length).toBeGreaterThanOrEqual(12)
+    expect(Object.keys(imageMessages).length).toBeGreaterThanOrEqual(15)
   })
 
-  it('运行时：域切片注册后其全部键可解析（t() 不回退 raw key）', () => {
-    registerDefaultMessages(ganttMessages)
-    registerDefaultMessages(tableMessages)
-    for (const k of Object.keys(ganttMessages)) {
-      expect(t(k as never), `gantt 域键 ${k} 应解析为中文`).not.toBe(k)
+  it('运行时：全部域切片注册后其全部键可解析（t() 不回退 raw key）', () => {
+    for (const messages of Object.values(DOMAIN_SLICES)) {
+      registerDefaultMessages(messages)
     }
-    for (const k of Object.keys(tableMessages)) {
-      expect(t(k as never), `table 域键 ${k} 应解析为中文`).not.toBe(k)
+    for (const [domain, messages] of Object.entries(DOMAIN_SLICES)) {
+      for (const k of Object.keys(messages)) {
+        expect(t(k as never), `${domain} 域键 ${k} 应解析为中文`).not.toBe(k)
+      }
     }
   })
 })
