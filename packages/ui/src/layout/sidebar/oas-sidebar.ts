@@ -747,6 +747,30 @@ aside {
 `
 
 /**
+ * 门户宿主守卫块：mountOverlayPortal 会把传入的 STYLE 原样注入门户宿主（body 级 div）的
+ * shadow，STYLE 头部的 :host 几何/底色规则（width 220px / [collapsed] 64px、height 100%、
+ * 侧栏底色、width 过渡）随之命中宿主——宿主 inline 是 fixed inset:0，LTR 下 left+width
+ * 过约束忽略 right，宿主被压成侧栏宽的底色条钉在视口左缘（用户侧观感：左缘多出一条
+ * 「滚动条」状色条）。面板自身 position:fixed，定位与宿主几何无关，守卫只重置 :host
+ * 自身属性；:host(...) 前缀的后代规则（如折叠态 .flyout .item 布局）不受影响。
+ * 几何/底色归 overlay-portal 的 PORTAL_HOST_CSS inline 盒模型管。
+ * 前提：三个会话的 mirrorHostAttrs 只含 collapsed/data-mobile/data-rtl/side，对应
+ * :host(...) 规则以后代选择器为主、无额外宿主几何——守卫未覆盖的属性（position/
+ * overflow/border 等）当前无泄漏源。未来若给会话新增镜像 variant/expand-on-hover 等
+ * 带 :host(...) 宿主几何规则的属性，其规则会静默命中宿主泄漏，须同步扩展守卫块。
+ */
+const PORTAL_HOST_GUARD = `
+:host {
+  display: block !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  background: none !important;
+  transition: none !important;
+}
+`
+
+/**
  * oas-sidebar —— 与 layout/sider 对齐的可折叠侧栏。
  *
  * 属性（kebab-case）：
@@ -976,7 +1000,9 @@ export class OASSidebar extends OASElement {
     if (deepBefore === trigger) this.reparentFocusKeeper = trigger
     const session = mountOverlayPortal({
       component: 'sidebar-trigger',
-      style: STYLE,
+      // STYLE 末尾拼门户宿主守卫：防止组件 :host 规则命中宿主（几何/底色虽被 :host([data-mobile])
+      // 重置，但 width 过渡仍漏在宿主上；与 drawer/flyout 会话同模式，完整闭合裸 STYLE 面）
+      style: STYLE + PORTAL_HOST_GUARD,
       panel: trigger,
       owner: this,
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040))',
@@ -1073,7 +1099,8 @@ export class OASSidebar extends OASElement {
     if (deepBeforeMount && layer.contains(deepBeforeMount)) this.reparentFocusKeeper = deepBeforeMount
     const session = mountOverlayPortal({
       component: 'sidebar-drawer',
-      style: STYLE,
+      // STYLE 末尾拼门户宿主守卫：防止组件 :host 几何/底色规则命中宿主（左缘色条根因）
+      style: STYLE + PORTAL_HOST_GUARD,
       panel: layer,
       owner: this,
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040))',
@@ -1150,7 +1177,8 @@ export class OASSidebar extends OASElement {
     }
     const session = mountOverlayPortal({
       component: 'sidebar-flyout',
-      style: STYLE,
+      // STYLE 末尾拼门户宿主守卫：防止组件 :host 几何/底色规则命中宿主（左缘色条根因）
+      style: STYLE + PORTAL_HOST_GUARD,
       panel: flyout,
       owner: this,
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040))',

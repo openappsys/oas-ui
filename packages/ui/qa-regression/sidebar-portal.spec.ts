@@ -2014,3 +2014,187 @@ test('折叠 flyout portal：终检双 rAF 窗口内焦点回到面板内 → �
   await expect.poll(() => page.evaluate(() => document.querySelectorAll('.oas-portal-sidebar-flyout').length)).toBe(0)
   await page.evaluate(() => document.querySelector('#qa-flyout-refocus-panel')?.remove())
 })
+
+test('portal 折叠 flyout 悬停打开：宿主全视口且透明——左缘无色条（组件 :host 几何/底色不得命中门户宿主）', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const el = document.createElement('oas-sidebar')
+    el.id = 'qa-portal-host-guard-flyout'
+    el.setAttribute('collapsed', '')
+    el.setAttribute(
+      'items',
+      JSON.stringify([{ label: '业务管理', value: 'biz', icon: 'star', children: [{ label: '订单', value: 'ord' }] }]),
+    )
+    // fixed 钉在视口左上部：长页 demo 流末尾追加会落到视口外/被 demo 内容盖住（hover 被拦截）。
+    // demo 页自身 3 个移动态侧栏（mobile-breakpoint=2000，任意视口皆 data-mobile）的 trigger portal
+    // 触发按钮固定于 (16,16) 与 (1224,16)，40×40 且 pointer-events:auto——fixture 钉 top:0 时首项
+    // 中心 (32,28) 恰被左钮盖住。下移避开（top:56 即按钮底缘之下）；藏宿主不可靠：守卫
+    // PORTAL_HOST_GUARD 的 :host display:block !important 压过任何 inline display（含 !important）
+    el.style.cssText = 'position: fixed; top: 80px; left: 0; z-index: 999;'
+    document.body.appendChild(el)
+  })
+  // 真点悬停父项（pointerenter → 150ms 开延迟）——用户视角还原「悬停折叠项 → 左缘色条」现场
+  await page.hover('oas-sidebar#qa-portal-host-guard-flyout [part="item"][data-value="biz"]')
+  await page.waitForFunction(
+    () => {
+      const host = document.querySelector('.oas-portal-sidebar-flyout')
+      const p = host?.shadowRoot?.querySelector('.flyout') as HTMLElement | null
+      return !!p && !p.hidden
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+  const r = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('.oas-portal-sidebar-flyout')!
+    const b = host.getBoundingClientRect()
+    const cs = getComputedStyle(host)
+    return {
+      width: Math.round(b.width),
+      height: Math.round(b.height),
+      left: Math.round(b.left),
+      top: Math.round(b.top),
+      bg: cs.backgroundColor,
+      display: cs.display,
+      transitionProperty: cs.transitionProperty,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    }
+  })
+  // 门户宿主 = fixed 全视口 pointer-events:none 脚手架：须满视口且底色透明
+  expect(r.bg, '宿主底色透明（组件 :host 背景规则不命中宿主）').toBe('rgba(0, 0, 0, 0)')
+  expect(r.width, '宿主宽 == 视口宽（不被压成折叠宽 64px 色条）').toBe(r.viewportWidth)
+  expect(r.height, '宿主高 == 视口高').toBe(r.viewportHeight)
+  expect(r.left, '宿主贴视口左缘').toBe(0)
+  expect(r.top, '宿主贴视口顶缘').toBe(0)
+  // 加固项：display 口径三处统一（trigger 用例同款断言）；transitionProperty 无 width 与守卫
+  // transition: none 直接对应——宿主任何后续宽度变化都不得拖着组件 :host 的 180ms 过渡
+  expect(r.display, '宿主 display 为 block（组件 :host display:flex 不命中宿主）').toBe('block')
+  expect(r.transitionProperty, '宿主不得带组件 :host 的 width 过渡（守卫 transition: none 切断）').not.toContain(
+    'width',
+  )
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => document.querySelector('#qa-portal-host-guard-flyout')?.remove())
+})
+
+test('portal 移动抽屉打开：宿主全视口且透明——左缘无色条（drawer 会话同守卫）', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 800 })
+  await page.evaluate(() => {
+    const el = document.createElement('oas-sidebar')
+    el.id = 'qa-portal-host-guard-drawer'
+    el.setAttribute('mobile-breakpoint', '600')
+    el.setAttribute('items', JSON.stringify([{ label: '首页', value: 'home', icon: 'star' }]))
+    document.body.appendChild(el)
+    ;(el as HTMLElement & { openDrawer(): void }).openDrawer()
+  })
+  await page.waitForFunction(
+    () => {
+      const host = document.querySelector('.oas-portal-sidebar-drawer')
+      const p = host?.shadowRoot?.querySelector('.panel')
+      return !!p && getComputedStyle(p).visibility === 'visible'
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+  const r = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('.oas-portal-sidebar-drawer')!
+    const b = host.getBoundingClientRect()
+    const cs = getComputedStyle(host)
+    return {
+      width: Math.round(b.width),
+      height: Math.round(b.height),
+      left: Math.round(b.left),
+      top: Math.round(b.top),
+      bg: cs.backgroundColor,
+      display: cs.display,
+      transitionProperty: cs.transitionProperty,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    }
+  })
+  expect(r.bg, '宿主底色透明').toBe('rgba(0, 0, 0, 0)')
+  expect(r.width, '宿主宽 == 视口宽（不被压成侧栏宽 220px 色条）').toBe(r.viewportWidth)
+  expect(r.height, '宿主高 == 视口高').toBe(r.viewportHeight)
+  expect(r.left, '宿主贴视口左缘').toBe(0)
+  expect(r.top, '宿主贴视口顶缘').toBe(0)
+  // 区分度锁定项：transitionProperty 无 width 在无守卫时必红（data-mobile 镜像只重置几何/
+  // 底色、不重置 transition——RED 实证：退回裸 STYLE 时此项红）；
+  // display 由 PORTAL_HOST_CSS 的 inline display:block 兜底、守卫双保险，与 trigger 用例同口径
+  expect(r.display, '宿主 display 为 block（组件 :host display:flex 不命中宿主）').toBe('block')
+  expect(r.transitionProperty, '宿主不得带组件 :host 的 width 过渡（守卫 transition: none 切断）').not.toContain(
+    'width',
+  )
+  await page.evaluate(() => {
+    const el = document.querySelector<HTMLElement>('oas-sidebar#qa-portal-host-guard-drawer')
+    ;(el as unknown as { closeDrawer(): void })?.closeDrawer()
+    el?.remove()
+  })
+})
+
+test('portal 移动触发钮宿主：全视口且透明——左缘无色条（syncTriggerPortal 会话同守卫）', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 800 })
+  await page.evaluate(() => {
+    const el = document.createElement('oas-sidebar')
+    el.id = 'qa-portal-host-guard-trigger'
+    el.setAttribute('mobile-breakpoint', '600')
+    el.setAttribute('portal', 'on')
+    el.setAttribute('items', JSON.stringify([{ label: '首页', value: 'home', icon: 'star' }]))
+    document.body.appendChild(el)
+  })
+  // data-mobile + portal=on → syncTriggerPortal 把触发钮搬入 body 级宿主
+  // （demo 页自身移动态侧栏同样会产生一个，逐一断言）。
+  // wait 锚定 fixture 自身宿主：demo 页在 480 视口下自带 3 个移动态侧栏，其 trigger 宿主
+  // 从加载起就恒在——「数量 > 0」恒真，不等于 fixture 宿主已建；必须等
+  // __overlayPortalOwner === fixture 的宿主出现（防后续断言在 demo 宿主上假绿）
+  await page.waitForFunction(
+    () => {
+      const owner = document.querySelector('#qa-portal-host-guard-trigger')
+      if (!owner) return false
+      return Array.from(document.querySelectorAll('.oas-portal-sidebar-trigger')).some(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner,
+      )
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+  const r = await page.evaluate(() => {
+    const fixture = document.querySelector('#qa-portal-host-guard-trigger')
+    const hosts = Array.from(document.querySelectorAll<HTMLElement>('.oas-portal-sidebar-trigger'))
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const bad: Array<{ bg: string; width: number; height: number }> = []
+    const leaky: string[] = []
+    for (const h of hosts) {
+      const b = h.getBoundingClientRect()
+      const cs = getComputedStyle(h)
+      if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || Math.round(b.width) !== vw || Math.round(b.height) !== vh) {
+        bad.push({ bg: cs.backgroundColor, width: Math.round(b.width), height: Math.round(b.height) })
+      }
+      // 守卫锁定项：STYLE 头部 :host 的 width 过渡不得漏到宿主（data-mobile 只重置几何/底色，
+      // 不重置 transition——宿主任何后续宽度变化都会拖着 180ms 过渡，守卫须一并切断）
+      if (cs.transitionProperty.split(',').some((p) => p.trim() === 'width')) leaky.push(cs.transitionProperty)
+    }
+    return {
+      hostCount: hosts.length,
+      hasFixtureHost: hosts.some(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === fixture,
+      ),
+      bad,
+      leaky,
+      viewportWidth: vw,
+      viewportHeight: vh,
+    }
+  })
+  // 存在性前置（强断言在下方两个数组逐项比对；存在性断言属审计弱断言模式，用 OrEqual 变体）
+  expect(r.hostCount, '触发钮门户宿主存在（移动态 demo 侧栏 + fixture）').toBeGreaterThanOrEqual(1)
+  expect(r.hasFixtureHost, '宿主集合须含 fixture 自身宿主（防 demo 宿主上假绿）').toBe(true)
+  expect(
+    r.bad,
+    `所有触发钮宿主须满视口且底色透明（组件 :host 几何/底色不命中宿主），异常宿主：${JSON.stringify(r.bad)}`,
+  ).toEqual([])
+  expect(
+    r.leaky,
+    `触发钮宿主不得带组件 :host 的 width 过渡（守卫 transition: none），漏出：${JSON.stringify(r.leaky)}`,
+  ).toEqual([])
+  await page.evaluate(() => document.querySelector('#qa-portal-host-guard-trigger')?.remove())
+})
