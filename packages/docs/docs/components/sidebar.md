@@ -290,6 +290,21 @@ description: 可折叠侧栏：桌面端 collapsed 收窄为图标条，移动�
   </oas-space>
 </DemoBlock>
 
+也可以用 `oas-menu` 承载侧栏导航，其两种原生形态互不冲突——`mode="inline"` 下子菜单在菜单内原地展开/收起（不外弹浮层），而默认 `vertical` 模式配合 `collapsed` 属性切为图标栏、悬停分组图标弹出原生子菜单浮层（点击子项派发 `oas-select`）。注意 `inline` 模式本身不使用浮层，`type: "group"` 为纯分组标题（不可折叠），可折叠组用带 `children` 的菜单项。
+
+<DemoBlock title="用 Menu 做侧栏：inline 树与图标轨浮层">
+  <div style="display: flex; gap: 40px; align-items: flex-start; flex-wrap: wrap; min-height: 300px">
+    <div>
+      <div style="font-size: 13px; color: var(--oas-color-text-secondary); margin-bottom: 8px">inline 原地展开 / 收起（点击分组）</div>
+      <oas-menu mode="inline" value="btn" expanded='["g-basic"]' style="width: 220px" aria-label="侧栏 inline 导航示例" items='[{"label":"基础组件","value":"g-basic","icon":"menu","children":[{"label":"按钮","value":"btn"},{"label":"表单","value":"input"}]},{"label":"示例","value":"g-demo","icon":"star","children":[{"label":"基础示例","value":"demo-1"},{"label":"进阶示例","value":"demo-2"}]},{"label":"设置","value":"settings","icon":"gear"}]'></oas-menu>
+    </div>
+    <div>
+      <div style="font-size: 13px; color: var(--oas-color-text-secondary); margin-bottom: 8px">collapsed 图标轨（悬停分组图标）</div>
+      <oas-menu collapsed value="btn" style="width: 40px" aria-label="侧栏图标导航示例" items='[{"label":"基础组件","value":"g-basic","icon":"menu","children":[{"label":"按钮","value":"btn"},{"label":"输入框","value":"input"}]},{"label":"示例","value":"g-demo","icon":"star","children":[{"label":"基础示例","value":"demo-1"},{"label":"进阶示例","value":"demo-2"}]},{"label":"设置","value":"settings","icon":"gear"}]'></oas-menu>
+    </div>
+  </div>
+</DemoBlock>
+
 ## 形态（variant）
 
 `variant` 形态：`sidebar`（默认贴边）/ `floating`（悬浮：外边距 + 圆角 + 阴影）/ `inset`（内嵌：外边距 + 圆角 + 背景对比）。

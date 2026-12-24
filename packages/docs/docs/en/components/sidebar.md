@@ -290,6 +290,21 @@ When a collapsed item carries `children`, hovering or clicking the group icon re
   </oas-space>
 </DemoBlock>
 
+You can also use `oas-menu` to host sidebar navigation — its two native shapes don't conflict: in `mode="inline"` submenus expand / collapse in place inside the menu (no flyout), while the default `vertical` mode with the `collapsed` attribute narrows to an icon rail where hovering a group icon pops up a native submenu flyout (clicking an item inside fires `oas-select`). Note that `inline` mode itself never uses a flyout, `type: "group"` renders a plain non-collapsible section title, and collapsible groups are normal menu items with `children`.
+
+<DemoBlock title="Menu as sidebar: inline tree and icon rail flyout">
+  <div style="display: flex; gap: 40px; align-items: flex-start; flex-wrap: wrap; min-height: 300px">
+    <div>
+      <div style="font-size: 13px; color: var(--oas-color-text-secondary); margin-bottom: 8px">inline expand / collapse (click group)</div>
+      <oas-menu mode="inline" value="btn" expanded='["g-basic"]' style="width: 220px" aria-label="Sidebar inline navigation demo" items='[{"label":"Basic components","value":"g-basic","icon":"menu","children":[{"label":"Button","value":"btn"},{"label":"Input","value":"input"}]},{"label":"Examples","value":"g-demo","icon":"star","children":[{"label":"Basic demo","value":"demo-1"},{"label":"Advanced demo","value":"demo-2"}]},{"label":"Settings","value":"settings","icon":"gear"}]'></oas-menu>
+    </div>
+    <div>
+      <div style="font-size: 13px; color: var(--oas-color-text-secondary); margin-bottom: 8px">collapsed icon rail (hover group icon)</div>
+      <oas-menu collapsed value="btn" style="width: 40px" aria-label="Sidebar icon navigation demo" items='[{"label":"Basic components","value":"g-basic","icon":"menu","children":[{"label":"Button","value":"btn"},{"label":"Input","value":"input"}]},{"label":"Examples","value":"g-demo","icon":"star","children":[{"label":"Basic demo","value":"demo-1"},{"label":"Advanced demo","value":"demo-2"}]},{"label":"Settings","value":"settings","icon":"gear"}]'></oas-menu>
+    </div>
+  </div>
+</DemoBlock>
+
 ## Variants
 
 The `variant` attribute: `sidebar` (default, flush) / `floating` (margin + radius + shadow) / `inset` (margin + radius + background contrast).
