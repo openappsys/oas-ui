@@ -3137,7 +3137,7 @@
   "oas-menu": {
     "attrs": {
       "aria-labelledby": "Accessible name second channel: the host idref list is mirrored as-is to the inner menu container (the ul; removed state cleans up; when both aria-label and aria-labelledby are set, native accessible-name computation gives aria-labelledby precedence)",
-      "collapsed": "Collapsed state (vertical / inline; not applicable to horizontal): icons only, submenus pop to the right",
+      "collapsed": "Collapsed state (vertical / inline; not applicable to horizontal): the menu narrows to an icon rail; in vertical, hovering a parent icon flies out its submenu and leaf icons select on click; in inline, submenus still expand in place without flyout",
       "close-on-select": "Whether expanded submenus collapse after a leaf item is selected. Defaults by mode: inline side navigation keeps them open, flyout modes collapse; checkbox items never collapse on toggle",
       "items": "Menu items JSON (supports disabled / loading, icon, children submenus)",
       "mode": "Layout mode: `vertical` (default) menu / `horizontal` top bar / `inline` side navigation (submenus expand in place with a height transition)",

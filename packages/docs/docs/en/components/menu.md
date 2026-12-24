@@ -494,7 +494,7 @@ The menu item `shortcut` field (items JSON) or the `<oas-menu-item shortcut="…
 | `accordion` | Accordion mutual exclusion (inline mode: only one sibling submenu open at a time) | `boolean` | — |
 | `aria-labelledby` | Accessible name second channel: the host idref list is mirrored as-is to the inner menu container (the ul; removed state cleans up; when both aria-label and aria-labelledby are set, native accessible-name computation gives aria-labelledby precedence) | — | — |
 | `close-on-select` | Whether expanded submenus collapse after a leaf item is selected. Defaults by mode: inline side navigation keeps them open, flyout modes collapse; checkbox items never collapse on toggle | `string` | — |
-| `collapsed` | Collapsed state (vertical / inline; not applicable to horizontal): icons only, submenus pop to the right | `boolean` | — |
+| `collapsed` | Collapsed state (vertical / inline; not applicable to horizontal): the menu narrows to an icon rail; in vertical, hovering a parent icon flies out its submenu and leaf icons select on click; in inline, submenus still expand in place without flyout | `boolean` | — |
 | `disabled` | Disables the whole menu: click/hover/keyboard intercepted, dimmed with aria-disabled | `boolean` | — |
 | `expanded` | Controlled expanded set (JSON array string; which submenus are open in inline mode); internally managed when uncontrolled | `string` | — |
 | `items` | Menu items JSON (supports disabled / loading, icon, children submenus) | `MenuItem[] \| null` | `[]` |

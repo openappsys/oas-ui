@@ -494,7 +494,7 @@ onMounted(() => {
 | `accordion` | 手风琴互斥（inline 模式同级只展开一个子菜单） | `boolean` | — |
 | `aria-labelledby` | 可访问名第二通道：宿主 idref 列表原样镜像给内部菜单容器（ul；移除后同步摘除；与 aria-label 同时设置时原生可访问名计算以 aria-labelledby 优先） | — | — |
 | `close-on-select` | 选中叶子项后是否收起展开的子菜单。缺省分形态：inline 侧边导航不收、浮出形态收；checkbox 项勾选切换永不收起 | `string` | — |
-| `collapsed` | 收起态（vertical / inline 生效，horizontal 不适用）：只显示图标，子菜单向右浮出 | `boolean` | — |
+| `collapsed` | 收起态（vertical / inline 生效，horizontal 不适用）：菜单收窄为图标栏；vertical 悬停父项图标浮出子菜单、叶子图标点击直接选中；inline 子菜单仍就地展开、不浮出 | `boolean` | — |
 | `disabled` | 整单禁用：点击/悬停/键盘全拦截，降饱和 + aria-disabled | `boolean` | — |
 | `expanded` | 受控展开项集合（JSON 数组字符串，inline 模式哪些子菜单展开）；非受控时内部管理 | `string` | — |
 | `items` | 菜单项 JSON（支持 disabled / loading 禁点、icon、children 子菜单） | `MenuItem[] \| null` | `[]` |

@@ -3027,7 +3027,7 @@
   "oas-menu": {
     "attrs": {
       "aria-labelledby": "可访问名第二通道：宿主 idref 列表原样镜像给内部菜单容器（ul；移除后同步摘除；与 aria-label 同时设置时原生可访问名计算以 aria-labelledby 优先）",
-      "collapsed": "收起态（vertical / inline 生效，horizontal 不适用）：只显示图标，子菜单向右浮出",
+      "collapsed": "收起态（vertical / inline 生效，horizontal 不适用）：菜单收窄为图标栏；vertical 悬停父项图标浮出子菜单、叶子图标点击直接选中；inline 子菜单仍就地展开、不浮出",
       "close-on-select": "选中叶子项后是否收起展开的子菜单。缺省分形态：inline 侧边导航不收、浮出形态收；checkbox 项勾选切换永不收起",
       "items": "菜单项 JSON（支持 disabled / loading 禁点、icon、children 子菜单）",
       "mode": "布局模式：`vertical`（默认）纵向菜单 / `horizontal` 顶部导航条 / `inline` 侧边导航（子菜单就地展开、带高度过渡）",
