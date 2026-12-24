@@ -547,7 +547,9 @@ export class OASBarrage extends OASElement {
     const max = this.resolveMaxActive()
     while (this.queue.length > 0) {
       if (max > 0 && this.active.length >= max) return
-      const now = Date.now()
+      // epoch 一律 performance.now()（单调时钟）：系统时钟被 NTP 校正/用户拨动时，
+      // 排期与负延迟定位不受影响（Date.now() 跳变会让重连误判剩余 ≤ 0）
+      const now = performance.now()
       let index = -1
       for (let i = 0; i < this.trackNextAt.length; i++) {
         if ((this.trackNextAt[i] ?? 0) <= now) {
@@ -764,7 +766,7 @@ export class OASBarrage extends OASElement {
   }
 
   private armActiveTimers(): void {
-    const now = Date.now()
+    const now = performance.now()
     for (const item of this.active) {
       if (item.timer) continue
       if (this.pausedInternal) continue
@@ -781,7 +783,7 @@ export class OASBarrage extends OASElement {
    * 轨道排期用绝对 epoch，过期轨道自然放行排队项，无需重排。
    */
   private resyncActive(): void {
-    const now = Date.now()
+    const now = performance.now()
     for (const item of [...this.active]) {
       const remaining = item.remaining ?? Math.max(0, item.endAt - now)
       if (remaining <= 0) {
@@ -825,7 +827,7 @@ export class OASBarrage extends OASElement {
   private pauseInternal(): void {
     if (this.pausedInternal) return
     this.pausedInternal = true
-    this.pausedAt = Date.now()
+    this.pausedAt = performance.now()
     if (this.pumpTimer) {
       clearTimeout(this.pumpTimer)
       this.pumpTimer = null
@@ -841,7 +843,7 @@ export class OASBarrage extends OASElement {
   private resumeInternal(): void {
     if (!this.pausedInternal) return
     this.pausedInternal = false
-    const now = Date.now()
+    const now = performance.now()
     const delta = now - this.pausedAt
     for (let i = 0; i < this.trackNextAt.length; i++) this.trackNextAt[i] = (this.trackNextAt[i] ?? 0) + delta
     for (const item of this.active) {

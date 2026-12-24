@@ -257,10 +257,15 @@ test('barrage reduced-motion 重连：20ms 时长显式生效（不按舞台宽�
     w.__bgReduced = { el, parent: el.parentElement! }
     el.remove()
   })
-  await page.waitForFunction(() => {
-    const w = window as unknown as { __bgReduced?: { el: Element } }
-    return !!w.__bgReduced && !document.body.contains(w.__bgReduced.el)
-  })
+  // polling 250ms 与渲染帧解耦：reduced-motion 满载下 rAF 会被饿死（同文件 LTR/RTL 用例口径）
+  await page.waitForFunction(
+    () => {
+      const w = window as unknown as { __bgReduced?: { el: Element } }
+      return !!w.__bgReduced && !document.body.contains(w.__bgReduced.el)
+    },
+    undefined,
+    { timeout: 8000, polling: 250 },
+  )
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {

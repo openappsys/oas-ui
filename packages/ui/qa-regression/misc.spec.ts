@@ -1,7 +1,7 @@
 // 复核回归：跨组件/全局场景——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { up, waitForHydration } from './helpers'
 
 test('docs chrome：语言入口/侧栏条目保留原生 reset（无 UA 边框/段落外边距）', async ({ browser }) => {
   // 桌面 ≥48rem：默认语言 flyout 已被分段切换器接替（隐藏），但切换器与侧栏仍依赖
@@ -136,6 +136,8 @@ test('DemoBlock 示例代码：连排闭合标签逐行拆分（</svg></oas-icon
   // 修复：正则尾部 `</` 改前瞻不消费。此处锁定「连排闭合标签必须拆行 + 顶层标签不缩进」。
   await page.goto('/components/icon.html', { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('.demo-block', { state: 'attached' })
+  // 折叠钮点击走 Vue 监听：须等 SSR hydration 信号再交互，否则事件静默丢失
+  await waitForHydration(page)
   const block = page.locator('.demo-block', { hasText: 'duotone 双色' }).first()
   await block.locator('.demo-block__toggle').click()
   // oas-code shadow 首个 <code> 是隐藏的 inline 元素，必须按 part 定位真正的代码容器

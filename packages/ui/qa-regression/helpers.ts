@@ -252,13 +252,36 @@ export async function gotoFixture(page: Page, options: FixtureOptions = {}): Pro
   return errors
 }
 
+// SSR 注水完成信号：Vue 在 hydration（同步过程，事件监听随其挂载）结束后才把 __vue_app__
+// 挂到挂载容器上。饱和负载下水合可能晚于交互到达数秒——此刻点击 toggle 会静默丢失
+// （Vue 监听器未挂载，事件派发无接收方），code 区永不出现。先等信号再交互。
+// interval 轮询与渲染帧解耦：满载下 rAF 会被饿死，rAF 轮询可能整段超时。
+// 与 demo-source.spec.ts 内的本地实现同口径（该 spec 先于本助手存在，保持其自持不回流）。
+// SSR 注水完成信号：Vue 在 hydration（同步过程，事件监听随其挂载）结束后才把 __vue_app__
+// 挂到挂载容器上。饱和负载下水合可能晚于交互到达数秒——此刻点击 toggle 会静默丢失
+// （Vue 监听器未挂载，事件派发无接收方），code 区永不出现。先等信号再交互。
+// interval 轮询与渲染帧解耦：满载下 rAF 会被饿死，rAF 轮询可能整段超时。
+export async function waitForHydration(p: import('@playwright/test').Page): Promise<void> {
+  await p.waitForFunction(
+    () => {
+      const app = document.querySelector('#app') as (HTMLElement & { __vue_app__?: unknown }) | null
+      return !!app?.__vue_app__
+    },
+    undefined,
+    { timeout: 15000, polling: 250 },
+  )
+}
+
 // 等待组件 upgrade 完成：要求「已挂载 + shadowRoot 就绪」，不要求可见。
 // 浮层类组件（drawer/modal/tooltip）关闭时宿主盒 0×0，等 visible 会超时——旧实现靠
 // 「upgrade 前 light-DOM 内容仍在流里渲染」的竞态窗口侥幸通过（慢 server 掩盖了这一点）。
+// polling 用 interval 250ms 与渲染帧解耦：满载下 rAF 会被饿死，rAF 轮询可能整段超时
+// （同 demo-source 批 hydration 等待的口径）。
 export async function up(p: import('@playwright/test').Page, sel: string, timeout = 15000) {
   await p.waitForSelector(sel, { state: 'attached', timeout })
   await p.waitForFunction((s) => document.querySelector(s)?.shadowRoot != null, sel, {
     timeout,
+    polling: 250,
   })
   // 调试读取器：样式静态规则已迁至 adoptedStyleSheets，测试端统一从 <style> + 共享 sheet 读取 CSS 文本
   await p.evaluate(() => {

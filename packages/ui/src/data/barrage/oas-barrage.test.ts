@@ -308,6 +308,21 @@ describe('OASBarrage 断开重连计时（epoch 重算）', () => {
     expect(item.style.animationDelay).toBe('-1000ms')
   })
 
+  it('计时 epoch 基于 performance.now()：系统时钟跳变不影响重连定位', () => {
+    const el = mount({ tracks: '1', speed: '400' })
+    el.add('时钟跳变')
+    const item = items(el)[0]!
+    el.remove()
+    // 模拟系统时钟被拨快 1 小时（NTP 校正/用户改时）：monotonic 时钟不受扰动，
+    // 重连仍按实际流逝的 1000ms 定位进度；若 epoch 走 Date.now()，此处会被判为
+    // 「剩余 ≤ 0」立即退场（负延迟定位失实）
+    vi.setSystemTime(Date.now() + 3_600_000)
+    vi.advanceTimersByTime(1000)
+    document.body.appendChild(el)
+    expect(items(el), '时钟跳变后重连不得清空在场弹幕').toHaveLength(1)
+    expect(item.style.animationDelay).toBe('-1000ms')
+  })
+
   it('重连后离场计时按剩余时间对齐：不提前移除、也不滞后滞留', () => {
     const el = mount({ tracks: '1', speed: '400' })
     el.add('对齐口径')

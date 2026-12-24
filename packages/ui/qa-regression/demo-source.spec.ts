@@ -11,23 +11,12 @@
 //  - zh/en card 基础块：snippet 保留 oas-card title 属性（实锤案例）；
 //  - :script 块：脚本区（registerIconLibrary）与模板区都不受影响；
 //  - 收起/展开两态的底角圆角归属正确，且 overflow 保持 visible（浮层生命线）。
-import { test, expect, type Locator, type Page } from '@playwright/test'
-import { up } from './helpers'
+import { test, expect, type Locator } from '@playwright/test'
+import { up, waitForHydration } from './helpers'
 
-// SSR 注水完成信号：Vue 在 hydration（同步过程，事件监听随其挂载）结束后才把 __vue_app__
-// 挂到挂载容器上。饱和负载下水合可能晚于交互到达数秒——此刻点击 toggle 会静默丢失
-// （Vue 监听器未挂载，事件派发无接收方），code 区永不出现。先等信号再交互。
-// interval 轮询与渲染帧解耦：满载下 rAF 会被饿死，rAF 轮询可能整段超时。
-async function waitForHydration(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const app = document.querySelector('#app') as (HTMLElement & { __vue_app__?: unknown }) | null
-      return !!app?.__vue_app__
-    },
-    undefined,
-    { timeout: 15000, polling: 250 },
-  )
-}
+// SSR 注水完成信号见 helpers.ts waitForHydration（共享实现，原为本文件自持——统一防
+// 超时/选择器口径漂移）。压测实证见本文件 git 历史：饱和负载下水合晚于交互到达
+// 时点击 toggle 静默丢失（Vue 监听器未挂载），code 区永不出现。
 
 // 折叠钮走 host 级 click 派发（不依赖命中测试坐标）。压测实证：满载 firefox 下点击
 // 派发瞬间目标可因 oas-card 批量升级/滚动锚定持续位移（aim 点与目标相差 ~450px，事件
