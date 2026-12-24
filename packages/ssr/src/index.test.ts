@@ -336,6 +336,132 @@ describe('@oas-ui/ssr renderToString', () => {
     expect(html).not.toContain('part="row"')
   })
 
+  // —— oas-map：JSON attribute 声明式通道（geojson/values/insets 可序列化 JSON 数据） ——
+  const MAP_FC = JSON.stringify({
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: { name: '示例区域甲' },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [100, 30],
+              [104, 30],
+              [104, 34],
+              [100, 34],
+              [100, 30],
+            ],
+          ],
+        },
+      },
+      {
+        type: 'Feature',
+        properties: { name: '示例区域乙' },
+        geometry: {
+          type: 'MultiPolygon',
+          coordinates: [
+            [
+              [
+                [110, 30],
+                [114, 30],
+                [114, 34],
+                [110, 34],
+                [110, 30],
+              ],
+            ],
+          ],
+        },
+      },
+    ],
+  })
+
+  it('oas-map：geojson/values attribute 通道直出分区着色快照（中文区域名 + 数值 title）', async () => {
+    const html = await renderToString(
+      'oas-map',
+      {
+        geojson: MAP_FC,
+        values: JSON.stringify({ 示例区域甲: 1200, 示例区域乙: 3600 }),
+        bins: '3',
+        'region-key': 'name',
+      },
+      '',
+      { locale: 'zh-CN' },
+    )
+    expect(html).toContain('<template shadowrootmode="open">')
+    expect(html).toContain('<style>')
+    // 宿主属性保留 JSON 原文（attribute 通道可被浏览器 upgrade 后重新解析）
+    expect(html).toContain('<oas-map geojson=')
+    expect(html).toContain('values=')
+    // 区域 path 就位：data-key 用 region-key 字段值，data-has-value 标记数值命中
+    expect(html).toContain('class="region"')
+    expect(html).toContain('data-key="示例区域甲"')
+    expect(html).toContain('data-key="示例区域乙"')
+    expect(html).toMatch(/data-has-value="" data-key="示例区域甲"/)
+    // title 承载区域名 + 数值（zh-CN 千分位）
+    expect(html).toContain('<title>示例区域甲 1,200</title>')
+    // bins 图例：3 档色块 + 区间标签
+    expect(html).toContain('part="legend"')
+    expect(html).toMatch(/legend-swatch/)
+    // 默认 520 渲染帧（happy-dom 无布局回退口径），svg 尺寸属性直出
+    expect(html).toMatch(/<svg class="map" part="map" [^>]*width="520"/)
+  })
+
+  it('oas-map：无数据（values 空）区域走中性底色 title 含「无数据」，legend 隐藏', async () => {
+    const html = await renderToString('oas-map', { geojson: MAP_FC, values: '{}' }, '', { locale: 'zh-CN' })
+    expect(html).not.toContain('data-has-value=""')
+    expect(html).toContain('<title>示例区域甲 暂无数据</title>')
+    // 图例容器隐藏且无内容（模板常驻节点，hidden 属性即关闭语义）
+    expect(html).toMatch(/<div class="legend" part="legend" hidden/)
+  })
+
+  it('oas-map：legend="false" 关闭图例；insets attribute 通道直出小窗与主图指示框', async () => {
+    const html = await renderToString(
+      'oas-map',
+      {
+        geojson: MAP_FC,
+        values: JSON.stringify({ 示例区域甲: 5, 示例区域乙: 90 }),
+        legend: 'false',
+        insets: JSON.stringify([
+          { region: { lonMin: 100.5, latMin: 30.5, lonMax: 103.5, latMax: 33.5 }, label: '示例插图' },
+        ]),
+      },
+      '',
+      { locale: 'zh-CN' },
+    )
+    // 图例关闭：常驻容器带 hidden 且内容为空
+    expect(html).toMatch(/<div class="legend" part="legend" hidden=""><\/div>/)
+    // 小窗直出（独立投影帧 + 中文标签）+ 区域归属标记 + 主图虚线指示框
+    expect(html).toContain('class="inset pos-bottom-right"')
+    expect(html).toContain('示例插图')
+    expect(html).toMatch(/data-inset="0"/)
+    expect(html).toContain('class="inset-indicator"')
+  })
+
+  it('oas-map：geojson 非法 JSON 容错为空态快照（不抛错），宿主属性保留原文', async () => {
+    const html = await renderToString('oas-map', { geojson: 'not-json' }, '', { locale: 'zh-CN' })
+    expect(html).toContain('<template shadowrootmode="open">')
+    expect(html).toContain('暂无数据')
+    expect(html).not.toContain('class="region"')
+    expect(html).toContain('geojson="not-json"')
+  })
+
+  it('oas-map：确定性——同 geojson/values/insets 两次 renderToString 逐字节一致（含 legend 与 inset 窗）', async () => {
+    const attrs = {
+      geojson: MAP_FC,
+      values: JSON.stringify({ 示例区域甲: 12.5, 示例区域乙: 88.25 }),
+      bins: '4',
+      insets: JSON.stringify([{ region: { lonMin: 100.5, latMin: 30.5, lonMax: 103.5, latMax: 33.5 }, label: '窗' }]),
+    }
+    const first = await renderToString('oas-map', attrs, '', { locale: 'zh-CN' })
+    const second = await renderToString('oas-map', attrs, '', { locale: 'zh-CN' })
+    expect(second).toBe(first)
+    // 该形态必须真实触发数据路径（图例 + 小窗都在场），否则断言空转
+    expect(first).toContain('legend-swatch')
+    expect(first).toContain('class="inset pos-bottom-right"')
+  })
+
   it('oas-affix：测量组件快照为未校正态（SSR 端不做吸顶预判，快照恒非吸），浏览器端 rAF 按真实布局校正', async () => {
     const html = await renderToString('oas-affix', { offset: '100' }, '吸顶导航')
     expect(html).toContain('<template shadowrootmode="open">')

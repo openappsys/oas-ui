@@ -2,6 +2,7 @@ import { escapeText, escapeAttr } from '@oas-ui/core/escape'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { devWarn } from '../../shared/dev-warn.js'
 import { resolveElementLocale } from '../../shared/element-locale.js'
+import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 import {
   createProjection,
   featureToPath,
@@ -66,6 +67,13 @@ export interface MapRegionClickDetail {
   /** 插图小窗序号（0 起，按 insets 有效项保留顺序；仅 inset: true 时存在） */
   insetIndex?: number
 }
+
+/** devWarn 文案常量（property setter 与 attribute 解析两条路径共用，杜绝字面重复） */
+const WARN_GEOJSON_INVALID =
+  '[oas-map] geojson 不是含面要素（Polygon / MultiPolygon）的 FeatureCollection，已按空态渲染'
+const WARN_VALUES_NOT_OBJECT = '[oas-map] values 不是对象（Record<区域键, number>），已按无数据渲染'
+const WARN_COLORS_INVALID = '[oas-map] colors 应为 [from, to] 非空字符串二元数组，已回退默认 token 渐变'
+const WARN_INSETS_NOT_ARRAY = '[oas-map] insets 应为数组（MapInsetConfig[]），已忽略'
 
 const STYLE = `
 :host {
@@ -246,13 +254,17 @@ svg {
  * - `locale`：数值格式化生效 locale（自身 > config-provider > 全局，非法标签安全回落）
  * - `aria-label`：宿主显式命名优先，缺省走 i18n
  *
- * property 通道（JSON 无法表达的结构数据，只能走 JS）：
+ * JSON attribute 声明式通道（同 table 的 columns/data：property 赋值单向反射到 attribute，
+ * attributeChangedCallback 统一解析，单一数据源；可序列化 JSON 数据，SSR 快照宿主属性保留
+ * 原文、浏览器 upgrade 后按同 attribute 重解析，水合零漂移）：
  * - `geojson`：FeatureCollection（只收 Polygon / MultiPolygon 面要素）
  * - `values`：Record<区域键, number> 数值映射
- * - `colors`：渐变端点覆盖 `[from, to]`（原样进 color-mix 表达式）
  * - `insets`：插图小窗配置数组（最多 2 窗；主图角位独立放大渲染指定经纬度区域，
  *   印刷地图 inset 惯例——世界图尺度下低纬环带等小区域在主视口仅亚像素不可见，
  *   窗内独立投影帧放大可达；区域外要素不渲染，主图同步绘制虚线指示框）
+ *
+ * property 通道（非 JSON 可表达，只能走 JS）：
+ * - `colors`：渐变端点覆盖 `[from, to]`（原样进 color-mix 表达式）
  *
  * 渲染：墨卡托投影按数据包围盒自适应，坐标直出 svg 像素（无 viewBox 变换——Chromium 在
  * shadow root 内对 viewBox 变换的 SVG 子元素命中测试错位的引擎缺陷会让点击 / 悬停 / title
@@ -274,46 +286,155 @@ export class OASMap extends OASElement {
       'aria-label',
       // 数值格式化的生效 locale（自身 > provider > 全局，非法标签安全回落；详见 shared/element-locale）
       'locale',
+      // JSON attribute 声明式通道（同 table columns/data：JSON 解析进 property 缓存，
+      // property 赋值单向反射回 attribute，SSR 快照与浏览器 upgrade 后重解析共用同一条链）
+      'geojson',
+      'values',
+      'insets',
     ]
   }
+
+  /**
+   * JSON attribute 声明式通道解析（先解析再交基类触发 update：基类 attributeChangedCallback
+   * 在已渲染时立即 runUpdateAndNotify，数据必须先行就位）。非法 JSON 容错回退（geojson →
+   * 空态、values/insets → 无数据/忽略），与 property 通道同一 devWarn 语义。
+   * property 反射写入（geojsonFromProperty 等标记在位）跳过重解析——property 赋值保留原
+   * 引用（getter 返回宿主赋的原对象，drill 等组合件以引用同一性判定「未变更」），attribute
+   * 通道（宿主声明 / SSR renderToString / 浏览器 upgrade）解析产生等价对象。
+   */
+  override attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
+    if (name === 'geojson') {
+      if (this.geojsonFromProperty) this.geojsonFromProperty = false
+      else this.applyGeoJsonAttr(newValue)
+    } else if (name === 'values') {
+      if (this.valuesFromProperty) this.valuesFromProperty = false
+      else this.applyValuesAttr(newValue)
+    } else if (name === 'insets') {
+      if (this.insetsFromProperty) this.insetsFromProperty = false
+      else this.applyInsetsAttr(newValue)
+    }
+    super.attributeChangedCallback(name, oldValue, newValue)
+  }
+
+  /** property 反射写入标记（setter → setAttribute 自触发路径跳过重解析，见 attributeChangedCallback） */
+  private geojsonFromProperty = false
+  private valuesFromProperty = false
+  private insetsFromProperty = false
 
   private geojsonProp: GeoFeatureCollection | null = null
   private valuesProp: MapValues | null = null
   private colorsProp: [string, string] | null = null
 
+  /** geojson attribute JSON 解析（非法/缺失 → null；解析失败 devWarn 一次） */
+  private applyGeoJsonAttr(raw: string | null): void {
+    if (raw === null) {
+      this.setGeoJsonNormalized(null, null)
+      return
+    }
+    let parsed: unknown = null
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      parsed = raw
+    }
+    this.setGeoJsonNormalized(normalizeGeoJson(parsed), parsed)
+  }
+
+  /** values attribute JSON 解析（对象才收；解析失败 / 非对象 → null = 全部无数据） */
+  private applyValuesAttr(raw: string | null): void {
+    if (raw === null) {
+      this.valuesProp = null
+      return
+    }
+    let parsed: unknown = null
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      parsed = raw
+    }
+    this.valuesProp = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as MapValues) : null
+    if (this.valuesProp === null) {
+      devWarn(WARN_VALUES_NOT_OBJECT)
+    }
+  }
+
+  /** insets attribute JSON 解析（数组才收；解析失败 / 非数组 → null = 忽略） */
+  private applyInsetsAttr(raw: string | null): void {
+    if (raw === null) {
+      this.insetsProp = null
+      this.insetWarned = false
+      return
+    }
+    let parsed: unknown = null
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      parsed = raw
+    }
+    this.insetsProp = Array.isArray(parsed) ? (parsed as MapInsetConfig[]) : null
+    this.insetWarned = false
+    if (this.insetsProp === null) {
+      devWarn(WARN_INSETS_NOT_ARRAY)
+    }
+  }
+
+  /** geojson 归一结果落位 + 空数据告警（attribute / property 通道共用；投影告警标记随数据变更重置） */
+  private setGeoJsonNormalized(normalized: GeoFeatureCollection | null, original: unknown): void {
+    this.geojsonProp = normalized
+    // 数据换新的投影结果未知：退化几何告警的 once 标记随数据变更重置
+    this.projWarned = false
+    if (normalized === null && original != null) {
+      devWarn(WARN_GEOJSON_INVALID)
+    }
+  }
+
   /**
    * @apiProperty 区划边界数据：GeoJSON FeatureCollection（只收 `type: 'FeatureCollection'` 且
    * geometry 为 Polygon / MultiPolygon 的面要素；边界数据由宿主注入，组件不内置任何区划数据）。
-   * 非法输入 devWarn 一次并渲染空态占位，不抛错。赋值即重绘。
+   * JSON attribute 声明式通道：property 赋值单向反射到 `geojson` attribute（JSON 序列化，
+   * 保留原引用语义——getter 归一缓存不变）；attribute 赋值解析进同一份缓存（非法 JSON /
+   * 非法结构 devWarn 一次并渲染空态占位，不抛错）。赋值即重绘。
    */
   get geojson(): GeoFeatureCollection | null {
     return this.geojsonProp
   }
 
   set geojson(value: GeoFeatureCollection | null) {
-    this.geojsonProp = normalizeGeoJson(value)
-    // 数据换新的投影结果未知：退化几何告警的 once 标记随数据变更重置
-    this.projWarned = false
-    if (this.geojsonProp === null && value != null) {
-      devWarn('[oas-map] geojson 不是含面要素（Polygon / MultiPolygon）的 FeatureCollection，已按空态渲染')
+    // property 赋值反射到 attribute（单一数据源 = attribute）：宿主框架（Vue/React）property
+    // 赋值后宿主属性与快照契约同步。先序列化（不可序列化输入在此抛错、缓存不落半程态），
+    // 再写缓存（归一语义与历史版本一致）并以反射标记短路自触发的重解析。
+    if (value === null || value === undefined) {
+      this.removeAttribute('geojson')
+      return
     }
-    if (this.isConnected) this.update()
+    const attr = JSON.stringify(value)
+    this.setGeoJsonNormalized(normalizeGeoJson(value), value)
+    this.geojsonFromProperty = true
+    this.setAttribute('geojson', attr)
   }
 
   /**
    * @apiProperty 数值映射：`Record<区域键, number>`（键与 `region-key` 字段值字符串化匹配；
-   * 非有限数值按无数据参与）。空对象 / 非对象输入 = 全部区域无数据底色，不抛错。赋值即重绘。
+   * 非有限数值按无数据参与）。空对象 / 非对象输入 = 全部区域无数据底色，不抛错。
+   * JSON attribute 声明式通道：property 赋值单向反射到 `values` attribute（保留原引用——
+   * 组合件以引用同一性判定未变更）。赋值即重绘。
    */
   get values(): MapValues | null {
     return this.valuesProp
   }
 
   set values(value: MapValues | null) {
-    this.valuesProp = value && typeof value === 'object' && !Array.isArray(value) ? value : null
-    if (this.valuesProp === null && value != null) {
-      devWarn('[oas-map] values 不是对象（Record<区域键, number>），已按无数据渲染')
+    if (value === null || value === undefined) {
+      this.removeAttribute('values')
+      return
     }
-    if (this.isConnected) this.update()
+    const attr = JSON.stringify(value)
+    this.valuesProp = value && typeof value === 'object' && !Array.isArray(value) ? value : null
+    if (this.valuesProp === null) {
+      devWarn(WARN_VALUES_NOT_OBJECT)
+    }
+    this.valuesFromProperty = true
+    this.setAttribute('values', attr)
   }
 
   /**
@@ -328,7 +449,7 @@ export class OASMap extends OASElement {
   set colors(value: [string, string] | null) {
     this.colorsProp = normalizeColors(value)
     if (this.colorsProp === null && value != null) {
-      devWarn('[oas-map] colors 应为 [from, to] 非空字符串二元数组，已回退默认 token 渐变')
+      devWarn(WARN_COLORS_INVALID)
     }
     if (this.isConnected) this.update()
   }
@@ -346,19 +467,26 @@ export class OASMap extends OASElement {
    * 每窗对 `region` 用同一 geojson/values 独立投影放大渲染，区域外要素不渲染；
    * 小窗区域 path 全交互，点击 `oas-region-click` detail 附 `inset: true` 与
    * `insetIndex`（窗序号），主图上同步绘制该区域虚线指示框。非法项跳过并 devWarn
-   * 一次（同一配置帧不重复告警，重新赋值重置）。赋值即重绘。
+   * 一次（同一配置帧不重复告警，重新赋值重置）。JSON attribute 声明式通道：property
+   * 赋值单向反射到 `insets` attribute。赋值即重绘。
    */
   get insets(): MapInsetConfig[] | null {
     return this.insetsProp
   }
 
   set insets(value: MapInsetConfig[] | null) {
+    if (value === null || value === undefined) {
+      this.removeAttribute('insets')
+      return
+    }
+    const attr = JSON.stringify(value)
     this.insetsProp = Array.isArray(value) ? value : null
     this.insetWarned = false
-    if (this.insetsProp === null && value != null) {
-      devWarn('[oas-map] insets 应为数组（MapInsetConfig[]），已忽略')
+    if (this.insetsProp === null) {
+      devWarn(WARN_INSETS_NOT_ARRAY)
     }
-    if (this.isConnected) this.update()
+    this.insetsFromProperty = true
+    this.setAttribute('insets', attr)
   }
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
@@ -398,7 +526,9 @@ export class OASMap extends OASElement {
     // 坐标直出 px 后 svg 尺寸跟随容器宽：宿主布局变化（含响应式断点 / 侧栏开合）必须重算。
     // RO 生命周期必须经基类 onCleanup 注册（断开连接统一清理）——覆写 onCleanup 方法本体
     // 不会被基类执行（它是注册 API 不是钩子）。
-    if (typeof ResizeObserver !== 'undefined' && !this.resizeObserver) {
+    // SSR 渲染段不挂真实异步观察器（shared/ssr-runtime 契约，同 floating-panel 先例）：
+    // 快照走 clientWidth=0 的默认渲染宽，浏览器 upgrade 后 RO 按真实尺寸校正。
+    if (!isSsrRuntime() && typeof ResizeObserver !== 'undefined' && !this.resizeObserver) {
       this.resizeObserver = new ResizeObserver(() => this.scheduleResizeRedraw())
       this.resizeObserver.observe(this)
       this.onCleanup(() => this.disposeResize())
@@ -814,7 +944,7 @@ export class OASMap extends OASElement {
     return Number.isFinite(n) ? n : null
   }
 
-  /** 归一后的 geojson（set 已归一缓存；attribute 通道不支持，property 优先） */
+  /** 归一后的 geojson（attributeChangedCallback 已解析缓存，attribute / property 单一数据源） */
   private resolveGeoJson(): GeoFeatureCollection | null {
     return this.geojsonProp
   }

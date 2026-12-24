@@ -47,13 +47,21 @@ const SAMPLE_ATTRS: Partial<Record<WhiteListTag, Record<string, string>>> = {
   'oas-tooltip': { content: 'TIP' },
   'oas-popconfirm': { title: '确认？' },
   'oas-floating-panel': { open: '', 'panel-title': 'P', rect: '0,0,300,200' },
+  // map 必须带数据触发投影/色阶/图例/小窗全路径（空态帧不触发 id 输出路径，门禁会实效盲区）
+  'oas-map': {
+    geojson:
+      '{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"name":"甲"},"geometry":{"type":"Polygon","coordinates":[[[100,30],[104,30],[104,34],[100,34],[100,30]]]}},{"type":"Feature","properties":{"name":"乙"},"geometry":{"type":"MultiPolygon","coordinates":[[[[110,30],[114,30],[114,34],[110,34],[110,30]]]]}}]}',
+    values: '{"甲":12.5,"乙":88.25}',
+    bins: '4',
+    insets: '[{"region":{"lonMin":100.5,"latMin":30.5,"lonMax":103.5,"latMax":33.5},"label":"窗"}]',
+  },
 }
 
 describe('全白名单快照确定性（穷尽实测）', () => {
-  // timeout 30s：175 tag × 两次最小渲染是全 CPU 型串行工作，空闲 ~1.4s，但全量套件并发负载下
+  // timeout 30s：179 tag × 两次最小渲染是全 CPU 型串行工作，空闲 ~1.4s，但全量套件并发负载下
   // 5s 阈值反复超时（rehearse 实抓）——本测试断言快照确定性而非性能（性能有 perf 系列门禁），
   // 阈值只防挂死。
-  it('每个白名单 tag 最小渲染两次逐字节一致（175 tag 穷尽）', { timeout: 30_000 }, async () => {
+  it('每个白名单 tag 最小渲染两次逐字节一致（179 tag 穷尽）', { timeout: 30_000 }, async () => {
     const nondeterministic: string[] = []
     for (const tag of WHITELIST) {
       const attrs = SAMPLE_ATTRS[tag] ?? {}

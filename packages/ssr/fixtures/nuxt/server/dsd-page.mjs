@@ -40,6 +40,49 @@ const TOOL_ATTRS = {
   result: '{"hits":3}',
 }
 
+// oas-map JSON attribute 声明式通道：geojson/values 均为可序列化 JSON 文本，
+// 区域名为中性演示数据（与 locale 无关，逐 locale 请求只换 i18n 文案）
+const MAP_GEOJSON = JSON.stringify({
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      properties: { name: '示例区域甲' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [100, 30],
+            [104, 30],
+            [104, 34],
+            [100, 34],
+            [100, 30],
+          ],
+        ],
+      },
+    },
+    {
+      type: 'Feature',
+      properties: { name: '示例区域乙' },
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [
+          [
+            [
+              [110, 30],
+              [114, 30],
+              [114, 34],
+              [110, 34],
+              [110, 30],
+            ],
+          ],
+        ],
+      },
+    },
+  ],
+})
+const MAP_VALUES = JSON.stringify({ 示例区域甲: 1200, 示例区域乙: 3600 })
+
 /**
  * 显式 locale 直接交给渲染器：`RenderToStringOptions.locale` 已内置官方语言名
  * （含 ar），渲染器按需装载并注册语言包，fixture 不再手工 bootstrap / registerLocale。
@@ -89,7 +132,7 @@ function escapeHtml(value) {
 }
 
 /**
- * 生成完整 DSD 文档。4 个组件并发生成——同一请求内并发调用也必须各自语言正确
+ * 生成完整 DSD 文档。5 个组件并发生成——同一请求内并发调用也必须各自语言正确
  * （locale 是请求局部临时 provider，无全局锁）。
  */
 export async function buildDsdDocument({ requestLocale, theme = 'light' }) {
@@ -97,11 +140,12 @@ export async function buildDsdDocument({ requestLocale, theme = 'light' }) {
   if (!config) throw new Error(`[nuxt-fixture] 未知 locale「${requestLocale}」`)
   const opts = renderOptionsFor(config.render)
 
-  const [empty, table, select, tool] = await Promise.all([
+  const [empty, table, select, tool, map] = await Promise.all([
     renderToString('oas-empty', {}, '', opts),
     renderToString('oas-table', { columns: TABLE_COLUMNS, data: '[]', bordered: 'true' }, '', opts),
     renderToString('oas-select', { options: SELECT_OPTIONS, 'aria-label': 'select' }, '', opts),
     renderToString('oas-tool-call', TOOL_ATTRS, '', opts),
+    renderToString('oas-map', { geojson: MAP_GEOJSON, values: MAP_VALUES, bins: '3', 'region-key': 'name' }, '', opts),
   ])
 
   const nav = REQUEST_LOCALES.map((locale) => {
@@ -154,6 +198,14 @@ export async function buildDsdDocument({ requestLocale, theme = 'light' }) {
           <p>Click the header to expand. Each click dispatches exactly one oas-toggle event.</p>
           <div class="oas-ssr">${tool}</div>
           <p class="tool-hint">Hydrated interaction · one event per click</p>
+        </section>
+        <section class="case" data-case="map">
+          <h2>oas-map</h2>
+          <p>
+            geojson / values ride the JSON attribute channel: the snapshot renders regions, numeric titles and the
+            bins legend with no JavaScript.
+          </p>
+          <div class="oas-ssr">${map}</div>
         </section>
       </div>
     </oas-config-provider>

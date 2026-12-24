@@ -37,7 +37,12 @@
  * 纯展示/骨架组件直出完整快照；questionnaire 步骤内容走 slot 声明式通道；scroller 快照为
  * 初始滚动位，升级后 rAF 初始定位不改变宿主几何；全部组件有 hydrate() 覆写、真水合接管）+
  * 相对时间展示（relative-time：快照按服务端 Date.now() 直出相对文案与 `<time datetime>`，
- * 升级后按客户端时钟重算；未开启 auto-refresh 时渲染路径不访问浏览器全局）。
+ * 升级后按客户端时钟重算；未开启 auto-refresh 时渲染路径不访问浏览器全局）+
+ * map 线收尾（数据地图 oas-map：geojson/values/insets 走 JSON attribute 声明式通道，
+ * 同步确定性渲染——投影/色阶/图例全部纯计算，无测量依赖；RO 只用于升级后按真实容器宽
+ * 校正，SSR 段不挂载，快照走默认 520 渲染帧；oas-map-render 事件 SSR 段无监听者、
+ * 快照属性契约不受污染；oas-map-drill（loadLevel 函数字柄不可序列化）与
+ * oas-map-points（map 元素引用属性）维持 NOT_SSR pending 登记）。
  *
  * 嵌套递归序列化：light DOM 里已 upgrade 的子组件（如 form>form-item>oas-input、tabs>tab-panel、
  * layout>sider）会被递归包成嵌套 `<template shadowrootmode="open">`（含子组件指纹），
@@ -118,7 +123,9 @@ import { ensureShim } from './shim.js'
  * SSR 白名单收口九件（conversation message-actions/tool-call、form swatch/picker、
  * feedback pull-refresh/notice-bar、data image-group/swipe-cell、navigation index-bar：
  * 数据走 JSON attribute 声明式通道；定时器/手势/document 监听断开清理、重连恢复；
- * 测量只用于升级后校正，SSR 快照结构由属性决定。swatch-group 与 bottom-sheet 仍不纳入）。
+ * 测量只用于升级后校正，SSR 快照结构由属性决定。swatch-group 与 bottom-sheet 仍不纳入）+
+ * map 线收尾（oas-map：geojson/values/insets 走 JSON attribute 声明式通道，同步确定性渲染；
+ * drill/points 因函数字柄 / 元素引用属性维持 NOT_SSR）。
  */
 export const WHITELIST = [
   'oas-button',
@@ -310,6 +317,9 @@ export const WHITELIST = [
   'oas-image-group',
   'oas-swipe-cell',
   'oas-index-bar',
+  // —— SSR map 线收尾：数据地图 choropleth（geojson/values/insets 走 JSON attribute 声明式通道，
+  //    同步确定性渲染、无测量/rAF 依赖；RO 只用于升级后按真实容器宽校正，SSR 段不挂） ——
+  'oas-map',
 ] as const
 
 export type WhiteListTag = (typeof WHITELIST)[number]
@@ -604,6 +614,8 @@ const TAG_ENTRY: Record<WhiteListTag, string> = {
   'oas-image-group': '@oas-ui/ui/data/image-group',
   'oas-swipe-cell': '@oas-ui/ui/data/swipe-cell',
   'oas-index-bar': '@oas-ui/ui/navigation/index-bar',
+  // —— SSR map 线收尾：数据地图（与 drill/points 同目录，装载 index 只注册 oas-map 本体） ——
+  'oas-map': '@oas-ui/ui/data/map',
 }
 
 /** 已装载的组件目录 import promise（按 tag 缓存；Node ESM 模块缓存兜底去重）。 */

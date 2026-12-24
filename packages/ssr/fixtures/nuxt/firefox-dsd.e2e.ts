@@ -32,6 +32,7 @@ const HOSTS = {
   table: 'oas-table',
   select: 'oas-select',
   tool: 'oas-tool-call',
+  map: 'oas-map',
 } as const
 
 type HostId = keyof typeof HOSTS
@@ -118,6 +119,7 @@ async function extractSnapshots(page: Page, html: string): Promise<Record<HostId
       table: 'oas-table',
       select: 'oas-select',
       tool: 'oas-tool-call',
+      map: 'oas-map',
     }
     const result: Record<string, string> = {}
     for (const [id, tag] of Object.entries(tags)) {
@@ -294,7 +296,7 @@ test.describe('Nuxt fixture · Firefox DSD', () => {
     await page.goto(URL_ZH)
     await injectSnapshots(page, snapshots)
     // innerHTML 注入：任何引擎都不会自动附加声明式 shadow root（原生 DSD 只在文档解析期生效）
-    expect(await dsdState(page)).toEqual({ hosts: 4, shadows: 0, templates: 4 })
+    expect(await dsdState(page)).toEqual({ hosts: IDS.length, shadows: 0, templates: IDS.length })
 
     await page.addScriptTag({ path: POLYFILL, type: 'module' })
     await page.waitForFunction(
@@ -348,12 +350,12 @@ test.describe('Nuxt fixture · Firefox DSD', () => {
 
     await page.goto(URL_ZH)
     await injectSnapshots(page, snapshots)
-    expect(await dsdState(page)).toEqual({ hosts: 4, shadows: 0, templates: 4 })
+    expect(await dsdState(page)).toEqual({ hosts: IDS.length, shadows: 0, templates: IDS.length })
 
     // 只注册组件（不含 polyfill）：组件 upgrade 时自行 attachShadow → CSR 兜底
     await page.addScriptTag({ path: UI_BUNDLE, type: 'module' })
     await page.waitForFunction(() =>
-      ['oas-empty', 'oas-table', 'oas-select', 'oas-tool-call'].every((tag) => !!customElements.get(tag)),
+      ['oas-empty', 'oas-table', 'oas-select', 'oas-tool-call', 'oas-map'].every((tag) => !!customElements.get(tag)),
     )
 
     const state = await readHostState(page)
@@ -376,8 +378,10 @@ test.describe('Nuxt fixture · Firefox DSD', () => {
       INJECTED,
     )
     expect(toolText).toContain('Search the API reference')
-    // 降级如实断言：4 份快照模板原样残留、未被消费
-    expect(await page.evaluate(() => document.querySelectorAll('template[shadowrootmode]').length)).toBe(4)
+    // 降级如实断言：注入的快照模板原样残留、未被消费（份数 = 注入的宿主种类数）
+    expect(await page.evaluate((n) => document.querySelectorAll('template[shadowrootmode]').length, IDS.length)).toBe(
+      IDS.length,
+    )
 
     // 页面不炸：CSR 组件可交互（tool-call 展开）
     const head = page.locator(`${INJECTED} > oas-tool-call [part="head"]`)

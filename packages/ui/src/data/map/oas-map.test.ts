@@ -6,6 +6,7 @@ import en from '@oas-ui/i18n/en'
 import de from '@oas-ui/i18n/de'
 import '@oas-ui/i18n'
 import { OASMap } from './index.js'
+import type { MapValues } from './oas-map.js'
 import { topoToGeo } from './topojson/index.js'
 // 三批投影子路径：import 即注册 equirectangular / natural-earth（注册表模块级共享，
 // 默认 mercator 行为不受影响——zero-drift 契约由下方「缺省与显式 mercator 帧一致」用例守住）
@@ -1080,5 +1081,147 @@ describe('insets property（插图小窗）', () => {
     expect(css, '高对比模式系统色映射覆盖 inset 窗与指示框').toContain('forced-colors')
     expect(css, '指示框虚线走 token').toContain('.inset-indicator')
     expect(css, '窗底色走 token').toContain('var(--oas-color-bg)')
+  })
+})
+
+// —— JSON attribute 声明式通道（SSR 白名单化前置）：geojson / values / insets ——
+// 与 table 的 columns/data 同路径：observedAttributes + attributeChangedCallback JSON 解析，
+// property 赋值单向反射到 attribute（单一数据源），宿主可纯声明式书写 `<oas-map geojson='…'>`，
+// SSR renderToString 经 attribute 通道直出数据快照、浏览器 upgrade 后按同 attribute 重解析。
+describe('OASMap JSON attribute 声明式通道', () => {
+  /** 甲省范围内的插图小窗矩形（与 inset describe 块同口径） */
+  const JIA_REGION = { lonMin: 100.4, latMin: 30.3, lonMax: 101.6, latMax: 31.7 }
+
+  function insetWindowsOf(el: OASMap): NodeListOf<HTMLElement> {
+    return el.shadowRoot!.querySelectorAll('[part="inset"]')
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  it('attribute 通道：setAttribute geojson/values 渲染区域与数值着色（连接前设置，SSR 序列同径）', () => {
+    const el = new OASMap()
+    // 连接前 setAttribute（与 renderToString 的 createElement → setAttribute → appendChild 同序）：
+    // attributeChangedCallback 先解析缓存，连接后 render/update 用同一份数据出帧
+    el.setAttribute('geojson', JSON.stringify(FC))
+    el.setAttribute('values', JSON.stringify({ 甲省: 120, 乙省: 3600 }))
+    document.body.appendChild(el)
+    expect(regionsOf(el).length).toBe(2)
+    expect(el.shadowRoot!.querySelectorAll('path[data-has-value]').length).toBe(2)
+    expect(regionsOf(el)[0]!.getAttribute('data-key')).toBe('甲省')
+    // title 数值走生效 locale 格式化（zh-CN 千分位）
+    expect(regionsOf(el)[1]!.querySelector('title')!.textContent).toContain('3,600')
+  })
+
+  it('property 反射：geojson/values/insets 赋值单向反射到 attribute（JSON attribute 声明式通道）', () => {
+    const el = mount({ geojson: FC, values: { 甲省: 5 }, insets: [{ region: JIA_REGION, label: '窗甲' }] })
+    expect(el.getAttribute('geojson')).toContain('"甲省"')
+    expect(el.getAttribute('values')).toContain('"甲省":5')
+    expect(el.getAttribute('insets')).toContain('"窗甲"')
+    expect(regionsOf(el).length).toBe(2)
+    expect(insetWindowsOf(el).length).toBe(1)
+    // property 赋值保留原引用（getter 返回宿主赋的原对象；drill 等组合件以引用同一性判定未变更）
+    const vals: MapValues = { 甲省: 7 }
+    const el2 = new OASMap()
+    document.body.appendChild(el2)
+    el2.values = vals
+    expect(el2.values).toBe(vals)
+    expect(el2.getAttribute('values')).toBe(JSON.stringify(vals))
+    // 赋 null → attribute 移除 + 渲染空态（容错语义不变）
+    ;(el as unknown as { geojson: unknown }).geojson = null
+    expect(el.hasAttribute('geojson')).toBe(false)
+    expect(emptyOf(el).hasAttribute('hidden')).toBe(false)
+    // 再赋值恢复（反射 → 重解析 → 重渲染）
+    ;(el as unknown as { geojson: unknown }).geojson = FC
+    expect(emptyOf(el).hasAttribute('hidden')).toBe(true)
+    expect(regionsOf(el).length).toBe(2)
+  })
+
+  it('非法 JSON 容错：attribute 非法不抛错，geojson 回空态、values 回无数据', () => {
+    const el = mount({ geojson: FC })
+    // geojson 非法 JSON → 空态占位（devWarn 一次）
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      el.setAttribute('geojson', 'not-json')
+      expect(emptyOf(el).hasAttribute('hidden')).toBe(false)
+      // values 非法 JSON → 全部无数据（不抛错、不落旧帧）
+      el.setAttribute('geojson', JSON.stringify(FC))
+      el.setAttribute('values', '[{bad')
+      expect(el.shadowRoot!.querySelectorAll('path[data-has-value]').length).toBe(0)
+      expect(regionsOf(el).length).toBe(2)
+      // values 合法 JSON 但非对象（数组）→ 同无数据口径
+      el.setAttribute('values', '[1,2]')
+      expect(el.shadowRoot!.querySelectorAll('path[data-has-value]').length).toBe(0)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('insets attribute 通道：JSON 数组渲染小窗与主图指示框，非法项告警语义不变', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const el = new OASMap()
+      el.setAttribute('geojson', JSON.stringify(FC))
+      el.setAttribute('insets', JSON.stringify([{ region: JIA_REGION, label: '窗甲' }]))
+      document.body.appendChild(el)
+      expect(insetWindowsOf(el).length).toBe(1)
+      expect(insetWindowsOf(el)[0]!.querySelector('.inset-label')!.textContent).toBe('窗甲')
+      expect(svgOf(el).querySelectorAll('rect.inset-indicator').length).toBe(1)
+      // 非法项（min > max）→ 跳过 + devWarn 一次（与 property 通道同一告警口径）
+      el.setAttribute('insets', JSON.stringify([{ region: { lonMin: 103, latMin: 29, lonMax: 99, latMax: 33 } }]))
+      expect(warn, 'attribute 通道非法项同样告警一次').toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('真水合：DSD 快照 svg 骨架存在时 hydrate 接管，attribute 通道数据照常增量写入（shadow 不重建）', () => {
+    // 模拟浏览器 DSD upgrade：注入「SSR 快照 + 指纹 meta」（等价 <template shadowrootmode="open"> 已解析）
+    const snap = new OASMap()
+    snap.shadowRoot!.innerHTML = `
+      <meta data-oas-ssr="oas-map" data-oas-ssr-v="1">
+      <style>.probe-style { color: red; }</style>
+      <div class="wrapper" part="wrapper">
+        <div class="map-area">
+          <svg class="map" part="map" xmlns="http://www.w3.org/2000/svg" role="img" focusable="false"></svg>
+          <div class="insets" part="insets" hidden></div>
+        </div>
+        <div class="legend" part="legend" hidden></div>
+        <div class="empty" part="empty" hidden></div>
+      </div>`
+    const wrapper = snap.shadowRoot!.querySelector('.wrapper')!
+    document.body.appendChild(snap) // connectedCallback → tryHydrate → hydrate() 接管
+    // hydrate 接管：静态 style 置换共享 sheet、wrapper 引用保持（shadow 未重建）、指纹已消费
+    expect(snap.shadowRoot!.querySelector('style')).toBeNull()
+    expect(readShadowStyleText(snap.shadowRoot!)).toContain('.probe-style { color: red; }')
+    expect(snap.shadowRoot!.querySelector('.wrapper')).toBe(wrapper)
+    expect(snap.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
+    // attribute 通道数据照常增量写入（update 只重建 svg 内容，不重建 shadow）
+    snap.setAttribute('geojson', JSON.stringify(FC))
+    snap.setAttribute('values', JSON.stringify({ 甲省: 1, 乙省: 2 }))
+    expect(regionsOf(snap).length).toBe(2)
+    expect(snap.shadowRoot!.querySelector('.wrapper')).toBe(wrapper)
+  })
+
+  it('快照属性契约：update 不写宿主运行期属性（data-key/data-inset 只存在于 shadow 内部）', () => {
+    const el = mount({ geojson: FC, values: { 甲省: 1 }, insets: [{ region: JIA_REGION }] })
+    const hostAttrNames = Array.from(el.attributes).map((a) => a.name)
+    // 渲染期内部属性（区域键 / 小窗归属）只落在 shadow 内的 path/rect 上，不得污染宿主属性表
+    expect(hostAttrNames).not.toContain('data-key')
+    expect(hostAttrNames).not.toContain('data-inset')
+    expect(hostAttrNames).not.toContain('data-inset-index')
+    expect(hostAttrNames, '宿主只保留宿主写入与 SSR 声明的属性').toEqual(
+      expect.arrayContaining(['geojson', 'values', 'insets']),
+    )
+    // shadow 内部标记仍在（渲染语义不受影响）
+    expect(regionsOf(el)[0]!.getAttribute('data-key')).toBe('甲省')
+    expect(svgOf(el).querySelector('rect.inset-indicator')!.getAttribute('data-inset-index')).toBe('0')
   })
 })

@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "totals": {
-    "components": 255,
-    "whitelist": 178,
-    "noSsr": 77
+    "components": 257,
+    "whitelist": 179,
+    "noSsr": 78
   },
   "components": [
     {
@@ -3649,15 +3649,15 @@
       "family": "data",
       "dir": "data/map",
       "className": "OASMap",
-      "ssr": "no-ssr",
-      "reason": "pending",
+      "ssr": "whitelist",
+      "reason": null,
       "parent": null,
-      "note": "SSR 白名单化未立项（数据地图 choropleth 新组件，geojson/values 为 property 通道，先登记 pending）",
-      "entry": null,
+      "note": null,
+      "entry": "@oas-ui/ui/data/map",
       "hasTemplate": true,
       "hasHydrate": true,
       "unitTest": true,
-      "dsdFixture": false,
+      "dsdFixture": true,
       "docsZh": true,
       "docsEn": true
     },
@@ -4340,6 +4340,40 @@
       "dsdFixture": false,
       "docsZh": true,
       "docsEn": true
+    },
+    {
+      "tag": "oas-map-drill",
+      "family": "data",
+      "dir": "data/map/drill",
+      "className": "OASMapDrill",
+      "ssr": "no-ssr",
+      "reason": "pending",
+      "parent": null,
+      "note": "SSR 白名单化未立项：loadLevel 为函数字柄（不可序列化），attribute 通道无法承载钻取编排——维持 pending",
+      "entry": null,
+      "hasTemplate": true,
+      "hasHydrate": true,
+      "unitTest": true,
+      "dsdFixture": false,
+      "docsZh": false,
+      "docsEn": false
+    },
+    {
+      "tag": "oas-map-points",
+      "family": "data",
+      "dir": "data/map/points",
+      "className": "OASMapPoints",
+      "ssr": "no-ssr",
+      "reason": "pending",
+      "parent": null,
+      "note": "SSR 白名单化未立项：map 为元素引用属性，SSR 快照无绑定对象；其 SSR 形态为空层，水合后随 oas-map 逐帧派发的 oas-map-render 事件重定位标注点",
+      "entry": null,
+      "hasTemplate": true,
+      "hasHydrate": true,
+      "unitTest": true,
+      "dsdFixture": false,
+      "docsZh": false,
+      "docsEn": false
     }
   ],
   "problems": []

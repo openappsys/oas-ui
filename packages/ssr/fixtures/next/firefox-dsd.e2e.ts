@@ -38,6 +38,7 @@ const HOSTS = {
   table: 'oas-table',
   select: 'oas-select',
   tool: 'oas-tool-call',
+  map: 'oas-map',
 } as const
 
 type HostId = keyof typeof HOSTS
@@ -126,6 +127,7 @@ async function extractSnapshots(page: Page, html: string): Promise<Record<HostId
       table: 'oas-table',
       select: 'oas-select',
       tool: 'oas-tool-call',
+      map: 'oas-map',
     }
     const result: Record<string, string> = {}
     for (const [id, tag] of Object.entries(tags)) {
@@ -364,7 +366,7 @@ test.describe('Next.js fixture · Firefox DSD', () => {
     await page.goto(URL_ZH)
     await injectSnapshots(page, snapshots)
     // innerHTML 注入：任何引擎都不会自动附加声明式 shadow root（原生 DSD 只在文档解析期生效）
-    expect(await dsdState(page)).toEqual({ hosts: 4, shadows: 0, templates: 4 })
+    expect(await dsdState(page)).toEqual({ hosts: IDS.length, shadows: 0, templates: IDS.length })
 
     // head 里那份 polyfill 已在解析期执行过（当时无模板 → 零命中），这里重新求值触发挂载
     await page.addScriptTag({ url: POLYFILL_URL })
@@ -398,7 +400,7 @@ test.describe('Next.js fixture · Firefox DSD', () => {
     await page.unroute(CHUNK_GLOB)
     await page.addScriptTag({ path: UI_BUNDLE, type: 'module' })
     await page.waitForFunction(() =>
-      ['oas-empty', 'oas-table', 'oas-select', 'oas-tool-call'].every((tag) => !!customElements.get(tag)),
+      ['oas-empty', 'oas-table', 'oas-select', 'oas-tool-call', 'oas-map'].every((tag) => !!customElements.get(tag)),
     )
     await page.waitForTimeout(500)
 

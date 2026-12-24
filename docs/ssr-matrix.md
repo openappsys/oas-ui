@@ -2,9 +2,9 @@
 
 > 生成物：`pnpm ssr:matrix`。禁止手改；改数据源后重新生成。
 
-- 组件：255
-- SSR 白名单：178
-- 有意不 SSR：77
+- 组件：257
+- SSR 白名单：179
+- 有意不 SSR：78
 
 | tag | 族 | 源目录 | SSR | 原因 | 父件 | entry | template | hydrate | 单测 | DSD e2e | 文档 zh/en |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -222,7 +222,7 @@
 | `oas-number-animation` | data | `data/number-animation` | ✅ 白名单 | — | — | `@oas-ui/ui/data/number-animation` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-gradient-text` | data | `data/gradient-text` | ✅ 白名单 | — | — | `@oas-ui/ui/data/gradient-text` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-chart` | data | `data/chart` | ✅ 白名单 | — | — | `@oas-ui/ui/data/chart` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
-| `oas-map` | data | `data/map` | ⛔ 不 SSR | pending | — | — | ✅ | ✅ | ✅ | — | ✅/✅ |
+| `oas-map` | data | `data/map` | ✅ 白名单 | — | — | `@oas-ui/ui/data/map` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-code` | data | `data/code` | ✅ 白名单 | — | — | `@oas-ui/ui/data/code` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-equation` | data | `data/equation` | ✅ 白名单 | — | — | `@oas-ui/ui/data/equation` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-log` | data | `data/log` | ✅ 白名单 | — | — | `@oas-ui/ui/data/log` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
@@ -263,3 +263,5 @@
 | `oas-config-provider` | framework | `framework/config-provider` | ✅ 白名单 | — | — | `@oas-ui/ui/framework/config-provider` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-app` | framework | `framework/app` | ✅ 白名单 | — | — | `@oas-ui/ui/framework/app` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-theme-editor` | framework | `framework/theme-editor` | ⛔ 不 SSR | dev-tool | — | — | — | — | ✅ | — | ✅/✅ |
+| `oas-map-drill` | data | `data/map/drill` | ⛔ 不 SSR | pending | — | — | ✅ | ✅ | ✅ | — | —/— |
+| `oas-map-points` | data | `data/map/points` | ⛔ 不 SSR | pending | — | — | ✅ | ✅ | ✅ | — | —/— |

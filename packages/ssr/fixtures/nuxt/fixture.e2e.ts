@@ -11,11 +11,15 @@ const CASES = [
   { locale: 'ar', render: 'ar', empty: 'لا توجد بيانات', select: 'يرجى الاختيار', tool: 'مكتمل', dir: 'rtl' },
 ] as const
 
+/** map 区域名来自 geojson 数据本身（与请求 locale 无关，逐 locale 断言共用） */
+const MAP_REGION = '示例区域甲'
+
 const HOSTS = {
   empty: 'oas-empty',
   table: 'oas-table',
   select: 'oas-select',
   tool: 'oas-tool-call',
+  map: 'oas-map',
 } as const
 
 const url = (locale: string, theme = 'light') => `/?locale=${encodeURIComponent(locale)}&theme=${theme}`
@@ -79,6 +83,7 @@ test.describe('Nuxt fixture', () => {
             table: read('table', 'oas-table'),
             select: read('select', 'oas-select'),
             tool: read('tool', 'oas-tool-call'),
+            map: read('map', 'oas-map'),
             leftoverTemplates: document.querySelectorAll('template[shadowrootmode]').length,
             clientRegistered: typeof customElements.get === 'function' && !!customElements.get('oas-empty'),
             theme: document.documentElement.getAttribute('data-theme'),
@@ -90,6 +95,7 @@ test.describe('Nuxt fixture', () => {
           ['table', item.empty],
           ['select', item.select],
           ['tool', item.tool],
+          ['map', MAP_REGION],
         ] as const) {
           const seen = snapshot[id]
           expect(seen.host, `${item.locale} ${id} 宿主存在`).toBe(true)
@@ -131,6 +137,7 @@ test.describe('Nuxt fixture', () => {
         table: 'oas-table',
         select: 'oas-select',
         tool: 'oas-tool-call',
+        map: 'oas-map',
       })) {
         const el = document.querySelector(`[data-case="${id}"] ${tag}`)
         const root = el?.shadowRoot
@@ -144,12 +151,12 @@ test.describe('Nuxt fixture', () => {
       }
       return map
     })
-    expect(stamped).toEqual({ empty: true, table: true, select: true, tool: true })
+    expect(stamped).toEqual({ empty: true, table: true, select: true, tool: true, map: true })
 
     await page.waitForFunction(
       () =>
         (window as unknown as { __oasClientReady?: boolean }).__oasClientReady === true &&
-        ['oas-empty', 'oas-table', 'oas-select', 'oas-tool-call'].every((tag) => !!customElements.get(tag)),
+        ['oas-empty', 'oas-table', 'oas-select', 'oas-tool-call', 'oas-map'].every((tag) => !!customElements.get(tag)),
       undefined,
       { timeout: 30_000 },
     )
@@ -163,6 +170,7 @@ test.describe('Nuxt fixture', () => {
         table: 'oas-table',
         select: 'oas-select',
         tool: 'oas-tool-call',
+        map: 'oas-map',
       })) {
         const el = document.querySelector(`[data-case="${id}"] ${tag}`)
         result[id] = {

@@ -25,6 +25,49 @@ const TOOL_ATTRS = {
   result: '{"hits":3}',
 }
 
+// oas-map JSON attribute 声明式通道：geojson/values 均为可序列化 JSON 文本，
+// 区域名为中性演示数据（与 locale 无关，逐 locale 请求只换 i18n 文案）
+const MAP_GEOJSON = JSON.stringify({
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      properties: { name: '示例区域甲' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [100, 30],
+            [104, 30],
+            [104, 34],
+            [100, 34],
+            [100, 30],
+          ],
+        ],
+      },
+    },
+    {
+      type: 'Feature',
+      properties: { name: '示例区域乙' },
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [
+          [
+            [
+              [110, 30],
+              [114, 30],
+              [114, 34],
+              [110, 34],
+              [110, 30],
+            ],
+          ],
+        ],
+      },
+    },
+  ],
+})
+const MAP_VALUES = JSON.stringify({ 示例区域甲: 1200, 示例区域乙: 3600 })
+
 interface PageProps {
   params: Promise<{ locale: string }>
   searchParams: Promise<{ theme?: string }>
@@ -52,12 +95,13 @@ export default async function LocalePage({ params, searchParams }: PageProps) {
   const opts = renderOptionsFor(render)
   const { renderToString } = await loadSsr()
 
-  // 同一请求内并发生成 4 个快照：证明 locale 是请求局部状态（无全局锁、无串语言）
-  const [empty, table, select, tool] = await Promise.all([
+  // 同一请求内并发生成 5 个快照：证明 locale 是请求局部状态（无全局锁、无串语言）
+  const [empty, table, select, tool, map] = await Promise.all([
     renderToString('oas-empty', {}, '', opts),
     renderToString('oas-table', { columns: TABLE_COLUMNS, data: '[]', bordered: 'true' }, '', opts),
     renderToString('oas-select', { options: SELECT_OPTIONS, 'aria-label': 'select' }, '', opts),
     renderToString('oas-tool-call', TOOL_ATTRS, '', opts),
+    renderToString('oas-map', { geojson: MAP_GEOJSON, values: MAP_VALUES, bins: '3', 'region-key': 'name' }, '', opts),
   ])
 
   return (
@@ -107,6 +151,15 @@ export default async function LocalePage({ params, searchParams }: PageProps) {
             <p>Click the header to expand. Each click dispatches exactly one oas-toggle event.</p>
             <Dsd html={tool} />
             <p className="tool-hint">Hydrated interaction · one event per click</p>
+          </section>
+
+          <section className="case" data-case="map">
+            <h2>oas-map</h2>
+            <p>
+              geojson / values ride the JSON attribute channel: the snapshot renders regions, numeric titles and the
+              bins legend with no JavaScript.
+            </p>
+            <Dsd html={map} />
           </section>
         </div>
       </oas-config-provider>

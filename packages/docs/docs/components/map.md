@@ -28,7 +28,7 @@ description: 分区着色数据地图（choropleth，自研纯 SVG 渲染零第�
   </div>
 </DemoBlock>
 
-`geojson` / `values` 是 property 通道（结构化数据，JSON attribute 无法表达）：`el.geojson = featureCollection`、`el.values = { 区域键: 数值 }`。区域键由 `region-key` 属性指定（默认 `name`，可指 `adcode` 等要素属性）。
+`geojson` / `values` / `insets` 走 JSON attribute 声明式通道（结构化 JSON 数据，同 table 的 `columns` / `data`）：property 赋值（`el.geojson = featureCollection`、`el.values = { 区域键: 数值 }`）单向反射到 attribute，纯声明式场景也可直接写 attribute（`<oas-map geojson='{"type":"FeatureCollection",…}'>`），浏览器 upgrade 后按同 attribute 重解析。区域键由 `region-key` 属性指定（默认 `name`，可指 `adcode` 等要素属性）。
 
 ## 分级配色（bins）
 
@@ -435,19 +435,22 @@ onMounted(async () => {
 | --- | --- | --- | --- |
 | `aria-label` | 地图描述（缺省走 locale「数据地图」） | — | — |
 | `bins` | 分级段数：2–12 整数切换分级配色（数值等宽分箱、每档代表色，图例换档位色块 + 区间标签）；缺省 / 非法值 = 连续色阶 | — | — |
+| `geojson` | 区划边界数据：GeoJSON FeatureCollection（只收 `type: "FeatureCollection"` 且 geometry 为 Polygon / MultiPolygon 的面要素，边界数据由宿主注入、组件不内置任何区划数据）。JSON attribute 声明式通道：attribute 赋 JSON 文本，property 赋值单向反射到 attribute（保留原引用语义）；非法 JSON / 非法结构 devWarn 一次并渲染空态占位，不抛错。赋值即重绘 | `GeoFeatureCollection \| null` | — |
+| `insets` | 插图小窗配置：`MapInsetConfig[]`（最多 2 窗），每项 `{ region, position?, width?, label? }`——`region` 为十进制度经纬度矩形 `{ lonMin, latMin, lonMax, latMax }`（min < max，经度 ±180 / 纬度 ±90 内）；`position` 为窗在主图区内的角位（`bottom-right` / `bottom-left` / `top-right` / `top-left`，缺省 `bottom-right`）；`width` 为窗内容宽 px（缺省主图渲染宽 30%，超主图宽截断）；`label` 为窗顶标签（缺省 / 空白不渲染）。JSON attribute 声明式通道：attribute 赋 JSON 文本，property 赋值单向反射到 attribute。每窗对 `region` 用同一 geojson/values 独立投影放大渲染（印刷地图 inset 惯例），区域外要素不渲染，主图同步绘制虚线指示框；非法项跳过并 devWarn 一次（同一配置帧不重复告警）。赋值即重绘 | `MapInsetConfig[] \| null` | — |
 | `legend` | 色阶图例开关（默认开）：连续模式为渐变条 + 两端数值，bins 模式为档位色块 + 区间标签；`"false"` 关闭 | `string` | `true` |
 | `locale` | 数值格式化的生效 locale（自身属性 > config-provider > 全局 locale，非法标签安全回落不抛错）。`<title>` 与图例数值的千分位 / 小数分隔符形态随之；运行时切换属性或全局 locale 均即时重绘 | — | — |
 | `projection` | 投影名（默认 `mercator` = 内置 Web 墨卡托）：`import '@oas-ui/ui/data/map/projections'` 即注册 `equirectangular`（等矩形）与 `natural-earth`（Natural Earth 伪圆柱）两个内置世界投影后按名切换；未注册名 dev 告警一次并回落墨卡托；切换属性即时重绘（同一份数据直接对比观感）。自定义投影用子路径导出的 `registerMapProjection` 注册（同名覆盖） | `string` | `mercator` |
 | `region-key` | 区域键字段名：取要素 `properties` 的哪个字段作为数值匹配键（默认 `name`，可指 `adcode` 等要素属性；属性值缺失的要素按无数据参与） | `string` | `name` |
+| `values` | 数值映射：`Record<区域键, number>`（键与 `region-key` 字段值字符串化匹配；非有限数值按无数据参与）。JSON attribute 声明式通道：attribute 赋 JSON 文本，property 赋值单向反射到 attribute（保留原引用——组合件以引用同一性判定未变更）；空对象 / 非对象输入 = 全部区域无数据底色，不抛错。赋值即重绘 | `MapValues \| null` | — |
 
 #### Property（JS property；是否写回 attribute 见各行说明）
 
 | Property | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | `colors` | 渐变端点覆盖：`[from, to]` 非空字符串二元数组，原样进 CSS `color-mix()` 表达式（hex / rgb / CSS 变量均可，浏览器按当前主题求值）；缺省 / 非法走 token 蓝系渐变（底色 → 主色）。赋值即重绘 | `[string, string] \| null` | — |
-| `geojson` | 区划边界数据：GeoJSON FeatureCollection（只收 geometry 为 Polygon / MultiPolygon 的面要素，点 / 线忽略）。结构化数据无法用 attribute 表达，只有 property 通道；非法输入 devWarn 一次并渲染空态占位，不抛错。赋值即重绘 | `GeoFeatureCollection \| null` | — |
-| `insets` | 插图小窗配置：`MapInsetConfig[]`（最多 2 窗），每项 `{ region, position?, width?, label? }`——`region` 为十进制度经纬度矩形 `{ lonMin, latMin, lonMax, latMax }`（min < max，经度 ±180 / 纬度 ±90 内）；`position` 为窗在主图区内的角位（`bottom-right` / `bottom-left` / `top-right` / `top-left`，缺省 `bottom-right`）；`width` 为窗内容宽 px（缺省主图渲染宽 30%，超主图宽截断）；`label` 为窗顶标签（缺省 / 空白不渲染）。每窗对 `region` 用同一 geojson/values 独立投影放大渲染（印刷地图 inset 惯例），区域外要素不渲染，主图同步绘制虚线指示框；非法项跳过并 devWarn 一次（同一配置帧不重复告警）。赋值即重绘 | `MapInsetConfig[] \| null` | — |
-| `values` | 数值映射：`Record<区域键, number>`（键与 `region-key` 字段值字符串化匹配；非有限数值按无数据参与）。空对象 / 非对象输入 = 全部区域无数据底色。赋值即重绘 | `MapValues \| null` | — |
+| `geojson` | 区划边界数据：GeoJSON FeatureCollection（只收 `type: "FeatureCollection"` 且 geometry 为 Polygon / MultiPolygon 的面要素，边界数据由宿主注入、组件不内置任何区划数据）。JSON attribute 声明式通道：attribute 赋 JSON 文本，property 赋值单向反射到 attribute（保留原引用语义）；非法 JSON / 非法结构 devWarn 一次并渲染空态占位，不抛错。赋值即重绘 | `GeoFeatureCollection \| null` | — |
+| `insets` | 插图小窗配置：`MapInsetConfig[]`（最多 2 窗），每项 `{ region, position?, width?, label? }`——`region` 为十进制度经纬度矩形 `{ lonMin, latMin, lonMax, latMax }`（min < max，经度 ±180 / 纬度 ±90 内）；`position` 为窗在主图区内的角位（`bottom-right` / `bottom-left` / `top-right` / `top-left`，缺省 `bottom-right`）；`width` 为窗内容宽 px（缺省主图渲染宽 30%，超主图宽截断）；`label` 为窗顶标签（缺省 / 空白不渲染）。JSON attribute 声明式通道：attribute 赋 JSON 文本，property 赋值单向反射到 attribute。每窗对 `region` 用同一 geojson/values 独立投影放大渲染（印刷地图 inset 惯例），区域外要素不渲染，主图同步绘制虚线指示框；非法项跳过并 devWarn 一次（同一配置帧不重复告警）。赋值即重绘 | `MapInsetConfig[] \| null` | — |
+| `values` | 数值映射：`Record<区域键, number>`（键与 `region-key` 字段值字符串化匹配；非有限数值按无数据参与）。JSON attribute 声明式通道：attribute 赋 JSON 文本，property 赋值单向反射到 attribute（保留原引用——组合件以引用同一性判定未变更）；空对象 / 非对象输入 = 全部区域无数据底色，不抛错。赋值即重绘 | `MapValues \| null` | — |
 
 #### 方法
 

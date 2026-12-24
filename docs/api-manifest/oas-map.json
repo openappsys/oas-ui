@@ -31,6 +31,18 @@
     {
       "name": "locale",
       "observed": true
+    },
+    {
+      "name": "geojson",
+      "observed": true
+    },
+    {
+      "name": "values",
+      "observed": true
+    },
+    {
+      "name": "insets",
+      "observed": true
     }
   ],
   "props": [

@@ -151,19 +151,14 @@ export const NOT_SSR: readonly NotSsrEntry[] = [
   { tag: 'oas-safe-area', reason: 'pending', note: 'SSR 白名单化未立项（移动端与工具组件批先登记 pending）' },
   { tag: 'oas-status-bar', reason: 'pending', note: 'SSR 白名单化未立项（移动端与工具组件批先登记 pending）' },
   {
-    tag: 'oas-map',
-    reason: 'pending',
-    note: 'SSR 白名单化未立项（数据地图 choropleth 新组件，geojson/values 为 property 通道，先登记 pending）',
-  },
-  {
     tag: 'oas-map-drill',
     reason: 'pending',
-    note: 'SSR 白名单化未立项（map 二批钻取编排组合件，geojson/values/loadLevel 为 property 通道，随 oas-map 一并登记 pending）',
+    note: 'SSR 白名单化未立项：loadLevel 为函数字柄（不可序列化），attribute 通道无法承载钻取编排——维持 pending',
   },
   {
     tag: 'oas-map-points',
     reason: 'pending',
-    note: 'SSR 白名单化未立项（map 二批气泡标注层，points/map 为 property 通道且定位依赖客户端渲染帧，随 oas-map 一并登记 pending）',
+    note: 'SSR 白名单化未立项：map 为元素引用属性，SSR 快照无绑定对象；其 SSR 形态为空层，水合后随 oas-map 逐帧派发的 oas-map-render 事件重定位标注点',
   },
 ]
 

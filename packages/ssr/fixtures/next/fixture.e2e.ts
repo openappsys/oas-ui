@@ -16,11 +16,15 @@ const CASES = [
   { path: '/ar', request: 'ar', render: 'ar', empty: 'لا توجد بيانات', select: 'يرجى الاختيار', tool: 'مكتمل' },
 ] as const
 
+/** map 区域名来自 geojson 数据本身（与请求 locale 无关，逐 locale 断言共用） */
+const MAP_REGION = '示例区域甲'
+
 const HOSTS = {
   empty: 'oas-empty',
   table: 'oas-table',
   select: 'oas-select',
   tool: 'oas-tool-call',
+  map: 'oas-map',
 } as const
 
 /** 读自定义元素 shadow root 的文本（DSD 解析后与升级后都可用） */
@@ -63,6 +67,8 @@ test.describe('Next.js App Router fixture', () => {
       await expect.poll(() => shadowText(page, 'table'), { message: `${item.path} oas-table` }).toContain(item.empty)
       await expect.poll(() => shadowText(page, 'select'), { message: `${item.path} oas-select` }).toContain(item.select)
       await expect.poll(() => shadowText(page, 'tool'), { message: `${item.path} oas-tool-call` }).toContain(item.tool)
+      // map 区域名来自数据（locale 无关）；数值 title 走各 locale 的 Intl 格式化，不在此断言
+      await expect.poll(() => shadowText(page, 'map'), { message: `${item.path} oas-map` }).toContain(MAP_REGION)
     }
   })
 
@@ -88,6 +94,7 @@ test.describe('Next.js App Router fixture', () => {
             table: read('table', 'oas-table'),
             select: read('select', 'oas-select'),
             tool: read('tool', 'oas-tool-call'),
+            map: read('map', 'oas-map'),
             // DSD 模板已被 HTML 解析器消费：页面上不应残留可再次解析的 shadowrootmode 模板
             leftoverTemplates: document.querySelectorAll('template[shadowrootmode]').length,
             clientRegistered: typeof customElements.get === 'function' && !!customElements.get('oas-empty'),
@@ -99,6 +106,7 @@ test.describe('Next.js App Router fixture', () => {
           ['table', item.empty],
           ['select', item.select],
           ['tool', item.tool],
+          ['map', MAP_REGION],
         ] as const) {
           const seen = snapshot[id]
           expect(seen.host, `${item.path} ${id} 宿主存在`).toBe(true)
@@ -141,6 +149,7 @@ test.describe('Next.js App Router fixture', () => {
         table: 'oas-table',
         select: 'oas-select',
         tool: 'oas-tool-call',
+        map: 'oas-map',
       })) {
         const el = document.querySelector(`[data-case="${id}"] ${tag}`)
         const root = el?.shadowRoot
@@ -154,11 +163,12 @@ test.describe('Next.js App Router fixture', () => {
       }
       return map
     })
-    expect(stamped).toEqual({ empty: true, table: true, select: true, tool: true })
+    expect(stamped).toEqual({ empty: true, table: true, select: true, tool: true, map: true })
 
     // 客户端注册完成 → 组件按 DSD 指纹水合
     await page.waitForFunction(
-      () => ['oas-empty', 'oas-table', 'oas-select', 'oas-tool-call'].every((tag) => !!customElements.get(tag)),
+      () =>
+        ['oas-empty', 'oas-table', 'oas-select', 'oas-tool-call', 'oas-map'].every((tag) => !!customElements.get(tag)),
       undefined,
       { timeout: 30_000 },
     )
@@ -172,6 +182,7 @@ test.describe('Next.js App Router fixture', () => {
         table: 'oas-table',
         select: 'oas-select',
         tool: 'oas-tool-call',
+        map: 'oas-map',
       })) {
         const el = document.querySelector(`[data-case="${id}"] ${tag}`)
         result[id] = {

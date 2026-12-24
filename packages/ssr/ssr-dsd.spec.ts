@@ -879,6 +879,66 @@ test.beforeAll(async () => {
     }),
   )
 
+  // —— map 线收尾：数据地图（geojson/values/insets 走 JSON attribute 声明式通道直出数据快照） ——
+  // 布局稳定性约定：宿主固定 520px 容器宽 = SSR 默认渲染帧宽（happy-dom 无布局回退 520），
+  // 升级后 hydrate 帧同宽重绘、RO 首回调宽度未变短路——前后几何零漂移；区域名/数值/小窗
+  // 配置全部固定（中文中性演示数据），无 Date/随机源。
+  const MAP_DSD_FC = JSON.stringify({
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: { name: '示例区域甲' },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [100, 30],
+              [104, 30],
+              [104, 34],
+              [100, 34],
+              [100, 30],
+            ],
+          ],
+        },
+      },
+      {
+        type: 'Feature',
+        properties: { name: '示例区域乙' },
+        geometry: {
+          type: 'MultiPolygon',
+          coordinates: [
+            [
+              [
+                [110, 30],
+                [114, 30],
+                [114, 34],
+                [110, 34],
+                [110, 30],
+              ],
+            ],
+          ],
+        },
+      },
+    ],
+  })
+  const mapSnap = await renderToString(
+    'oas-map',
+    {
+      id: 'map-dsd',
+      geojson: MAP_DSD_FC,
+      values: JSON.stringify({ 示例区域甲: 1200, 示例区域乙: 3600 }),
+      bins: '3',
+      'region-key': 'name',
+      insets: JSON.stringify([
+        { region: { lonMin: 100.5, latMin: 30.5, lonMax: 103.5, latMax: 33.5 }, label: '示例插图' },
+      ]),
+    },
+    '',
+    { locale: 'zh-CN' },
+  )
+  const mapBlock = `<div style="width:520px">${mapSnap}</div>`
+
   dsdHtml = `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -917,6 +977,7 @@ ${[
   ...extraSnaps,
   ...finalSnaps,
   ...localeConc,
+  mapBlock,
 ].join('\n')}
 </body>
 </html>`
@@ -1551,6 +1612,63 @@ test('嵌套组合真水合：descriptions>item 父子都保持 DOM 引用、无
   expect(post.parentMetaGone).toBe(true)
   expect(post.itemMetaGone).toBe(true)
   expect(post.itemLabel).toBe('姓名')
+})
+
+/**
+ * map JSON attribute 声明式通道（SSR 白名单化专项）：
+ * 禁 JS 时 geojson/values/insets attribute 直出数据快照（区域 path / 数值 title / bins 图例 /
+ * 插图小窗全部可见）；upgrade 后按同 attribute 重解析重绘，同 520px 容器宽下几何零漂移
+ * （svg 尺寸 / 首条 path d / 区域数 / 图例档位逐项一致）。
+ */
+test('map attribute 通道：禁 JS 数据快照可见，upgrade 后同 attribute 重解析零漂移', async ({ page }) => {
+  await openPage(page)
+
+  const readMapState = async (): Promise<{
+    regionCount: number
+    firstKey: string | null
+    firstTitle: string
+    legendSwatches: number
+    legendHidden: boolean
+    insetLabel: string
+    insetRegions: number
+    svgW: string | null
+    svgH: string | null
+    firstD: string | null
+  }> =>
+    page.evaluate(() => {
+      const el = document.querySelector('#map-dsd')
+      const root = el?.shadowRoot
+      const svg = root?.querySelector('svg.map')
+      const regions = root?.querySelectorAll('svg.map path.region') ?? []
+      return {
+        regionCount: regions.length,
+        firstKey: regions[0]?.getAttribute('data-key') ?? null,
+        firstTitle: regions[0]?.querySelector('title')?.textContent ?? '',
+        legendSwatches: root?.querySelectorAll('.legend-swatch').length ?? 0,
+        legendHidden: root?.querySelector('[part="legend"]')?.hasAttribute('hidden') ?? false,
+        insetLabel: root?.querySelector('.inset-label')?.textContent ?? '',
+        insetRegions: root?.querySelectorAll('[part="inset"] path.region').length ?? 0,
+        svgW: svg?.getAttribute('width') ?? null,
+        svgH: svg?.getAttribute('height') ?? null,
+        firstD: svg?.querySelector('path.region')?.getAttribute('d') ?? null,
+      }
+    })
+
+  const noJs = await readMapState()
+  expect(noJs.regionCount, '禁 JS 区域 path 直出（两要素各一条）').toBe(2)
+  expect(noJs.firstKey).toBe('示例区域甲')
+  expect(noJs.firstTitle, 'title 承载区域名 + 数值（zh-CN 千分位）').toBe('示例区域甲 1,200')
+  expect(noJs.legendSwatches, 'bins=3 图例档位色块直出').toBe(3)
+  expect(noJs.legendHidden).toBe(false)
+  expect(noJs.insetLabel).toBe('示例插图')
+  expect(noJs.insetRegions, '插图小窗区域外要素不渲染（甲省 1 条）').toBe(1)
+  expect(noJs.svgW).toBe('520')
+  expect(noJs.firstD, '投影坐标直出 px').toBeTruthy()
+
+  await upgradeUi(page)
+
+  const after = await readMapState()
+  expect(after).toEqual(noJs)
 })
 
 test('嵌套组合真水合：form>form-item>oas-input 三层父子无双绑、input 可输入派发事件', async ({ page }) => {

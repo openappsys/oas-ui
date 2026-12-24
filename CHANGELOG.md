@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **feat(map)：oas-map SSR 白名单化（SSR 矩阵 178→179）**：`geojson`/`values`/`insets` 接入 JSON attribute 双通道（照 table 先例进 observedAttributes；property setter 反射 attribute + 源标记短路保 drill 的 values 引用同一性契约；attributeChangedCallback 统一解析、非法 JSON 容错 devWarn）；`bind()` 加 `isSsrRuntime()` 守卫（SSR 段不挂 RO/异步面，水合后正常重挂）；`@oas-ui/ssr` 白名单 + TAG_ENTRY 接入（ssr-dsd fixture：禁 JS 快照逐项可见 + upgrade 几何零漂移逐字段断言；同数据两次 renderToString 逐字节一致含 legend+insets）；Next/Nuxt fixture 各加 map 快照用例（含逐 locale 断言，12/12 三引擎）；`oas-map-drill`/`oas-map-points` 维持 pending 并注明理由（loadLevel 函数字柄 / map 元素引用属性不可序列化）；docs ssr.md/ssr-matrix（257 = 179 白名单 + 78 不 SSR）/api-descriptions（三属性移 attrs 双通道文案）/map.md 同步；独立 review 运行期复现攻击双通道环路失败（设计自证），零 Critical/Important 收口
+
 - **feat(map)：oas-map 插图小窗（insets，基础链能力增补）**：`insets` property 注入 1–2 个附属放大视口（宿主指定经纬度区域/角位/宽度/标签），窗内对同一份 geojson/values 独立投影帧渲染、区域外要素不渲染；窗内区域全交互（hover 高亮/title/点击——`oas-region-click` detail 附 `inset` 与 `insetIndex`）；主图对 inset 区域画虚线指示框；非法项跳过 + devWarn 一次；点击委托收敛至 wrapper（主图+小窗统一通道，既有 detail 语义零漂移）；forced-colors/direction/reduced-motion 同口径；文档中英加「插图小窗（insets）」节（世界图 + 低纬环带放大窗演示）；单测 192（inset 纯函数 15 + 组件 8）+ qa-regression ⑩ 真浏览器回归（整数深内点探针十字邻域全命中、指示框与投影帧逐值一致，三引擎 36 用例）；map 链实测 25.0 KB / 16 文件（档 28 KB 内，WARN 解除）
 
 - **perf(i18n)：slices/data 域切片收口批（10 域全迁 + resource 真实建域）**：域映射扩至 10 具名域（+resource/scheduler/jsonViewer/diffViewer/kanban/image，建域口径 = ≥12 键且消费方收敛）；28 个 data 族入口全部迁出聚合壳（专属域 11 + core 16 + tree 特例双域 core+table——其全选标签真实复用 table.selectAll）；聚合壳保留（仅 i18n 根入口与测试消费）+ 聚合壳回退回归锁（RED 实证）；链收益：table/edit -3.6 / json-viewer -3.8 / diff-viewer -3.8 / map -1.7 KB（map/drill WARN 解除）；cdn.js 重建实测 920.7 KB（档内，键集零变化）；cdn-i18n 重写器 camelCase 域名修复（e2e 实抓）；新增 7 条用户可见 zh 文案锁；独立 review 归因三处全部闭环
