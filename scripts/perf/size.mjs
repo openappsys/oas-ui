@@ -319,6 +319,24 @@ function updateBaselineBlocked(coverageProblems) {
   return coverageProblems.length > 0
 }
 
+/**
+ * cdn.js 贴线余量预警阈值（字节）：dist/cdn.js gzip 距档上限的余量（limit − actual）
+ * 小于此值时，perf:size 输出醒目 WARN（预警不是失败，不触发预算 FAIL）。
+ * 依据：一次性进基础链的能力批典型 2~6 KB（单组件本体 + i18n 文案 + 共享设施分摊），
+ * 8 KB = 一批能力余量 + 缓冲；余量低于此值意味着下一批基础链能力大概率顶穿档上限。
+ */
+const CDN_HEADROOM_WARN_BYTES = 8 * 1024
+
+/**
+ * cdn.js 贴线余量预警判定（纯函数，--self-test 覆盖）：余量 ∈ [0, headroomWarn) 时
+ * 返回余量字节数（出预警），否则返回 null。余量为负（已超预算）返回 null——超预算由
+ * 预算断言自身的 FAIL 处理，本预警只管「贴线但未破」的预警区。
+ */
+function cdnHeadroomWarnBytes(actualBytes, limitBytes, headroomWarnBytes = CDN_HEADROOM_WARN_BYTES) {
+  const headroom = limitBytes - actualBytes
+  return headroom >= 0 && headroom < headroomWarnBytes ? headroom : null
+}
+
 /** 自测：`node scripts/perf/size.mjs --self-test`（不跑体积测量；`pnpm perf:size` 会先跑它，判定函数红绿两侧因此进 CI） */
 function runSelfTest() {
   const results = []
@@ -519,6 +537,27 @@ function runSelfTest() {
       check('写基线守卫：覆盖违规（残档）阻塞', updateBaselineBlocked(['stale-budget:workbench']), true)
       check('写基线守卫：覆盖违规（缺档）阻塞', updateBaselineBlocked(['no-budget:fresh']), true)
       check('写基线守卫：dist/cdn 目录缺失阻塞', updateBaselineBlocked(['no-cdn-dir']), true)
+    }
+    // 任务 C：cdn.js 贴线余量预警（mock 数据，不依赖 dist；红绿两侧临界值）
+    {
+      const CDN_LIMIT = 925 * 1024 // 947200 B，与 BUDGETS cdn.js 档同口径
+      const CDN_ACTUAL = 942758 // 2026-12-24 实测（920.7 KB），余量 4442 B ≈ 4.3 KB < 8 KB
+      check('cdn 余量预警：实测 4.3 KB 余量出预警', cdnHeadroomWarnBytes(CDN_ACTUAL, CDN_LIMIT), 4442)
+      check('cdn 余量预警：余量恰 8 KB 不出预警（< 才预警）', cdnHeadroomWarnBytes(CDN_LIMIT - 8192, CDN_LIMIT), null)
+      check('cdn 余量预警：余量 8 KB − 1 B 出预警', cdnHeadroomWarnBytes(CDN_LIMIT - 8191, CDN_LIMIT), 8191)
+      check('cdn 余量预警：余量 0（恰好贴线）出预警', cdnHeadroomWarnBytes(CDN_LIMIT, CDN_LIMIT), 0)
+      check('cdn 余量预警：余量 9 KB 不出预警', cdnHeadroomWarnBytes(CDN_LIMIT - 9 * 1024, CDN_LIMIT), null)
+      check('cdn 余量预警：已超预算不出预警（FAIL 已覆盖）', cdnHeadroomWarnBytes(CDN_LIMIT + 1, CDN_LIMIT), null)
+      check(
+        'cdn 余量预警：自定义阈值参数生效（4 KB 阈值不覆盖 5 KB 余量）',
+        cdnHeadroomWarnBytes(CDN_LIMIT - 5 * 1024, CDN_LIMIT, 4 * 1024),
+        null,
+      )
+      check(
+        'cdn 余量预警：同余量按默认 8 KB 阈值出预警',
+        cdnHeadroomWarnBytes(CDN_LIMIT - 5 * 1024, CDN_LIMIT),
+        5 * 1024,
+      )
     }
   }
 
@@ -866,6 +905,9 @@ const BUDGETS = [
     // kind 参与生成文档与 JSON 自洽校验（ceiling=天花板制 / absolute=绝对值制）。
     name: 'dist/cdn.js gzip',
     kind: 'ceiling',
+    // 贴线预警口径：余量（limit − actual）< CDN_HEADROOM_WARN_BYTES（8 KB）时打醒目 WARN
+    // （预警不是失败，不触发预算 FAIL）；8 KB = 一批基础链能力典型增量（2~6 KB）+ 缓冲
+    headroomWarn: true,
     get: () => cdn.gzipBytes,
     limit: 925 * 1024, // 925 KB 天花板（2026-12-17 top-layer 后端试点批：实测 880.63 KB 顶穿前档 880 KB，归因后微调 925 KB）
     basis:
@@ -1665,6 +1707,17 @@ for (const b of BUDGETS) {
   console.log(
     `${status} ${b.name.padEnd(42)} ${fmtBytes(actual).padStart(10)} / 预算 ${fmtBytes(b.limit)}（预警线 ${fmtBytes(warnAtBytes)}）（依据：${b.basis}）`,
   )
+  // cdn.js 贴线余量预警（headroomWarn 档的增量维度，与 90% 预警线互不替代）：
+  // 余量 < CDN_HEADROOM_WARN_BYTES 时打醒目 WARN 与行动指引——预警不是失败，不打 fail、
+  // 不改上方 pass/warn 判定与 budgetResults 语义（JSON 基线行为不变）。
+  if (b.headroomWarn) {
+    const headroom = cdnHeadroomWarnBytes(actual, b.limit)
+    if (headroom !== null) {
+      console.warn(
+        `WARN [cdn 余量预警] ${b.name} 贴线：当前 ${fmtKB(actual)} / 上限 ${fmtKB(b.limit)} / 余量 ${fmtKB(headroom)}（< ${CDN_HEADROOM_WARN_BYTES / 1024} KB 预警线）——下一批基础链能力前先立项减重或申请重定档，勿静默贴线`,
+      )
+    }
+  }
   budgetResults.push({
     name: b.name,
     kind: b.kind,
