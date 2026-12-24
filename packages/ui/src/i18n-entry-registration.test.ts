@@ -19,6 +19,16 @@
  *   读屏文案不随能力包注册（避免重复注册与包体膨胀），豁免登记于此，
  *   防其被当作「缺失注册」误报；若闭包命中的 key 集合发生变化须回到设计评审。
  *
+ * data 域切片（2026-12-23 减重批）：data 家族切片按组件域细分为
+ * `@oas-ui/i18n/slices/data/<domain>`（gantt/table/chart/map/core），域内容 =
+ * data 家族键集按 gen-slices.mjs DATA_KEY_DOMAINS 映射拆分。本测试同样解析域切片导入：
+ * - 域切片只能被**本族**（data）入口导入，与家族切片同受「不允许跨族注册」约束；
+ * - 覆盖性判据升级为「闭包命中键 ⊆ 已导入切片（家族 + 域）键集并集」——
+ *   这是域细分后的实质正确性判据（gantt/table 主入口注册的是域切片而非家族全量片）；
+ * - 跨族覆盖（闭包内相对 import 命中的其他入口：副作用与值导入同口径）按目标入口
+ *   **实际注册键集**并入（零注册目标跳过 + 一层递归），不按「家族全量键集」虚并——
+ *   旧口径在域细分后会假绿（如把 data 家族 218 键全记覆盖），哨兵测试锁死该回归。
+ *
  * 根入口 `src/index.ts` 是全家族聚合入口：其闭包覆盖全库（哨兵断言保证分析未
  * 静默失效），注册职责由闭包内的各组件子入口承担（子入口同样在本测试的枚举与
  * 断言范围内），因此对根入口只断言「零注册」。
@@ -31,6 +41,11 @@ import { basicMessages } from '@oas-ui/i18n/slices/basic'
 import { commerceMessages } from '@oas-ui/i18n/slices/commerce'
 import { conversationMessages } from '@oas-ui/i18n/slices/conversation'
 import { dataMessages } from '@oas-ui/i18n/slices/data'
+import { coreMessages } from '@oas-ui/i18n/slices/data/core'
+import { chartMessages } from '@oas-ui/i18n/slices/data/chart'
+import { mapMessages } from '@oas-ui/i18n/slices/data/map'
+import { tableMessages } from '@oas-ui/i18n/slices/data/table'
+import { ganttMessages } from '@oas-ui/i18n/slices/data/gantt'
 import { feedbackMessages } from '@oas-ui/i18n/slices/feedback'
 import { formMessages } from '@oas-ui/i18n/slices/form'
 import { frameworkMessages } from '@oas-ui/i18n/slices/framework'
@@ -68,6 +83,15 @@ const SLICES: Record<Family, Record<string, string>> = {
   navigation: navigationMessages,
   overlay: overlayMessages,
   workbench: workbenchMessages,
+}
+
+/** data 域切片（`@oas-ui/i18n/slices/data/<domain>`）；键集并集 === data 家族切片（data-domains 测试守卫） */
+const DATA_DOMAIN_SLICES: Record<string, Record<string, string>> = {
+  core: coreMessages,
+  chart: chartMessages,
+  map: mapMessages,
+  table: tableMessages,
+  gantt: ganttMessages,
 }
 
 /** 全量 key 全集（10 个切片并集；completeness 测试已保证并集 === zh-CN 全集） */
@@ -479,12 +503,14 @@ function hitsOf(entryPath: string): HitMap {
 // ---------------------------------------------------------------------------
 
 interface Registration {
-  /** @oas-ui/i18n/slices/<family> 导入的家族集合 */
+  /** @oas-ui/i18n/slices/<family> 导入的家族集合（域切片按其家族 data 归并） */
   sliceFamilies: Set<string>
   /** 切片导入绑定名（registerDefaultMessages 实参必须出自这里，防假注册） */
   sliceBindings: Set<string>
   /** registerDefaultMessages 调用实参列表 */
   callArgs: string[]
+  /** 已导入切片的键集并集（家族切片 + data 域切片）——覆盖性判定用 */
+  importedKeys: Set<string>
 }
 
 const registrationCache = new Map<string, Registration>()
@@ -494,10 +520,23 @@ function registrationOf(entryPath: string): Registration {
     const src = factsOf(entryPath).stripped
     const sliceFamilies = new Set<string>()
     const sliceBindings = new Set<string>()
-    for (const m of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]@oas-ui\/i18n\/slices\/([\w-]+)['"]/g)) {
+    const importedKeys = new Set<string>()
+    // 家族切片（slices/<family>）与 data 域切片（slices/data/<domain>）一并解析
+    for (const m of src.matchAll(
+      /import\s*\{([^}]*)\}\s*from\s*['"]@oas-ui\/i18n\/slices\/([\w-]+(?:\/[\w-]+)?)['"]/g,
+    )) {
       const body = m[1] ?? ''
-      const family = m[2] ?? ''
-      sliceFamilies.add(family)
+      const slicePath = m[2] ?? ''
+      // 域切片：固定 data/<domain> 形态（归并到 data 家族）；家族切片：单段
+      const domainMatch = /([^/]+)\/([^/]+)$/.exec(slicePath)
+      const domainName = domainMatch?.[2]
+      const isDomainSlice = domainMatch?.[1] === 'data' && domainName !== undefined && domainName in DATA_DOMAIN_SLICES
+      const family = isDomainSlice ? 'data' : slicePath
+      const keys = isDomainSlice && domainName !== undefined ? DATA_DOMAIN_SLICES[domainName] : SLICES[family as Family]
+      if (keys !== undefined) {
+        sliceFamilies.add(family)
+        for (const k of Object.keys(keys)) importedKeys.add(k)
+      }
       for (const spec of body.split(',')) {
         const name = spec.trim().replace(/^type\s+/, '')
         if (name !== '') sliceBindings.add(name)
@@ -506,9 +545,70 @@ function registrationOf(entryPath: string): Registration {
     const callArgs = [...src.matchAll(/registerDefaultMessages\s*\(\s*([A-Za-z_$][\w$.]*)\s*\)/g)].map(
       (m) => m[1] ?? '',
     )
-    registrationCache.set(entryPath, { sliceFamilies, sliceBindings, callArgs })
+    registrationCache.set(entryPath, { sliceFamilies, sliceBindings, callArgs, importedKeys })
   }
   return registrationCache.get(entryPath) as Registration
+}
+
+// ---------------------------------------------------------------------------
+// 静态分析：闭包内相对 import 命中的组件入口（运行期随之注册的键集来源）
+// ---------------------------------------------------------------------------
+
+const sideTargetsCache = new Map<string, string[]>()
+
+/**
+ * 闭包内相对 import 命中的组件入口目标。
+ * 副作用 `import '<comp>/index.js'` 与跨族**值导入** `import { X } from '<comp>/index.js'`
+ * 运行期同样执行该入口模块并注册其切片——统一按「价值/副作用相对 import 清单」收集，
+ * 不再只认纯副作用形态。
+ */
+function sideEffectTargetsOf(entryPath: string): string[] {
+  if (!sideTargetsCache.has(entryPath)) {
+    const entrySet = new Set(ENTRY_FILES)
+    const targets = new Set<string>()
+    for (const p of closureOf(entryPath)) {
+      if (p.endsWith('.test.ts')) continue
+      for (const rel of valueRelativeImports(factsOf(p).stripped)) {
+        const abs = resolve(dirname(p), rel)
+        if (entrySet.has(abs)) targets.add(abs)
+      }
+    }
+    sideTargetsCache.set(entryPath, [...targets].sort())
+  }
+  return sideTargetsCache.get(entryPath) as string[]
+}
+
+const sideKeysCache = new Map<string, Set<string>>()
+
+/**
+ * 闭包内入口目标链**实际会注册**的键集（直接目标 + 一层递归到目标自身的入口目标）。
+ *
+ * 修正记录（2026-12-23 review 修复批）：旧判据对副作用入口记「整个家族切片键集」——
+ * data 族按组件域细分后该口径失真（如 data/table/model-core 这类 data 族目标入口注册
+ * 的是域切片而非家族全量片，旧判据会把 data 家族 218 键全记覆盖，构成假绿盲区）。
+ * 现按目标入口的实际注册键集 `registrationOf(target).importedKeys` 计算：
+ * - 零注册目标（helper / exempt / 纯数据模块如 data/resource/pool：callArgs 为空）
+ *   运行期零键，跳过——「导入了切片但未调用注册」的模块在运行期同样不注册；
+ * - 已注册目标并入其 importedKeys，并按**一层**递归展开目标自身闭包内的入口目标
+ *   （链式注册同样发生；两层封顶，避免深链与环）。
+ */
+function sideEffectRegisteredKeysOf(entryPath: string): Set<string> {
+  if (!sideKeysCache.has(entryPath)) {
+    const keys = new Set<string>()
+    const absorb = (target: string): void => {
+      const reg = registrationOf(target)
+      if (reg.callArgs.length === 0) return // helper/exempt/未注册：运行期零键
+      for (const k of reg.importedKeys) keys.add(k)
+    }
+    for (const target of sideEffectTargetsOf(entryPath)) {
+      absorb(target)
+      for (const inner of sideEffectTargetsOf(target)) {
+        if (inner !== target) absorb(inner)
+      }
+    }
+    sideKeysCache.set(entryPath, keys)
+  }
+  return sideKeysCache.get(entryPath) as Set<string>
 }
 
 // ---------------------------------------------------------------------------
@@ -555,7 +655,7 @@ describe('i18n 入口注册完备性（静态：入口 import 闭包 × 切片 k
     expect(ALL_KEYS.size, '10 个切片 key 全集不应为空').toBeGreaterThan(100)
   })
 
-  it('需要文案的入口：值导入 + 显式 registerDefaultMessages(<本族>Messages)，不允许缺注册 / 跨族 / 假注册', {
+  it('需要文案的入口：值导入 + 显式 registerDefaultMessages(<本族>Messages)，不允许缺注册 / 跨族 / 假注册 / 覆盖缺口', {
     timeout: 60_000,
   }, () => {
     const violations: string[] = []
@@ -574,9 +674,9 @@ describe('i18n 入口注册完备性（静态：入口 import 闭包 × 切片 k
         )
         continue
       }
-      if (reg.sliceFamilies.size !== 1 || !reg.sliceFamilies.has(family)) {
+      if (reg.sliceFamilies.size === 0 || [...reg.sliceFamilies].some((f) => f !== family)) {
         violations.push(
-          `  ${rel}: 导入切片家族应为 {${family}}，实际 {${[...reg.sliceFamilies].sort().join(', ') || '空'}}（不允许跨族注册；命中 key: ${sampleKeys(hits)}）`,
+          `  ${rel}: 导入切片家族应为 {${family}}（或本族 data 域切片 slices/data/<domain>），实际 {${[...reg.sliceFamilies].sort().join(', ') || '空'}}（不允许跨族注册；命中 key: ${sampleKeys(hits)}）`,
         )
       }
       for (const arg of reg.callArgs) {
@@ -586,10 +686,39 @@ describe('i18n 入口注册完备性（静态：入口 import 闭包 × 切片 k
           )
         }
       }
+      // 覆盖性（域细分后的实质正确性判据）：闭包命中的 key 必须全部落在
+      // 「已导入切片键集 ∪ 闭包内入口目标链（值/副作用导入）实际注册的键集」并集内
+      const covered = new Set(reg.importedKeys)
+      for (const k of sideEffectRegisteredKeysOf(entry)) covered.add(k)
+      const uncovered = [...hits.keys()].filter((k) => !covered.has(k))
+      if (uncovered.length > 0) {
+        violations.push(
+          `  ${rel}: 注册切片键集未覆盖闭包命中的 ${uncovered.length} 个 key：${uncovered.slice(0, 8).join(', ')}${uncovered.length > 8 ? ' …' : ''}（引域切片的入口须确认 gen-slices 域映射含这些键，或补引全量聚合片）`,
+        )
+      }
     }
     expect(
       violations,
-      `\n以下入口闭包需要文案但注册缺失/跨族/假注册（共 ${violations.length} 处）：\n${violations.join('\n')}`,
+      `\n以下入口闭包需要文案但注册缺失/跨族/假注册/覆盖缺口（共 ${violations.length} 处）：\n${violations.join('\n')}`,
+    ).toEqual([])
+  })
+
+  it('覆盖判据哨兵：跨族入口目标按实际注册键集并入——data/table 链真实并入 pagination 键、不虚并 data 家族全量', {
+    timeout: 60_000,
+  }, () => {
+    const entry = join(UI_SRC, 'data', 'table', 'index.ts')
+    const keys = sideEffectRegisteredKeysOf(entry)
+    expect(
+      keys.has('pagination.prev'),
+      'data/table 闭包经 navigation/pagination 入口目标应真实并入 navigation 切片键（已注册目标取实际键集）',
+    ).toBe(true)
+    expect(
+      [...keys].filter((k) => k.startsWith('gantt.')),
+      '旧判据（按家族全量键集）会把 gantt.* 虚并进 data/table 覆盖——域细分后目标实际键集不得含未注册域的键',
+    ).toEqual([])
+    expect(
+      [...keys].filter((k) => k.startsWith('overlay.')),
+      'data/table 闭包的 overlay/floating 目标零注册——运行期零键，不得按家族全量虚并',
     ).toEqual([])
   })
 

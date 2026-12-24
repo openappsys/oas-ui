@@ -3100,3 +3100,21 @@ test('gantt 任务网格面板：列头三列 + 复选三态 + 列头全选写 s
   expect(darkOk.cellColor, '暗色单元格走 token 颜色（非空）').not.toBe('')
   expect(errors, 'console 零 error').toEqual([])
 })
+
+// 空态 zh 文案回归锁（i18n data 域切片细分批）：空 tasks → .empty 显示 gantt.empty「暂无任务」，
+// 固化「用户可见 zh 文案」——域切片导入/注册链若破坏，此处的文案会回退成 raw key（可见 regression）
+test('gantt 空态 zh 文案：空数据显示「暂无任务」（域切片细分回归锁）', async ({ page }) => {
+  await page.goto('/components/gantt.html', { waitUntil: 'domcontentloaded' })
+  await waitGantt(page, 'gantt-basic')
+  // demo 页无空数据实例：动态注入一个空 tasks 的 gantt（customElements 已随页面就绪）
+  await page.evaluate(() => {
+    const el = document.createElement('oas-gantt') as HTMLElement & { tasks: unknown[] }
+    el.id = 'qa-gantt-empty'
+    el.setAttribute('height', '120')
+    document.body.appendChild(el)
+    el.tasks = []
+  })
+  const empty = page.locator('#qa-gantt-empty').locator('.empty:not([hidden])')
+  await expect(empty, '空态容器应在数据为空时显示').toBeVisible()
+  await expect(empty, '空态文案应为 zh 文案「暂无任务」（gantt.empty），不得回退 raw key').toContainText('暂无任务')
+})

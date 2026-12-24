@@ -6921,3 +6921,23 @@ test('table 回归：编辑态列表头文字对比度 ≥4.5 + 编辑态 axe �
     '编辑态 axe 零 serious/critical',
   ).toEqual([])
 })
+
+// 分页条 zh 文案回归锁（i18n data 域切片细分批）：#table-total demo（服务端分页）→
+// 内置 oas-pagination 的 landmark 可访问名回落与页导航 zh aria-label，固化「用户可见 zh
+// 文案」——切片导入/注册链若破坏，文案回退 raw key 即此 test 红
+test('table 分页条 zh 文案：landmark 可访问名回落「分页」+ 页导航 aria「上一页/下一页」（域切片细分回归锁）', async ({
+  page,
+}) => {
+  await page.goto('/components/table.html', { waitUntil: 'domcontentloaded' })
+  const host = page.locator('#table-total')
+  const pag = host.locator('.pagination oas-pagination')
+  await expect(pag).toBeAttached()
+  // aria：oas-pagination 自身无 aria-label → 内部 navigation landmark 回落 locale 名「分页」（pagination.nav）
+  await expect(
+    pag.locator('[part="group"]'),
+    'landmark aria-label 应为 zh 回落名「分页」，不得回退 raw key',
+  ).toHaveAttribute('aria-label', '分页')
+  // zh 文案：页导航按钮 aria-label「上一页 / 下一页」（pagination.prev / pagination.next）
+  await expect(pag.locator('[part="prev"]'), 'prev 按钮 aria 应为 zh「上一页」').toHaveAttribute('aria-label', '上一页')
+  await expect(pag.locator('[part="next"]'), 'next 按钮 aria 应为 zh「下一页」').toHaveAttribute('aria-label', '下一页')
+})

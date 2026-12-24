@@ -31,10 +31,11 @@ const nodeOnlyTests = [
   'packages/docs/head-theme-script.test.ts',
   'packages/docs/md-import-check.test.ts',
   'packages/docs/sidebar-order.test.ts',
-  // i18n：语料完整性/注册表
+  // i18n：语料完整性/注册表/域切片边界
   'packages/i18n/src/locales/completeness.test.ts',
   'packages/i18n/src/registry.test.ts',
   'packages/i18n/src/slices/completeness.test.ts',
+  'packages/i18n/src/slices/data-domains.test.ts',
   // icons：图标表/运行时注册（模块本身 DOM 无关）
   'packages/icons/src/index.test.ts',
   'packages/icons/src/runtime.test.ts',

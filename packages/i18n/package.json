@@ -104,6 +104,10 @@
       "types": "./dist/registry.d.ts",
       "default": "./dist/registry.js"
     },
+    "./slices/data/*": {
+      "types": "./dist/slices/data/*.d.ts",
+      "default": "./dist/slices/data/*.js"
+    },
     "./slices/*": {
       "types": "./dist/slices/*.d.ts",
       "default": "./dist/slices/*.js"

@@ -348,6 +348,16 @@ const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
     ['#fp-close', 'domclick', 'close() → oas-before-close + oas-open-change(false)'],
   ],
   grid: [['oas-grid[collapsed-rows] [part="collapse-tail-btn"]', 'click', '点折叠尾格展开 → oas-collapse']],
+  // map：oas-region-click 由点击省份面触发（通用探针的表单类交互打不到地图 path）；
+  // 先等边界数据异步注入渲染出区域面再点（fetch + topoToGeo 链路慢于 upgrade 等待）
+  map: [
+    [
+      'document.querySelector("oas-map")?.shadowRoot?.querySelectorAll("path.region").length >= 5',
+      'waitfor',
+      '等首张地图渲染出区域面（fetch 边界数据异步注入）',
+    ],
+    ['oas-map .region', 'click', '点省份面 → oas-region-click'],
+  ],
   swatch: [['oas-swatch-group:not([disabled]) oas-swatch:not([disabled])', 'click', '点色板 → 组 oas-change']],
   scheduler: [
     ['oas-scheduler .chip', 'click', '点事件芯片 → oas-event-click'],

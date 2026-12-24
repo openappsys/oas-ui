@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
  * 生成 @oas-ui/i18n 的家族默认文案切片：packages/i18n/src/slices/<family>.ts（10 个）。
+ * data 家族额外按组件域细分：packages/i18n/src/slices/data/<domain>.ts（5 个，
+ * gantt/table/chart/map/core），slices/data.ts 保留为全量聚合（向后兼容零破坏）。
  *
  * 单一事实源：packages/i18n/src/locales/zh-CN.ts（只读，不改）。
  * 消费侧事实源：packages/ui/src 下的全部 .ts（排除 .test.ts）。
@@ -14,6 +16,13 @@
  * - 跨家族 key（≥2 个家族引用）重复写入每个消费族的切片；
  * - 未被任何家族引用的 key（死键）全部归 framework，并在报告里列出，禁止静默丢键；
  * - 非 11 家族目录（shared/families/根文件）出现 key 引用 → 报错退出（需人工决策归属）。
+ *
+ * data 域划分（减重专项 #3，2026-12-23）：
+ * - 单一真相源 = 下方 DATA_KEY_DOMAINS 映射表（键首段前缀 → 域），未列入映射的前缀一律归 core；
+ * - 域切片内容 = data 家族切片键集按映射拆分（域间互斥，并集恒等于聚合片）；
+ * - gantt/table 主入口改引各自域切片后，按需链只携带所需键（gantt 域 30 键，
+ *   运行期口径为 data 大切片 218 键的 ~13.8%；链计量审计见 size.mjs 预算档 basis）；
+ * - 其余 data 族消费者继续用聚合片，下批再迁。
  *
  * 用法：
  *   node scripts/i18n/gen-slices.mjs            # 生成 / 覆盖切片（输出摘要报告）
@@ -51,6 +60,31 @@ const FAMILIES = [
 const FAMILY_SET = new Set(FAMILIES)
 /** 死键归属家族 */
 const DEAD_KEY_FAMILY = 'framework'
+
+/**
+ * data 家族域划分（单一真相源）：键首段前缀 → 域切片；未列入映射的前缀一律归 core。
+ * - table 域含 dynamicInput 前缀：表格行上移/下移按钮复用 dynamicInput.moveUp/moveDown；
+ * - resource 前缀暂归 core：经独立审实测，gantt 运行期 import 闭包（剥 type-only 后）
+ *   命中 0 个 `resource.*` 键——12 个 resource 键全部由 oas-resource 组件（data/resource
+ *   入口）消费，该入口现仍引全量聚合片，运行时覆盖不变；resource.* 在真实闭包证据
+ *   支持建域时再单独立域（以运行期闭包计量为准，不按语义直觉划片）；
+ * - 调整映射表后重跑本脚本即可重新划片，消费方无需改键名（零文案变化）。
+ */
+const DATA_KEY_DOMAINS = [
+  { domain: 'gantt', prefixes: ['gantt'] },
+  { domain: 'table', prefixes: ['table', 'dynamicInput'] },
+  { domain: 'chart', prefixes: ['chart'] },
+  { domain: 'map', prefixes: ['map'] },
+]
+/** data 家族其余组件（list/kanban/tree/scheduler/json-viewer/…）归 core 域 */
+const DATA_CORE_DOMAIN = 'core'
+
+/** 键首段前缀 → data 域（映射表查询；未命中归 core） */
+const dataDomainOfKey = (key) => {
+  const prefix = key.slice(0, key.indexOf('.'))
+  const hit = DATA_KEY_DOMAINS.find((d) => d.prefixes.includes(prefix))
+  return hit ? hit.domain : DATA_CORE_DOMAIN
+}
 
 // ---------------------------------------------------------------------------
 // 1. 解析 zh-CN.ts（单一事实源）→ 有序 [{ key, value }]
@@ -453,6 +487,55 @@ function renderSlice(family, entries, sliceOwners) {
   return lines.join('\n')
 }
 
+/** data 域切片（slices/data/<domain>.ts）：data 家族键集按 DATA_KEY_DOMAINS 映射拆分出的一个域 */
+function renderDataDomainSlice(domain, domainEntries) {
+  const lines = []
+  lines.push('/**')
+  lines.push(` * data 家族 ${domain} 域默认文案切片 —— 生成物，勿手改。`)
+  lines.push(' * 重新生成：node scripts/i18n/gen-slices.mjs')
+  lines.push(' *')
+  lines.push(' * 事实源：packages/i18n/src/locales/zh-CN.ts（key 顺序与其保持一致）。')
+  lines.push(' * 域划分映射表（单一真相源）见脚本内 DATA_KEY_DOMAINS；域间互斥，')
+  lines.push(' * 全部域切片的并集恒等于全量聚合片 slices/data.ts。')
+  lines.push(' * 纯数据模块（无副作用）：消费方显式 `registerDefaultMessages(' + domain + 'Messages)` 注册。')
+  lines.push(' */')
+  lines.push("import type { LocaleMessages } from '../../types.js'")
+  lines.push('')
+  lines.push(`export const ${domain}Messages: Partial<LocaleMessages> = {`)
+  for (const { key, value } of domainEntries) {
+    lines.push(`  ${quoteValue(key)}: ${quoteValue(value)},`)
+  }
+  lines.push('}')
+  lines.push('')
+  return lines.join('\n')
+}
+
+/** data 全量聚合片（slices/data.ts）：re-export 壳，按固定域顺序合并（向后兼容零破坏） */
+function renderDataAggregate(orderedDomains) {
+  const lines = []
+  lines.push('/**')
+  lines.push(' * data 家族默认文案切片（全量聚合）—— 生成物，勿手改。')
+  lines.push(' * 重新生成：node scripts/i18n/gen-slices.mjs')
+  lines.push(' *')
+  lines.push(' * 事实源：packages/i18n/src/locales/zh-CN.ts。本文件是 slices/data/<domain>.ts')
+  lines.push(' * 五个域切片（core/gantt/table/chart/map）的聚合 re-export（键集 = 各域并集），')
+  lines.push(' * 供未迁移消费方与 CDN 全量链零破坏使用；gantt/table 主入口已改引各自域切片。')
+  lines.push(' * 纯数据模块（无副作用）：消费方显式 `registerDefaultMessages(dataMessages)` 注册。')
+  lines.push(' */')
+  lines.push("import type { LocaleMessages } from '../types.js'")
+  for (const domain of orderedDomains) {
+    lines.push(`import { ${domain}Messages } from './data/${domain}.js'`)
+  }
+  lines.push('')
+  lines.push('export const dataMessages: Partial<LocaleMessages> = {')
+  for (const domain of orderedDomains) {
+    lines.push(`  ...${domain}Messages,`)
+  }
+  lines.push('}')
+  lines.push('')
+  return lines.join('\n')
+}
+
 /** 经 biome stdin 格式化（与仓库 biome.json 一致），失败即抛 */
 function biomeFormat(content, fileName) {
   const res = spawnSync(process.execPath, [BIOME_BIN, 'format', `--stdin-file-path=${fileName}`], {
@@ -487,17 +570,38 @@ function main() {
 
   const perFamily = new Map(FAMILIES.map((f) => [f, keys.filter((k) => sliceOwners.get(k).has(f)).length]))
 
+  // data 域划分：data 家族切片键集按映射表拆分到 5 个域切片（域间互斥、并集 = 聚合片）
+  const dataFamilyEntries = entries.filter(({ key }) => sliceOwners.get(key).has('data'))
+  const domainGroups = new Map(
+    [DATA_CORE_DOMAIN, ...DATA_KEY_DOMAINS.map((d) => d.domain)].map((domain) => [domain, []]),
+  )
+  for (const entry of dataFamilyEntries) domainGroups.get(dataDomainOfKey(entry.key)).push(entry)
+  /** 聚合片 import/spread 的固定域顺序（core 在前，具名域按映射表顺序） */
+  const orderedDomains = [DATA_CORE_DOMAIN, ...DATA_KEY_DOMAINS.map((d) => d.domain)]
+
   // 生成 / 漂移检查
   const drifts = []
+  const writeFileChecked = (relativeName, content) => {
+    const target = path.join(SLICES_DIR, relativeName)
+    const disk = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null
+    if (disk !== content) drifts.push(relativeName)
+    if (!check) {
+      fs.mkdirSync(path.dirname(target), { recursive: true })
+      fs.writeFileSync(target, content)
+    }
+  }
   fs.mkdirSync(SLICES_DIR, { recursive: true })
   for (const family of FAMILIES) {
+    // data 家族不走单文件 renderSlice：由下方域切片（data/<domain>.ts）+ 全量聚合壳（data.ts）接管
+    if (family === 'data') continue
     const fileName = `${family}.ts`
-    const content = biomeFormat(renderSlice(family, entries, sliceOwners), fileName)
-    const target = path.join(SLICES_DIR, fileName)
-    const disk = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null
-    if (disk !== content) drifts.push(fileName)
-    if (!check) fs.writeFileSync(target, content)
+    writeFileChecked(fileName, biomeFormat(renderSlice(family, entries, sliceOwners), fileName))
   }
+  for (const domain of orderedDomains) {
+    const fileName = `data/${domain}.ts`
+    writeFileChecked(fileName, biomeFormat(renderDataDomainSlice(domain, domainGroups.get(domain)), fileName))
+  }
+  writeFileChecked('data.ts', biomeFormat(renderDataAggregate(orderedDomains), 'data.ts'))
 
   // 报告
   console.log(`zh-CN keys: ${keys.length}`)
@@ -505,6 +609,7 @@ function main() {
   console.log(`跨家族 key: ${crossKeys.length} 个`)
   console.log(`死键: ${deadKeys.length} 个（全部归 ${DEAD_KEY_FAMILY}）`)
   console.log(`每族 key 数: ${FAMILIES.map((f) => `${f}=${perFamily.get(f)}`).join(' ')}`)
+  console.log(`data 域切片 key 数: ${orderedDomains.map((d) => `${d}=${domainGroups.get(d).length}`).join(' ')}`)
   console.log(`切片文件合计: ${keys.reduce((acc, k) => acc + sliceOwners.get(k).size, 0)} 条（含跨族重复）`)
 
   if (deadKeys.length > 0) {
