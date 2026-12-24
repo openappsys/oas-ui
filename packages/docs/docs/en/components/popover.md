@@ -130,8 +130,22 @@ Touch devices (`pointer: coarse`, e.g. phones and tablets) have no stable hover 
     <oas-popover title="Percentage width" content="width=50%: 50% of the host width." placement="bottom" width="50%">
       <oas-button>width="50%"</oas-button>
     </oas-popover>
-    <oas-popover id="pop-same-width" title="same-width strict equality" content="same-width: panel width equals the trigger width, min-width never overrides it." placement="bottom" same-width>
-      <oas-button style="width: 180px">same-width (180px)</oas-button>
+  </oas-space>
+</DemoBlock>
+
+## Same width as trigger (same-width)
+
+`same-width` makes the panel width follow the trigger automatically — the right shape for dropdown filter panels where the panel extends the control: short content gets stretched to the trigger width; longer content wraps into that same width instead of being widened by the default min-width (200px).
+
+<DemoBlock title="same-width: panel matches trigger width">
+  <oas-space size="small">
+    <oas-popover id="pop-same-width" same-width placement="bottom">
+      <oas-button style="width: 220px">Filter · short content stretches to the trigger width</oas-button>
+      <div slot="content">Status: all</div>
+    </oas-popover>
+    <oas-popover id="pop-same-clip" same-width placement="bottom">
+      <oas-button>More filters</oas-button>
+      <div slot="content">Created: last 30 days · Owner: all members · Priority: high / medium / low</div>
     </oas-popover>
   </oas-space>
 </DemoBlock>

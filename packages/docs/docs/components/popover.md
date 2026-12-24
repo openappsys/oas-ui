@@ -130,8 +130,22 @@ description: 点击 / 悬停 / 聚焦触发，可承载标题、正文与自定�
     <oas-popover title="百分比宽度" content="width=50%：相对宿主宽度的 50%。" placement="bottom" width="50%">
       <oas-button>width="50%"</oas-button>
     </oas-popover>
-    <oas-popover id="pop-same-width" title="same-width 严格等宽" content="same-width：面板宽度 = 触发器宽度，min-width 不抬杠。" placement="bottom" same-width>
-      <oas-button style="width: 180px">same-width（180px）</oas-button>
+  </oas-space>
+</DemoBlock>
+
+## 与触发器同宽（same-width）
+
+`same-width` 让面板宽度自动跟随触发器，适合「筛选面板」这类面板即控件延伸的下拉形态：内容是短文本时面板被拉齐到触发器宽度；内容更长时换行收进同宽，不会被默认最小宽度（200px）抬宽。
+
+<DemoBlock title="same-width 与触发器同宽">
+  <oas-space size="small">
+    <oas-popover id="pop-same-width" same-width placement="bottom">
+      <oas-button style="width: 220px">筛选 · 内容较短 → 拉齐到触发器宽</oas-button>
+      <div slot="content">状态：全部</div>
+    </oas-popover>
+    <oas-popover id="pop-same-clip" same-width placement="bottom">
+      <oas-button>更多筛选</oas-button>
+      <div slot="content">创建时间：最近 30 天 · 负责人：全部成员 · 优先级：高 / 中 / 低</div>
     </oas-popover>
   </oas-space>
 </DemoBlock>
