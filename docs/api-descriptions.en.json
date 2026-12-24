@@ -3019,6 +3019,7 @@
       "region-key": "Region key field: which feature `properties` field to use as the numeric matching key (default `name`; can point to `adcode` or another feature property; features missing it are treated as no-data)",
       "bins": "Quantization classes: an integer 2–12 switches to the quantized scale (equal-width buckets, one representative color per class; the legend becomes class swatches with range labels); missing / invalid = continuous scale",
       "legend": "Scale legend toggle (on by default): a gradient bar with min/max labels in continuous mode, class swatches with range labels in bins mode; `\"false\"` hides it",
+      "projection": "Projection name (default `mercator` = built-in Web Mercator): `import '@oas-ui/ui/data/map/projections'` registers the built-in world projections `equirectangular` (linear) and `natural-earth` (Natural Earth pseudo-cylindrical) for switching by name; an unregistered name warns once in dev and falls back to Mercator; switching the attribute redraws immediately (same data, direct visual comparison). Register custom projections with the sub-path's exported `registerMapProjection` (same-name overwrites)",
       "aria-label": "Map description (falls back to the locale string \"Choropleth map\")",
       "locale": "Effective locale for number formatting (own attribute > config-provider > global locale; invalid tags fall back safely without throwing). Drives the grouping / decimal separators of `<title>` and legend numbers; switching the attribute or the global locale at runtime redraws immediately"
     },
@@ -3032,7 +3033,7 @@
       "oas-map-render": "Dispatched after every valid rendered frame (bubbles + composed), `detail: { svgWidth, svgHeight, project }` (frame size plus the frame-bound projection, the same reference as the public `project()`); empty-state frames (invalid / degenerate geojson) do not dispatch; bubble / pin overlays listen to reposition via project"
     },
     "methods": {
-      "project": "Projects lon/lat (decimal degrees) to svg pixel coordinates for the current rendered frame. The result matches the rendered paths frame-for-frame (follows data swaps / container resizes automatically); returns null when not rendered, on empty-state frames, or for non-finite input (out-of-range latitudes are clamped to the Web Mercator bounds and still return coordinates). Pair with the `oas-map-render` event so overlay layers (bubbles / pins) can reposition in batch"
+      "project": "Projects lon/lat (decimal degrees) to svg pixel coordinates for the current rendered frame. The result matches the rendered paths frame-for-frame (follows data swaps / container resizes automatically); returns null when not rendered, on empty-state frames, or for non-finite input. Out-of-range latitudes follow each projection: built-in Mercator clamps to ±85.05° and still returns coordinates (matching rendering); equirectangular / natural-earth and custom raws compute per their own definitions without clamping (beyond ±90° is invalid data); a raw returning null makes project return null for finite input too. Pair with the `oas-map-render` event so overlay layers (bubbles / pins) can reposition in batch"
     }
   },
   "oas-map-drill": {

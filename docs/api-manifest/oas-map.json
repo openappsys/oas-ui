@@ -19,6 +19,12 @@
       "observed": true
     },
     {
+      "name": "projection",
+      "type": "string",
+      "default": "mercator",
+      "observed": true
+    },
+    {
       "name": "aria-label",
       "observed": true
     },

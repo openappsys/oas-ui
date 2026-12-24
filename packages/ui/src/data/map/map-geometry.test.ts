@@ -6,13 +6,18 @@ import {
   normalizeGeoJson,
   projectedBounds,
   createProjection,
+  registerMapProjection,
+  resolveMapProjection,
   ringToPath,
   featureToPath,
   regionKeyOf,
   countRings,
   type GeoFeatureCollection,
   type MapProjection,
+  type MapRawProjection,
 } from './map-geometry.js'
+
+const DEG2RAD = Math.PI / 180
 
 /** 简化两省（Polygon + MultiPolygon 各一），测试与 demo 之外的稳定最小几何 */
 const FC: GeoFeatureCollection = {
@@ -169,8 +174,9 @@ describe('createProjection（目标盒 px 直出 + 等比缩放）', () => {
   it('y 轴翻转（北纬更高 → svg px y 更小）', () => {
     const fc = normalizeGeoJson(FC)!
     const proj = createProjection(fc, TW, null, 0)!
-    const top = proj.project(101, 32)
-    const bottom = proj.project(101, 30)
+    // 墨卡托缺省帧内 project 恒非 null（返回 null 仅发生于自定义原始投影不可投影点）
+    const top = proj.project(101, 32)!
+    const bottom = proj.project(101, 30)!
     expect(top.y).toBeLessThan(bottom.y)
   })
 
@@ -195,7 +201,8 @@ describe('createProjection（目标盒 px 直出 + 等比缩放）', () => {
       [106, 31, '跨省中点'],
     ]
     for (const [lon, lat, label] of extremes) {
-      const p = proj.project(lon, lat)
+      // 墨卡托缺省帧内 project 恒非 null（返回 null 仅发生于自定义原始投影不可投影点）
+      const p = proj.project(lon, lat)!
       expect(p.x, `${label} (${lon},${lat}) px x=${p.x} 应 ≥ 0`).toBeGreaterThanOrEqual(0)
       expect(p.x, `${label} px x 不得超出 svg 右缘 ${proj.svgWidth}`).toBeLessThanOrEqual(proj.svgWidth)
       expect(p.y, `${label} (${lon},${lat}) px y=${p.y} 应 ≥ 0`).toBeGreaterThanOrEqual(0)
@@ -212,7 +219,7 @@ describe('createProjection（目标盒 px 直出 + 等比缩放）', () => {
         [100, 30],
         [112, 32],
       ] as const) {
-        const p = proj.project(lon, lat)
+        const p = proj.project(lon, lat)!
         minX = Math.min(minX, p.x)
         maxX = Math.max(maxX, p.x)
       }
@@ -286,11 +293,12 @@ describe('createProjection（目标盒 px 直出 + 等比缩放）', () => {
     expect(proj.svgWidth).toBe(TW)
     expect(proj.svgHeight).toBe(Math.round(f.frameH * scale))
     expect(proj.svgHeight).toBeLessThanOrEqual(TH)
-    // 宽方向有居中留边（盒比例 ≠ 帧比例）
-    const p = proj.project(100, 30)
+    // 宽方向有居中留边（盒比例 ≠ 帧比例）——有效帧内 project 恒非 null（返回 null 仅
+    // 发生于原始投影不可投影点，墨卡托缺省帧不适用），用非空断言收紧类型
+    const p = proj.project(100, 30)!
     expect(p.x).toBeGreaterThanOrEqual(0)
     expect(p.y).toBeGreaterThanOrEqual(0)
-    const pMax = proj.project(112, 32)
+    const pMax = proj.project(112, 32)!
     expect(pMax.x).toBeLessThanOrEqual(proj.svgWidth)
     expect(pMax.y).toBeLessThanOrEqual(proj.svgHeight)
   })
@@ -449,5 +457,120 @@ describe('regionKeyOf（区域键提取）', () => {
       geometry: FC.features[0]!.geometry,
     }
     expect(regionKeyOf(objVal, 'name')).toBeNull()
+  })
+})
+
+describe('registerMapProjection / resolveMapProjection（投影注册表）', () => {
+  // 隔离命名空间：注册表是模块级的，测试用独特名防污染其他用例 / 子路径内置注册
+  it('内置 mercator 可解析', () => {
+    expect(typeof resolveMapProjection('mercator')).toBe('function')
+  })
+
+  it('未注册名返回 null', () => {
+    expect(resolveMapProjection('no-such-projection')).toBeNull()
+  })
+
+  it('注册后可解析；同名覆盖', () => {
+    const raw: MapRawProjection = (lon, lat) => ({ x: lon, y: lat })
+    registerMapProjection('test-projection-a', raw)
+    expect(resolveMapProjection('test-projection-a')).toBe(raw)
+    const raw2: MapRawProjection = (lon, lat) => ({ x: lat, y: lon })
+    registerMapProjection('test-projection-a', raw2)
+    expect(resolveMapProjection('test-projection-a')).toBe(raw2)
+  })
+
+  it('名字去首尾空白后注册 / 解析', () => {
+    const raw: MapRawProjection = () => ({ x: 0, y: 0 })
+    registerMapProjection('  test-projection-b  ', raw)
+    expect(resolveMapProjection('test-projection-b')).toBe(raw)
+  })
+
+  it('非法注册静默忽略（非字符串名 / 空白名 / 非函数）', () => {
+    registerMapProjection(42 as unknown as string, () => ({ x: 0, y: 0 }))
+    registerMapProjection('   ', () => ({ x: 0, y: 0 }))
+    registerMapProjection('test-projection-c', undefined as unknown as MapRawProjection)
+    expect(resolveMapProjection('42')).toBeNull()
+    expect(resolveMapProjection('test-projection-c')).toBeNull()
+  })
+
+  it('resolve 非字符串输入返回 null', () => {
+    expect(resolveMapProjection(undefined as unknown as string)).toBeNull()
+    expect(resolveMapProjection(null as unknown as string)).toBeNull()
+  })
+})
+
+describe('createProjection 自定义原始投影', () => {
+  it('缺省参数零漂移：与显式 mercator 帧逐字节一致', () => {
+    const fc = normalizeGeoJson(FC)!
+    const def = createProjection(fc, 520, null, 0.04)!
+    const explicit = createProjection(fc, 520, null, 0.04, resolveMapProjection('mercator')!)!
+    expect(def.svgWidth).toBe(explicit.svgWidth)
+    expect(def.svgHeight).toBe(explicit.svgHeight)
+    const samples: Array<[number, number]> = [
+      [100, 30],
+      [102, 32],
+      [-180, 0],
+      [0, 85.0511],
+    ]
+    for (const [lon, lat] of samples) {
+      expect(def.project(lon, lat)).toEqual(explicit.project(lon, lat))
+    }
+  })
+
+  it('自定义线性投影生效：投影空间坐标按自定义函数计算', () => {
+    const fc = normalizeGeoJson(FC)!
+    // 放大 2 倍的自定义墨卡托：x = 2·λ、y = 2·mercatorY（纯缩放，环结构不变）
+    const raw: MapRawProjection = (lonDeg, latDeg) => ({
+      x: mercatorX(lonDeg) * 2,
+      y: mercatorY(latDeg) * 2,
+    })
+    // 无留白帧：x = (px − minX)·(tw / frameW)，归一位置可直接手算核对
+    const proj = createProjection(fc, 520, null, 0, raw)!
+    const b = projectedBounds(fc, raw)!
+    const mx = mercatorX(101) * 2
+    const expectedX = ((mx - b.minX) / (b.maxX - b.minX)) * 520
+    // 投影帧输出按帧精度舍入（px 固定 2 位小数，0.01px 远低于视觉阈值）
+    expect(proj.project(101, 31)!.x).toBeCloseTo(expectedX, 2)
+  })
+
+  it('raw 返回 null 的点：整环放弃（形状完整性口径，与非法点同则）', () => {
+    const fc = normalizeGeoJson(FC)!
+    // 恰好拒绝甲省环上的单点 (102, 32)：该环放弃 → 甲省 d 为空；乙省环不受影响
+    const raw: MapRawProjection = (lonDeg, latDeg) =>
+      lonDeg === 102 && latDeg === 32 ? null : { x: mercatorX(lonDeg), y: mercatorY(latDeg) }
+    const proj = createProjection(fc, 520, null, 0.04, raw)!
+    expect(featureToPath(FC.features[0]!, proj)).toBe('')
+    expect(countRings(featureToPath(FC.features[1]!, proj))).toBe(1)
+  })
+
+  it('不同投影改变数据帧宽高比（equirect vs mercator 世界尺度假想数据）', () => {
+    // 跨赤道至高纬的假想数据：墨卡托纬度非线性拉伸 → 帧高明显大于等矩形线性帧
+    const fc = normalizeGeoJson({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: null,
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [-170, -60],
+                [170, -60],
+                [170, 70],
+                [-170, 70],
+                [-170, -60],
+              ],
+            ],
+          },
+        },
+      ],
+    })!
+    const merc = createProjection(fc, 520, null, 0.04)!
+    const eqri: MapRawProjection = (lonDeg, latDeg) => ({ x: lonDeg * DEG2RAD, y: latDeg * DEG2RAD })
+    const equa = createProjection(fc, 520, null, 0.04, eqri)!
+    // 等矩形高纬不拉伸 → 帧高更小（宽同、宽高比不同）
+    expect(equa.svgHeight).toBeLessThan(merc.svgHeight)
+    expect(equa.svgWidth).toBe(merc.svgWidth)
   })
 })

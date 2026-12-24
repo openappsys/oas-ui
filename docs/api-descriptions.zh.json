@@ -2912,6 +2912,7 @@
       "region-key": "区域键字段名：取要素 `properties` 的哪个字段作为数值匹配键（默认 `name`，可指 `adcode` 等要素属性；属性值缺失的要素按无数据参与）",
       "bins": "分级段数：2–12 整数切换分级配色（数值等宽分箱、每档代表色，图例换档位色块 + 区间标签）；缺省 / 非法值 = 连续色阶",
       "legend": "色阶图例开关（默认开）：连续模式为渐变条 + 两端数值，bins 模式为档位色块 + 区间标签；`\"false\"` 关闭",
+      "projection": "投影名（默认 `mercator` = 内置 Web 墨卡托）：`import '@oas-ui/ui/data/map/projections'` 即注册 `equirectangular`（等矩形）与 `natural-earth`（Natural Earth 伪圆柱）两个内置世界投影后按名切换；未注册名 dev 告警一次并回落墨卡托；切换属性即时重绘（同一份数据直接对比观感）。自定义投影用子路径导出的 `registerMapProjection` 注册（同名覆盖）",
       "aria-label": "地图描述（缺省走 locale「数据地图」）",
       "locale": "数值格式化的生效 locale（自身属性 > config-provider > 全局 locale，非法标签安全回落不抛错）。`<title>` 与图例数值的千分位 / 小数分隔符形态随之；运行时切换属性或全局 locale 均即时重绘"
     },
@@ -2925,7 +2926,7 @@
       "oas-map-render": "每次有效渲染帧后派发（bubbles + composed），`detail: { svgWidth, svgHeight, project }`（当前帧尺寸与绑定帧的投影函数，project 为组件公共 `project()` 同帧引用）；空态帧（非法 / 退化 geojson）不派发；气泡 / 打点等覆盖层监听本事件用 project 重定位"
     },
     "methods": {
-      "project": "当前渲染帧的经纬度 → svg 像素坐标。返回坐标与最近一次渲染的 path 同帧同精度（数据换新 / 容器 resize 重绘后自动跟随新帧）；未渲染 / 空态帧 / 非有限经纬度返回 null（超界纬度按 Web 墨卡托边界夹取后仍返回坐标）。配合 `oas-map-render` 事件供气泡 / 打点等覆盖层批量重定位"
+      "project": "当前渲染帧的经纬度 → svg 像素坐标。返回坐标与最近一次渲染的 path 同帧同精度（数据换新 / 容器 resize 重绘后自动跟随新帧）；未渲染 / 空态帧 / 非有限经纬度返回 null。超界纬度分投影口径：内置墨卡托夹到 ±85.05° 后仍返回坐标（与渲染一致）；equirectangular / natural-earth 及自定义 raw 按各自定义计算、组件不做钳制（超出 ±90° 属非法数据）；raw 返回 null 时对有限经纬度同样返回 null。配合 `oas-map-render` 事件供气泡 / 打点等覆盖层批量重定位"
     }
   },
   "oas-map-drill": {

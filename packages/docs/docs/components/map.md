@@ -10,11 +10,11 @@ description: 分区着色数据地图（choropleth，自研纯 SVG 渲染零第�
 
 ## 世界地图
 
-同一套缺省能力换世界尺度演示：区域键仍取要素 `properties.name`（此处的键是英文国家名），未注入数值的国家走无数据中性底色。数值为公开人口量级**示例数据**（单位：百万人，约 2023 年量级取整，非精确统计）。注意：墨卡托投影下高纬地区面积有明显拉伸（高纬大国观感尤其失真）；等面积 / Natural Earth 投影选项规划见下文「边界」段。数据源：世界国界 Natural Earth 110m 抽稀，中国国界采用 DataV.GeoAtlas 中国区划数据（与上方省级示例同源）。
+同一套缺省能力换世界尺度演示：区域键仍取要素 `properties.name`（此处的键是英文国家名），未注入数值的国家走无数据中性底色。数值为公开人口量级**示例数据**（单位：百万人，约 2023 年量级取整，非精确统计）。图例两端与 title 的数值按 `locale` 属性格式化——此演示用 `locale="de-DE"`，德语分组分隔符与中文的 `1,430` → `1.430` 一眼可辨（缺省跟随全局 locale）。注意：墨卡托投影下高纬地区面积有明显拉伸（高纬大国观感尤其失真），可用下方「投影选项」切换 Natural Earth 对照观感。数据源：世界国界 Natural Earth 110m 抽稀，中国国界采用 DataV.GeoAtlas 中国区划数据（与上方省级示例同源）。
 
 <DemoBlock title="世界地图（人口量级示例）" :script="worldScript">
   <div style="width: 100%">
-    <oas-map id="map-world" aria-label="世界人口量级分布图" onoas-region-click="message.info('点击：' + (event.detail.key ?? '未命名区域') + (event.detail.value != null ? ' = ' + event.detail.value + ' 百万人' : ''))"></oas-map>
+    <oas-map id="map-world" locale="de-DE" aria-label="世界人口量级分布图" onoas-region-click="message.info('点击：' + (event.detail.key ?? '未命名区域') + (event.detail.value != null ? ' = ' + event.detail.value + ' 百万人' : ''))"></oas-map>
   </div>
 </DemoBlock>
 
@@ -40,13 +40,23 @@ description: 分区着色数据地图（choropleth，自研纯 SVG 渲染零第�
   </div>
 </DemoBlock>
 
+## 区域键（region-key）
+
+`region-key` 属性换区域键字段：缺省取要素 `properties.name`，可指向任意要素属性——例如中国省级数据普遍携带 `adcode` 行政编码，`region-key="adcode"` 后 `values` 的键改用行政编码（与字段值字符串化匹配）。下方示例只给 5 个省赋值，其余省份自然落无数据底色（键控切换与无数据回退的真实组合）。
+
+<DemoBlock title="region-key=adcode（行政编码键控）" :script="adcodeScript">
+  <div style="width: 100%">
+    <oas-map id="map-adcode" region-key="adcode" aria-label="adcode 键控演示（五省示例，其余无数据）"></oas-map>
+  </div>
+</DemoBlock>
+
 ## 无数据回退（纯底图）
 
-空 `values` 或数值全部无效时渲染纯底图（全部区域中性色），不报错；非法 GeoJSON 走空态占位（dev 告警一次，不抛错）。
+空 `values` 或数值全部无效时渲染纯底图（全部区域中性色），不报错；非法 GeoJSON 走空态占位（dev 告警一次，不抛错）。`legend="false"` 关闭色阶图例（缺省开，有数值时渲染在地图下方）——无数据图本就没有图例，此处显式关一遍示范开关属性。
 
 <DemoBlock title="无数据回退（空 values 纯底图）" :script="noDataScript">
   <div style="width: 100%">
-    <oas-map id="map-nodata" aria-label="纯底图（无数据）"></oas-map>
+    <oas-map id="map-nodata" legend="false" aria-label="纯底图（无数据）"></oas-map>
   </div>
 </DemoBlock>
 
@@ -94,12 +104,34 @@ el.colors = ['#e6f4ff', '#0958d9'] // 任意可表达的 CSS 颜色（含 var(--
   </div>
 </DemoBlock>
 
+## 投影选项（projection）
+
+默认 Web 墨卡托（保形等比圆柱，纬度夹取 ±85.05° 防极点发散）。`projection` 属性按名切换注册过的投影：`import '@oas-ui/ui/data/map/projections'` 即注册 `equirectangular`（等矩形，高纬不拉伸）与 `natural-earth`（Natural Earth 伪圆柱）两个内置世界投影；未注册的投影名 dev 告警一次并回落墨卡托，切换属性即时重绘（同一份数据直接对比观感）。高纬失真对照：墨卡托下高纬面积显著拉伸（俄罗斯 / 加拿大 / 格陵兰观感巨大），natural-earth 的纬线随纬度升高收缩、面积比例更接近真实；等矩形则为纯线性映射（本页省级小范围数据下三者差异可忽略，世界尺度差异明显）。也可用子路径导出的 `registerMapProjection` 注册自定义投影（同名覆盖）。
+
+<DemoBlock title="投影切换（同一份世界数据：墨卡托 ↔ Natural Earth）" :script="projectionScript">
+  <div style="width: 100%">
+    <oas-segmented id="map-projection-switch" value="natural-earth" options='[{"label":"墨卡托（默认）","value":"mercator"},{"label":"Natural Earth","value":"natural-earth"}]' style="margin-bottom:var(--oas-space-2)"></oas-segmented>
+    <oas-map id="map-projection" aria-label="投影切换演示（世界人口量级示例数据）"></oas-map>
+  </div>
+</DemoBlock>
+
+## TopoJSON 输入（topoToGeo）
+
+边界数据也可以是 TopoJSON（拓扑编码、公共弧段共享，同源数据比 GeoJSON 更小）：`import { topoToGeo } from '@oas-ui/ui/data/map/topojson'` 把 Topology 解码为 GeoJSON FeatureCollection 再注入 `geojson`。支持量化 `transform` 反解 + `arcs` delta 解码、负索引弧段反向拼接、Polygon / MultiPolygon（含洞环）与 `properties` 透传；Point / LineString 等非面要素几何跳过并 dev 告警一次，非法输入返回 null（均不抛错，与组件容错同口径）。下方演示 fetch world-atlas **countries-110m**（数据来源 Natural Earth 110m 系；fixture 已做反子午线拆分——组件坐标直出 px 无球面裁剪，跨 ±180° 的环会渲染成横贯全图的水平色带——并按**完整中国区划口径**处理中国边界，与上方世界图 fixture 同口径）→ `topoToGeo` → 注入渲染 176 国家面，`values` 注入后 27 国按人口量级着色（`properties.name` 直配，未注入走无数据底色）。
+
+<DemoBlock title="世界地图（TopoJSON：world-atlas countries-110m）" :script="topoScript">
+  <div style="width: 100%">
+    <oas-map id="map-topo" aria-label="TopoJSON 世界地图演示（Natural Earth 110m）"></oas-map>
+  </div>
+</DemoBlock>
+
 ## 边界
 
 - 只做分区着色（choropleth）本体的基础链：不做瓦片 / 交互底图（依赖外部运行时与瓦片服务，归配方与模板层）；不做地名智能避让标注（气泡层的 `label` 为点位标注，不做连线 / 引导线 / 防重叠布局）。
 - 不内置任何区划边界数据——数据鲜度与体积由宿主负责（demo 数据仅为示例）。
 - 钻取编排（`oas-map-drill`）与气泡标注层（`oas-map-points`）为独立子路径：按需 `import`，基础链 `@oas-ui/ui/data/map` 永不携带其字节；多级下钻的逐级数据源、下钻后数值语义由宿主契约决定（组件只编排层级栈与面包屑）。
-- 投影固定 Web 墨卡托（等比缩放保形）；等矩形 / Natural Earth 等投影选项为后续批次。
+- 投影默认 Web 墨卡托（等比缩放保形）；`projection` 属性可切换注册过的投影（projections 子路径内置等矩形 / Natural Earth，未注册名 devWarn 一次回落墨卡托；自定义投影经 `registerMapProjection` 注册）。
+- TopoJSON 输入经 `topoToGeo`（topojson 子路径）解码为 FeatureCollection 后注入，组件本体不解析 TopoJSON。
 - 只收 `type: 'FeatureCollection'` 且 geometry 为 Polygon / MultiPolygon 的面要素；点 / 线要素被忽略。
 - 区域内任一环坐标非法 → 该环整环跳过（形状完整性优先，与主流 geo 渲染同口径）；要素缺失 `region-key` 字段按无数据处理。
 - 输入容错：非法 `geojson` / `values` / `colors` 均 devWarn 一次 + 回退渲染，不抛错。
@@ -133,6 +165,12 @@ const binsScript = `whenTagDefined('oas-map', () => {
   el.values = demoValues                  // 同一份 values，等宽分箱后每档同色
 })`
 
+const adcodeScript = `whenTagDefined('oas-map', () => {
+  const el = document.getElementById('map-adcode')
+  el.geojson = featureCollection          // region-key="adcode"（见元素属性）：values 键改用行政编码
+  el.values = { 110000: 128, 440000: 118, 320000: 88, 510000: 68, 650000: 24 }
+})`
+
 const noDataScript = `whenTagDefined('oas-map', () => {
   const el = document.getElementById('map-nodata')
   el.geojson = featureCollection          // 只注入边界不注入数值 → 纯底图
@@ -143,6 +181,28 @@ const worldScript = `whenTagDefined('oas-map', () => {
   const el = document.getElementById('map-world')
   el.geojson = worldFeatureCollection     // 世界国界（Natural Earth 110m 抽稀，中国国界为 DataV 区划数据，运行时 fetch）
   el.values = worldValues                 // 国家名 → 人口（百万人）；未覆盖国家走无数据底色
+})`
+
+const projectionScript = `whenTagDefined('oas-map', async () => {
+  // 投影选项是独立子路径：import 即注册 equirectangular / natural-earth（等注册落地后再切属性）
+  await import('@oas-ui/ui/data/map/projections')
+  const el = document.getElementById('map-projection')
+  el.geojson = worldFeatureCollection     // 同一份世界数据，projection 属性切换投影
+  el.values = worldValues
+  el.setAttribute('projection', 'natural-earth') // 未注册名会回落墨卡托（dev 告警一次）
+  // 切换开关：oas-change → projection 属性（切换即时重绘）
+  document.getElementById('map-projection-switch')?.addEventListener('oas-change', (e) => {
+    el.setAttribute('projection', e.detail?.value ?? 'mercator')
+  })
+})`
+
+const topoScript = `whenTagDefined('oas-map', async () => {
+  // TopoJSON 输入是独立子路径：topoToGeo 解码后再注入（本页已在顶部动态 import）
+  const { topoToGeo } = await import('@oas-ui/ui/data/map/topojson')
+  const el = document.getElementById('map-topo')
+  const res = await fetch('/demo/world-110m.json')   // world-atlas countries-110m（Natural Earth 110m 系）
+  el.geojson = res.ok ? topoToGeo(await res.json()) : null
+  el.values = worldValues                            // 国家名 → 人口（百万人）；properties.name 直配
 })`
 
 const drillScript = `whenTagDefined('oas-map-drill', async () => {
@@ -191,6 +251,9 @@ onMounted(async () => {
   // 二批子路径按需引入：钻取编排与气泡标注层不进全量入口（tree-shaking 边界即批次边界）
   void import('@oas-ui/ui/data/map/drill')
   void import('@oas-ui/ui/data/map/points')
+  // 三批子路径按需引入：世界投影选项（import 即注册内置投影）与 TopoJSON 解码
+  void import('@oas-ui/ui/data/map/projections')
+  void import('@oas-ui/ui/data/map/topojson')
   // 中国省界 + 世界国界两份数据喂四个 demo（运行时 fetch，不进 bundle）
   let fc
   try {
@@ -215,15 +278,19 @@ onMounted(async () => {
     贵州省: 28, 云南省: 32, 西藏自治区: 8, 陕西省: 46, 甘肃省: 18,
     青海省: 12, 宁夏回族自治区: 14, 山西省: 16, 新疆维吾尔自治区: 24,
   }
-  // 世界人口量级示例数据（约 2023 年量级取整，单位：百万人，非精确统计）
+  // 世界人口量级示例数据（约 2023 年量级取整，单位：百万人，非精确统计）。
+  // 刚果（民）/坦桑尼亚保留 world-simplified 长名拼写、并列 Natural Earth 110m 短名拼写
+  // （TopoJSON 世界图用短名）——同一国家双拼写指向同一数值，未匹配键被组件忽略
   const worldValues = {
     China: 1410, India: 1430, 'United States of America': 340, Indonesia: 280,
     Brazil: 220, Nigeria: 220, Pakistan: 240, Russia: 144, Japan: 124, Mexico: 130, Ethiopia: 126,
-    Philippines: 120, Egypt: 112, 'Democratic Republic of the Congo': 100, Vietnam: 100,
+    Philippines: 120, Egypt: 112, 'Democratic Republic of the Congo': 100, 'Dem. Rep. Congo': 100, Vietnam: 100,
     Iran: 90, Turkey: 85, Germany: 84, Thailand: 72, 'United Kingdom': 68, France: 68,
-    'United Republic of Tanzania': 65, 'South Africa': 60, Kenya: 55, Myanmar: 55,
+    'United Republic of Tanzania': 65, Tanzania: 65, 'South Africa': 60, Kenya: 55, Myanmar: 55,
     Colombia: 52, 'South Korea': 52,
   }
+  // region-key="adcode" 演示数值（行政编码键控，五省示例，其余省份自然落无数据底色）
+  const adcodeValues = { 110000: 128, 440000: 118, 320000: 88, 510000: 68, 650000: 24 }
   const bind = (id, setup) => {
     const el = document.getElementById(id)
     if (!el) return
@@ -238,10 +305,43 @@ onMounted(async () => {
     el.values = demoValues
   })
   bind('map-nodata')
+  // —— region-key="adcode" 演示（行政编码键控）：同一份省界，values 换 adcode 键 ——
+  bind('map-adcode', (el) => {
+    el.values = adcodeValues
+  })
   const worldEl = document.getElementById('map-world')
   if (worldEl && worldFc) {
     worldEl.geojson = worldFc
     worldEl.values = worldValues             // 未注入国家自然落无数据灰底
+  }
+  // —— 投影切换 demo（projection 属性）：与世界 demo 同数据，开关切属性即时重绘 ——
+  const projEl = document.getElementById('map-projection')
+  const projSwitch = document.getElementById('map-projection-switch')
+  if (projEl && worldFc) {
+    customElements.whenDefined('oas-map').then(async () => {
+      // 注册先行：等 projections 子路径落地后再设投影属性（未注册名会回落墨卡托）
+      await import('@oas-ui/ui/data/map/projections')
+      projEl.geojson = worldFc
+      projEl.values = worldValues
+      // 缺省进 Natural Earth（与墨卡托 demo 对照观感）；开关回切即时重绘
+      projEl.setAttribute('projection', 'natural-earth')
+      projSwitch?.addEventListener('oas-change', (e) => {
+        projEl.setAttribute('projection', e.detail?.value ?? 'mercator')
+      })
+    })
+  }
+  // —— TopoJSON demo：fetch world-atlas countries-110m → topoToGeo → 注入（含 values 着色）——
+  const topoEl = document.getElementById('map-topo')
+  if (topoEl) {
+    customElements.whenDefined('oas-map').then(async () => {
+      try {
+        const [{ topoToGeo }, res] = await Promise.all([import('@oas-ui/ui/data/map/topojson'), fetch('/demo/world-110m.json')])
+        topoEl.geojson = res.ok ? topoToGeo(await res.json()) : null
+        topoEl.values = worldValues          // 国家名 → 人口；properties.name 直配（27 国着色）
+      } catch {
+        topoEl.geojson = null               // demo 数据加载失败 → 组件空态占位
+      }
+    })
   }
   // —— 钻取编排 demo（oas-map-drill）：等定义后注入，同展示代码口径 ——
   const drillEl = document.getElementById('map-drill')
@@ -298,6 +398,7 @@ onMounted(async () => {
 | `bins` | 分级段数：2–12 整数切换分级配色（数值等宽分箱、每档代表色，图例换档位色块 + 区间标签）；缺省 / 非法值 = 连续色阶 | — | — |
 | `legend` | 色阶图例开关（默认开）：连续模式为渐变条 + 两端数值，bins 模式为档位色块 + 区间标签；`"false"` 关闭 | `string` | `true` |
 | `locale` | 数值格式化的生效 locale（自身属性 > config-provider > 全局 locale，非法标签安全回落不抛错）。`<title>` 与图例数值的千分位 / 小数分隔符形态随之；运行时切换属性或全局 locale 均即时重绘 | — | — |
+| `projection` | 投影名（默认 `mercator` = 内置 Web 墨卡托）：`import '@oas-ui/ui/data/map/projections'` 即注册 `equirectangular`（等矩形）与 `natural-earth`（Natural Earth 伪圆柱）两个内置世界投影后按名切换；未注册名 dev 告警一次并回落墨卡托；切换属性即时重绘（同一份数据直接对比观感）。自定义投影用子路径导出的 `registerMapProjection` 注册（同名覆盖） | `string` | `mercator` |
 | `region-key` | 区域键字段名：取要素 `properties` 的哪个字段作为数值匹配键（默认 `name`，可指 `adcode` 等要素属性；属性值缺失的要素按无数据参与） | `string` | `name` |
 
 #### Property（JS property；是否写回 attribute 见各行说明）
@@ -312,7 +413,7 @@ onMounted(async () => {
 
 | 方法 | 签名 | 说明 |
 | --- | --- | --- |
-| `project` | `project(lon: number, lat: number): { x: number; y: number } \| null` | 当前渲染帧的经纬度 → svg 像素坐标。返回坐标与最近一次渲染的 path 同帧同精度（数据换新 / 容器 resize 重绘后自动跟随新帧）；未渲染 / 空态帧 / 非有限经纬度返回 null（超界纬度按 Web 墨卡托边界夹取后仍返回坐标）。配合 `oas-map-render` 事件供气泡 / 打点等覆盖层批量重定位 |
+| `project` | `project(lon: number, lat: number): { x: number; y: number } \| null` | 当前渲染帧的经纬度 → svg 像素坐标。返回坐标与最近一次渲染的 path 同帧同精度（数据换新 / 容器 resize 重绘后自动跟随新帧）；未渲染 / 空态帧 / 非有限经纬度返回 null。超界纬度分投影口径：内置墨卡托夹到 ±85.05° 后仍返回坐标（与渲染一致）；equirectangular / natural-earth 及自定义 raw 按各自定义计算、组件不做钳制（超出 ±90° 属非法数据）；raw 返回 null 时对有限经纬度同样返回 null。配合 `oas-map-render` 事件供气泡 / 打点等覆盖层批量重定位 |
 
 #### 事件
 

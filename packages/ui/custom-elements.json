@@ -37328,6 +37328,13 @@
               "default": "true"
             },
             {
+              "name": "projection",
+              "type": {
+                "text": "string"
+              },
+              "default": "mercator"
+            },
+            {
               "name": "aria-label"
             },
             {

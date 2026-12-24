@@ -7,8 +7,11 @@ import {
   featureToPath,
   normalizeGeoJson,
   regionKeyOf,
+  resolveMapProjection,
+  mercatorRaw,
   type GeoFeatureCollection,
   type MapProjection,
+  type MapRawProjection,
 } from './map-geometry.js'
 import {
   binIndex,
@@ -154,6 +157,8 @@ svg {
  * - `region-key`：区域键字段名（默认 `name`，可指 `adcode` 等要素属性）
  * - `bins`：分级段数（2–12 整数；缺省/非法 = 连续色阶）
  * - `legend`：色阶图例开关（默认开；`legend="false"` 关闭）
+ * - `projection`：投影名（默认 `mercator`；`@oas-ui/ui/data/map/projections` 子路径 import 即注册
+ *   `equirectangular` / `natural-earth`，未注册名 devWarn 一次并回落墨卡托，切换即时重绘）
  * - `locale`：数值格式化生效 locale（自身 > config-provider > 全局，非法标签安全回落）
  * - `aria-label`：宿主显式命名优先，缺省走 i18n
  *
@@ -176,6 +181,9 @@ export class OASMap extends OASElement {
       'region-key',
       'bins',
       'legend',
+      // 投影名（默认 mercator；projections 子路径注册 equirectangular / natural-earth，
+      // 未注册回落墨卡托；切换属性 → attributeChangedCallback → update 重绘）
+      'projection',
       'aria-label',
       // 数值格式化的生效 locale（自身 > provider > 全局，非法标签安全回落；详见 shared/element-locale）
       'locale',
@@ -260,6 +268,8 @@ export class OASMap extends OASElement {
   private lastRenderWidth = 0
   /** 退化几何告警 once 标记：同一数据帧内重复 update 只告警一次（文档口径），geojson 换新时重置 */
   private projWarned = false
+  /** 未注册投影告警的最近名字：同名不重复告警，换名（含换回）再告警一次 */
+  private projectionWarned: string | null = null
 
   /** 缓存节点引用与事件绑定（render 与水合路径共用，一次生命周期只走其中一条） */
   private bind(): void {
@@ -318,6 +328,23 @@ export class OASMap extends OASElement {
     return true
   }
 
+  /**
+   * 生效的原始投影：`projection` 属性（trim 后）经注册表解析；未注册名 devWarn 一次
+   * （同名字只告一次，换名再告警）并回落墨卡托。属性缺省/空白 = 内置墨卡托（零漂移）。
+   */
+  private resolveRawProjection(): MapRawProjection {
+    const name = this.getAttr('projection', 'mercator').trim() || 'mercator'
+    const raw = resolveMapProjection(name)
+    if (raw) return raw
+    if (this.projectionWarned !== name) {
+      this.projectionWarned = name
+      devWarn(
+        `[oas-map] projection "${name}" 未注册（可 import '@oas-ui/ui/data/map/projections' 或用 registerMapProjection 注册），已回落墨卡托`,
+      )
+    }
+    return mercatorRaw
+  }
+
   protected override update(): void {
     const svg = this.shadow.querySelector<SVGSVGElement>('svg')
     const legend = this.shadow.querySelector<HTMLElement>('[part="legend"]')
@@ -350,7 +377,7 @@ export class OASMap extends OASElement {
     const renderWidth = wrapper.clientWidth > 0 ? wrapper.clientWidth : DEFAULT_MAP_WIDTH
     this.lastRenderWidth = renderWidth
 
-    const proj = createProjection(fc, renderWidth, null, VIEWBOX_PAD_RATIO)
+    const proj = createProjection(fc, renderWidth, null, VIEWBOX_PAD_RATIO, this.resolveRawProjection())
     // 退化几何（全部点重合 / 无有效坐标点 → 数据帧宽高为 0）投影帧无法成立：统一回落
     // 空态分支（含 devWarn，同一数据帧内只告警一次），不渲染空白块
     if (!proj) {
@@ -427,7 +454,9 @@ export class OASMap extends OASElement {
   /**
    * @apiMethod 当前渲染帧的经纬度 → svg 像素坐标投影。返回坐标与最近一次渲染的 path 坐标
    * 同帧同精度（数据换新 / 容器 resize 重绘后自动跟随新帧）；未渲染 / 空态帧 / 非有限
-   * 经纬度返回 null（超界纬度按 Web 墨卡托边界夹取后仍返回坐标，与渲染行为一致）。
+   * 经纬度返回 null。超界纬度分投影口径：内置墨卡托夹到 ±85.05° 后仍返回坐标（与渲染
+   * 一致）；equirectangular / natural-earth 及自定义 raw 按各自定义计算、组件不做钳制
+   * （超出 ±90° 属非法数据）；raw 返回 null 时 project 对有限经纬度同样返回 null。
    * 配合 `oas-map-render` 事件使用：覆盖层（气泡 / 打点）在该事件后用 `detail.project`
    * 批量重定位。
    */

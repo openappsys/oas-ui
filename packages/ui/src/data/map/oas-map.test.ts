@@ -1,9 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { setLocale, registerLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import de from '@oas-ui/i18n/de'
 import '@oas-ui/i18n'
 import { OASMap } from './index.js'
+import { topoToGeo } from './topojson/index.js'
+// 三批投影子路径：import 即注册 equirectangular / natural-earth（注册表模块级共享，
+// 默认 mercator 行为不受影响——zero-drift 契约由下方「缺省与显式 mercator 帧一致」用例守住）
+import './projections/index.js'
 
 import { readShadowStyleText } from '@oas-ui/core/styles'
 
@@ -706,5 +712,152 @@ describe('OASMap', () => {
     // 新帧内投影落点应在可视域内
     expect(after!.x).toBeGreaterThanOrEqual(0)
     expect(after!.y).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe('projection 属性（投影选项，三批）', () => {
+  /** 首个区域 path 的 d 与 svg 尺寸（投影帧指纹） */
+  function frameOf(el: OASMap): { d: string | null; w: string | null; h: string | null } {
+    const path = el.shadowRoot!.querySelector('svg .region')
+    const svg = svgOf(el)
+    return { d: path?.getAttribute('d') ?? null, w: svg.getAttribute('width'), h: svg.getAttribute('height') }
+  }
+
+  it('缺省与显式 mercator 帧一致（零漂移）；equirectangular 帧不同（高纬不拉伸）', () => {
+    // 本文件顶部已 import './projections/index.js'（import 即注册内置投影）
+    const def = mount({ geojson: FC })
+    const merc = mount({ geojson: FC }, { projection: 'mercator' })
+    const equi = mount({ geojson: FC }, { projection: 'equirectangular' })
+    const fd = frameOf(def)
+    const fm = frameOf(merc)
+    const fe = frameOf(equi)
+    // 缺省 = 墨卡托（逐属性一致：零漂移契约）
+    expect(fd.d).toBe(fm.d)
+    expect(fd.w).toBe(fm.w)
+    expect(fd.h).toBe(fm.h)
+    // 等矩形投影：纬度线性不拉伸 → 同数据帧高大于墨卡托（30–32°N 低纬区两者接近但经纬比不同）
+    // 甲省 100–102°E × 30–32°N：墨卡托 y 跨 mercatorY 差，等矩形 y 跨 2° 弧度——帧宽同（经度同），
+    // 高度差异微小但确定存在；这里用确定性断言：帧必不同
+    expect(fe.d).not.toBe(fd.d)
+    expect(fe.h).not.toBe(fd.h)
+    // 投影切换不改环数（几何完整性不受投影影响）
+    expect(regionsOf(equi).length).toBe(2)
+  })
+
+  it('切换 projection 属性即时重绘（observedAttributes 增量路径）+ 回切恢复', () => {
+    const el = mount({ geojson: FC })
+    const before = frameOf(el)
+    el.setAttribute('projection', 'natural-earth')
+    const ne = frameOf(el)
+    expect(ne.d, '切投影应重绘 path（natural-earth 高纬收缩 → 帧与坐标必变）').not.toBe(before.d)
+    // 回切墨卡托：恢复原帧（确定性投影，同输入同输出）
+    el.setAttribute('projection', 'mercator')
+    const back = frameOf(el)
+    expect(back.d).toBe(before.d)
+    expect(back.h).toBe(before.h)
+  })
+
+  it('切换后 project() 跟随新帧（oas-map-render detail 同帧）', () => {
+    const el = mount({ geojson: FC })
+    const mercPoint = el.project(101, 32)!
+    el.setAttribute('projection', 'equirectangular')
+    const equiPoint = el.project(101, 32)!
+    expect(equiPoint, '投影切换后 project() 应给出新帧坐标').not.toEqual(mercPoint)
+    // 新帧坐标仍落在可视域内（帧语义完整）
+    expect(equiPoint.x).toBeGreaterThanOrEqual(0)
+    expect(equiPoint.y).toBeGreaterThanOrEqual(0)
+    expect(equiPoint.x).toBeLessThanOrEqual(Number(svgOf(el).getAttribute('width')))
+    expect(equiPoint.y).toBeLessThanOrEqual(Number(svgOf(el).getAttribute('height')))
+  })
+
+  it('未注册投影名 devWarn 一次并回落墨卡托（换名再告警，同名不重复）', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const baseline = frameOf(mount({ geojson: FC }))
+      const el = mount({ geojson: FC })
+      // 未注册名 → 回落墨卡托帧
+      el.setAttribute('projection', 'nope-one')
+      expect(frameOf(el).d).toBe(baseline.d)
+      expect(warn, '未注册名应 devWarn 一次').toHaveBeenCalledTimes(1)
+      expect(String(warn.mock.calls[0]?.[0])).toContain('nope-one')
+      // 同名重复 update 不重复告警（换 bins 触发重绘，投影名未变）
+      el.setAttribute('bins', '4')
+      expect(warn).toHaveBeenCalledTimes(1)
+      // 换另一个未注册名 → 再告警一次（每次换名只告一次）
+      el.setAttribute('projection', 'nope-two')
+      expect(warn).toHaveBeenCalledTimes(2)
+      expect(String(warn.mock.calls[1]?.[0])).toContain('nope-two')
+      // 回到合法名 → 不告警且帧切换生效
+      el.setAttribute('projection', 'equirectangular')
+      expect(warn).toHaveBeenCalledTimes(2)
+      expect(frameOf(el).d).not.toBe(baseline.d)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('projection 属性值去首尾空白（宿主书写容错）', () => {
+    const strict = mount({ geojson: FC }, { projection: 'equirectangular' })
+    const padded = mount({ geojson: FC }, { projection: '  equirectangular  ' })
+    expect(frameOf(padded).d).toBe(frameOf(strict).d)
+  })
+})
+
+// —— world-110m demo fixture 数值着色链（真实 demo 数据口径）——
+// 与文档站 TopoJSON demo 共用一份 fixture（跨包只读）：topoToGeo 解码 → values 注入 →
+// data-has-value 着色是 demo 页的真实链路；键 = Natural Earth 110m properties.name。
+describe('world-110m fixture 数值着色链（真实 demo 数据口径）', () => {
+  const WORLD_110M_PATH = resolve(import.meta.dirname, '../../../../docs/docs/public/demo/world-110m.json')
+
+  /** demo 页 worldValues 的等价物（含 world-simplified 长名与 110m 短名双拼写；未匹配键被忽略） */
+  const worldValues: Record<string, number> = {
+    China: 1410,
+    India: 1430,
+    'United States of America': 340,
+    Indonesia: 280,
+    Brazil: 220,
+    Nigeria: 220,
+    Pakistan: 240,
+    Russia: 144,
+    Japan: 124,
+    Mexico: 130,
+    Ethiopia: 126,
+    Philippines: 120,
+    Egypt: 112,
+    'Dem. Rep. Congo': 100,
+    'Democratic Republic of the Congo': 100,
+    Vietnam: 100,
+    Iran: 90,
+    Turkey: 85,
+    Germany: 84,
+    Thailand: 72,
+    'United Kingdom': 68,
+    France: 68,
+    Tanzania: 65,
+    'United Republic of Tanzania': 65,
+    'South Africa': 60,
+    Kenya: 55,
+    Myanmar: 55,
+    Colombia: 52,
+    'South Korea': 52,
+  }
+
+  it('topoToGeo 解码 + values 注入 → 27 国 data-has-value（着色链路端到端）', () => {
+    const fc = topoToGeo(JSON.parse(readFileSync(WORLD_110M_PATH, 'utf-8')))
+    expect(fc?.type, 'fixture 应解码为 FeatureCollection（非法输入才是 null）').toBe('FeatureCollection')
+    const el = mount({ geojson: fc, values: worldValues })
+    const regions = Array.from(regionsOf(el))
+    // 176 面 = countries-110m 全部要素（中国要素为完整区划口径，无独立离岛要素）
+    expect(regions.length).toBe(176)
+    const withValue = regions.filter((r) => r.hasAttribute('data-has-value'))
+    expect(withValue.length, '29 个键（含双拼写）应命中 27 国着色').toBe(27)
+    // 口径抽查：中国着色、无独立离岛要素
+    const keys = regions.map((r) => r.getAttribute('data-key'))
+    expect(keys, '无独立离岛要素（完整区划口径）').not.toContain('Taiwan')
+    const china = regions.find((r) => r.getAttribute('data-key') === 'China')
+    expect(china?.hasAttribute('data-has-value'), 'China 应着色（name 键直配）').toBe(true)
+    // 同一 fc 不注入 values → 全部无数据（demo 回退口径）
+    const bare = mount({ geojson: fc })
+    expect(bare.shadowRoot!.querySelectorAll('path[data-has-value]').length).toBe(0)
   })
 })

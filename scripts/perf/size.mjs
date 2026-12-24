@@ -794,6 +794,10 @@ const COMPONENT_ENTRIES = [
   // src/index.ts（tree-shaking 边界即批次边界），逐链独立预算档
   { id: 'mapDrill', entry: 'data/map/drill', spec: '@oas-ui/ui/data/map/drill' },
   { id: 'mapPoints', entry: 'data/map/points', spec: '@oas-ui/ui/data/map/points' },
+  // data/map 三批独立子路径（世界投影 / TopoJSON 解码）：纯函数子路径，不注册 custom element
+  // 也不进全量入口，逐链独立预算档（零组件依赖：链上只有 map-geometry 纯函数 + dev-warn）
+  { id: 'mapProjections', entry: 'data/map/projections', spec: '@oas-ui/ui/data/map/projections' },
+  { id: 'mapTopojson', entry: 'data/map/topojson', spec: '@oas-ui/ui/data/map/topojson' },
   // —— commerce 族逐链计量（2026-11-25 包体分级批首建：commerce 本体冻结大众功能集，
   // 逐链预算拦截膨胀；新增 L3 能力子路径另登记 l3-registry + 独立档） ——
   { id: 'commercePrice', entry: 'commerce/price', spec: '@oas-ui/ui/commerce/price' },
@@ -891,7 +895,7 @@ const BUDGETS = [
     get: () => componentMeasures.table.gzipBytes,
     limit: 103 * 1024, // 103 KB（2026-12-20 portal 桥接事件回传批：实测 98.0 KB 顶穿前档 97 KB，归因后微调 103 KB）
     basis:
-      '实测 gzip 66.2 KB（v2.6.4 默认入口 = 基础表格，不含 edit；链含 core 骨架 + virtual-list + i18n + pagination + 列设置/导出/移动降级与展示集快照，不含编辑器族），上浮约 12% 定档 74 KB；前档 108 KB 为默认入口含 edit 口径；2026-11-03 core 子路径导入批后实测 60.7 KB（绕开 barrel 不再连带 form-element+escape 虚重，回落至预警线以下）；2026-11-14 行模型数据层接线批后实测 73.0 KB（前测 70.7 KB，+2.3 KB / +5 文件），触前档预警线——增量为 preserveModules 拆分税（headless 公开面与组件同源接线，model-core 实现文件随组件链拆分入链；真实 bundler 单 bundle 打包下为中性或更小，同 2026-11-03 core 子路径批先例），同源搬迁无真实代码增量，上浮约 15% 重定档 84 KB；2026-11-15 server 分组批后实测 76.1 KB（前档 75.0，+1.1 KB：请求协议 groupBy/分组行分区接线/组行双形态渲染与层级折叠），顶穿前预警线 75.6，按实测上浮约 12% 重定档 85 KB（预警线恢复有效）；2026-11-15 渲染组织批后实测 77.1 KB（前档 76.1，+1.0 KB：render-chunk 分批渲染接线——首帧 chunk + rAF 追加 + 代次守卫），顶穿前预警线 76.5，按实测上浮约 12% 重定档 87 KB（预警线恢复有效）；2026-11-16 缺口补齐续批 + 列虚拟×server 分组兼容后实测 78.6 KB（前档 77.9，+1.5 KB：缓冲上界淘汰/空值组/宿主合计行 + 组行列窗口兼容），按实测上浮约 12% 重定档 88 KB（预警线恢复有效）；2026-11-27 插件机制接线批（.plugins 实例注入运行时 + 宿主 API 懒构造）后实测 80.4 KB（预警线 79.2 首次越过：+1.4 KB 为插件运行时接线与契约实现；按「接线相对增量 ≤ +1.5 KB」的预算口径达标，绝对基线含渲染签名税修复批同值写入 +0.3 KB 先行），触预警线归因在此记录、暂不重定档（档内余量 7.6 KB）；2026-11-29 单元格右键菜单协议（oas-cell-context 派发 + 委托监听 + 占位行 payload，随 oas-table 本体入链）后实测 80.8 KB（+0.4 KB；预警线 79.2 仍在预警区，档内余量 7.2 KB，暂不重定档）；2026-12-15 浮层 portal 默认化与连带修复批后实测 88.2 KB 顶穿前档 88（本批前 85.7 KB，+2.5 KB：共享 overlay-portal 设施随链入链——transform/filter/contain 捕获逃逸防护 + 主题变量转发 + 插槽桥接 + 焦点保全，多组件复用只计一次；table 行高测量死锁修复属缺陷修复而非重复代码），按实测留约 4.3% 余量重定档 92 KB，预算门禁恢复贴线约束（90% 预警线随实测处于预警区，WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 跨 portal 上下文保活与浮层宿主表面适配批后实测 92.2 KB（94445 B）顶穿前档 92 KB——归因：core/config-context 逻辑锚点与逻辑子树上溯 + floating 新增 getViewportRect（可视视口 offset 夹取）+ overlay-portal 全屏 retarget/焦点保持与打印隐藏随链入链，属真实能力接线与缺陷修复而非重复代码，共享设施多组件复用只计一次；按实测留约 5.2% 余量重定档 97 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-20 portal 桥接插槽事件回传与双绑定去重批后实测 98.0 KB（100390 B）顶穿前档 97 KB——归因：shared/overlay-portal 新增桥接子树冒泡事件逻辑回传（原生冒泡事件与本库 oas-* 事件清单、影子感知语义路径与 target 保留、懒挂接与全屏迁移补偿）+ 新增零依赖叶子模块 shared/portal-event-origin（桥接根账本与嵌套克隆压平溯源）+ outside-dismiss 同派发链去重，属真实缺陷修复而非重复代码，共享设施多组件复用只计一次；按实测留约 5.1% 余量重定档 103 KB（WARN 照实亮黄，沿先例口径如实记入）',
+      '实测 gzip 66.2 KB（v2.6.4 默认入口 = 基础表格，不含 edit；链含 core 骨架 + virtual-list + i18n + pagination + 列设置/导出/移动降级与展示集快照，不含编辑器族），上浮约 12% 定档 74 KB；前档 108 KB 为默认入口含 edit 口径；2026-11-03 core 子路径导入批后实测 60.7 KB（绕开 barrel 不再连带 form-element+escape 虚重，回落至预警线以下）；2026-11-14 行模型数据层接线批后实测 73.0 KB（前测 70.7 KB，+2.3 KB / +5 文件），触前档预警线——增量为 preserveModules 拆分税（headless 公开面与组件同源接线，model-core 实现文件随组件链拆分入链；真实 bundler 单 bundle 打包下为中性或更小，同 2026-11-03 core 子路径批先例），同源搬迁无真实代码增量，上浮约 15% 重定档 84 KB；2026-11-15 server 分组批后实测 76.1 KB（前档 75.0，+1.1 KB：请求协议 groupBy/分组行分区接线/组行双形态渲染与层级折叠），顶穿前预警线 75.6，按实测上浮约 12% 重定档 85 KB（预警线恢复有效）；2026-11-15 渲染组织批后实测 77.1 KB（前档 76.1，+1.0 KB：render-chunk 分批渲染接线——首帧 chunk + rAF 追加 + 代次守卫），顶穿前预警线 76.5，按实测上浮约 12% 重定档 87 KB（预警线恢复有效）；2026-11-16 缺口补齐续批 + 列虚拟×server 分组兼容后实测 78.6 KB（前档 77.9，+1.5 KB：缓冲上界淘汰/空值组/宿主合计行 + 组行列窗口兼容），按实测上浮约 12% 重定档 88 KB（预警线恢复有效）；2026-11-27 插件机制接线批（.plugins 实例注入运行时 + 宿主 API 懒构造）后实测 80.4 KB（预警线 79.2 首次越过：+1.4 KB 为插件运行时接线与契约实现；按「接线相对增量 ≤ +1.5 KB」的预算口径达标，绝对基线含渲染签名税修复批同值写入 +0.3 KB 先行），触预警线归因在此记录、暂不重定档（档内余量 7.6 KB）；2026-11-29 单元格右键菜单协议（oas-cell-context 派发 + 委托监听 + 占位行 payload，随 oas-table 本体入链）后实测 80.8 KB（+0.4 KB；预警线 79.2 仍在预警区，档内余量 7.2 KB，暂不重定档）；2026-12-15 浮层 portal 默认化与连带修复批后实测 88.2 KB 顶穿前档 88（本批前 85.7 KB，+2.5 KB：共享 overlay-portal 设施随链入链——transform/filter/contain 捕获逃逸防护 + 主题变量转发 + 插槽桥接 + 焦点保全，多组件复用只计一次；table 行高测量死锁修复属缺陷修复而非重复代码），按实测留约 4.3% 余量重定档 92 KB，预算门禁恢复贴线约束（90% 预警线随实测处于预警区，WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 跨 portal 上下文保活与浮层宿主表面适配批后实测 92.2 KB（94445 B）顶穿前档 92 KB——归因：core/config-context 逻辑锚点与逻辑子树上溯 + floating 新增 getViewportRect（可视视口 offset 夹取）+ overlay-portal 全屏 retarget/焦点保持与打印隐藏随链入链，属真实能力接线与缺陷修复而非重复代码，共享设施多组件复用只计一次；按实测留约 5.2% 余量重定档 97 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-20 portal 桥接插槽事件回传与双绑定去重批后实测 98.0 KB（100390 B）顶穿前档 97 KB——归因：shared/overlay-portal 新增桥接子树冒泡事件逻辑回传（原生冒泡事件与本库 oas-* 事件清单、影子感知语义路径与 target 保留、懒挂接与全屏迁移补偿）+ 新增零依赖叶子模块 shared/portal-event-origin（桥接根账本与嵌套克隆压平溯源）+ outside-dismiss 同派发链去重，属真实缺陷修复而非重复代码，共享设施多组件复用只计一次；按实测留约 5.1% 余量重定档 103 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-23 i18n data 域切片细分批后实测 98326 B = 96.0 KB / 55 文件（较改前基线 101103 B 净 -2777 B / -2.71 KB）——归因：data 家族大切片（218 键）按组件域细分（gen-slices.mjs DATA_KEY_DOMAINS 映射单一真相源），主入口改引 table 域切片（table/dynamicInput 25 键）替代全量聚合片，链上不再携带 gantt/resource/chart/map/core 域键；分页文案（pagination.*）仍由链内 navigation/pagination 入口副作用导入注册，运行时覆盖不变（i18n-entry-registration 静态测试守卫）；limit 不动',
   },
   {
     // table/model：helper 型 L3（headless 数据层入口壳 + model-core 实现分离）。
@@ -966,7 +970,7 @@ const BUDGETS = [
     get: () => componentMeasures.gantt.gzipBytes,
     limit: 80 * 1024, // 80 KB（2026-11-03 再定档：pool 超配检测 + 资源负荷视图两个 opt-in 特性增量）
     basis:
-      'v2.6.2 定档 70 KB → 2026-11-03 定档 75 KB（P2 审计无冗余）→ 2026-11-03 定档 80 KB：其后增量全部已归因真实特性——pool 超配检测 +2.2 KB（静态引 resourcePool + 检测/事件/tooltip）、show-resource-load 负荷面板 +2.9 KB（shared 实现本体 1.74 + 渲染/CSS 1 + i18n 3 键 0.15，@oas-ui/ui/data/resource/load helper 档独立计量 1.8 KB）；2026-11-02 P2 式归因审计结论继续有效（无冗余）；2026-11-03 core 子路径导入批后实测 62.3 KB——此前「core barrel 上界口径产物真实可摇除」已由「内部源码直走 core 模块子路径绕开 barrel」取代，非表单链实测普遍 -5.9~-6.7 KB。预警线 72 KB；下次扩展仍须先归因评估',
+      'v2.6.2 定档 70 KB → 2026-11-03 定档 75 KB（P2 审计无冗余）→ 2026-11-03 定档 80 KB：其后增量全部已归因真实特性——pool 超配检测 +2.2 KB（静态引 resourcePool + 检测/事件/tooltip）、show-resource-load 负荷面板 +2.9 KB（shared 实现本体 1.74 + 渲染/CSS 1 + i18n 3 键 0.15，@oas-ui/ui/data/resource/load helper 档独立计量 1.8 KB）；2026-11-02 P2 式归因审计结论继续有效（无冗余）；2026-11-03 core 子路径导入批后实测 62.3 KB——此前「core barrel 上界口径产物真实可摇除」已由「内部源码直走 core 模块子路径绕开 barrel」取代，非表单链实测普遍 -5.9~-6.7 KB。预警线 72 KB；下次扩展仍须先归因评估；2026-12-23 i18n data 域切片细分批后实测 76856 B = 75.1 KB / 28 文件（较改前基线 79417 B 净 -2561 B / -2.50 KB）——归因：主入口改引 gantt 域切片替代全量聚合片（218 键）；同日 review 修复批复核：经独立审实测 gantt 运行期 import 闭包命中 0 个 resource.* 键（12 个 resource 键全由 oas-resource 组件消费，gantt 链携带 resource 本体的唯一路径是 pool 的 type-only import、运行期擦除），resource 前缀从 gantt 域归位 core 域——gantt 域定稿 30 键 = data 大切片运行期口径 ~13.8%（此前 42 键/~19.5% 口径含未消费的 resource 12 键，归因失实已修正），复核实测 76719 B = 74.9 KB / 28 文件（较细分批再 -137 B，链上仅携带 slices/data/gantt 30 键域切片）；域映射与覆盖性由 gen-slices DATA_KEY_DOMAINS + i18n-entry-registration 静态测试守卫；limit 不动',
   },
   {
     name: '@oas-ui/ui/data/json-viewer 链 gzip',
@@ -993,7 +997,7 @@ const BUDGETS = [
     get: () => componentMeasures.map.gzipBytes,
     limit: 28 * 1024, // 28 KB：实测 gzip 24.7 KB（core + i18n + 组件本体），上浮约 13%
     basis:
-      'oas-map 数据地图一批 MVP 首档 2026-12-23：实测 gzip 25289 B = 24.7 KB / 15 文件（链含 core + i18n registry + slices/data + element-locale 基座；组件本体 4 文件 5876 B = 5.7 KB——墨卡托投影/path 生成/色阶纯函数 + 组件，数据帧 px 直出 + ResizeObserver 重渲染，i18n slices/data 为 data 族共享切片随族内组件复用），上浮约 13% 定档 28 KB；二批（钻取编排/气泡标注层）与三批（投影选项/TopoJSON 输入）为独立子路径另立档，不进本档（tree-shaking 边界即批次边界）。2026-12-23 二批接线后复核：基础链新增 project() 公共方法 + oas-map-render 事件（约 +0.1 KB，公共 API 与覆盖层协作的最小增量），实测仍在档内',
+      'oas-map 数据地图一批 MVP 首档 2026-12-23：实测 gzip 25289 B = 24.7 KB / 15 文件（链含 core + i18n registry + slices/data + element-locale 基座；组件本体 4 文件 5876 B = 5.7 KB——墨卡托投影/path 生成/色阶纯函数 + 组件，数据帧 px 直出 + ResizeObserver 重渲染，i18n slices/data 为 data 族共享切片随族内组件复用），上浮约 13% 定档 28 KB；二批（钻取编排/气泡标注层）与三批（投影选项/TopoJSON 输入）为独立子路径另立档，不进本档（tree-shaking 边界即批次边界）。2026-12-23 二批接线后复核：基础链新增 project() 公共方法 + oas-map-render 事件（约 +0.1 KB，公共 API 与覆盖层协作的最小增量），实测仍在档内；2026-12-23 round-2 修复批复核：三批投影选项批的基础链侧增量（投影注册表 registerMapProjection/resolveMapProjection/mercatorRaw 内置注册 + 组件 resolveRawProjection 属性解析与回落告警路径）与 project()/oas-map-render 接线合计 +514 B，实测 gzip 25803 B = 25.2 KB / 15 文件——仍在 28 KB 档内但已贴预警线 25.2 KB（28×0.9），无冗余可清（注册表是 projections 子路径按名切换的机制本体），如实记录；下次基础链扩展须先归因评估；2026-12-23 i18n data 域切片细分批：data 聚合片改为域切片聚合壳（向后兼容，键集不变）后本链 +922 B——拆分税实测拆解：逐文件求和口径的框架性常量约 90 B + 聚合壳模块本体（5 个域切片 import/spread 转发）约 180 B + 逐文件词典共享损失约 650 B（原单文件词典按 gzip 字典跨键去重，拆 6 文件后各域独立成字典），实测 26725 B = 26.1 KB / 20 文件——WARN 照实亮黄如实记录，limit 不动；本组件下批迁 map 域切片后可回收该拆分税',
   },
   {
     name: '@oas-ui/ui/data/map/drill 链 gzip',
@@ -1002,7 +1006,7 @@ const BUDGETS = [
     get: () => componentMeasures.mapDrill.gzipBytes,
     limit: 32 * 1024, // 32 KB：实测 gzip 28.6 KB，上浮约 12%
     basis:
-      'oas-map 二批钻取编排首档 2026-12-23：实测 gzip 29296 B = 28.6 KB / 18 文件（链 = map 基础链全量 + drill 编排层：层级栈纯函数 + 组件本体 + i18n 三键——组合件形态随 import ../index.js 携带基础链，与族包/全量入口解耦），上浮约 12% 定档 32 KB；预警线 28.8 KB',
+      'oas-map 二批钻取编排首档 2026-12-23：实测 gzip 29296 B = 28.6 KB / 18 文件（链 = map 基础链全量 + drill 编排层：层级栈纯函数 + 组件本体 + i18n 三键——组合件形态随 import ../index.js 携带基础链，与族包/全量入口解耦），上浮约 12% 定档 32 KB；预警线 28.8 KB；2026-12-23 round-2 修复批复核：基础链注册表/解析路径增量（+514 B）随 import ../index.js 传导进 drill 链（共享 i18n 切片不重复计），实测 gzip 29740 B = 29.0 KB / 18 文件——触预警线 28.8 KB（WARN 照实亮黄），仍在 32 KB 档内；drill 编排层自身无新增冗余，增量全部来自基础链传导；下次扩展须先归因评估',
   },
   {
     name: '@oas-ui/ui/data/map/points 链 gzip',
@@ -1012,6 +1016,24 @@ const BUDGETS = [
     limit: 18.5 * 1024, // 18.5 KB：实测 gzip 16.2 KB，上浮约 14%
     basis:
       'oas-map 二批气泡标注层首档 2026-12-23：实测 gzip 16599 B = 16.2 KB / 11 文件（松耦合链：core + i18n registry + slices/data + element-locale 基座 + color-scale 纯函数复用 + 半径映射纯函数 + 组件本体；**不含 map 组件本体**——目标地图经 map property 松耦合传入，localName 判定 + import type 类型通道），上浮约 14% 定档 18.5 KB；预警线 16.7 KB',
+  },
+  {
+    name: '@oas-ui/ui/data/map/projections 链 gzip',
+    kind: 'absolute',
+    componentId: 'mapProjections',
+    get: () => componentMeasures.mapProjections.gzipBytes,
+    limit: 2.2 * 1024, // 2.2 KB：实测 gzip 1.87 KB，上浮约 18%
+    basis:
+      'oas-map 三批世界投影选项首档 2026-12-23：实测 gzip 1910 B = 1.87 KB / 2 文件（纯函数链：projections 入口（等矩形 + Natural Earth 伪圆柱标准多项式 + import 即注册）+ map-geometry 注册表与投影帧；零组件依赖、零第三方运行时），上浮约 18% 定档 2.2 KB；预警线 1.98 KB',
+  },
+  {
+    name: '@oas-ui/ui/data/map/topojson 链 gzip',
+    kind: 'absolute',
+    componentId: 'mapTopojson',
+    get: () => componentMeasures.mapTopojson.gzipBytes,
+    limit: 2.1 * 1024, // 2.1 KB：实测 gzip 1.83 KB，上浮约 15%
+    basis:
+      'oas-map 三批 TopoJSON 输入首档 2026-12-23：实测 gzip 1875 B = 1.83 KB / 2 文件（纯函数链：topoToGeo 入口（arcs delta 解码 + 量化 transform 反解 + 负索引弧段反向拼接 + Polygon/MultiPolygon + properties 透传 + devWarn 容错）+ dev-warn 通道；**不含 map-geometry**——GeoFeature 类型走 import type 构建期擦除，零组件依赖、零第三方运行时），上浮约 15% 定档 2.1 KB；预警线 1.89 KB；2026-12-23 round-2 边角修复批（decodeArcs 非有限坐标守卫 + 嵌套 GeometryCollection 拒绝 + 环独立点口径对齐 ringToPath + objectName trim 查表）+73 B，实测 gzip 1948 B = 1.90 KB / 2 文件——微超预警线 1.89 KB（WARN 照实亮黄）、仍在 2.1 KB 档内；增量全部为容错守卫与口径对齐（无冗余可清），如实记录',
   },
   {
     name: '@oas-ui/theme index.css gzip',

@@ -3,8 +3,10 @@
  *
  * 契约：
  * - 零 DOM 依赖：SSR 快照与客户端渲染共用，同一输入输出逐字节确定（无模块级随机 / 自增 id）；
- * - Web 墨卡托投影（球面等比圆柱）：经度 → 弧度线性映射、纬度经正形等量纬度非线性映射，
- *   纬度夹到 ±85.0511°（Web 墨卡托标准边界，防极点 y → ∞ 发散）；
+ * - 原始投影型可插拔：内置 Web 墨卡托（球面等比圆柱，经度 → 弧度线性映射、纬度经正形等量
+ *   纬度非线性映射，纬度夹到 ±85.0511° 即 Web 墨卡托标准边界，防极点 y → ∞ 发散）；
+ *   模块级注册表（registerMapProjection / resolveMapProjection）承载具名投影，
+ *   createProjection 接受任意原始投影，缺省墨卡托（历史行为零漂移）；
  * - **坐标直出 px**：createProjection 接收目标渲染宽高，输出已含等比缩放与居中的 svg 像素
  *   坐标——不用 viewBox 变换（Chromium 在 shadow root 内对 viewBox 变换的 SVG 子元素命中
  *   测试错位的引擎缺陷会让点击 / 悬停 / title 全部失效，px 直出从根上移除触发条件）；
@@ -39,7 +41,7 @@ export interface Bounds {
 /**
  * 投影帧：目标盒内的 svg 像素坐标映射。
  *
- * 数据帧（弧度空间，四周留 paddingRatio 比例留白）等比缩放进目标盒并居中——
+ * 数据帧（投影空间，四周留 paddingRatio 比例留白）等比缩放进目标盒并居中——
  * 即 preserveAspectRatio="xMidYMid meet" 的手动等价（保形不拉伸）。
  */
 export interface MapProjection {
@@ -47,8 +49,11 @@ export interface MapProjection {
   svgWidth: number
   /** svg 输出高（px）：显式目标高时为等比适配后的实际占高；缺省按数据宽高比推导 */
   svgHeight: number
-  /** 经纬度（度）→ svg px 坐标（已含缩放与居中，按帧精度舍入） */
-  project(lon: number, lat: number): { x: number; y: number }
+  /**
+   * 经纬度（度）→ svg px 坐标（已含缩放与居中，按帧精度舍入）。
+   * 原始投影返回 null / 非有限结果时返回 null（消费端整环放弃）。
+   */
+  project(lon: number, lat: number): { x: number; y: number } | null
   /**
    * 与坐标同精度的格式化（px 空间固定 2 位小数，0.01px 远低于视觉阈值且字符串紧凑；
    * path 拼装必须用它，不得另用异精度格式化——失配会让坐标与可视域失准）
@@ -72,6 +77,61 @@ export function mercatorY(latDeg: number): number {
   const rad = lat * DEG2RAD
   return Math.log(Math.tan(Math.PI / 4 + rad / 2))
 }
+
+/**
+ * 原始投影型：经纬度（十进制度）→ 投影空间坐标（弧度 / 投影自有单位）。
+ * 返回 null 表示该点不可投影（不可判定坐标的非法点）——消费端按「整环放弃」容错
+ * （形状完整性优先，与非法坐标点同则）。
+ *
+ * 自定义 raw 的责任边界（组件层不做二次兜底）：
+ * - 纬度钳制 / 越界处理由 raw 自行负责：内置墨卡托夹取 ±85.05° 防发散；等矩形等线性
+ *   投影按各自定义计算（组件不代为钳制，超出 ±90° 属宿主数据问题）；
+ * - 返回非有限值（NaN / Infinity）按 null 同则处理（消费端「整环放弃」）。
+ */
+export type MapRawProjection = (lonDeg: number, latDeg: number) => { x: number; y: number } | null
+
+/**
+ * 内置 Web 墨卡托原始投影（纬度夹取 ±MAX_MERCATOR_LAT 防极点发散）。
+ * 有限输入恒可投影（不返回 null），缺省参数下组件行为与历史版本逐字节一致（零漂移）。
+ */
+export const mercatorRaw: MapRawProjection = (lonDeg, latDeg) => ({
+  x: mercatorX(lonDeg),
+  y: mercatorY(latDeg),
+})
+
+/**
+ * 模块级具名投影注册表（import 期注册即确定 → SSR 快照与客户端渲染共用同一份）。
+ * 内置 `mercator` 随本模块加载注册；`@oas-ui/ui/data/map/projections` 子路径 import 即注册
+ * `equirectangular` / `natural-earth`；宿主可用 registerMapProjection 注册自定义投影。
+ */
+const projectionRegistry = new Map<string, MapRawProjection>()
+
+/**
+ * 注册具名投影（同名覆盖，与 i18n registerLocale 同口径）。
+ * 非字符串名 / 空白名 / 非函数 raw 静默忽略（纯函数模块不告警不抛错；
+ * 渲染侧的「未注册回落」告警由组件层负责）。
+ *
+ * ⚠️ 不推荐覆盖内置 `mercator`：组件属性缺省路径（`projection` 属性未设置时默认走
+ * 注册表 `'mercator'`）与 createProjection 显式缺省参数（`raw` 缺省直用内置
+ * `mercatorRaw` 常量）会因此语义分叉——属性路径用覆盖后的 raw、显式缺省路径仍是
+ * 原生墨卡托，同一组件两种入口行为不一致。确需换算法定制时注册**新名字**并显式设置
+ * `projection` 属性；覆盖后要恢复原生墨卡托，可用 projections 子路径 re-export 的
+ * `mercatorRaw` 重新 `registerMapProjection('mercator', mercatorRaw)`。
+ */
+export function registerMapProjection(name: string, raw: MapRawProjection): void {
+  if (typeof name !== 'string') return
+  const key = name.trim()
+  if (key === '' || typeof raw !== 'function') return
+  projectionRegistry.set(key, raw)
+}
+
+/** 解析具名投影；未注册 / 非字符串名返回 null（组件层据此回落墨卡托并 devWarn 一次） */
+export function resolveMapProjection(name: string): MapRawProjection | null {
+  if (typeof name !== 'string') return null
+  return projectionRegistry.get(name.trim()) ?? null
+}
+
+registerMapProjection('mercator', mercatorRaw)
 
 /** 坐标点合法（二元数值组且有限） */
 function isValidPosition(p: unknown): p is [number, number] {
@@ -131,8 +191,8 @@ function ringsOf(geometry: GeoFeature['geometry']): unknown[] {
   return out
 }
 
-/** 投影空间包围盒（无有效点返回 null） */
-export function projectedBounds(fc: GeoFeatureCollection): Bounds | null {
+/** 投影空间包围盒（按给定原始投影计算；无有效点返回 null） */
+export function projectedBounds(fc: GeoFeatureCollection, raw: MapRawProjection = mercatorRaw): Bounds | null {
   let minX = Infinity
   let minY = Infinity
   let maxX = -Infinity
@@ -142,8 +202,10 @@ export function projectedBounds(fc: GeoFeatureCollection): Bounds | null {
       if (!Array.isArray(ring)) continue
       for (const p of ring) {
         if (!isValidPosition(p)) continue
-        const x = mercatorX(p[0])
-        const y = mercatorY(p[1])
+        const pt = raw(p[0], p[1])
+        if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue
+        const x = pt.x
+        const y = pt.y
         if (x < minX) minX = x
         if (y < minY) minY = y
         if (x > maxX) maxX = x
@@ -166,16 +228,18 @@ export function projectedBounds(fc: GeoFeatureCollection): Bounds | null {
  *
  * 目标盒：`targetWidth` 必传（容器实际宽度 px；不可用时组件层回退默认值）；
  * `targetHeight` 传 null（缺省）时 svg 高按数据宽高比推导（height:auto 等比体验），
- * 传正数时按 min 缩放适配盒并居中（宿主固定高度的容器）。同一输入输出逐字节一致
- * （toFixed 固定位数，无任何环境相关量）。
+ * 传正数时按 min 缩放适配盒并居中（宿主固定高度的容器）。`raw` 为原始投影
+ * （缺省内置墨卡托，历史行为零漂移；`projection` 属性经注册表解析后传入）。
+ * 同一输入输出逐字节一致（toFixed 固定位数，无任何环境相关量）。
  */
 export function createProjection(
   fc: GeoFeatureCollection,
   targetWidth: number,
   targetHeight: number | null = null,
   paddingRatio = 0.04,
+  raw: MapRawProjection = mercatorRaw,
 ): MapProjection | null {
-  const bounds = projectedBounds(fc)
+  const bounds = projectedBounds(fc, raw)
   if (!bounds) return null
   const w = Math.max(bounds.maxX - bounds.minX, 0)
   const h = Math.max(bounds.maxY - bounds.minY, 0)
@@ -201,12 +265,13 @@ export function createProjection(
     svgWidth,
     svgHeight,
     project(lon: number, lat: number) {
-      const mx = mercatorX(lon)
-      const my = mercatorY(lat)
-      // 数据帧坐标（y 翻转：墨卡托 y 向上 → SVG y 向下）等比缩放 + 居中 → svg px
+      const pt = raw(lon, lat)
+      // 原始投影不可投影的点（null / 非有限结果）：消费端（ringToPath）整环放弃
+      if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null
+      // 数据帧坐标（y 翻转：投影 y 向上 → SVG y 向下）等比缩放 + 居中 → svg px
       return {
-        x: Number(fmt((mx - bounds.minX + pad) * scale + ox)),
-        y: Number(fmt((bounds.maxY - my + pad) * scale + oy)),
+        x: Number(fmt((pt.x - bounds.minX + pad) * scale + ox)),
+        y: Number(fmt((bounds.maxY - pt.y + pad) * scale + oy)),
       }
     },
     format: fmt,
@@ -231,6 +296,8 @@ export function ringToPath(ring: unknown, proj: Pick<MapProjection, 'project' | 
   let count = 0
   for (const p of ring) {
     const pt = proj.project(p[0], p[1])
+    // 原始投影不可投影的点（null）：与非法坐标点同则——整环放弃（形状完整性优先）
+    if (!pt) return null
     // 字符串化必须用投影帧自带的 format——异精度二次格式化会让坐标失准
     const xStr = proj.format(pt.x)
     const yStr = proj.format(pt.y)

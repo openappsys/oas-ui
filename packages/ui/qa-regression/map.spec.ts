@@ -428,3 +428,372 @@ test.describe('map 二批：钻取编排 + 气泡标注层', () => {
     expect(probe.inBaseRegion, '探针点应穿透命中底图区域 path').toBe(true)
   })
 })
+
+// —— 三批（投影选项 / TopoJSON 输入）真浏览器回归 ——
+// 两个新子路径的 demo 链路：fetch 真数据 → topoToGeo 解码 → 注入渲染（170+ 国家面）；
+// projection 属性切换走真实开关交互（oas-segmented 点击 → oas-change → 属性 → 重绘）。
+
+test.describe('map 三批：投影切换 + TopoJSON 输入', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(PAGE, { waitUntil: 'domcontentloaded' })
+    await up(page, 'oas-map')
+    await up(page, 'oas-segmented')
+  })
+
+  /** 等待某 demo 地图渲染出足量区域 path，返回 path 总数与首条 d（几何完整性由调用方断言） */
+  async function waitRegionCount(page: Page, id: string, min: number): Promise<{ count: number; firstD: string }> {
+    await page.waitForFunction(
+      ({ mapId, minCount }) => {
+        const el = document.getElementById(mapId) as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+        return (el?.shadowRoot?.querySelectorAll('path.region').length ?? 0) >= minCount
+      },
+      { mapId: id, minCount: min },
+      { timeout: 30_000 },
+    )
+    return page.evaluate((mapId) => {
+      const el = document.getElementById(mapId) as HTMLElement & { shadowRoot: ShadowRoot }
+      const paths = Array.from(el.shadowRoot.querySelectorAll<SVGPathElement>('path.region'))
+      return { count: paths.length, firstD: paths[0]?.getAttribute('d') ?? '' }
+    }, id)
+  }
+
+  test('⑦ topojson demo：fetch world-110m → topoToGeo → 注入渲染 176 国家面 + values 着色（真数据全链路）', async ({
+    page,
+  }) => {
+    // countries-110m 共 176 个面要素（147 Polygon + 29 MultiPolygon；中国要素为完整区划口径），
+    // 逐 feature 一条 path；values 注入后 27 国 data-has-value（着色链路结构断言）。
+    // 176 计数绑定本仓 fixture 版本（world-atlas countries-110m 重编码版：完整区划并环 +
+    // 反子午线拆环 + 南极底边收口，见 docs/docs/public/demo/world-110m.json 生成管线）；
+    // 更换 / 重生成 fixture 时必须同步复核此计数与相邻断言口径。
+    const { count, firstD } = await waitRegionCount(page, 'map-topo', 170)
+    expect(count, 'countries-110m 全部面要素应逐 feature 渲染为 path').toBe(176)
+    expect(firstD, 'path 必须携带真实几何（非空 d）').toMatch(/^M [\d.-]+ [\d.-]+/)
+    // 几何完整性：每条 path d 非空且以 M 开头、含闭合指令 Z（环未撕开）
+    const bad = await page.evaluate((mapId) => {
+      const el = document.getElementById(mapId) as HTMLElement & { shadowRoot: ShadowRoot }
+      return Array.from(el.shadowRoot.querySelectorAll<SVGPathElement>('path.region')).filter(
+        (p) => !(p.getAttribute('d') ?? '').startsWith('M ') || !(p.getAttribute('d') ?? '').includes(' Z'),
+      ).length
+    }, 'map-topo')
+    expect(bad, '全部 path 应具备完整闭合几何（M 开头 + Z 闭合）').toBe(0)
+    // 属性透传：区域 title 承载国家名（properties 透传链路真实生效）
+    const titles = await page.evaluate((mapId) => {
+      const el = document.getElementById(mapId) as HTMLElement & { shadowRoot: ShadowRoot }
+      return Array.from(el.shadowRoot.querySelectorAll('path.region > title'))
+        .map((t) => t.textContent ?? '')
+        .filter((t) => t.trim() !== '')
+    }, 'map-topo')
+    expect(titles.length, '全部区域应有非空 title（国家名）').toBe(176)
+    // —— values 着色链路（demo onMounted 注入 worldValues）——
+    const { hasValue, chinaHasValue, independentKey } = await page.evaluate((mapId) => {
+      const el = document.getElementById(mapId) as HTMLElement & { shadowRoot: ShadowRoot }
+      const regions = Array.from(el.shadowRoot.querySelectorAll<SVGPathElement>('path.region'))
+      return {
+        hasValue: regions.filter((r) => r.hasAttribute('data-has-value')).length,
+        chinaHasValue:
+          regions.find((r) => r.getAttribute('data-key') === 'China')?.hasAttribute('data-has-value') ?? false,
+        independentKey: regions.some((r) => r.getAttribute('data-key') === 'Taiwan'),
+      }
+    }, 'map-topo')
+    expect(
+      hasValue,
+      'demo 注入 worldValues 后应至少 27 国 data-has-value（键名失配会让全部灰底）',
+    ).toBeGreaterThanOrEqual(27)
+    expect(chinaHasValue, 'China 应着色（properties.name 直配）').toBe(true)
+    expect(independentKey, '完整区划口径：不得存在独立 data-key="Taiwan" 要素').toBe(false)
+    // —— 并环校验：中国 path 子路径数 ≥ 3（本岛 + 海南 + 岛内环）+ 岛内点的几何命中 ——
+    const islandHit = await page.evaluate((mapId) => {
+      const el = document.getElementById(mapId) as HTMLElement & {
+        shadowRoot: ShadowRoot
+        project: (lon: number, lat: number) => { x: number; y: number } | null
+      }
+      const chinaD = el.shadowRoot.querySelector<SVGPathElement>('path[data-key="China"]')?.getAttribute('d') ?? ''
+      const subpaths = (chinaD.match(/M /g) ?? []).length
+      const chinaPath = el.shadowRoot.querySelector<SVGPathElement>('path[data-key="China"]')!
+      // 坐标直出 px（无 viewBox 变换）：svg 用户坐标 = px 坐标，isPointInFill 直接几何判定
+      // （跨引擎一致，无视口 / 滚动 / elementFromPoint 的 shadow 重定向问题）
+      const inside = (lon: number, lat: number): boolean => {
+        const px = el.project(lon, lat)
+        return px ? chinaPath.isPointInFill(new DOMPoint(px.x, px.y)) : false
+      }
+      return {
+        subpaths,
+        // 岛内点（110m 粗化环的内部稳定点，已在 fixture 环上数值验证）必须命中 China path
+        hit: inside(121.45, 23.6),
+        // 负对照：海峡水域点（110m 大陆海岸线以西之外）不得命中（防整帧填充退化）
+        strait: inside(119.5, 24.5),
+      }
+    }, 'map-topo')
+    expect(islandHit.subpaths, 'China path 应含 ≥3 个子路径（本岛 + 海南 + 岛内环）').toBeGreaterThanOrEqual(3)
+    expect(islandHit.hit, '岛内点应几何命中 China path（并环的真实渲染证据）').toBe(true)
+    expect(islandHit.strait, '海峡水域点不得命中（防整帧填充退化）').toBe(false)
+    // —— 低纬环带并入 China（完整区划口径，中国要素含本岛+海南+岛内环+低纬环）：
+    // JD 源 10 环中 8 环全落 <20°N（数据层 10 环完整性由 fixture 管线校验）+
+    // 最南环带内点（~3.5°N，JD 最南环实测内点）几何命中 + 南缘纬度实测 ≈3.4°N ——
+    const scaHit = await page.evaluate((mapId) => {
+      const el = document.getElementById(mapId) as HTMLElement & {
+        shadowRoot: ShadowRoot
+        project: (lon: number, lat: number) => { x: number; y: number } | null
+      }
+      const chinaPath = el.shadowRoot.querySelector<SVGPathElement>('path[data-key="China"]')!
+      const chinaD = chinaPath.getAttribute('d') ?? ''
+      const inside = (lon: number, lat: number): boolean => {
+        const px = el.project(lon, lat)
+        return px ? chinaPath.isPointInFill(new DOMPoint(px.x, px.y)) : false
+      }
+      // 20°N 以南子路径：全部点 y > y(20°N)（投影 y 向下增大，纬度越低 y 越大）。
+      // JD 源 10 环中 8 环全落 <20°N，其中 2 个是 2 独立点零面积退化环（中沙/垂直线环），
+      // 被 topoToGeo / 渲染层既有容错丢弃（与 world-simplified 版渲染口径一致）→ 稳定可断言 6 个
+      const y20 = el.project(110, 20)!.y
+      const south20 = chinaD.split(/(?=M )/).filter((seg) => {
+        const ys = Array.from(seg.matchAll(/([-\d.]+) ([-\d.]+)/g)).map((m) => Number(m[2]))
+        return ys.length > 0 && ys.every((y) => y > y20)
+      }).length
+      // 南缘纬度实测：China 全点最大 y（最南）→ 投影纬度单调，二分反解该 y 对应纬度
+      let maxY = -Infinity
+      for (const m of chinaD.matchAll(/([-\d.]+) ([-\d.]+)/g)) maxY = Math.max(maxY, Number(m[2]))
+      let lo = 0
+      let hi = 20
+      for (let i = 0; i < 40; i++) {
+        const mid = (lo + hi) / 2
+        if (el.project(112.3, mid)!.y > maxY) lo = mid
+        else hi = mid
+      }
+      return { south20, southLat: (lo + hi) / 2, sca: inside(112.2, 3.5), scaWater: inside(112.3, 8) }
+    }, 'map-topo')
+    expect(
+      scaHit.south20,
+      'China 应含 ≥6 个整体位于 20°N 以南的子路径（有效低纬环：8 环 <20°N − 2 个零面积退化环被容错丢弃）',
+    ).toBeGreaterThanOrEqual(6)
+    expect(scaHit.sca, '最南环带内点（~3.5°N）应几何命中 China path（低纬环带并入的真实渲染证据）').toBe(true)
+    expect(scaHit.scaWater, '开阔水域点（无环覆盖）不得命中（防整帧填充退化）').toBe(false)
+    expect(
+      scaHit.southLat,
+      `China path 南缘纬度应 ≈3.4°N（最南环带，实测 ${scaHit.southLat.toFixed(2)}°N）`,
+    ).toBeGreaterThan(3.2)
+    expect(scaHit.southLat, 'China path 南缘纬度不得越过 3.2°N（量化精度护栏）').toBeLessThan(3.6)
+    // —— 渲染帧防护：全 path 坐标必须在 svg 帧内（解码越界即视觉越界）——
+    const frameBad = await page.evaluate((mapId) => {
+      const el = document.getElementById(mapId) as HTMLElement & { shadowRoot: ShadowRoot }
+      const svg = el.shadowRoot.querySelector('svg')!
+      const w = Number(svg.getAttribute('width'))
+      const h = Number(svg.getAttribute('height'))
+      let bad = 0
+      for (const p of Array.from(el.shadowRoot.querySelectorAll<SVGPathElement>('path.region'))) {
+        for (const m of (p.getAttribute('d') ?? '').matchAll(/([-\d.]+) ([-\d.]+)/g)) {
+          const x = Number(m[1])
+          const y = Number(m[2])
+          if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > w || y < 0 || y > h) bad++
+        }
+      }
+      return bad
+    }, 'map-topo')
+    expect(frameBad, '全部 path 坐标应落在投影帧内').toBe(0)
+  })
+
+  test('⑨ 中国要素置顶绘制：低纬环带真实 hover 命中 China（置顶后环带压邻国灰块的绘制顺序）', async ({ page }) => {
+    // 绘制/命中顺序 = GeoJSON 要素顺序（SVG 后绘制盖先绘制、elementFromPoint 取最上层）。
+    // 邻国（Malaysia/Philippines/Brunei 等）排前时其灰块在像素级紧贴并盖住低纬环条带边缘，
+    // 用户实抓「hover 中国框不到低纬环带」。fixture 管线把 China 要素置顶（最后绘制 = 压邻国之上）
+    // 后，此回归守住两件事：① 两份世界 fixture 的 China path 都是 .region 末位（结构断言）；
+    // ② 低纬环带代表点真实 hover（page.mouse）命中 China 且 :hover 高亮生效（感知断言）。
+    await waitRegionCount(page, 'map-topo', 170)
+
+    // ① 结构断言：TopoJSON 世界图（map-topo）与 GeoJSON 世界图（map-world）的 China path 都是末位
+    const order = await page.evaluate(() => {
+      const read = (id: string) => {
+        const el = document.getElementById(id) as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+        const paths = Array.from(el?.shadowRoot?.querySelectorAll<SVGPathElement>('path.region') ?? [])
+        return { total: paths.length, lastKey: paths.at(-1)?.getAttribute('data-key') ?? '' }
+      }
+      return { topo: read('map-topo'), world: read('map-world') }
+    })
+    expect(order.topo.lastKey, 'map-topo（TopoJSON 110m）China 应为末位 path（最后绘制压邻国）').toBe('China')
+    expect(order.world.lastKey, 'map-world（GeoJSON simplified）China 应为末位 path（最后绘制压邻国）').toBe('China')
+
+    // ② 感知断言：低纬环带代表点真实 hover → 命中 China + :hover 高亮描边
+    //    （先滚进视口：elementFromPoint 对视口外坐标恒 null。Firefox 的 instant scrollIntoView
+    //    异步生效——必须等 scrollY 静默，否则下面算的视口坐标对应滚动前位置，hover 落空）
+    await page.evaluate(() => {
+      document.getElementById('map-topo')?.scrollIntoView({ block: 'center', behavior: 'instant' })
+    })
+    await page.waitForFunction(
+      () => {
+        const w = window as unknown as { __oasScY?: number; __oasScT?: number }
+        if (w.__oasScY !== window.scrollY) {
+          w.__oasScY = window.scrollY
+          w.__oasScT = performance.now()
+          return false
+        }
+        return performance.now() - (w.__oasScT ?? 0) >= 300
+      },
+      undefined,
+      { timeout: 15000, polling: 60 },
+    )
+    //    选点（fixture 环带内点，几何归属已由诊断脚本逐点验证）：
+    //    - 最南环带 112.2,3.5（中国要素最南端，China path fill+stroke 内，紧贴 Malaysia 灰块）：
+    //      命中归属断言全引擎；:hover 高亮断言仅 chromium——firefox 合成 mousemove 的像素对齐
+    //      在 1px 级细环带处会落到环带外（实测 813.65→814 出界，无任何元素建立 hover），
+    //      属引擎几何精度限制，不影响命中归属（elementFromPoint 小数坐标仍命中 China）
+    //    - 东北段线环内点 118.78,11.4（近 Philippines 巴拉望灰块的段线环带内）：全引擎
+    // 引擎名（project 名 = 引擎名）：最南环带的高亮断言仅 chromium 执行（见选点注释）
+    const engine = test.info().project.name
+    const hits: Array<{ name: string; lon: number; lat: number; cx: number; cy: number; hoverCheck: boolean }> | null =
+      await page.evaluate(() => {
+        const el = document.getElementById('map-topo') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+        if (!el?.shadowRoot) return null
+        const svg = el.shadowRoot.querySelector('svg')!
+        const r = svg.getBoundingClientRect()
+        const project = (
+          el as unknown as { project: (lon: number, lat: number) => { x: number; y: number } | null }
+        ).project.bind(el)
+        return [
+          { name: '最南环带', lon: 112.2, lat: 3.5, hoverCheck: false },
+          { name: '东北段线环', lon: 118.78, lat: 11.4, hoverCheck: true },
+        ].map((pt) => {
+          const px = project(pt.lon, pt.lat)!
+          // move 坐标取整（与 firefox 合成事件的像素对齐行为一致，跨引擎可复现）
+          return { ...pt, cx: Math.round(r.x + px.x), cy: Math.round(r.y + px.y) }
+        })
+      })
+    expect(hits, 'map-topo 应已渲染且两个代表点都投影成功').toEqual([
+      expect.objectContaining({ name: '最南环带', lon: 112.2, lat: 3.5 }),
+      expect.objectContaining({ name: '东北段线环', lon: 118.78, lat: 11.4 }),
+    ])
+    // 基线：鼠标移出地图（视口左上角）后读 China path 静态描边——
+    // `.region:hover` 只作用于被悬停的那个 path，China 未被悬停时 computed 不受其他区域 hover 影响
+    await page.mouse.move(2, 2)
+    await page.waitForFunction(() => true)
+    const baseline = await page.evaluate(() => {
+      const el = document.getElementById('map-topo') as HTMLElement & { shadowRoot: ShadowRoot }
+      const china = el.shadowRoot.querySelector<SVGPathElement>('path[data-key="China"]')!
+      const cs = getComputedStyle(china)
+      return { stroke: cs.stroke, width: cs.strokeWidth }
+    })
+    for (const pt of hits!) {
+      // steps 插值移动：firefox 的 Juggler 对无 steps 的瞬移在 shadow SVG 细环带上可能不更新 hover
+      await page.mouse.move(pt.cx, pt.cy, { steps: 4 })
+      const doHoverAssert = engine !== 'firefox' || pt.hoverCheck
+      if (doHoverAssert) {
+        // :hover computed 的刷新在合成 mouse.move 后是异步的（Firefox 晚一个 refresh tick）——
+        // 用真实时间轮询（rAF 轮询会与 firefox 的 hover 样式刷新竞争导致假超时）
+        await page.waitForFunction(
+          () => {
+            const el = document.getElementById('map-topo') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+            const china = el?.shadowRoot?.querySelector<SVGPathElement>('path[data-key="China"]')
+            return china != null && getComputedStyle(china).strokeWidth === '1.5px'
+          },
+          undefined,
+          { timeout: 5000, polling: 100 },
+        )
+      }
+      const state = await page.evaluate(({ lon, lat, cx, cy }) => {
+        const el = document.getElementById('map-topo') as HTMLElement & { shadowRoot: ShadowRoot }
+        const svg = el.shadowRoot.querySelector('svg')!
+        const r = svg.getBoundingClientRect()
+        const p = (
+          el as unknown as { project: (lon: number, lat: number) => { x: number; y: number } | null }
+        ).project.call(el, lon, lat)!
+        const sx = r.x + p.x
+        const sy = r.y + p.y
+        // 视口坐标一致性护栏（防滚动漂移把 hover 点挪出环带）
+        const drift = Math.abs(cx - sx) + Math.abs(cy - sy)
+        const hit = el.shadowRoot.elementFromPoint(sx, sy) as SVGPathElement | null
+        const cs = hit ? getComputedStyle(hit) : null
+        return {
+          drift,
+          hitKey: hit?.getAttribute('data-key') ?? '',
+          isRegion: hit?.classList.contains('region') ?? false,
+          stroke: cs?.stroke ?? '',
+          strokeWidth: cs?.strokeWidth ?? '',
+        }
+      }, pt)
+      expect(state.drift, `${pt.name} 探针坐标应与 hover 坐标一致（滚动漂移 < 2px）`).toBeLessThan(2)
+      expect(
+        state.hitKey,
+        `${pt.name}（${pt.lon},${pt.lat}）真实 hover 应命中 China（中国要素置顶后低纬环带压邻国灰块之上）`,
+      ).toBe('China')
+      expect(state.isRegion, `${pt.name} 命中元素应为 .region path`).toBe(true)
+      if (doHoverAssert) {
+        // 高亮生效（跨引擎口径对齐既有③：悬停后该 path 描边变粗——静态 1px → hover 1.5px 主色）
+        expect(
+          `${state.stroke}|${state.strokeWidth}`,
+          `${pt.name} hover 后命中的 China path 描边应加粗（${baseline.stroke}|${baseline.width} → ${state.stroke}|${state.strokeWidth}）`,
+        ).not.toBe(`${baseline.stroke}|${baseline.width}`)
+        expect(state.strokeWidth, `${pt.name} hover 描边应为加粗 1.5px`).toBe('1.5px')
+      }
+    }
+  })
+
+  test('⑦b 反色带防护：全页 oas-map 无「横贯全宽的水平弦」子路径（反子午线环的视觉指纹）', async ({ page }) => {
+    // 反子午线跨线环在本组件（坐标直出 px、无球面裁剪）渲染成横贯全图的水平色带：
+    // 俄罗斯主环 ±180 跳变 → 北纬色带；斐济环闭合跳变 → 赤道附近细横线。
+    // 断言所有地图的 path 子路径都不含此类水平长弦（南极洲底边贴帧底缘，按 y > 88% 帧高豁免）。
+    const offenders = await page.evaluate(() => {
+      const out: string[] = []
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>('oas-map'))) {
+        const svg = el.shadowRoot?.querySelector('svg')
+        if (!svg || !svg.getAttribute('width')) continue
+        const w = Number(svg.getAttribute('width'))
+        const h = Number(svg.getAttribute('height'))
+        for (const p of Array.from(el.shadowRoot!.querySelectorAll<SVGPathElement>('path.region'))) {
+          const key = p.getAttribute('data-key') ?? p.querySelector('title')?.textContent ?? '?'
+          const d = p.getAttribute('d') ?? ''
+          // 逐子路径取点（M/L 命令对），检查水平长弦
+          for (const seg of d.split(/(?=M )/)) {
+            const pts = Array.from(seg.matchAll(/([-\d.]+) ([-\d.]+)/g)).map(
+              (m) => [Number(m[1]), Number(m[2])] as const,
+            )
+            for (let i = 1; i < pts.length; i++) {
+              const dx = Math.abs(pts[i]![0] - pts[i - 1]![0])
+              const dy = Math.abs(pts[i]![1] - pts[i - 1]![1])
+              const yMid = (pts[i]![1] + pts[i - 1]![1]) / 2
+              if (dx > w * 0.85 && dy < h * 0.03 && yMid < h * 0.88) {
+                out.push(`${el.id} ${key}: 水平弦 dx=${dx.toFixed(0)} y=${yMid.toFixed(0)}`)
+              }
+            }
+          }
+        }
+      }
+      return out
+    })
+    expect(offenders, `存在横贯全宽的水平弦（反子午线环渲染症状）：\n${offenders.join('\n')}`).toEqual([])
+  })
+
+  test('⑧ 投影切换：真实点击 segmented 开关 → projection 属性 → 即时重绘（帧确定不同）', async ({ page }) => {
+    // 初始 natural-earth 帧（demo 缺省 + segmented 初始同值）
+    const ne = await waitRegionCount(page, 'map-projection', 170)
+    const neState = await page.evaluate((mapId) => {
+      const el = document.getElementById(mapId) as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+      const svg = el?.shadowRoot?.querySelector('svg')
+      return {
+        projection: el?.getAttribute('projection'),
+        height: svg?.getAttribute('height') ?? '',
+      }
+    }, 'map-projection')
+    expect(neState.projection, 'demo 缺省应落在 natural-earth 帧').toBe('natural-earth')
+
+    // 真实点击开关的墨卡托项（label 内 radio，Playwright 选择器穿透 shadow）
+    const item = page.locator('#map-projection-switch [part="item"][data-value="mercator"]')
+    await item.scrollIntoViewIfNeeded()
+    await item.click()
+
+    // oas-change → projection="mercator" → 重绘：帧高确定变化（墨卡托高纬拉伸 → 世界帧更高）
+    await page.waitForFunction(
+      (mapId) => document.getElementById(mapId)?.getAttribute('projection') === 'mercator',
+      'map-projection',
+      { timeout: 15_000 },
+    )
+    const mercState = await page.evaluate((mapId) => {
+      const el = document.getElementById(mapId) as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+      const svg = el?.shadowRoot?.querySelector('svg')
+      const first = el?.shadowRoot?.querySelector('path.region')
+      return { height: svg?.getAttribute('height') ?? '', firstD: first?.getAttribute('d') ?? '' }
+    }, 'map-projection')
+    expect(mercState.height, '切墨卡托后帧高必须变化（高纬拉伸 → 世界帧更高）').not.toBe(neState.height)
+    expect(Number(mercState.height), '墨卡托世界帧应高于 natural-earth 帧（高纬拉伸的确定性差异）').toBeGreaterThan(
+      Number(neState.height),
+    )
+    expect(mercState.firstD, '重绘后 path 坐标必须更新').not.toBe(ne.firstD)
+  })
+})

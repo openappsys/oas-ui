@@ -8,7 +8,7 @@
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
-| [**oas-map 数据地图**](./PRD.md#未发布oas-map-数据地图choropleth) | 分区着色 + 钻取编排/气泡层子路径按需，纯 SVG 零依赖 | ✅ |
+| [**oas-map 数据地图**](./PRD.md#未发布oas-map-数据地图choropleth) | 分区着色 + 钻取/气泡层/投影/TopoJSON 子路径按需，纯 SVG 零依赖 | ✅ |
 | [**theme-editor 降按需**](./PRD.md#未发布theme-editor-降按需族包自包含语义收窄) | 非 framework 族不再内联主题编辑器，framework 族与子路径按需 | ✅ |
 
 ## v2.7.2（2026-12-22）

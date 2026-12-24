@@ -201,6 +201,17 @@ export const L3_REGISTRY = [
   // 本就摇除——resource-utils 既有同款）。独立按需链计量保留：宿主显式 import 本入口
   // 绕开组件本体（抽核前须经组件模块单文件 16.25 KB gz；抽核后瘦链 ~13.2 KB，见预算档）。
   { id: 'resourceLevel', entry: 'data/resource/level', family: 'data', kind: 'helper', measured: true },
+  // —— data 家族 helper 型 L3：map 纯函数/组合件子路径（2026-12-23 map 二/三批；独立计量 + 独立预算档） ——
+  // map 子路径按需 import 不进 L1/族包；注册型语义（projections import 即注册具名投影）
+  // 经 oas-map 的 devWarn 回落契约兜底（未注册名告警一次回落内置墨卡托，不断链）= 有意例外。
+  // 二批钻取编排（层级栈纯函数 + oas-map-drill 组合件，import ../index.js 携带基础链）：
+  { id: 'mapDrill', entry: 'data/map/drill', family: 'data', kind: 'helper', measured: true },
+  // 二批气泡标注层（oas-map-points 松耦合：目标地图经 map property 传入，不含 map 组件本体）：
+  { id: 'mapPoints', entry: 'data/map/points', family: 'data', kind: 'helper', measured: true },
+  // 三批世界投影选项（equirectangular / natural-earth，import 即注册——见上方有意例外）：
+  { id: 'mapProjections', entry: 'data/map/projections', family: 'data', kind: 'helper', measured: true },
+  // 三批 TopoJSON 输入（topoToGeo 纯函数解码，零组件依赖）：
+  { id: 'mapTopojson', entry: 'data/map/topojson', family: 'data', kind: 'helper', measured: true },
   // —— commerce 家族 helper 型 L3（2026-11-26 能力包批；独立计量 + 独立预算档） ——
   // 批量操作编排（applyBatch / executeBatch）：宿主勾选多卡后显式 import 执行，
   // 无 HTML/属性触发面（批量按钮归宿主 actions 插槽——收藏语义必须宿主定义）；
