@@ -177,6 +177,7 @@ export const componentSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'NavigationMenu 多级导航', link: '/components/navigation-menu' },
       { text: 'PageHeader 页头', link: '/components/page-header' },
       { text: 'Pagination 分页', link: '/components/pagination' },
+      { text: 'Sidenav 站点导航', link: '/components/sidenav' },
       { text: 'SpeedDial 悬浮动作', link: '/components/speed-dial' },
       { text: 'Stepper 步骤面板', link: '/components/stepper' },
       { text: 'Steps 步骤条', link: '/components/steps' },

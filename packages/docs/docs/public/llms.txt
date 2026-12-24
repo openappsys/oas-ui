@@ -203,6 +203,7 @@
 - [NavigationMenu 多级导航](https://oas-ui.dev/components/navigation-menu): 网站式多级导航栏：顶级触发器悬停/点击打开统一视口面板（大面板多列链接卡），支持延迟开合、受控打开项、键盘导航，href 叶子项渲染为链接。
 - [PageHeader 页头](https://oas-ui.dev/components/page-header): 页面头部信息区，支持标题、副标题、返回按钮、面包屑、正文区与底部操作区，常用于详情页、编辑页顶部。
 - [Pagination 分页](https://oas-ui.dev/components/pagination): 数据分页导航，支持页码省略、前后翻页、自定义相邻页码数、总数展示、每页条数切换与快速跳转。
+- [Sidenav 站点导航](https://oas-ui.dev/components/sidenav): Light-DOM 增强型 Web Component：<oas-sidenav> 直接扩展 HTMLElement（无 Shadow DOM），DOM 子树、类名与 CSS 变量全部公开。
 - [SpeedDial 悬浮动作按钮](https://oas-ui.dev/components/speed-dial): 悬浮主按钮 + 展开子动作列表，常用于「新建/分享」等快捷操作；aria-expanded 同步，点击外部/Esc 收起，无孤儿浮层。
 - [Stepper 步骤面板](https://oas-ui.dev/components/stepper): 步骤驱动的分步内容面板一体机：头部步骤条（可点击跳步）+ 联动内容面板（仅当前步显示），适合向导 / 表单分步 / 结账流程等场景。
 - [Steps 步骤条](https://oas-ui.dev/components/steps): 引导用户按流程完成任务的步骤指示器，支持等待 / 进行中 / 完成 / 错误四种状态、纵向排布与可点击跳转。

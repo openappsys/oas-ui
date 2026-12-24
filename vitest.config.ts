@@ -81,6 +81,9 @@ const nodeOnlyTests = [
   'packages/ui/src/form/schema-form/compiler/widgets.test.ts',
   'packages/ui/src/form/shared/virtual-rows.test.ts',
   'packages/ui/src/i18n-entry-registration.test.ts',
+  // sidenav 纯渲染内核（@vitest-environment node 标注 + import 闭包零 DOM，双保险入 node 白名单）
+  'packages/ui/src/navigation/sidenav/docs-demo.test.ts',
+  'packages/ui/src/navigation/sidenav/render.test.ts',
   'packages/ui/src/shared/choice.test.ts',
   'packages/ui/src/shared/dev-warn.test.ts',
   'packages/ui/src/shared/docs-icon-names.test.ts',

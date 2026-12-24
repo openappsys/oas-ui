@@ -47,6 +47,10 @@
       "types": "./dist/types/shared/soft-keyboard.d.ts",
       "default": "./dist/shared/soft-keyboard.js"
     },
+    "./navigation/sidenav/render": {
+      "types": "./dist/types/navigation/sidenav/render.d.ts",
+      "default": "./dist/navigation/sidenav/render.js"
+    },
     "./cdn/*": {
       "types": "./dist/types/families/*.d.ts",
       "default": "./dist/cdn/*.js"

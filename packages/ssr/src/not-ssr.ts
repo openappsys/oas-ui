@@ -11,9 +11,11 @@
  * - imperative：命令式 API 动态创建，初始 DOM 中不存在实例；
  * - dev-tool：开发期工具，SSR 价值低；
  * - client-only：宿主受控的客户端浮层/容器；
+ * - enhancement：Light-DOM 增强型组件——服务端由组件包导出的专用纯渲染函数直出语义 DOM
+ *   （客户端加载后原位接管），并非「客户端专属」；仅因不走 DSD 快照渲染器而登记于此。
  * - pending：SSR 尚未立项，后续可推进（scaffold 新建组件的默认登记原因）。
  *
- * 不 SSR 定态口径（2026-12 长尾审计，全量 78 项 = A 26 / B 2 / C 50）：
+ * 不 SSR 定态口径（2026-12 长尾审计 + sidenav 增强型新增，全量 79 项 = A 26 / B 2 / C 50 / enhancement 1）：
  * - C 真不能 SSR / 无 SSR 语义（50 项）：subcomponent 31（父件白名单化后嵌套递归序列化已覆盖，
  *   无独立快照语义）、imperative 5（无初始 DOM）、dev-tool 1、client-only 10（浏览器 API 本质
  *   依赖：canvas / getUserMedia / 元素引用 / localStorage 判定等，逐项 note 写明）+ 3 个带
@@ -25,11 +27,14 @@
  * - B 条件可转正（2 项，note 写明缺的机制）：oas-number-keyboard（random 洗牌 Math.random
  *   在渲染路径，快照不确定，需先定「SSR 段禁用洗牌」语义）、oas-page-loading（主场景 open 态
  *   直出受 portal 搬移与快照子树边界冲突，需先定「portal × SSR」语义）。
+ * - enhancement 独立形态（1 项）：Light-DOM 增强型（服务端专用纯渲染函数直出 + 客户端原位
+ *   接管），不属于 A/B/C 三分类——它并非「不能 SSR」（SSR 语义由组件包渲染出口直接兑现），
+ *   仅因不走 DSD 快照渲染器而登记于此（oas-sidenav，详见其 note）。
  *
  * 注：conversation 组件已全部收口到 WHITELIST，历史上的 `conversation-pending`
  * 原因已删除（不再保留无引用的死类型）。
  */
-export type NotSsrReason = 'subcomponent' | 'imperative' | 'dev-tool' | 'client-only' | 'pending'
+export type NotSsrReason = 'subcomponent' | 'imperative' | 'dev-tool' | 'client-only' | 'enhancement' | 'pending'
 
 export interface NotSsrEntry {
   /** 组件 tag，例如 oas-menu-item */
@@ -276,6 +281,13 @@ export const NOT_SSR: readonly NotSsrEntry[] = [
     tag: 'oas-map-points',
     reason: 'pending',
     note: 'SSR 白名单化未立项：map 为元素引用属性，SSR 快照无绑定对象；其 SSR 形态为空层，水合后随 oas-map 逐帧派发的 oas-map-render 事件重定位标注点',
+  },
+
+  // Light-DOM 增强型：服务端专用纯渲染函数直出 + 客户端原位接管（不走 DSD 快照渲染器）
+  {
+    tag: 'oas-sidenav',
+    reason: 'enhancement',
+    note: 'Light-DOM 增强型站点导航链接树（直接 extends HTMLElement，无 shadow，DSD 快照渲染器不适用）：服务端用 @oas-ui/ui/navigation/sidenav/render 的 renderSidenavHtml + renderSidenavStyleTag 直出导航子树与样式（无 JS 链接全部可见可点），浏览器加载组件后原位接管已有 DOM（节点身份不变）；纯渲染出口零 DOM 依赖、裸 Node 可执行',
   },
 ]
 

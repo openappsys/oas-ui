@@ -1,0 +1,215 @@
+{
+  "className": "OASSidenav",
+  "sourceFile": "packages/ui/src/navigation/sidenav/oas-sidenav.ts",
+  "attrs": [
+    {
+      "name": "items",
+      "observed": true
+    },
+    {
+      "name": "value",
+      "observed": true
+    },
+    {
+      "name": "expanded",
+      "observed": true
+    },
+    {
+      "name": "label",
+      "observed": true
+    }
+  ],
+  "props": [
+    {
+      "name": "value",
+      "type": "string | null",
+      "api": true
+    },
+    {
+      "name": "expanded",
+      "type": "string[] | string | null",
+      "api": true
+    },
+    {
+      "name": "items",
+      "type": "SidenavItem[] | string | null",
+      "api": true
+    }
+  ],
+  "methods": [],
+  "events": [
+    {
+      "name": "oas-expand-change"
+    }
+  ],
+  "slots": [],
+  "parts": [],
+  "cssVars": [
+    {
+      "name": "--oas-sidenav-section-gap",
+      "default": "10px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-item-gap",
+      "default": "2px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-indent",
+      "default": "16px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-group-gap",
+      "default": "8px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-group-pad-block",
+      "default": "6px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-group-pad-inline",
+      "default": "8px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-item-radius",
+      "default": "6px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-group-font-size",
+      "default": "13px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-group-color",
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
+    },
+    {
+      "name": "--oas-sidenav-group-hover-bg",
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
+    },
+    {
+      "name": "--oas-sidenav-group-icon-size",
+      "default": "16px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-icon-color",
+      "default": "var(--oas-color-text-secondary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary)",
+      "defaultToken": "--oas-color-text-secondary"
+    },
+    {
+      "name": "--oas-sidenav-link-gap",
+      "default": "8px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-link-min-height",
+      "default": "32px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-link-pad-block",
+      "default": "5px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-link-pad-inline",
+      "default": "10px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-link-font-size",
+      "default": "14px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-link-color",
+      "default": "var(--oas-color-text-secondary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary)",
+      "defaultToken": "--oas-color-text-secondary"
+    },
+    {
+      "name": "--oas-sidenav-link-hover-bg",
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
+    },
+    {
+      "name": "--oas-sidenav-link-hover-color",
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
+    },
+    {
+      "name": "--oas-sidenav-active-bg",
+      "default": "color-mix(in srgb, var(--oas-color-primary) 10%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-primary) 10%, transparent)",
+      "defaultToken": "--oas-color-primary"
+    },
+    {
+      "name": "--oas-sidenav-active-color",
+      "default": "var(--oas-color-primary-text)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary-text)",
+      "defaultToken": "--oas-color-primary-text"
+    },
+    {
+      "name": "--oas-sidenav-active-hover-bg",
+      "default": "color-mix(in srgb, var(--oas-color-primary) 14%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-primary) 14%, transparent)",
+      "defaultToken": "--oas-color-primary"
+    },
+    {
+      "name": "--oas-sidenav-indicator-inset",
+      "default": "3px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-indicator-color",
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
+    },
+    {
+      "name": "--oas-sidenav-collapse-duration",
+      "default": "0.2s",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-collapse-ease",
+      "default": "ease-out",
+      "visibility": "public"
+    }
+  ],
+  "unresolved": []
+}

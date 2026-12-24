@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | [**oas-map 数据地图**](./PRD.md#未发布oas-map-数据地图choropleth) | 分区着色 + 钻取/气泡层/投影/TopoJSON/插图小窗，纯 SVG 零依赖 | ✅ |
 | [**theme-editor 降按需**](./PRD.md#未发布theme-editor-降按需族包自包含语义收窄) | 非 framework 族不再内联主题编辑器，framework 族与子路径按需 | ✅ |
+| [**oas-sidenav 站点导航**](./PRD.md#未发布oas-sidenav-站点导航链接树) | Light-DOM 增强型链接导航树：SSR 直出无 JS 可用 + 原位接管 | ✅ |
 
 ## v2.7.2（2026-12-22）
 

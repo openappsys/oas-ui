@@ -2,9 +2,9 @@
 
 > 生成物：`pnpm ssr:matrix`。禁止手改；改数据源后重新生成。
 
-- 组件：257
+- 组件：258
 - SSR 白名单：179
-- 有意不 SSR：78
+- 有意不 SSR：79
 
 | tag | 族 | 源目录 | SSR | 原因 | 父件 | entry | template | hydrate | 单测 | DSD e2e | 文档 zh/en |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -184,6 +184,7 @@
 | `oas-affix` | navigation | `navigation/affix` | ✅ 白名单 | — | — | `@oas-ui/ui/navigation/affix` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-page-header` | navigation | `navigation/page-header` | ✅ 白名单 | — | — | `@oas-ui/ui/navigation/page-header` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-float-button` | navigation | `navigation/float-button` | ✅ 白名单 | — | — | `@oas-ui/ui/navigation/float-button` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
+| `oas-sidenav` | navigation | `navigation/sidenav` | ⛔ 不 SSR | enhancement | — | — | — | — | ✅ | — | ✅/✅ |
 | `oas-card` | data | `data/card` | ✅ 白名单 | — | — | `@oas-ui/ui/data/card` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-avatar` | data | `data/avatar` | ✅ 白名单 | — | — | `@oas-ui/ui/data/avatar` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-avatar-group` | data | `data/avatar-group` | ✅ 白名单 | — | — | `@oas-ui/ui/data/avatar-group` | ✅ | ✅ | ✅ | ✅ | —/— |

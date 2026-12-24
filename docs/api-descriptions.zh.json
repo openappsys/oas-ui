@@ -6576,5 +6576,50 @@
         ]
       }
     ]
+  },
+  "oas-sidenav": {
+    "attrs": {
+      "items": "条目数据（JSON attribute + property 双通道）：`[{label, value?, href?, target?, rel?, icon?, iconColor?, disabled?, children?}]`。带 children 的条目为分组（分组 key = value，缺省回落 `group-<索引路径>`）；叶子为链接（当前页匹配值 = value，缺省回落 href）；label 为纯文本转义渲染；icon 走图标运行时查表（无图标或未注册名不渲染图标位，不占位）；href 经协议白名单过滤（`javascript:` 等不输出 href）",
+      "value": "当前页路由/当前值：命中的叶子标 `aria-current=\"page\"`（至多一个；空串或不匹配全部移除）。程序化设置原地增量同步——不重建节点、不改展开集合、不派发事件",
+      "expanded": "展开的分组 key 集合（JSON 数组 attribute）：缺席时首次连接按当前 value 命中叶子的祖先分组播种回写；程序化设置原地同步组按钮 aria-expanded 与面板 inert，不派发事件（仅用户点击开合派发）；分组 key = item.value 缺省回落 `group-<索引路径>`",
+      "label": "内部 nav 的可读名称（aria-label）：非空 label 优先；缺省回落宿主 aria-label；两者都未给时保留 SSR 已渲染名称（仍缺失才写内置英文兜底）；连接后动态更新（原地同步，不重建 DOM）"
+    },
+    "props": {
+      "value": "property 通道（string）：赋值回写 value 属性并原地同步高亮；null 移除属性",
+      "expanded": "property 通道（string[] 数组直赋或 JSON 字符串容错）：赋值回写 expanded 属性并同步开合；null 移除属性（= 全部收起）",
+      "items": "property 通道（SidenavItem[] 数组直赋或 JSON 字符串容错）：赋值回写 items 属性并重建内部 DOM（宿主 id 作 id 前缀，多实例 id 不冲突）；null 移除属性（渲染空导航）"
+    },
+    "events": {
+      "oas-expand-change": "用户点击分组按钮开合后派发，detail { expanded: string[] }（bubbles + composed）；程序化 setAttribute(\"expanded\") 不派发"
+    },
+    "cssVars": {
+      "--oas-sidenav-item-gap": "子列表内兄弟条目纵向呼吸间距",
+      "--oas-sidenav-section-gap": "顶层分组之间纵向呼吸间距",
+      "--oas-sidenav-indent": "子列表相对分组行的缩进（逻辑起点外距）",
+      "--oas-sidenav-group-gap": "组按钮内图标/文字/chevron 间距",
+      "--oas-sidenav-group-pad-block": "组按钮纵向内边距",
+      "--oas-sidenav-group-pad-inline": "组按钮横向内边距",
+      "--oas-sidenav-item-radius": "组按钮与链接行圆角",
+      "--oas-sidenav-group-font-size": "组名字号",
+      "--oas-sidenav-group-color": "组名文字颜色",
+      "--oas-sidenav-group-hover-bg": "组按钮悬停背景",
+      "--oas-sidenav-icon-color": "组图标与 chevron 颜色",
+      "--oas-sidenav-link-gap": "链接行内图标/文字间距",
+      "--oas-sidenav-link-pad-block": "链接行纵向内边距",
+      "--oas-sidenav-link-pad-inline": "链接行横向内边距",
+      "--oas-sidenav-link-font-size": "链接字号",
+      "--oas-sidenav-link-color": "链接文字颜色（:visited 同色）",
+      "--oas-sidenav-link-hover-bg": "链接悬停背景",
+      "--oas-sidenav-link-hover-color": "链接悬停文字颜色",
+      "--oas-sidenav-active-bg": "当前页背景",
+      "--oas-sidenav-active-color": "当前页文字颜色",
+      "--oas-sidenav-active-hover-bg": "当前页悬停背景",
+      "--oas-sidenav-indicator-inset": "当前页指示条相对胶囊左缘内缩（胶囊内左侧短指示条）",
+      "--oas-sidenav-indicator-color": "当前页指示条颜色",
+      "--oas-sidenav-collapse-duration": "折叠动画时长（仅升级态生效）",
+      "--oas-sidenav-collapse-ease": "折叠动画缓动（仅升级态生效）",
+      "--oas-sidenav-group-icon-size": "分组图标槽位尺寸（仅有效图标时渲染）",
+      "--oas-sidenav-link-min-height": "链接行最小高度"
+    }
   }
 }

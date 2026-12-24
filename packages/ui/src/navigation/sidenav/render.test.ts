@@ -1,0 +1,467 @@
+// @vitest-environment node
+/**
+ * oas-sidenav 纯渲染内核的 Node 环境断言（无 DOM 依赖证明）。
+ *
+ * 本文件在 node 环境运行：import render.ts 并执行 renderSidenavHtml /
+ * renderSidenavStyleTag / expandedKeysForValue，证明 SSR 构建期（oas-docs 等纯 Node
+ * 场景直接 import `@oas-ui/ui/navigation/sidenav/render`）零 DOM 依赖可用。
+ */
+import { describe, expect, it } from 'vitest'
+import {
+  SIDENAV_STYLE,
+  collectGroupKeys,
+  expandedKeysForValue,
+  groupKeyOf,
+  normalizeSidenavItems,
+  renderSidenavHtml,
+  renderSidenavStyleTag,
+  sidenavItemsSignature,
+  type SidenavItem,
+} from './render.js'
+
+const ITEMS: SidenavItem[] = [
+  {
+    label: '指南',
+    icon: 'menu',
+    children: [
+      { label: '安装', href: '/guide/getting-started' },
+      { label: '主题', href: '/guide/tokens', disabled: true },
+    ],
+  },
+  {
+    label: '组件',
+    value: 'group-components',
+    children: [
+      {
+        label: '数据',
+        children: [{ label: '表格', href: '/components/table' }],
+      },
+      { label: '按钮', href: '/components/button' },
+    ],
+  },
+  {
+    label: '外链',
+    href: 'https://example.com/docs',
+    target: '_blank',
+    rel: 'noopener noreferrer',
+    icon: 'external-link',
+  },
+]
+
+describe('renderSidenavHtml（纯 Node，无 DOM）', () => {
+  it('node 环境证明：全局无 document/window（防测试环境漂移假绿）', () => {
+    expect(typeof document).toBe('undefined')
+    expect(typeof window).toBe('undefined')
+  })
+
+  it('输出 nav.oas-sidenav-nav > ul.oas-sidenav-list 骨架；默认 aria-label 为内置英文兜底', () => {
+    const html = renderSidenavHtml({ items: ITEMS, idPrefix: 'nav1' })
+    const sig = sidenavItemsSignature(ITEMS, 'nav1')
+    expect(html).toContain(
+      `<nav class="oas-sidenav-nav" aria-label="Site navigation" data-id-prefix="nav1" data-items-sig="${sig}">`,
+    )
+    expect(html).toContain('<ul class="oas-sidenav-list">')
+    expect(html.startsWith('<nav class="oas-sidenav-nav"')).toBe(true)
+    expect(html.endsWith('</nav>')).toBe(true)
+  })
+
+  it('label 选项落到 nav 的 aria-label（宿主可本地化读屏名称）', () => {
+    const html = renderSidenavHtml({ items: ITEMS, idPrefix: 'nav1', label: '站点导航' })
+    expect(html).toContain('aria-label="站点导航"')
+  })
+
+  it('分组结构：按钮与面板相邻兄弟；id 由 idPrefix + 0 起索引路径派生；SSR 不写 inert', () => {
+    const html = renderSidenavHtml({ items: ITEMS, idPrefix: 'nav1' })
+    // 顶级分组索引路径 0；嵌套分组为 1-0
+    expect(html).toContain('<button type="button" class="oas-sidenav-group-btn" id="nav1-btn-0"')
+    expect(html).toContain('id="nav1-panel-0"')
+    expect(html).toContain('id="nav1-btn-1-0"')
+    expect(html).toContain('id="nav1-panel-1-0"')
+    // 按钮紧跟面板（相邻兄弟，折叠动画选择器依赖该结构）
+    expect(html).toMatch(/<\/button><div class="oas-sidenav-panel"/)
+    // SSR 段不写 inert（无 JS 面板可见可点；inert 由升级后增量同步）
+    expect(html).not.toContain('inert')
+    // M5 无 JS 契约：SSR 串分组按钮统一 aria-expanded="true"（与「全部面板可见」的真实状态一致）；
+    // 精确开合值由组件升级后 syncExpanded() 原地改写（oas-sidenav.test.ts 覆盖）
+    expect(html).not.toContain('aria-expanded="false"')
+    expect((html.match(/aria-expanded="true"/g) ?? []).length).toBe(3)
+  })
+
+  it('data-group-key 用 item.value 优先；SSR 串 aria-expanded 恒真、aria-controls 指向自身面板', () => {
+    const html = renderSidenavHtml({ items: ITEMS, idPrefix: 'nav1', expanded: ['group-components'] })
+    // 顶级分组 0：无 value → key = group-0
+    expect(html).toContain('data-group-key="group-0"')
+    // 顶级分组 1：item.value 优先 → group-components
+    expect(html).toContain('data-group-key="group-components"')
+    // SSR 串（无 JS）全部按钮 aria-expanded="true"，与全可见面板一致；精确值升级后同步
+    expect(html).not.toContain('aria-expanded="false"')
+    expect(html).toMatch(/aria-expanded="true"[^>]*data-group-key="group-components"/)
+    expect(html).toMatch(/aria-expanded="true"[^>]*data-group-key="group-0"/)
+    expect(html).toContain('aria-controls="nav1-panel-1"')
+  })
+
+  it('叶子链接：href/target/rel 转义输出；当前页 aria-current="page" + 内部 data-value 通道', () => {
+    const html = renderSidenavHtml({ items: ITEMS, idPrefix: 'nav1', value: '/components/button' })
+    expect(html).toContain('<a class="oas-sidenav-link" href="/components/button" aria-current="page"')
+    expect(html).toContain('data-value="/components/button"')
+    // 至多一个 aria-current
+    expect((html.match(/aria-current="page"/g) ?? []).length).toBe(1)
+    const ext = renderSidenavHtml({
+      items: [{ label: '外链', href: 'https://example.com/a b', target: '_blank', rel: "noopener it's" }],
+      idPrefix: 'n',
+    })
+    expect(ext).toContain('href="https://example.com/a b"')
+    expect(ext).toContain('target="_blank"')
+    expect(ext).toContain('rel="noopener it&#39;s"')
+  })
+
+  it('value 为空串 = 无高亮；不匹配任何叶子 = 无 aria-current', () => {
+    const none = renderSidenavHtml({ items: ITEMS, idPrefix: 'n', value: '' })
+    expect(none).not.toContain('aria-current')
+    const miss = renderSidenavHtml({ items: ITEMS, idPrefix: 'n', value: '/nope' })
+    expect(miss).not.toContain('aria-current')
+  })
+
+  it('disabled 叶子：aria-disabled="true" + tabindex="-1"；disabled 分组：按钮 disabled', () => {
+    const html = renderSidenavHtml({ items: ITEMS, idPrefix: 'n' })
+    expect(html).toContain('aria-disabled="true" tabindex="-1"')
+    const grouped = renderSidenavHtml({
+      items: [{ label: '组', disabled: true, children: [{ label: '页', href: '/a' }] }],
+      idPrefix: 'n',
+    })
+    expect(grouped).toMatch(/class="oas-sidenav-group-btn"[^>]*disabled>/)
+  })
+
+  it('safeUrl 拦截：javascript: 等非法协议不输出 href（退化为无 href 锚点）', () => {
+    const html = renderSidenavHtml({ items: [{ label: '坏链', href: 'javascript:alert(1)' }], idPrefix: 'n' })
+    expect(html).not.toContain('href=')
+    expect(html).toContain('<a class="oas-sidenav-link" data-value="javascript:alert(1)">')
+    // java\nscript: 协议绕过（控制字符剥离归一）同样拦截
+    const sneaky = renderSidenavHtml({ items: [{ label: 'x', href: 'java\nscript:alert(1)' }], idPrefix: 'n' })
+    expect(sneaky).not.toContain('href=')
+  })
+
+  it('target/rel 仅在字符串提供时输出', () => {
+    const withBoth = renderSidenavHtml({
+      items: [{ label: 'a', href: '/a', target: '_blank', rel: 'noopener' }],
+      idPrefix: 'n',
+    })
+    expect(withBoth).toContain('target="_blank"')
+    expect(withBoth).toContain('rel="noopener"')
+    const without = renderSidenavHtml({ items: [{ label: 'b', href: '/b' }], idPrefix: 'n' })
+    expect(without).not.toContain('target=')
+    expect(without).not.toContain('rel=')
+  })
+
+  it('图标按需渲染：分组与叶子都仅有效图标时输出图标槽位；无图标/未知图标不占位', () => {
+    const html = renderSidenavHtml({ items: ITEMS, idPrefix: 'n' })
+    // 有有效图标：槽位 span + svg
+    expect(html).toContain('<span class="oas-sidenav-group-icon" aria-hidden="true"><svg')
+    expect(html).toContain('<span class="oas-sidenav-link-icon" aria-hidden="true"><svg')
+    // 无图标分组（「组件」组无 icon）：不输出 group-icon 槽位（纯文字组名不占位）
+    expect(html).not.toContain('<span class="oas-sidenav-group-icon" aria-hidden="true"></span>')
+    const noIcon = renderSidenavHtml({
+      items: [{ label: 'g', children: [{ label: 'x', href: '/x' }] }],
+      idPrefix: 'n',
+    })
+    expect(noIcon).not.toContain('oas-sidenav-group-icon')
+    // 叶子无图标：不输出叶子图标槽位（避免空槽撑出过深缩进）
+    const leafOnly = renderSidenavHtml({ items: [{ label: 'x', href: '/x' }], idPrefix: 'n' })
+    expect(leafOnly).not.toContain('oas-sidenav-link-icon')
+    // 未知图标名：分组与叶子都不渲染槽位/图形
+    const unknown = renderSidenavHtml({
+      items: [{ label: 'g', icon: 'no-such-icon', children: [{ label: 'x', icon: 'no-such-icon', href: '/x' }] }],
+      idPrefix: 'n',
+    })
+    expect(unknown).not.toContain('oas-sidenav-group-icon')
+    expect(unknown).not.toContain('oas-sidenav-link-icon')
+    // iconColor 显式时替换内置 path 的 currentColor
+    const colored = renderSidenavHtml({
+      items: [{ label: 'x', icon: 'menu', iconColor: 'teal', href: '/x' }],
+      idPrefix: 'n',
+    })
+    expect(colored).toContain('stroke="teal"')
+    expect(colored).not.toContain('stroke="currentColor"')
+  })
+
+  it('iconColor 含 $& 等替换模式元字符时按字面输出（函数替换，属性值转义后不断裂）', () => {
+    const html = renderSidenavHtml({
+      items: [{ label: 'x', icon: 'menu', iconColor: 'red$&', href: '/x' }],
+      idPrefix: 'n',
+    })
+    // & 经 escapeAttr 转义为 &amp;；$& 不得被 String.replace 展开为「当前匹配串」
+    expect(html).toContain('stroke="red$&amp;"')
+    expect(html).not.toContain('stroke="currentColor"')
+    // 属性值完整：出现 stroke=" 后直至 " 闭合，无内部断引号
+    expect(html).toMatch(/stroke="red\$&amp;"/)
+    expect(html).not.toContain('stroke="redstroke')
+  })
+
+  it('分组 chevron：内置 chevron-down 路径的 14px svg（收起态 LTR 旋转 -90deg 的 DOM 基础）', () => {
+    const html = renderSidenavHtml({ items: ITEMS, idPrefix: 'n' })
+    expect(html).toContain('<span class="oas-sidenav-chevron" aria-hidden="true">')
+    // 3 个分组（含嵌套「数据」组）各一个 chevron
+    expect((html.match(/oas-sidenav-chevron/g) ?? []).length).toBe(3)
+    expect(html).toContain('width="14"')
+  })
+
+  it('XSS 转义：恶意 label/value 不产生子元素注入', () => {
+    const html = renderSidenavHtml({
+      items: [{ label: '<img src=x onerror=alert(1)>', href: '/x" onmouseover="alert(1)' }],
+      idPrefix: 'n',
+    })
+    expect(html).not.toContain('<img')
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;')
+    expect(html).toContain('href="/x&quot; onmouseover=&quot;alert(1)"')
+  })
+
+  it('空 items：输出空列表骨架不抛错', () => {
+    const html = renderSidenavHtml({ items: [], idPrefix: 'n' })
+    const sig = sidenavItemsSignature([], 'n')
+    expect(html).toBe(
+      `<nav class="oas-sidenav-nav" aria-label="Site navigation" data-id-prefix="n" data-items-sig="${sig}"><ul class="oas-sidenav-list"></ul></nav>`,
+    )
+  })
+
+  it('输入容错：items 为 undefined/null/含 null 项时不抛错（归一化后渲染）', () => {
+    // undefined（SSR 宿主忘传）→ 空列表骨架
+    const undef = renderSidenavHtml({ items: undefined as unknown as SidenavItem[], idPrefix: 'n' })
+    expect(undef).toContain('<ul class="oas-sidenav-list"></ul>')
+    expect(undef).not.toContain('oas-sidenav-link')
+    // null → 空列表骨架
+    const nil = renderSidenavHtml({ items: null as unknown as SidenavItem[], idPrefix: 'n' })
+    expect(nil).toContain('<ul class="oas-sidenav-list"></ul>')
+    // [null, 有效项] → 只渲染有效项，不抛
+    const dirty = renderSidenavHtml({
+      items: [null, { label: 'ok', href: '/a' }, 'x', 42, [{ label: 'no' }]] as unknown as SidenavItem[],
+      idPrefix: 'n',
+    })
+    expect((dirty.match(/oas-sidenav-link"/g) ?? []).length).toBe(1)
+    expect(dirty).toContain('href="/a"')
+  })
+
+  it('expanded 省略时默认展开 value 祖先组（与组件 connectedCallback 播种一致）', () => {
+    const items: SidenavItem[] = [
+      { label: 'A', children: [{ label: 'x', value: 'hit', href: '/x' }] },
+      { label: 'B', children: [{ label: 'y', href: '/y' }] },
+    ]
+    const omitted = renderSidenavHtml({ items, value: 'hit', idPrefix: 'n' })
+    const explicit = renderSidenavHtml({
+      items,
+      value: 'hit',
+      expanded: expandedKeysForValue(items, 'hit'),
+      idPrefix: 'n',
+    })
+    // SSR 串的 aria-expanded 恒真（无 JS 契约），expanded 语义由升级后组件同步——
+    // 此处锁「省略 === 显式传 expandedKeysForValue(value)」的缺省口径
+    expect(omitted).toBe(explicit)
+    expect(expandedKeysForValue(items, 'hit')).toEqual(['group-0'])
+  })
+
+  it('同名 value 多叶子：aria-current="page" 恰好一个且为文档序首个', () => {
+    const items: SidenavItem[] = [
+      { label: 'A', children: [{ label: 'x1', value: 'same', href: '/x1' }] },
+      { label: 'B', children: [{ label: 'x2', value: 'same', href: '/x2' }] },
+    ]
+    const html = renderSidenavHtml({ items, value: 'same', idPrefix: 'n' })
+    expect((html.match(/aria-current="page"/g) ?? []).length).toBe(1)
+    // 文档序首个（/x1）命中，第二个（/x2）不高亮
+    expect(html).toContain('<a class="oas-sidenav-link" href="/x1" aria-current="page"')
+    expect(html).not.toContain('<a class="oas-sidenav-link" href="/x2" aria-current="page"')
+  })
+})
+
+describe('groupKeyOf / expandedKeysForValue', () => {
+  it('分组 key：item.value 优先，缺省回落 group-<索引路径>', () => {
+    expect(groupKeyOf({ label: 'a', value: 'mine' }, '0')).toBe('mine')
+    expect(groupKeyOf({ label: 'a' }, '0')).toBe('group-0')
+    expect(groupKeyOf({ label: 'a' }, '1-0')).toBe('group-1-0')
+  })
+
+  it('命中叶子的全部祖先分组 key（嵌套层级全路径）', () => {
+    // 表格（/components/table）路径：group-components(1) → group-1-0(数据) → 叶子
+    expect(expandedKeysForValue(ITEMS, '/components/table')).toEqual(['group-components', 'group-1-0'])
+    // 顶级叶子（安装）在分组 0 内
+    expect(expandedKeysForValue(ITEMS, '/guide/getting-started')).toEqual(['group-0'])
+  })
+
+  it('无命中 / 空值返回空数组', () => {
+    expect(expandedKeysForValue(ITEMS, '/nope')).toEqual([])
+    expect(expandedKeysForValue(ITEMS, '')).toEqual([])
+    expect(expandedKeysForValue([], '/x')).toEqual([])
+  })
+
+  it('同名 value 多叶子：仅收文档序首个命中叶子的祖先（与 aria-current 首个命中一致）', () => {
+    const items: SidenavItem[] = [
+      { label: 'A', value: 'g1', children: [{ label: 'x', value: 'same' }] },
+      { label: 'B', children: [{ label: 'y', value: 'same' }] },
+    ]
+    expect(expandedKeysForValue(items, 'same')).toEqual(['g1'])
+    // 首个命中的叶子无祖先分组（顶层叶子）时返回空
+    const top: SidenavItem[] = [
+      { label: 't', value: 'same', href: '/t' },
+      { label: 'G', children: [{ label: 'y', value: 'same' }] },
+    ]
+    expect(expandedKeysForValue(top, 'same')).toEqual([])
+  })
+})
+
+describe('sidenavItemsSignature / normalizeSidenavItems / collectGroupKeys', () => {
+  it('签名：同 idPrefix + 同 items → 同签名；不同 items 或不同前缀 → 不同签名', () => {
+    expect(sidenavItemsSignature(ITEMS, 'a')).toBe(sidenavItemsSignature(ITEMS, 'a'))
+    expect(sidenavItemsSignature(ITEMS, 'a')).not.toBe(sidenavItemsSignature(ITEMS, 'b'))
+    expect(sidenavItemsSignature(ITEMS, 'a')).not.toBe(sidenavItemsSignature([...ITEMS].reverse(), 'a'))
+  })
+
+  it('签名：value / expanded / label 不参与（原地增量同步路径不得误触发重建）', () => {
+    const base = sidenavItemsSignature(ITEMS, 'a')
+    expect(sidenavItemsSignature(ITEMS, 'a')).toBe(base)
+    // 归一化等价：脏数据（null 项）过滤后与干净数据同签名
+    const dirty = [null, ...ITEMS] as unknown as SidenavItem[]
+    expect(sidenavItemsSignature(normalizeSidenavItems(dirty), 'a')).toBe(base)
+  })
+
+  it('normalizeSidenavItems：非数组 → []；null/非对象/数组项被过滤', () => {
+    expect(normalizeSidenavItems(undefined)).toEqual([])
+    expect(normalizeSidenavItems(null)).toEqual([])
+    expect(normalizeSidenavItems('x')).toEqual([])
+    expect(normalizeSidenavItems({})).toEqual([])
+    expect(normalizeSidenavItems([null, { label: 'a' }, 's', 1, [2]])).toEqual([{ label: 'a' }])
+  })
+
+  it('collectGroupKeys：收集全部合法分组 key（与 groupKeyOf 公式一致，含嵌套）', () => {
+    expect(collectGroupKeys(ITEMS)).toEqual(['group-0', 'group-components', 'group-1-0'])
+    expect(collectGroupKeys([{ label: 'x', href: '/x' }])).toEqual([])
+    expect(collectGroupKeys([{ label: 'g', value: 'mine', children: [{ label: 'x' }] }])).toEqual(['mine'])
+  })
+})
+
+describe('样式常量与注入', () => {
+  it('renderSidenavStyleTag 输出带 data-oas-sidenav-style 标记的 style 标签', () => {
+    const tag = renderSidenavStyleTag()
+    expect(tag).toBe(`<style data-oas-sidenav-style>${SIDENAV_STYLE}</style>`)
+  })
+
+  it('Light DOM 样式契约：不用 :host / ::part；全部规则以 oas-sidenav 标签限定作用域', () => {
+    expect(SIDENAV_STYLE).not.toContain(':host')
+    expect(SIDENAV_STYLE).not.toContain('::part')
+    // 每个 selector 行都以 oas-sidenav 开头（@media/@keyframes 块内的行除外）
+    for (const line of SIDENAV_STYLE.split('\n')) {
+      const s = line.trim()
+      if (!s || s.startsWith('@media') || s.startsWith('}') || s.startsWith('/*')) continue
+      if (/[{,]$/.test(s)) expect(s.startsWith('oas-sidenav')).toBe(true)
+    }
+  })
+
+  it('分组按钮 hover 反馈：:hover 背景走 --oas-sidenav-group-hover-bg（兜底 --oas-color-bg-hover），禁用态悬停不变', () => {
+    expect(SIDENAV_STYLE).toMatch(
+      /oas-sidenav \.oas-sidenav-group-btn:hover\s*\{[^}]*background:\s*var\(--oas-sidenav-group-hover-bg,\s*var\(--oas-color-bg-hover\)\)/,
+    )
+    expect(SIDENAV_STYLE).toMatch(/oas-sidenav \.oas-sidenav-group-btn:disabled:hover\s*\{[^}]*background:\s*none/)
+  })
+
+  /** 按「选择器集合完全一致」取规则体（剥离注释；@media 等嵌套块不参与匹配） */
+  function ruleBodyOf(selector: string): string | undefined {
+    for (const m of SIDENAV_STYLE.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      const selectors = m[1]!
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .split(',')
+        .map((s) => s.trim().replace(/\s+/g, ' '))
+        .filter(Boolean)
+      if (selectors.length === 1 && selectors[0] === selector) return m[2]!
+    }
+    return undefined
+  }
+
+  it('子列表无竖向导轨线：.oas-sidenav-sublist 只做逻辑起点缩进（margin-block 为 0），无 border/padding-inline-start', () => {
+    const body = ruleBodyOf('oas-sidenav .oas-sidenav-sublist')
+    expect(body, 'sublist 独立规则块存在').toBeTruthy()
+    expect(body).not.toContain('border-inline-start')
+    expect(body).not.toContain('padding-inline-start')
+    expect(body).not.toContain('border-left')
+    expect(body).toContain('margin-inline-start: var(--oas-sidenav-indent, 16px)')
+    // 不设 margin-block / margin-inline-end（共享规则 margin: 0 保证 margin-block 为 0）
+    expect(body).not.toMatch(/\bmargin-(block|top|bottom|inline-end)\b/)
+    expect(body).not.toContain('padding:')
+    expect(body).toContain('min-height: 0')
+    expect(body).toContain('overflow: hidden')
+    expect(body).toContain('gap: var(--oas-sidenav-item-gap, 2px)')
+    // 共享规则同时覆盖 list 与 sublist，margin: 0 / padding: 0 / list-style / flex 列布局仍在
+    expect(SIDENAV_STYLE).toMatch(
+      /oas-sidenav \.oas-sidenav-list,\noas-sidenav \.oas-sidenav-sublist \{\n\s*list-style: none;[\s\S]*?margin: 0;[\s\S]*?padding: 0;\n\}/,
+    )
+  })
+
+  it('分组呼吸间距：顶层 .oas-sidenav-list 用 section-gap（10px），子列表兄弟项仍用 item-gap（2px）', () => {
+    const listBody = ruleBodyOf('oas-sidenav .oas-sidenav-list')
+    expect(listBody).toBeTruthy()
+    expect(listBody).toContain('gap: var(--oas-sidenav-section-gap, 10px)')
+    expect(listBody).not.toContain('item-gap')
+  })
+
+  it('链接行盒模型：border-box + pad-inline 默认 10px + min-height 默认 32px；组按钮同样 border-box', () => {
+    const linkBody = ruleBodyOf('oas-sidenav .oas-sidenav-link')
+    expect(linkBody).toBeTruthy()
+    expect(linkBody).toContain('box-sizing: border-box')
+    expect(linkBody).toContain('min-height: var(--oas-sidenav-link-min-height, 32px)')
+    expect(linkBody).toContain(
+      'padding: var(--oas-sidenav-link-pad-block, 5px) var(--oas-sidenav-link-pad-inline, 10px)',
+    )
+    const btnBody = ruleBodyOf('oas-sidenav .oas-sidenav-group-btn')
+    expect(btnBody).toBeTruthy()
+    expect(btnBody).toContain('box-sizing: border-box')
+  })
+
+  it('当前页指示条在胶囊内左侧：所有层级链接通用 ::before，3×14px、inset-inline-start 3px', () => {
+    const body = ruleBodyOf("oas-sidenav a.oas-sidenav-link[aria-current='page']::before")
+    expect(body, '指示条 ::before 规则块存在（不限定 sublist 层级）').toBeTruthy()
+    expect(body).toContain("content: ''")
+    expect(body).toContain('position: absolute')
+    expect(body).toContain('inset-inline-start: var(--oas-sidenav-indicator-inset, 3px)')
+    expect(body).toContain('top: 50%')
+    expect(body).toContain('transform: translateY(-50%)')
+    expect(body).toContain('width: 3px')
+    expect(body).toContain('height: 14px')
+    expect(body).toContain('border-radius: 2px')
+    expect(body).toContain('background: var(--oas-sidenav-indicator-color, var(--oas-color-primary))')
+    // 旧选择器（仅 sublist 内链接 + 压在导轨线上）不再存在
+    expect(SIDENAV_STYLE).not.toContain('.oas-sidenav-sublist a.oas-sidenav-link')
+    expect(SIDENAV_STYLE).not.toContain('border-inline-start')
+  })
+
+  it('已删除的导轨线变量不出现在样式表（防死变量/回潮）', () => {
+    expect(SIDENAV_STYLE).not.toContain('--oas-sidenav-guide-color')
+    expect(SIDENAV_STYLE).not.toContain('--oas-sidenav-guide-pad')
+    expect(SIDENAV_STYLE).not.toContain('--oas-sidenav-indicator-offset')
+  })
+
+  it('死变量自检：样式表中出现的每个 --oas-sidenav-* 变量名都至少有一处被 var() 消费', () => {
+    const names = [...new Set([...SIDENAV_STYLE.matchAll(/--oas-sidenav-[a-z0-9-]+/g)].map((m) => m[0]))]
+    expect(names.length).toBeGreaterThan(20)
+    for (const name of names) {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const consumed = new RegExp(`var\\(\\s*${escaped}\\s*[,)]`).test(SIDENAV_STYLE)
+      expect(consumed, `变量 ${name} 在样式表出现但无 var() 消费`).toBe(true)
+    }
+    // 新增的两枚公开变量都在表内
+    expect(names).toContain('--oas-sidenav-section-gap')
+    expect(names).toContain('--oas-sidenav-indicator-inset')
+  })
+
+  it('无 JS 缺省展开：折叠/chevron 旋转只在 .is-enhanced 作用域内定义', () => {
+    // 按「选择器块」切分：每个含 rotate( / grid-template-rows 的规则块，选择器必须带 is-enhanced
+    const blocks = [...SIDENAV_STYLE.matchAll(/(^oas-sidenav[^{}]*\{[^}]*\})/gm)].map((m) => m[1]!)
+    expect(blocks.length).toBeGreaterThan(10)
+    for (const block of blocks) {
+      if (
+        block.includes('grid-template-rows') ||
+        block.includes('rotate(') ||
+        block.includes('transition: transform')
+      ) {
+        expect(block.split('{')[0], `规则须限升级态：${block.split('{')[0]}`).toContain('is-enhanced')
+      }
+    }
+    // 基础面板样式不得默认收拢（无 JS 时面板可见）
+    expect(SIDENAV_STYLE).not.toMatch(/^oas-sidenav \.oas-sidenav-panel \{\s*display: none/m)
+  })
+})

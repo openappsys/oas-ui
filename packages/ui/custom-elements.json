@@ -29263,6 +29263,251 @@
     },
     {
       "kind": "javascript-module",
+      "path": "./dist/navigation/sidenav/oas-sidenav.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "OASSidenav",
+          "tagName": "oas-sidenav",
+          "customElement": true,
+          "attributes": [
+            {
+              "name": "items"
+            },
+            {
+              "name": "value"
+            },
+            {
+              "name": "expanded"
+            },
+            {
+              "name": "label"
+            }
+          ],
+          "events": [
+            {
+              "name": "oas-expand-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": ""
+            }
+          ],
+          "slots": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string | null"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "expanded",
+              "type": {
+                "text": "string[] | string | null"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "items",
+              "type": {
+                "text": "SidenavItem[] | string | null"
+              },
+              "privacy": "public"
+            }
+          ],
+          "cssProperties": [
+            {
+              "name": "--oas-sidenav-section-gap",
+              "description": "默认 10px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-item-gap",
+              "description": "默认 2px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-indent",
+              "description": "默认 16px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-group-gap",
+              "description": "默认 8px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-group-pad-block",
+              "description": "默认 6px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-group-pad-inline",
+              "description": "默认 8px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-item-radius",
+              "description": "默认 6px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-group-font-size",
+              "description": "默认 13px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-group-color",
+              "description": "默认 var(--oas-color-text-primary)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-color-text-primary)",
+              "defaultToken": "--oas-color-text-primary"
+            },
+            {
+              "name": "--oas-sidenav-group-hover-bg",
+              "description": "默认 var(--oas-color-bg-hover)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-color-bg-hover)",
+              "defaultToken": "--oas-color-bg-hover"
+            },
+            {
+              "name": "--oas-sidenav-group-icon-size",
+              "description": "默认 16px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-icon-color",
+              "description": "默认 var(--oas-color-text-secondary)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-color-text-secondary)",
+              "defaultToken": "--oas-color-text-secondary"
+            },
+            {
+              "name": "--oas-sidenav-link-gap",
+              "description": "默认 8px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-link-min-height",
+              "description": "默认 32px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-link-pad-block",
+              "description": "默认 5px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-link-pad-inline",
+              "description": "默认 10px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-link-font-size",
+              "description": "默认 14px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-link-color",
+              "description": "默认 var(--oas-color-text-secondary)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-color-text-secondary)",
+              "defaultToken": "--oas-color-text-secondary"
+            },
+            {
+              "name": "--oas-sidenav-link-hover-bg",
+              "description": "默认 var(--oas-color-bg-hover)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-color-bg-hover)",
+              "defaultToken": "--oas-color-bg-hover"
+            },
+            {
+              "name": "--oas-sidenav-link-hover-color",
+              "description": "默认 var(--oas-color-text-primary)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-color-text-primary)",
+              "defaultToken": "--oas-color-text-primary"
+            },
+            {
+              "name": "--oas-sidenav-active-bg",
+              "description": "默认 color-mix(in srgb, var(--oas-color-primary) 10%, transparent)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "color-mix(in srgb, var(--oas-color-primary) 10%, transparent)",
+              "defaultToken": "--oas-color-primary"
+            },
+            {
+              "name": "--oas-sidenav-active-color",
+              "description": "默认 var(--oas-color-primary-text)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-color-primary-text)",
+              "defaultToken": "--oas-color-primary-text"
+            },
+            {
+              "name": "--oas-sidenav-active-hover-bg",
+              "description": "默认 color-mix(in srgb, var(--oas-color-primary) 14%, transparent)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "color-mix(in srgb, var(--oas-color-primary) 14%, transparent)",
+              "defaultToken": "--oas-color-primary"
+            },
+            {
+              "name": "--oas-sidenav-indicator-inset",
+              "description": "默认 3px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-indicator-color",
+              "description": "默认 var(--oas-color-primary)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-color-primary)",
+              "defaultToken": "--oas-color-primary"
+            },
+            {
+              "name": "--oas-sidenav-collapse-duration",
+              "description": "默认 0.2s",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-collapse-ease",
+              "description": "默认 ease-out",
+              "visibility": "public"
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "oas-sidenav",
+          "declaration": {
+            "name": "OASSidenav"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "OASSidenav",
+          "declaration": {
+            "name": "OASSidenav"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "./dist/data/card/oas-card.js",
       "declarations": [
         {

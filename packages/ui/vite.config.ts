@@ -29,6 +29,10 @@ entries['shared/haptics'] = resolve(srcRoot, 'shared/haptics.ts')
 // guide/mobile 的宿主示例直接 import，未列为入口时无组件引用的导出会被摇掉。
 // 消费方式：`@oas-ui/ui/shared/soft-keyboard`。
 entries['shared/soft-keyboard'] = resolve(srcRoot, 'shared/soft-keyboard.ts')
+// navigation/sidenav/render 是 oas-sidenav 的 Node 专用纯渲染出口（SSR 构建期直出导航子树
+// 与样式，Light-DOM 组件不走 DSD 快照渲染器）：collectEntries 只收 index.ts，须手动补这一行。
+// 消费方式：`@oas-ui/ui/navigation/sidenav/render`。
+entries['navigation/sidenav/render'] = resolve(srcRoot, 'navigation/sidenav/render.ts')
 
 export default defineConfig({
   plugins: [

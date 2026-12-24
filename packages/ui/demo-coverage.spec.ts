@@ -30,6 +30,12 @@ const DEMO_OVERRIDE: Record<string, string> = {
 const DIR_EXTRA: Record<string, string[]> = { space: ['compact'] }
 // CSS-only 属性（只被 :host([x]) 规则消费、不经 getAttr/hasAttr，正则扫描不到）显式登记补覆盖
 const SUPPLEMENT_ATTRS: Record<string, string[]> = { compact: ['block'] }
+// Light DOM 增强型组件（直接 extends HTMLElement，不经 OASElement 的 getAttr/emit 封装，
+// 正则扫描抓不到能力）：能力面显式登记。value/expanded/label/items 为全部公开属性，
+// oas-expand-change 为全部公开事件。
+const LIGHT_DOM_CAPS: Record<string, { attrs: string[]; events: string[] }> = {
+  sidenav: { attrs: ['items', 'value', 'expanded', 'label'], events: ['oas-expand-change'] },
+}
 const IMPERATIVE = new Set(['message', 'notification', 'toast', 'snackbar', 'confirm', 'loading-bar'])
 
 function walk(dir: string): string[] {
@@ -69,11 +75,15 @@ function buildManifest(): Record<string, ManifestEntry> {
     if (!existsSync(abs)) continue
     const name = d.split('/').pop()!
     const demoName = DEMO_OVERRIDE[name] || name
+    const caps = extractCaps(walkTs(abs))
+    // Light DOM 组件：正则扫描（getAttr/emit 封装）不适用，用显式登记的能力面
+    const override = LIGHT_DOM_CAPS[name]
     manifest[name] = {
       tag: TAG_OVERRIDE[name] || `oas-${name}`,
       demo: existsSync(join(DOCS_DIR, `${demoName}.md`)) ? demoName : null,
       imperative: IMPERATIVE.has(name),
-      ...extractCaps(walkTs(abs)),
+      attrs: override ? [...override.attrs] : caps.attrs,
+      events: override ? [...override.events] : caps.events,
     }
     // 同目录额外组件（oas-compact 等）：能力按各自类文件提取，demo 页与主组件一致
     for (const extra of DIR_EXTRA[name] ?? []) {
@@ -392,6 +402,9 @@ const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
     ['oas-list[sortable] > oas-list-item', 'dragmock', '拖拽声明式行（light DOM）→ oas-reorder'],
   ],
   collapsible: [['oas-collapsible [part="trigger"]', 'click', '点触发器 → oas-toggle']],
+  // sidenav：Light DOM 增强型，公开事件只有 oas-expand-change——点可见分组按钮开合触发
+  // （通用探针的 shadow 配方打不到；组按钮在 light DOM，选择器直取）
+  sidenav: [['oas-sidenav .oas-sidenav-group-btn', 'click', '点分组按钮开合 → oas-expand-change']],
   stepper: [['oas-stepper[clickable] [role="tab"]', 'click', '点步骤头 → oas-change']],
   carousel: [['oas-carousel [part="arrow-next"]', 'click', '点下一张箭头 → oas-change']],
   'color-picker': [
@@ -1567,9 +1580,11 @@ for (const [name, m] of Object.entries(manifest)) {
         }
       })
       await page.goto(`/components/${m.demo}.html`, { waitUntil: 'networkidle' })
-      // 等组件 upgrade（shadowRoot 出现）再 probe——并行高负载下 attached 立即满足但 upgrade 排队，
+      // 等组件 upgrade 再 probe——并行高负载下 attached 立即满足但 upgrade 排队，
       // 探针太早会全部扑空（「已触发: 无」）；backdrop 由交互创建，跳过。
-      // 2 核 CI runner 上 6 workers 并发加载时 upgrade 排队可达数秒，超时放宽到 10s
+      // 就绪信号兼容两类组件：Shadow DOM 组件（shadowRoot 出现）/ Light DOM 增强型组件
+      // （is-enhanced 升级类，无 shadowRoot）；2 核 CI runner 上 6 workers 并发加载时
+      // upgrade 排队可达数秒，超时放宽到 10s
       if (!SKIP_WAIT.has(name)) {
         const tags = WAIT_TAGS[name] ?? [m.tag]
         for (const t of tags) {
@@ -1577,7 +1592,7 @@ for (const [name, m] of Object.entries(manifest)) {
             await page.waitForFunction(
               (sel) => {
                 const el = document.querySelector(sel)
-                return el instanceof HTMLElement && el.shadowRoot != null
+                return el instanceof HTMLElement && (el.shadowRoot != null || el.classList.contains('is-enhanced'))
               },
               t,
               { timeout: 10_000 },

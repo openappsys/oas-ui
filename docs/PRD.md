@@ -39,6 +39,21 @@
 
 ---
 
+## 未发布：oas-sidenav 站点导航链接树
+
+- 目标：为站点/文档站场景补齐**链接导航树**组件——分组可折叠、当前页高亮、无 JS 可用的侧边导航。采用 Light-DOM 增强型终态架构：组件直接 `extends HTMLElement`（无 Shadow DOM），服务端由组件包导出的纯渲染函数 `renderSidenavHtml` + `renderSidenavStyleTag` 直出语义 DOM（裸 Node 可执行），浏览器加载后原位接管已有 DOM（节点身份不变、不重建）；纯 CSR 空标签用法复用同一模板，SSR 与 CSR 结构完全一致。
+- 形态：
+  1. **数据与状态**：`items`（attribute JSON + property 双通道）`{ label, value?, href?, target?, rel?, icon?, iconColor?, disabled?, children? }`；`value` 当前页（叶子匹配值 = `value` 缺省回落 `href`，空串无高亮，至多一个 `aria-current="page"`）；`expanded` 展开分组 key 集合（JSON 数组，分组 key = `item.value` 缺省回落 `group-<索引路径>`；缺席时首次连接按 `value` 命中叶子的祖先分组播种）。
+  2. **交互**：用户点击分组按钮开合 → 原地同步 `aria-expanded`/面板 `inert` + 回写 `expanded` 属性 + 派发 `oas-expand-change`（bubbles + composed）；程序化写 `value`/`expanded` 只增量同步不派发不重建；`items` 变更才重建内部 DOM。叶子链接不拦截 click（原生 `<a>` 行为保留，宿主 router 接管）。
+  3. **无 JS 契约**：全部面板展开可见、链接原生可点，样式由 `renderSidenavStyleTag()` 直出；折叠动画/chevron 旋转只在 `.is-enhanced`（JS 接管）后启用；组件连接时按 `style[data-oas-sidenav-style]` 去重注入（文档级一份，ShadowRoot 内注入该根）。
+  4. **无障碍**：内部无 `role="menu"`/`menuitem`/自定义 tabindex（仅 disabled 叶子 `tabindex="-1"`），链接天然在 Tab 序；分组按钮 `aria-expanded`/`aria-controls`，收起面板 `inert` 收敛焦点；`nav` 带可读名称（`label` 属性或宿主 `aria-label`，缺省英文兜底，连接后 `label` 动态更新）；全部 id 由 idPrefix（宿主 id，首次连接时确定）+ 索引路径派生，多实例不冲突；`href` 经协议白名单过滤（`javascript:` 等不输出 href），文本与属性全转义。
+  5. **使用边界**：SSR 直出串分组按钮统一 `aria-expanded="true"`（与无 JS 全可见一致），升级后原地改写精确值；`aria-current="page"` 至多一个（文档序首个命中叶子）；disabled 叶子保留 `href`、仅左键 `preventDefault`（中/右键原生行为不劫持），disabled 分组只禁用户开合、当前 `value` 命中其内部仍初始展开；`items` 重建按数据签名判定并保留键盘焦点、裁剪陈旧 expanded key。
+  6. **默认皮肤**：无竖向导轨线；子列表按逻辑起点缩进（`--oas-sidenav-indent` 默认 16px）；当前页为淡底胶囊 + 加粗文字 + 胶囊内左侧 3×14px 短指示条；顶层分组之间 10px 呼吸间距（`--oas-sidenav-section-gap`）；无图标/未知图标不输出图标槽位（纯文字组名紧凑对齐）。公开 `--oas-sidenav-*` CSS 变量 27 个（颜色全走 token，暗色自适应）。
+- 边界与不做项：不做 DSD 快照渲染器渲染（本组件走 `renderSidenavHtml` Light DOM 直出，SSR 分类登记为 `enhancement` 独立形态）；不做方向键漫游（链接天然 Tab 序可达，菜单式漫游归 oas-menu）；不做内置搜索过滤（宿主可自行过滤 items 数据源）；不做虚拟滚动（站点导航条目量级小，大数据树归 oas-tree）；不做拖拽重排/头像/徽标（应用外壳能力归 oas-sidebar）。
+- 验收：纯 Node 渲染单测（零 DOM 依赖证明 + 结构/转义/安全过滤/分组 key 稳定性）与组件单测（原位接管节点身份、增量同步不重建、事件契约、多实例 id、XSS、生命周期重连不叠监听）；中英文档页 5 个 DemoBlock（预渲染/CSR/受控/嵌套禁用外链/主题定制）+ `qa-regression/sidenav.spec.ts` 浏览器回归（开合/高亮/键盘/暗色/console 零告警）；`perf:size` 预算内（cdn.js 档余量按归因流程处理）；`api:check` / `docs:check` / `llms:check` / `stats:check` / `ssr:check` 全绿。
+
+---
+
 ## 未发布：theme-editor 降按需（族包自包含语义收窄）
 
 - 目标：CDN 族包瘦身——「框架级三件」中的 theme-editor（运行时主题调参面板，每族内联约 7.4 KB gzip）自 10 个非 framework 族包移除，仅保留 framework 族与 `@oas-ui/ui/framework/theme-editor` 子路径按需引入；i18n 与 config-provider/app 为运行时必需，维持框架级内联不变。

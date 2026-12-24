@@ -189,6 +189,10 @@ export { OASAppBar } from './navigation/app-bar/oas-app-bar.js'
 export { OASStepper } from './navigation/stepper/oas-stepper.js'
 export { OASStepperPanel } from './navigation/stepper/oas-stepper-panel.js'
 export { OASFloatButton } from './navigation/float-button/oas-float-button.js'
+// oas-sidenav：Light-DOM 增强型（直接 extends HTMLElement，无 shadow）——本入口按既有契约
+// 只在「宿主已装 DOM shim」的前提下可用，与全部组件一致；SSR 直出走 navigation/sidenav/render.js
+// 纯渲染出口（零 DOM 依赖），不经过本类
+export { OASSidenav } from './navigation/sidenav/oas-sidenav.js'
 
 // ---------- data ----------
 export { OASCard } from './data/card/oas-card.js'

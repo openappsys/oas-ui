@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "totals": {
-    "components": 257,
+    "components": 258,
     "whitelist": 179,
-    "noSsr": 78
+    "noSsr": 79
   },
   "components": [
     {
@@ -2995,6 +2995,23 @@
       "hasHydrate": true,
       "unitTest": true,
       "dsdFixture": true,
+      "docsZh": true,
+      "docsEn": true
+    },
+    {
+      "tag": "oas-sidenav",
+      "family": "navigation",
+      "dir": "navigation/sidenav",
+      "className": "OASSidenav",
+      "ssr": "no-ssr",
+      "reason": "enhancement",
+      "parent": null,
+      "note": "Light-DOM 增强型站点导航链接树（直接 extends HTMLElement，无 shadow，DSD 快照渲染器不适用）：服务端用 @oas-ui/ui/navigation/sidenav/render 的 renderSidenavHtml + renderSidenavStyleTag 直出导航子树与样式（无 JS 链接全部可见可点），浏览器加载组件后原位接管已有 DOM（节点身份不变）；纯渲染出口零 DOM 依赖、裸 Node 可执行",
+      "entry": null,
+      "hasTemplate": false,
+      "hasHydrate": false,
+      "unitTest": true,
+      "dsdFixture": false,
       "docsZh": true,
       "docsEn": true
     },

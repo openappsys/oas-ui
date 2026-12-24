@@ -140,6 +140,7 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个�
 - [NavigationMenu 多级导航](/components/navigation-menu) —— 网站式多级导航栏：悬停 / 键盘展开子菜单（级联浮出），带 `href` 的叶子项渲染为链接。
 - [PageHeader 页头](/components/page-header) —— 页面头部信息区，支持标题、副标题、返回按钮与右侧操作区，常用于详情页、编辑页顶部。
 - [Pagination 分页](/components/pagination) —— 数据分页导航，支持页码省略、前后翻页、自定义相邻页码数、总数展示、每页条数切换与快速跳转。
+- [Sidenav 站点导航](/components/sidenav) —— Light-DOM 增强型站点导航链接树：SSR 直出无 JS 可用的分组导航，浏览器原位接管折叠开合与当前页高亮。
 - [SpeedDial 悬浮动作](/components/speed-dial) —— 悬浮主按钮 + 展开子动作列表，常用于「新建/分享」等快捷操作；`aria-expanded` 同步，点击外部/Esc 收起，无孤儿浮层。
 - [Stepper 步骤面板](/components/stepper) —— 步骤驱动的分步内容面板一体机：头部步骤条（可点击跳步）+ 联动内容面板（仅当前步显示），向导 / 表单分步 / 结账流程场景；`oas-stepper` + `oas-stepper-panel` 配套（同构 tabs 的 value 关联模式）。
 - [Steps 步骤条](/components/steps) —— 引导用户按流程完成任务的步骤指示器，支持等待 / 进行中 / 完成 / 错误四种状态、纵向排布与可点击跳转。

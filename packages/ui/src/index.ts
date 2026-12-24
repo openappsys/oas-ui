@@ -389,6 +389,7 @@ import './navigation/tabs/index.js'
 import './navigation/affix/index.js'
 import './navigation/page-header/index.js'
 import './navigation/float-button/index.js'
+import './navigation/sidenav/index.js'
 export { OASMenu, OASMenuItem, OASMenuGroup, OASMenuDivider, type MenuItem } from './navigation/menu/index.js'
 export {
   OASDropdown,
@@ -459,6 +460,10 @@ export { OASTabs, OASTabPanel } from './navigation/tabs/index.js'
 export { OASAffix } from './navigation/affix/oas-affix.js'
 export { OASPageHeader } from './navigation/page-header/oas-page-header.js'
 export { OASFloatButton } from './navigation/float-button/oas-float-button.js'
+// oas-sidenav：Light-DOM 增强型站点导航链接树（SSR 由 render.ts 直出，见组件内注释）
+export { OASSidenav } from './navigation/sidenav/oas-sidenav.js'
+export { renderSidenavHtml, renderSidenavStyleTag, SIDENAV_STYLE } from './navigation/sidenav/render.js'
+export type { SidenavItem } from './navigation/sidenav/render.js'
 
 import './data/card/index.js'
 import './data/avatar/index.js'

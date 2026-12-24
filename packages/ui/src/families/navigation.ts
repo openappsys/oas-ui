@@ -32,6 +32,7 @@ import '../navigation/tabs/index.js'
 import '../navigation/affix/index.js'
 import '../navigation/page-header/index.js'
 import '../navigation/float-button/index.js'
+import '../navigation/sidenav/index.js'
 
 // 唯一透传的 registry API（与全量入口一致）：OASUI.setLocale 切语言；其余 registry API 不进导出面
 export { setLocale } from '@oas-ui/i18n/registry'

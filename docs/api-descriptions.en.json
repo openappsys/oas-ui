@@ -6831,5 +6831,50 @@
         ]
       }
     ]
+  },
+  "oas-sidenav": {
+    "attrs": {
+      "items": "Item data (JSON attribute + property dual channel): `[{label, value?, href?, target?, rel?, icon?, iconColor?, disabled?, children?}]`. An item with children is a group (group key = value, falling back to `group-<index path>`); a leaf is a link (active match value = value, falling back to href); label renders as escaped plain text; icon resolves through the icon runtime (missing or unknown names render no icon slot, no placeholder); href passes a protocol allowlist (executable protocols like `javascript:` emit no href)",
+      "value": "Current page route/value: the matched leaf gets `aria-current=\"page\"` (at most one; empty string or no match removes all). Programmatic updates sync in place — no rebuild, no expansion change, no event",
+      "expanded": "Expanded group keys (JSON array attribute): when absent, the first connection seeds it with the ancestor groups of the leaf matched by value; programmatic updates sync aria-expanded and panel inert in place, no event (only user clicks dispatch); group key = item.value, falling back to `group-<index path>`",
+      "label": "Readable name of the inner nav (aria-label): a non-empty label wins; falls back to the host aria-label; when neither is given the SSR-rendered name is kept (built-in English fallback only if missing); updates dynamically after connection (in place, no rebuild)"
+    },
+    "props": {
+      "value": "Property channel (string): assigning writes the value attribute and syncs the highlight in place; null removes it",
+      "expanded": "Property channel (string[] direct assignment, JSON string tolerated): assigning writes the expanded attribute and syncs collapse state; null removes it (= all collapsed)",
+      "items": "Property channel (SidenavItem[] direct assignment, JSON string tolerated): assigning writes the items attribute and rebuilds the inner DOM (host id as the id prefix, no conflicts across instances); null removes it (empty nav)"
+    },
+    "events": {
+      "oas-expand-change": "Emitted after the user toggles a group button, detail { expanded: string[] } (bubbles + composed); programmatic setAttribute(\"expanded\") does not emit"
+    },
+    "cssVars": {
+      "--oas-sidenav-item-gap": "Vertical breathing gap between sibling items in a sublist",
+      "--oas-sidenav-section-gap": "Vertical breathing gap between top-level groups",
+      "--oas-sidenav-indent": "Sublist indentation from the group row (logical inline-start margin)",
+      "--oas-sidenav-group-gap": "Gap between icon / label / chevron inside a group button",
+      "--oas-sidenav-group-pad-block": "Group button block padding",
+      "--oas-sidenav-group-pad-inline": "Group button inline padding",
+      "--oas-sidenav-item-radius": "Group button and link row radius",
+      "--oas-sidenav-group-font-size": "Group label font size",
+      "--oas-sidenav-group-color": "Group label color",
+      "--oas-sidenav-group-hover-bg": "Group button hover background",
+      "--oas-sidenav-icon-color": "Group icon and chevron color",
+      "--oas-sidenav-link-gap": "Gap between icon and label inside a link row",
+      "--oas-sidenav-link-pad-block": "Link row block padding",
+      "--oas-sidenav-link-pad-inline": "Link row inline padding",
+      "--oas-sidenav-link-font-size": "Link font size",
+      "--oas-sidenav-link-color": "Link text color (:visited keeps the same color)",
+      "--oas-sidenav-link-hover-bg": "Link hover background",
+      "--oas-sidenav-link-hover-color": "Link hover text color",
+      "--oas-sidenav-active-bg": "Active-page background",
+      "--oas-sidenav-active-color": "Active-page text color",
+      "--oas-sidenav-active-hover-bg": "Active-page hover background",
+      "--oas-sidenav-indicator-inset": "Active indicator inset from the pill's inline-start edge (short bar inside the pill)",
+      "--oas-sidenav-indicator-color": "Active indicator color",
+      "--oas-sidenav-collapse-duration": "Collapse animation duration (enhanced mode only)",
+      "--oas-sidenav-collapse-ease": "Collapse animation easing (enhanced mode only)",
+      "--oas-sidenav-group-icon-size": "Group icon slot size (rendered only for valid icons)",
+      "--oas-sidenav-link-min-height": "Link row minimum height"
+    }
   }
 }

@@ -58,7 +58,8 @@ describe('CDN 按需打包：全族注册文件覆盖全量注册表', () => {
     // 199 = 195 + search-bar / logistics / order-list / member-card（commerce 族，电商扩容二波轻量四件）
     // 200 = 199 + citation（conversation 族，引用标注）
     // 201 = 200 + map（data 族，数据地图 choropleth）
-    expect(all.length, '全量注册表组件数').toBe(201)
+    // 202 = 201 + sidenav（navigation 族，站点导航链接树）
+    expect(all.length, '全量注册表组件数').toBe(202)
     const tops = new Set(all.map((p) => p.split('/')[0]))
     expect(tops).toEqual(new Set(Object.values(FAMILY_DIR)))
     // 每个顶层目录的全部组件都在 index.ts 全量清单里
@@ -71,7 +72,8 @@ describe('CDN 按需打包：全族注册文件覆盖全量注册表', () => {
         // form 45 = 44 + array-table（schema-form V2 批 1）
         form: 45,
         feedback: 26,
-        navigation: 23,
+        // navigation 24 = 23 + sidenav（站点导航链接树）
+        navigation: 24,
         // data 44 = 42 + rolling-text / barrage（移动端与工具组件批）
         // data 45 = 44 + map（数据地图 choropleth）
         data: 45,
