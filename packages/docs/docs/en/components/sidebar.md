@@ -276,6 +276,20 @@ The `expand-on-hover` attribute temporarily expands the collapsed icon strip on 
   </oas-space>
 </DemoBlock>
 
+When a collapsed item carries `children`, hovering or clicking the group icon reveals the expanded label and pops up a submenu flyout for that group at the same time: clicking a leaf item inside the panel fires `oas-select` and closes the flyout. Toggle the collapsed state with the button above. Leaf items without `children` select directly, without a flyout.
+
+<DemoBlock title="expand-on-hover with submenu flyout">
+  <oas-space direction="vertical" style="width: 100%">
+    <oas-button size="small" onclick="document.getElementById('sidebar-hover-flyout').toggleAttribute('collapsed')">Toggle collapsed</oas-button>
+    <div style="height: 260px; width: 100%; display: flex">
+      <oas-sidebar id="sidebar-hover-flyout" expand-on-hover collapsed items='[{"label":"Guide","value":"guide","icon":"edit","children":[{"label":"Getting started","value":"gs"},{"label":"Theming","value":"theming"}]},{"label":"Examples","value":"examples","icon":"star","children":[{"label":"Basic examples","value":"basic"},{"label":"Advanced examples","value":"advanced"}]},{"label":"Settings","value":"settings","icon":"gear"}]'></oas-sidebar>
+      <div style="flex: 1; min-width: 0; padding: var(--oas-space-4); background: var(--oas-color-bg)">
+        Hovering the collapsed strip expands it temporarily; hovering / clicking the "Guide" or "Examples" group icon opens its submenu flyout — clicking a leaf item inside fires <code>oas-select</code>; "Settings" has no children and selects directly, without a flyout.
+      </div>
+    </div>
+  </oas-space>
+</DemoBlock>
+
 ## Variants
 
 The `variant` attribute: `sidebar` (default, flush) / `floating` (margin + radius + shadow) / `inset` (margin + radius + background contrast).

@@ -276,6 +276,20 @@ description: 可折叠侧栏：桌面端 collapsed 收窄为图标条，移动�
   </oas-space>
 </DemoBlock>
 
+折叠项带有 `children` 时，悬停 / 点击分组图标会在悬停展开显示标签的同时，弹出该分组的子菜单 flyout：点击面板内叶子子项派发 `oas-select` 并关闭面板；展开 / 收起可点上方按钮切换。无 `children` 的叶子项折叠后点击直接选中，不弹 flyout。
+
+<DemoBlock title="悬停展开与子菜单（flyout）">
+  <oas-space direction="vertical" style="width: 100%">
+    <oas-button size="small" onclick="document.getElementById('sidebar-hover-flyout').toggleAttribute('collapsed')">切换折叠 collapsed</oas-button>
+    <div style="height: 260px; width: 100%; display: flex">
+      <oas-sidebar id="sidebar-hover-flyout" expand-on-hover collapsed items='[{"label":"指南","value":"guide","icon":"edit","children":[{"label":"快速开始","value":"gs"},{"label":"主题定制","value":"theming"}]},{"label":"示例","value":"examples","icon":"star","children":[{"label":"基础示例","value":"basic"},{"label":"进阶示例","value":"advanced"}]},{"label":"设置","value":"settings","icon":"gear"}]'></oas-sidebar>
+      <div style="flex: 1; min-width: 0; padding: var(--oas-space-4); background: var(--oas-color-bg)">
+        折叠态悬停侧栏临时展开；悬停 / 点击「指南」「示例」分组图标弹出子菜单 flyout，点击面板内子项派发 <code>oas-select</code>；「设置」无 children，点击直接选中不弹 flyout。
+      </div>
+    </div>
+  </oas-space>
+</DemoBlock>
+
 ## 形态（variant）
 
 `variant` 形态：`sidebar`（默认贴边）/ `floating`（悬浮：外边距 + 圆角 + 阴影）/ `inset`（内嵌：外边距 + 圆角 + 背景对比）。
