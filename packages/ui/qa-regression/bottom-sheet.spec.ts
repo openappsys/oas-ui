@@ -624,6 +624,73 @@ test.describe('下滑判定升级（移动仿真）', () => {
 })
 
 // ---------------------------------------------------------------------------
+// 真鼠标慢速拖拽（补洞：dragSheet 合成通道之外的命中测试/原生指针事件序列路径，三引擎全跑）
+// ---------------------------------------------------------------------------
+
+test('bottom-sheet 真鼠标慢速拖拽：跟手递增、松手回弹全开、面板不关', async ({ page }) => {
+  await page.goto('/components/bottom-sheet.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-bottom-sheet')
+  await page.evaluate(() => {
+    ;(window as any).__bsCloseDetail = null
+  })
+  await mountSheet(page, 'bs-real-drag')
+  const h = (await sheetSnapshot(page, 'bs-real-drag')).height
+  expect(h, '面板应有可测高度').toBeGreaterThan(200)
+
+  // 把手中心：真指针按视口坐标命中，走浏览器完整命中测试 + 原生 pointerdown/move/up 序列
+  const grip = await page.evaluate(() => {
+    const el = document.getElementById('bs-real-drag')!
+    const r = el.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  const readOffset = (): Promise<number> =>
+    page.evaluate((sid) => {
+      const sheet = document.getElementById(sid)!.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+      return Number.parseFloat(/translateY\(([-\d.]+)px\)/.exec(sheet.style.transform)?.[1] ?? 'NaN')
+    }, 'bs-real-drag')
+
+  // 步进设计（最坏 dt 也不触快滑判定线 FLICK 0.5px/ms）：速度采样器取末两点窗口且
+  // dt<8ms 一律归零，故最坏有意义 dt=8ms；每步 3px → 最坏单步速度 3/8=0.375px/ms 仍 <0.5，
+  // 名义节奏 3px/50ms=0.06px/ms（约为判定线的 1/8）。历史教训：6px/步 × dt=9ms=0.67 误触线。
+  // 节奏等待用 node 侧 setTimeout（qa-regression 既有惯例）：全仓 waitForTimeout 计数
+  // 已冻结在 30 上限，本文件不新增该 API 调用。
+  const STEP = 3
+  const PACE = 50
+  const HALF = 10
+  const TOTAL = 20 // 60px 总位移 < 面板半高（h/2 > 100）→ 落定走「回弹全开」分支
+  const pace = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+  await page.mouse.move(grip.x, grip.y)
+  await page.mouse.down()
+  const samples: number[] = []
+  for (let i = 1; i <= TOTAL; i++) {
+    await pace(PACE)
+    await page.mouse.move(grip.x, grip.y + i * STEP)
+    if (i === HALF || i === TOTAL) samples.push(await readOffset())
+  }
+  await page.mouse.up()
+
+  // 跟手语义不变量：面板位移与指针累计位移同刻比对（比值≈1），禁跨时序绝对量比对
+  expect(samples[0]!, '半程跟手位移≈指针累计位移（30px）').toBeCloseTo(HALF * STEP, -1)
+  expect(samples[1]!, '末程跟手位移≈指针累计位移（60px）').toBeCloseTo(TOTAL * STEP, -1)
+  expect(samples[1]!, '拖拽中面板位移随指针单调递增').toBeGreaterThan(samples[0]!)
+
+  // 慢拖契约：不足半高 + 远低于快滑线 → 回弹全开、面板不关、零 oas-close
+  await page.waitForFunction(
+    () => {
+      const el = document.getElementById('bs-real-drag')!
+      const sheet = el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+      return el.hasAttribute('open') && sheet.style.transform === ''
+    },
+    null,
+    { timeout: 5000 },
+  )
+  const settled = await sheetSnapshot(page, 'bs-real-drag')
+  expect(settled.open, '慢速小幅拖拽不得关闭面板').toBe(true)
+  expect(settled.transform, '松手回弹归位（无内联位移残留）').toBe('')
+  expect(await page.evaluate(() => (window as any).__bsCloseDetail), '慢拖不得派发 oas-close').toBeNull()
+})
+
+// ---------------------------------------------------------------------------
 // 软键盘感知（keyboard-aware）：visualViewport 桩模拟 iOS offset 型键盘
 // ---------------------------------------------------------------------------
 
