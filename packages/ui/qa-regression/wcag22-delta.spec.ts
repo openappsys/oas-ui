@@ -285,21 +285,28 @@ test.describe('Part 1 · SC 2.5.8 修复后目标命中区 ≥24×24', () => {
       const isNotReady = (why: string): boolean => why === 'host/target not found' || why === 'target not visible'
       let r = await probe()
       for (let i = 1; i < 3 && isNotReady(r.why); i++) {
-        // 确定性等待就绪（15s 预算、250ms 轮询、就绪即提前解除）：满载下主要时延是 VitePress
-        // 异步 demo chunk 晚载——DOM 中尚无组件实例或目标不可见（注册随入口包早至，等注册
-        // 无用）；synth 用例免等待（探针自带合成挂载）。等待与复测都在同一文档上进行、不再
-        // goto：重导航会取消在途 chunk、从零重排队，满载下反而加剧饥饿
+        // 确定性等待就绪（30s 预算、250ms 轮询、就绪即提前解除）：满载下主要时延是 VitePress
+        // 异步 demo chunk 晚载——DOM 中尚无组件实例或目标不可见；synth 用例等宿主注册
+        //（压测实证：注册 chunk 在饥饿线程上的解析执行呈重尾——p95 <1.5s，罕见尾巴 >30s，
+        // 15s 预算曾 2/20 耗尽两轮仍哨兵，30s 覆盖观测极值）。等待与复测都在同一文档上进行、
+        // 不再 goto：重导航会取消在途 chunk、从零重排队，满载下反而加剧饥饿
         await page
           .waitForFunction(
             (a: { host: string; target: string; synth?: string }) => {
-              if (a.synth) return true
+              if (a.synth) {
+                // synth 用例同样要等宿主组件注册：满载下页面模块 chunk 晚到，未注册时合成
+                // 挂载不升级（shadowRoot 全空），探针只会得到哨兵——注册是升级的前置事实
+                //（host 为纯标签名选择器，取首段 tag 名查注册表）
+                const tag = /^[a-zA-Z][\w-]*/.exec(a.host)?.[0]
+                return tag != null && customElements.get(tag) != null
+              }
               const el = document.querySelector(a.host)?.shadowRoot?.querySelector(a.target)
               if (!el) return false
               const r = el.getBoundingClientRect()
               return r.width > 0 && r.height > 0
             },
             { host: c.host, target: c.target, synth: c.synth },
-            { polling: 250, timeout: 15000 },
+            { polling: 250, timeout: 30000 },
           )
           .catch(() => {})
         // 就绪后同文档复测一次（不再 goto）；复测得到的即真实测量结果，若仍是哨兵则进下一轮，

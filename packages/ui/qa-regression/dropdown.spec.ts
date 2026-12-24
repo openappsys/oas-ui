@@ -314,48 +314,69 @@ test('dropdown loading 菜单项：spinner 视觉 + 禁点，异步恢复后还�
   await page.evaluate(() => document.querySelector('#dd-async')!.setAttribute('open', ''))
   await page.waitForSelector('#dd-async [role="menuitem"]', { timeout: 5000 })
   await page.locator('#dd-async [role="menuitem"]', { hasText: '保存' }).first().click()
-  // 等 demo 把「保存」置 loading（items 数据驱动）；menu 浮层在两层 shadow 内，
-  // 这里只查 items 属性，元素态用穿透 locator 断言
-  await page.waitForFunction(
-    () => {
-      const dd = document.querySelector('#dd-async')!
-      const save = JSON.parse(dd.getAttribute('items') ?? '[]').find((i: { value: string }) => i.value === 'save')
-      return save?.loading === true
-    },
-    null,
-    { timeout: 5000 },
-  )
-  const saveItem = page.locator('#dd-async [part="item"][data-value="save"]')
-  await expect(saveItem).toHaveClass(/loading/)
-  const during = await saveItem.evaluate((el) => {
-    const spin = el.querySelector('.spin')
-    return {
-      busy: el.getAttribute('aria-busy'),
-      ariaDisabled: el.getAttribute('aria-disabled'),
-      hasSpin: !!spin,
-      cursor: getComputedStyle(el).cursor,
-    }
-  })
+  // loading 态原子快照：单任务内观察 items 属性与穿透两层 shadow 的元素态
+  // （dd.shadowRoot → oas-menu.shadowRoot → li[part="item"]）。组件渲染链全同步
+  // （core runUpdateAndNotify 内联，menu items setter 即时重渲染），items 翻转时
+  // class/spin/aria 已一致——先前「waitForFunction → toHaveClass → evaluate」三次
+  // CDP 往返可能跨过 demo 的 1.5s 恢复窗，满载下偶发读得 cleared 态；原子化后快照
+  // 与观察同任务，该暴露类别消除（断言集与强度不变）
+  const during = (await page
+    .waitForFunction(
+      (): {
+        cls: string
+        busy: string | null
+        ariaDisabled: string | null
+        hasSpin: boolean
+        cursor: string
+      } | null => {
+        const dd = document.querySelector('#dd-async')!
+        const save = JSON.parse(dd.getAttribute('items') ?? '[]').find((i: { value: string }) => i.value === 'save')
+        if (!save?.loading) return null
+        const item = dd
+          .shadowRoot!.querySelector('oas-menu')!
+          .shadowRoot!.querySelector<HTMLElement>('[part="item"][data-value="save"]')!
+        return {
+          cls: item.className,
+          busy: item.getAttribute('aria-busy'),
+          ariaDisabled: item.getAttribute('aria-disabled'),
+          hasSpin: !!item.querySelector('.spin'),
+          cursor: getComputedStyle(item).cursor,
+        }
+      },
+      null,
+      { polling: 100, timeout: 5000 },
+    )
+    .then((h) => h.jsonValue())) as {
+    cls: string
+    busy: string | null
+    ariaDisabled: string | null
+    hasSpin: boolean
+    cursor: string
+  }
+  expect(during.cls, 'loading 类在列').toMatch(/loading/)
   expect(during.busy).toBe('true')
   expect(during.ariaDisabled).toBe('true')
   expect(during.hasSpin).toBe(true)
   expect(during.cursor).toBe('wait')
 
-  // 等 1.5s 异步完成 → spinner 消失、禁点解除
-  await page.waitForFunction(
-    () => {
-      const dd = document.querySelector('#dd-async')!
-      const save = JSON.parse(dd.getAttribute('items') ?? '[]').find((i: { value: string }) => i.value === 'save')
-      return save && !save.loading
-    },
-    null,
-    { timeout: 5000 },
-  )
-  await expect(saveItem).not.toHaveClass(/loading/)
-  const after = await saveItem.evaluate((el) => ({
-    hasSpin: !!el.querySelector('.spin'),
-    busy: el.getAttribute('aria-busy'),
-  }))
+  // 等 1.5s 异步完成 → spinner 消失、禁点解除（恢复态同样原子快照：清除是同步渲染，
+  // 首次观察到 !loading 时 class/spin/aria 已一致，不存在跨任务不一致窗口）
+  const after = (await page
+    .waitForFunction(
+      (): { cls: string; hasSpin: boolean; busy: string | null } | null => {
+        const dd = document.querySelector('#dd-async')!
+        const save = JSON.parse(dd.getAttribute('items') ?? '[]').find((i: { value: string }) => i.value === 'save')
+        if (!save || save.loading) return null
+        const item = dd
+          .shadowRoot!.querySelector('oas-menu')!
+          .shadowRoot!.querySelector<HTMLElement>('[part="item"][data-value="save"]')!
+        return { cls: item.className, hasSpin: !!item.querySelector('.spin'), busy: item.getAttribute('aria-busy') }
+      },
+      null,
+      { polling: 100, timeout: 5000 },
+    )
+    .then((h) => h.jsonValue())) as { cls: string; hasSpin: boolean; busy: string | null }
+  expect(after.cls, 'loading 类已移除').not.toMatch(/loading/)
   expect(after.hasSpin).toBe(false)
   expect(after.busy).toBeNull()
 })

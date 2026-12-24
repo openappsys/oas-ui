@@ -317,7 +317,12 @@ async function dragSheet(page: Page, id: string, points: Array<[number, number]>
   await page.evaluate(
     ({ id, points }) => {
       const el = document.getElementById(id)!
-      const handle = el.shadowRoot!.querySelector('[part="handle"]') as HTMLElement
+      // 双路径解析把手：portal 路径面板驻留 portal 宿主 shadow（__overlayPortalOwner 回链
+      // 宿主元素）；原位路径（beforeEach portal=off 补丁）面板在组件自身 shadowRoot
+      const portalHost = [...document.querySelectorAll<HTMLElement>('.oas-portal-bottom-sheet')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+      )
+      const handle = (portalHost?.shadowRoot ?? el.shadowRoot)!.querySelector('[part="handle"]') as HTMLElement
       const pe = (type: string, y: number, timeStamp: number): PointerEvent => {
         const ev = new PointerEvent(type, {
           bubbles: true,
@@ -1073,19 +1078,16 @@ test('bottom-sheet 顶缘描边：亮/暗 1px token 顶边 + border-box 限高�
   expect(dark.height).toBeLessThanOrEqual(301)
   expect(dark.scrollW).toBe(dark.vw)
 
-  // 慢速小幅下滑（未过半）回弹不关闭，面板仍贴底
-  const handleBox = await page.evaluate(() => {
-    const el = document.getElementById('bs-border')!
-    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-bottom-sheet')].find(
-      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
-    )!
-    const r = host.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!.getBoundingClientRect()
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
-  })
-  await page.mouse.move(handleBox.x, handleBox.y)
-  await page.mouse.down()
-  await page.mouse.move(handleBox.x, handleBox.y + 30, { steps: 5 })
-  await page.mouse.up()
+  // 慢速小幅下滑（未过半）回弹不关闭，面板仍贴底——手势激励走 dragSheet 合成通道
+  // （与「下滑判定升级」组同口径，timeStamp 显式给足间距）：30px / 1000ms = 0.03px/ms，
+  // 远低于快滑判定线 FLICK 0.5px/ms。先前用真鼠标 steps:5 派发，步进间隔是 CDP 节奏
+  // （不可控）：满载窗口落在 8~12ms 带时末两点 6px/步恰达判定线（实测取证：6px/9ms
+  // → velocity 0.67 ≥ 0.5 → reason=drag 误关面板）——按组件契约这是「快滑」语义，
+  // 激励歧义是偶发源，非组件行为缺陷；合成通道让「慢速」成为激励的定义而非巧合
+  await dragSheet(page, 'bs-border', [
+    [0, 0],
+    [30, 1000],
+  ])
   await page.waitForFunction(
     () => {
       const el = document.getElementById('bs-border')!
