@@ -39,6 +39,15 @@
 
 ---
 
+## 未发布：CDN 双形态——cdn-all.js 新增 + v2.8.0 cdn.js 语义翻转（DEP-EXPORT-0003，目标版本 v2.8.0 用户拍板）
+
+- 目标：为 CDN 用户提供「全量 / 通用」双形态单文件——**v2.7.3 先行新增 `dist/cdn-all.js`（= 现 cdn.js 全量 11 族，行为等价，纯增量零风险）**，并同期发布 DEP-EXPORT-0003 预告；**v2.8.0 将 `dist/cdn.js` 语义翻转为通用集**（= 全量 − commerce/workbench/conversation，约 785 KB gzip），全量让位 cdn-all.js。场景族不自包含（深度依赖 core 族浮层/吐司/按钮），不提供独立场景包。方案拍板记录：用户 2026-12-25 选 B'（A 不做、B 排期 v2.8.0），知悉 minor 破坏面（npm @2/^2 引用、下游 oas-ui-templates 需同步）并批准单点豁免。
+- 形态：构建侧 `vite.cdn.config.ts` 增 cdn-all 入口（IIFE，与 cdn.js 同管线同 sourcemap 口径）；`perf:size` 为 cdn-all.js 设独立预算档（ceiling 925 KB 同档口径，`headroomWarn: true` 接 ⑥ 余量预警）；发布物清单、CDN 引入文档、llms/stats 同步；DEP-EXPORT-0003 已登记（surface package-export，state announced，removeIn 2.8.0，用户批准的 minor 单点豁免）。
+- 边界与不做项：**本期不动 cdn.js 一个字节**（语义翻转是 v2.8.0 的独立批次，届时随定版流程做）；不新增场景族独立包（cdn-x 已论证不成立：不自包含无独立受众）；不删 11 个族包；v2.8.0 批次须同步告知 oas-ui-templates 下游（它有专门维护流程，只报告不代改）。
+- 验收：cdn-all.js 产物与 cdn.js 语义等价性（真实浏览器 customElements 注册全集差集为空探针，可复跑脚本归档）；独立预算档 + 余量预警接线；`deprecations:check` 台账绿；文档/llms/stats 同步；v2.8.0 语义翻转批另立验收（core 全集不少一件、差集恰为三场景族）。
+
+---
+
 ## 未发布：内置图标增补——主题切换三件套（sun / moon / monitor）
 
 - 目标：`@oas-ui/icons` 内置集（现 54 个 → 57）补齐主题开关场景的标准三态图标——`sun`（浅色）/ `moon`（暗色）/ `monitor`（跟随系统，对应 config-provider `theme="system"`），使宿主做三态主题切换不必自绘 SVG。全部原创 path，风格对齐既有集（16 网格、`currentColor` 着色；`sun`/`monitor` 为单描边 1.5、`fill="none"`、round 连接，`moon` 为实心 `fill="currentColor"`）。

@@ -292,6 +292,22 @@
       },
       "warning": "none",
       "migration": "CDN 消费方需要主题编辑器时显式加载 dist/cdn/framework.js；ESM 消费方按需 import '@oas-ui/ui/framework/theme-editor' 子路径（其余组件 API 面不变）"
+    },
+    {
+      "id": "DEP-EXPORT-0003",
+      "tag": "@oas-ui/ui",
+      "surface": "package-export",
+      "legacy": "@oas-ui/ui/dist/cdn.js 含全部 11 族（含 commerce/workbench/conversation 场景族）",
+      "canonical": "@oas-ui/ui/dist/cdn-all.js（全量，v2.7.3 起可用）；通用场景 v2.8.0 起直接用 cdn.js",
+      "kind": "behavior",
+      "state": "announced",
+      "removeIn": "2.8.0",
+      "minorException": {
+        "approvedBy": "用户（2026-12-25 会话拍板：选 B'——cdn.js 语义翻转排期 v2.8.0，用户明确知悉 minor 破坏面并批准）",
+        "reason": "cdn.js 语义翻转（全量→通用）为产品级默认值调整：cdn-all.js 在 2.7.3 先行可用给出完整迁移窗（2.7.3 发布→2.8.0 的整个周期），DEP 预告同期发布；用户为版本决策者，权衡破坏面（npm @2/^2 引用、下游 oas-ui-templates）后裁决在 minor 2.8.0 执行"
+      },
+      "warning": "none",
+      "migration": "CDN 全量用户：script src 由 dist/cdn.js 改指 dist/cdn-all.js（2.7.3 起已存在，行为与旧 cdn.js 完全一致）；通用场景用户无需动作（v2.8.0 后 cdn.js 自动变为更精简的通用集）；场景族用户在 v2.8.0 后使用 cdn.js + dist/cdn/<族>.js 组合"
     }
   ]
 }
