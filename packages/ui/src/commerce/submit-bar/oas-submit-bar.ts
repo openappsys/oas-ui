@@ -198,6 +198,9 @@ const STYLE = `
 `
 
 export class OASSubmitBar extends OASElement {
+  /** SSR 快照内需一并序列化为嵌套 DSD 的 shadow 内子组件（保证无 JS 时合计金额可见且高度不跳变） */
+  static readonly ssrNestedShadowTags: readonly string[] = ['oas-price']
+
   static override get observedAttributes(): string[] {
     return [
       'total',
@@ -280,6 +283,22 @@ export class OASSubmitBar extends OASElement {
     this.shadow.innerHTML = this.template()
     this.bind()
     this.update()
+  }
+
+  /** 真水合：校验结算栏骨架后直接接管，跳过 shadow 重建（price/action 文本由 update() 同步） */
+  protected override hydrate(): boolean {
+    if (
+      !this.shadow.querySelector('[part="bar"]') ||
+      !this.shadow.querySelector('[part="label"]') ||
+      !this.shadow.querySelector('[part="total"]') ||
+      !this.shadow.querySelector('[part="action"]') ||
+      !this.shadow.querySelector('slot:not([name])') ||
+      !this.shadow.querySelector('slot[name="total"]')
+    ) {
+      return false
+    }
+    this.bind()
+    return true
   }
 
   /** 禁用判定：组件自身 disabled / loading / 就近注入禁用任一成立 */

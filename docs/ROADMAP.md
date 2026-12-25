@@ -8,6 +8,7 @@
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
+| [**SSR 白名单扩批一：commerce 12 + 布局占位 2**](./PRD.md#未发布ssr-白名单扩批一commerce-12-件--布局占位-2-件转正193-白名单) | 14 件转正（179→193）+ 嵌套 DSD 序列化器 + 最小 hydrate | ✅ |
 | [**CDN 双形态：cdn.all + v2.8.0 语义翻转**](./PRD.md#未发布cdn-双形态cdnalljs-新增--v280-cdnjs-语义翻转dep-export-0003目标版本-v280-用户拍板) | cdn.all.js 先行（2.7.3），cdn.js 翻转通用（2.8.0 用户拍板） | 🚧 |
 | [**内置图标增补：主题切换三件套**](./PRD.md#未发布内置图标增补主题切换三件套sun--moon--monitor) | sun/moon/monitor 三图标，原创 path 对齐既有风 | ✅ |
 | [**oas-map 数据地图**](./PRD.md#未发布oas-map-数据地图choropleth) | 分区着色 + 钻取/气泡层/投影/TopoJSON/插图小窗，纯 SVG 零依赖 | ✅ |

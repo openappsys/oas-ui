@@ -15,13 +15,14 @@
  *   （客户端加载后原位接管），并非「客户端专属」；仅因不走 DSD 快照渲染器而登记于此。
  * - pending：SSR 尚未立项，后续可推进（scaffold 新建组件的默认登记原因）。
  *
- * 不 SSR 定态口径（2026-12 长尾审计 + sidenav 增强型新增，全量 79 项 = A 26 / B 2 / C 50 / enhancement 1）：
+ * 不 SSR 定态口径（长尾审计 + sidenav 增强型新增 + commerce/布局占位 14 件转正后，
+ * 全量 65 项 = A 12 / B 2 / C 50 / enhancement 1）：
  * - C 真不能 SSR / 无 SSR 语义（50 项）：subcomponent 31（父件白名单化后嵌套递归序列化已覆盖，
  *   无独立快照语义）、imperative 5（无初始 DOM）、dev-tool 1、client-only 10（浏览器 API 本质
  *   依赖：canvas / getUserMedia / 元素引用 / localStorage 判定等，逐项 note 写明）+ 3 个带
  *   不可序列化 property 的 pending（oas-map-drill / oas-map-points / oas-password-strength，
  *   函数字柄或元素引用，理由见各自 note）；
- * - A 可转正（26 项，note 以「可转正路线」开头）：数据型 property 已走 JSON attribute 双通道
+ * - A 可转正（剩余 12 项，note 以「可转正路线：登记翻转」开头）：数据型 property 已走 JSON attribute 双通道
  *   或纯 attribute 通道，渲染路径同步确定性（或测量已有确定性回退 + 升级后校正，同 oas-map
  *   RO 先例）——转正 = 登记翻转 + WHITELIST/TAG_ENTRY 补映射 + fixture 验证，不缺机制；
  * - B 条件可转正（2 项，note 写明缺的机制）：oas-number-keyboard（random 洗牌 Math.random
@@ -139,21 +140,6 @@ export const NOT_SSR: readonly NotSsrEntry[] = [
     note: '维持不 SSR：核心输入源为运行时 DOM 引用（for 指向密码输入框，MutationObserver 换绑 + slotchange 监听），SSR 快照无输入值可评、只能空态直出；scoreFn 为函数字柄不可序列化（同 oas-map-drill loadLevel 口径）',
   },
   {
-    tag: 'oas-price',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——纯 attribute 通道（value/min/max/original/trend 等全在 observedAttributes），Intl.NumberFormat 裸 Node 安全，模板确定性输出',
-  },
-  {
-    tag: 'oas-submit-bar',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——纯 attribute 通道（total/label/action-text 等），无浏览器 API 依赖',
-  },
-  {
-    tag: 'oas-goods-action',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——items/actions 已走 JSON attribute 双通道（setter 回写 attribute）',
-  },
-  {
     tag: 'oas-coupon',
     reason: 'pending',
     note: '可转正路线：登记翻转即可（关闭态直出承诺，同 oas-dropdown 浮层触发类先例）——list 已走 JSON attribute 双通道；portal 会话仅 open 路径建，关闭态快照确定性；open 态直出涉 portal 快照边界（附注见 oas-page-loading）',
@@ -173,27 +159,10 @@ export const NOT_SSR: readonly NotSsrEntry[] = [
     reason: 'pending',
     note: '可转正路线：登记翻转即可——contents/save-titles 已走 JSON attribute 双通道；getBoundingClientRect 仅保存抬头弹层 open 路径，关闭态快照确定性',
   },
-  { tag: 'oas-ecard', reason: 'pending', note: '可转正路线：登记翻转即可——cards 已走 JSON attribute 双通道' },
-  { tag: 'oas-category', reason: 'pending', note: '可转正路线：登记翻转即可——categories 已走 JSON attribute 双通道' },
   {
     tag: 'oas-time-select',
     reason: 'pending',
     note: '可转正路线：登记翻转即可——days/slots/slots-override/value 已走 JSON attribute 双通道；start-date 供宿主固定日期锚点（同 oas-scheduler page-show-date 先例）；Intl 与日期计算裸 Node 安全',
-  },
-  {
-    tag: 'oas-cart',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——items 已走 JSON attribute 双通道；滑动删除等指针交互仅事件期，快照为静态列表 + 合计骨架',
-  },
-  {
-    tag: 'oas-order-card',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——items/status-map 已走 JSON attribute 双通道',
-  },
-  {
-    tag: 'oas-product-card',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——纯 attribute 通道（image/title/price/original-price 等），无浏览器 API 依赖',
   },
   {
     tag: 'oas-filter',
@@ -201,29 +170,9 @@ export const NOT_SSR: readonly NotSsrEntry[] = [
     note: '可转正路线：登记翻转即可（关闭态直出承诺，同 oas-dropdown 浮层触发类先例）——sorts/groups/conditions 已走 JSON attribute 双通道；portal 与面板测量仅 open 路径',
   },
   {
-    tag: 'oas-goods-list',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可（快照为未校正态，同 oas-map RO 先例）——items 已走 JSON attribute 双通道；列分配为纯函数内核（column-assign.ts），clientWidth=0 确定性回退 2 列轮转，升级后 ResizeObserver 按真实容器宽重排',
-  },
-  {
     tag: 'oas-search-bar',
     reason: 'pending',
     note: '可转正路线：登记翻转即可——纯 attribute 通道（value/placeholder 等）；history/hot 历史词走 slot 声明式通道（同 oas-questionnaire 步骤内容先例），组件自身不读写 localStorage',
-  },
-  {
-    tag: 'oas-logistics',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——steps 已走 JSON attribute 双通道；展开/收起为 attribute 态',
-  },
-  {
-    tag: 'oas-order-list',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——tabs 已走 JSON attribute 双通道；触底加载交互仅事件期，快照为静态列表骨架',
-  },
-  {
-    tag: 'oas-member-card',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——纯 attribute 通道（grade/variant/expire），无浏览器 API 依赖',
   },
   {
     tag: 'oas-number-keyboard',
@@ -262,16 +211,6 @@ export const NOT_SSR: readonly NotSsrEntry[] = [
     note: '可转正路线：登记翻转即可——value 已走 JSON attribute 双通道；offsetWidth 仅为强制 reflow 重启动画的惯用法（不参与逻辑分支），快照为初始帧，动画客户端接管（同 oas-countdown / oas-number-animation 先例）',
   },
   { tag: 'oas-barrage', reason: 'client-only', note: '轨道排期依赖 DOM 测量与计时器' },
-  {
-    tag: 'oas-safe-area',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——纯 CSS env(safe-area-inset-*) 占位件，模板纯函数、零 JS 浏览器 API 依赖',
-  },
-  {
-    tag: 'oas-status-bar',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——纯 attribute + CSS 变量注入，模板纯函数、零 JS 浏览器 API 依赖',
-  },
   {
     tag: 'oas-map-drill',
     reason: 'pending',

@@ -514,6 +514,9 @@ const STYLE = `
 `
 
 export class OASCart extends OASElement {
+  /** SSR 快照内需一并序列化为嵌套 DSD 的 shadow 内子组件（行单价与合计价在无 JS 快照中直接可见） */
+  static readonly ssrNestedShadowTags: readonly string[] = ['oas-price']
+
   static override get observedAttributes(): string[] {
     return ['items', 'currency', 'locale', 'precision', 'disabled', 'delete-mode']
   }
@@ -620,6 +623,25 @@ export class OASCart extends OASElement {
     this.shadow.innerHTML = this.template()
     this.bind()
     this.update()
+  }
+
+  /**
+   * 真水合：复用外层 root/骨架与 style（不重建 shadow）；条目行在紧随的 update() 内由 rebuild 统一物化，
+   * 保证每行 img error 监听与 this.rows 引用缓存与 CSR 路径完全一致，价格由内嵌 oas-price 同步渲染。
+   */
+  protected override hydrate(): boolean {
+    if (
+      !this.shadow.querySelector('[part="root"]') ||
+      !this.shadow.querySelector('.list') ||
+      !this.shadow.querySelector('[part="empty"]') ||
+      !this.shadow.querySelector('[part="summary"]') ||
+      !this.shadow.querySelector('[part="select-all"]') ||
+      !this.shadow.querySelector('[part="subtotal"] oas-price')
+    ) {
+      return false
+    }
+    this.bind()
+    return true
   }
 
   protected override onReconnect(): void {
@@ -892,6 +914,9 @@ export class OASCart extends OASElement {
       const title = row.item.title ?? ''
       refs.root.setAttribute('data-disabled', String(row.disabled))
       refs.check.checked = row.selected
+      // 同步 checked 属性（defaultChecked）：happy-dom 不序列化 .checked property，
+      // 写属性保证 SSR 快照在无 JS 时勾选态原生可见；dirty checkedness 下不改已同步的 .checked
+      refs.check.toggleAttribute('checked', row.selected)
       refs.check.disabled = disabledAll || row.disabled
       refs.check.setAttribute('aria-label', this.t('cart.selectItem', { title }))
 
@@ -915,6 +940,7 @@ export class OASCart extends OASElement {
 
       const quantity = String(row.quantity)
       if (refs.qty.value !== quantity) refs.qty.value = quantity
+      if (refs.qty.getAttribute('value') !== quantity) refs.qty.setAttribute('value', quantity)
       if (row.max !== null) refs.qty.setAttribute('max', String(row.max))
       else refs.qty.removeAttribute('max')
       refs.qty.disabled = disabledAll || row.disabled
@@ -954,6 +980,7 @@ export class OASCart extends OASElement {
     const disabledAll = this.isDisabled()
     if (this.allCheckEl) {
       this.allCheckEl.checked = allSelected
+      this.allCheckEl.toggleAttribute('checked', allSelected)
       this.allCheckEl.indeterminate = indeterminate
       this.allCheckEl.disabled = disabledAll || rows.every((row) => row.disabled)
       this.allCheckEl.setAttribute('aria-label', this.t('cart.selectAll'))

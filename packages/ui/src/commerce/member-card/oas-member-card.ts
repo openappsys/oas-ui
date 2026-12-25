@@ -192,6 +192,27 @@ export class OASMemberCard extends OASElement {
     this.update()
   }
 
+  /**
+   * 真水合：校验卡片骨架后直接接管；同步 aria-label 所有权缓存，
+   * 使宿主后续改写 grade 时仍能正确区分组件派生值与宿主自定义值。
+   */
+  protected override hydrate(): boolean {
+    if (
+      !this.shadow.querySelector('[part="card"]') ||
+      !this.shadow.querySelector('[part="grade"]') ||
+      !this.shadow.querySelector('[part="perks"]') ||
+      !this.shadow.querySelector('[part="expire"]') ||
+      !this.shadow.querySelector('[part="actions"]')
+    ) {
+      return false
+    }
+    this.bind()
+    const grade = this.getAttr('grade').trim()
+    const derived = grade === '' ? this.t('memberCard.label') : `${this.t('memberCard.label')}：${grade}`
+    if (this.getAttribute('aria-label') === derived) this.lastOwnedAriaLabel = derived
+    return true
+  }
+
   protected override onReconnect(): void {
     this.bind()
   }

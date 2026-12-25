@@ -177,6 +177,9 @@ const STYLE = `
 `
 
 export class OASProductCard extends OASElement {
+  /** SSR 快照内需一并序列化为嵌套 DSD 的 shadow 内子组件（保证无 JS 时价格可见且卡片高度不跳变） */
+  static readonly ssrNestedShadowTags: readonly string[] = ['oas-price']
+
   static override get observedAttributes(): string[] {
     return ['image', 'image-ratio', 'title', 'price', 'original-price', 'currency', 'locale', 'precision', 'layout']
   }
@@ -242,6 +245,22 @@ export class OASProductCard extends OASElement {
     this.shadow.innerHTML = this.template()
     this.bind()
     this.update()
+  }
+
+  /** 真水合：校验卡片骨架后直接接管，跳过 shadow 重建（媒体/价格/插槽显隐由 update() 同步） */
+  protected override hydrate(): boolean {
+    if (
+      !this.shadow.querySelector('[part="card"]') ||
+      !this.shadow.querySelector('[part="media"]') ||
+      !this.shadow.querySelector('[part="image"]') ||
+      !this.shadow.querySelector('[part="placeholder"]') ||
+      !this.shadow.querySelector('[part="title"]') ||
+      !this.shadow.querySelector('oas-price')
+    ) {
+      return false
+    }
+    this.bind()
+    return true
   }
 
   protected override onReconnect(): void {

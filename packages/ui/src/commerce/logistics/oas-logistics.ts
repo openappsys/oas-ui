@@ -358,6 +358,20 @@ export class OASLogistics extends OASElement {
     this.update()
   }
 
+  /** 真水合：复用 shadow 骨架；timeline 按 data-sig 签名命中时保留 SSR li 节点（含 datetime 原文） */
+  protected override hydrate(): boolean {
+    if (
+      !this.shadow.querySelector('[part="wrap"]') ||
+      !this.shadow.querySelector('[part="timeline"]') ||
+      !this.shadow.querySelector('[part="toggle"]') ||
+      !this.shadow.querySelector('[part="empty"]')
+    ) {
+      return false
+    }
+    this.bind()
+    return true
+  }
+
   protected override onReconnect(): void {
     this.bind()
   }

@@ -11,13 +11,38 @@ import { test, expect, type Page } from '@playwright/test'
  */
 
 const CASES = [
-  { path: '/zh-CN', request: 'zh-CN', render: 'zh-CN', empty: '暂无数据', select: '请选择', tool: '已完成' },
-  { path: '/en-US', request: 'en-US', render: 'en', empty: 'No data', select: 'Please select', tool: 'Completed' },
-  { path: '/ar', request: 'ar', render: 'ar', empty: 'لا توجد بيانات', select: 'يرجى الاختيار', tool: 'مكتمل' },
+  {
+    path: '/zh-CN',
+    request: 'zh-CN',
+    render: 'zh-CN',
+    empty: '暂无数据',
+    select: '请选择',
+    tool: '已完成',
+    cartAll: '全选',
+  },
+  {
+    path: '/en-US',
+    request: 'en-US',
+    render: 'en',
+    empty: 'No data',
+    select: 'Please select',
+    tool: 'Completed',
+    cartAll: 'Select all',
+  },
+  {
+    path: '/ar',
+    request: 'ar',
+    render: 'ar',
+    empty: 'لا توجد بيانات',
+    select: 'يرجى الاختيار',
+    tool: 'مكتمل',
+    cartAll: 'تحديد الكل',
+  },
 ] as const
 
-/** map 区域名来自 geojson 数据本身（与请求 locale 无关，逐 locale 断言共用） */
+/** map 区域名与 commerce 演示数据文本来自数据本身（与请求 locale 无关，逐 locale 断言共用） */
 const MAP_REGION = '示例区域甲'
+const CART_ITEM_TITLE = '咖啡豆'
 
 const HOSTS = {
   empty: 'oas-empty',
@@ -25,7 +50,37 @@ const HOSTS = {
   select: 'oas-select',
   tool: 'oas-tool-call',
   map: 'oas-map',
+  price: 'oas-price',
+  'submit-bar': 'oas-submit-bar',
+  'product-card': 'oas-product-card',
+  'member-card': 'oas-member-card',
+  'safe-area': 'oas-safe-area',
+  'status-bar': 'oas-status-bar',
+  cart: 'oas-cart',
+  'goods-list': 'oas-goods-list',
+  'order-list': 'oas-order-list',
+  'order-card': 'oas-order-card',
+  category: 'oas-category',
+  ecard: 'oas-ecard',
+  logistics: 'oas-logistics',
+  'goods-action': 'oas-goods-action',
 } as const
+
+/** 各宿主在禁 JS 快照 shadow 内应可见的固定演示文本（safe-area/status-bar 为纯 CSS 占位单独验几何） */
+const SNAPSHOT_TEXT: Record<string, string> = {
+  price: '1,234',
+  'submit-bar': '立即结算',
+  'product-card': '无线机械键盘',
+  'member-card': '黄金会员',
+  cart: CART_ITEM_TITLE,
+  'goods-list': '商品甲',
+  'order-list': '全部',
+  'order-card': 'ORD-1001',
+  category: '数码',
+  ecard: '百元年卡',
+  logistics: '派送中',
+  'goods-action': '加入购物车',
+}
 
 /** 读自定义元素 shadow root 的文本（DSD 解析后与升级后都可用） */
 async function shadowText(page: Page, caseId: keyof typeof HOSTS): Promise<string> {
@@ -67,8 +122,14 @@ test.describe('Next.js App Router fixture', () => {
       await expect.poll(() => shadowText(page, 'table'), { message: `${item.path} oas-table` }).toContain(item.empty)
       await expect.poll(() => shadowText(page, 'select'), { message: `${item.path} oas-select` }).toContain(item.select)
       await expect.poll(() => shadowText(page, 'tool'), { message: `${item.path} oas-tool-call` }).toContain(item.tool)
-      // map 区域名来自数据（locale 无关）；数值 title 走各 locale 的 Intl 格式化，不在此断言
+      // map 区域名与 cart 商品名来自数据（locale 无关）；cart 全选文案走请求 locale
       await expect.poll(() => shadowText(page, 'map'), { message: `${item.path} oas-map` }).toContain(MAP_REGION)
+      await expect
+        .poll(() => shadowText(page, 'cart'), { message: `${item.path} oas-cart 全选` })
+        .toContain(item.cartAll)
+      await expect
+        .poll(() => shadowText(page, 'cart'), { message: `${item.path} oas-cart 条目` })
+        .toContain(CART_ITEM_TITLE)
     }
   })
 
@@ -80,39 +141,55 @@ test.describe('Next.js App Router fixture', () => {
         const response = await page.goto(item.path)
         expect(response?.status(), item.path).toBe(200)
 
-        const snapshot = await page.evaluate(() => {
-          const read = (id: string, tag: string) => {
+        const snapshot = await page.evaluate((hosts) => {
+          const entries: Record<string, { host: boolean; shadow: boolean; text: string }> = {}
+          for (const [id, tag] of Object.entries(hosts)) {
             const el = document.querySelector(`[data-case="${id}"] ${tag}`)
-            return {
+            entries[id] = {
               host: el !== null,
               shadow: el?.shadowRoot !== null && el?.shadowRoot !== undefined,
               text: (el?.shadowRoot?.textContent ?? '').replace(/\s+/g, ' ').trim(),
             }
           }
+          const area = document.querySelector('[data-case="safe-area"] oas-safe-area')
+          const status = document.querySelector('[data-case="status-bar"] oas-status-bar')
+          const submitPrice = document
+            .querySelector('[data-case="submit-bar"] oas-submit-bar')
+            ?.shadowRoot?.querySelector('oas-price')
           return {
-            empty: read('empty', 'oas-empty'),
-            table: read('table', 'oas-table'),
-            select: read('select', 'oas-select'),
-            tool: read('tool', 'oas-tool-call'),
-            map: read('map', 'oas-map'),
-            // DSD 模板已被 HTML 解析器消费：页面上不应残留可再次解析的 shadowrootmode 模板
+            entries,
+            safeAreaHeight: area ? getComputedStyle(area).height : '',
+            statusBarHeight: status ? getComputedStyle(status).height : '',
+            submitInnerPriceText:
+              submitPrice?.shadowRoot?.querySelector('.price')?.textContent?.replace(/\s+/g, '') ?? '',
             leftoverTemplates: document.querySelectorAll('template[shadowrootmode]').length,
             clientRegistered: typeof customElements.get === 'function' && !!customElements.get('oas-empty'),
           }
-        })
+        }, HOSTS)
 
-        for (const [id, expected] of [
-          ['empty', item.empty],
-          ['table', item.empty],
-          ['select', item.select],
-          ['tool', item.tool],
-          ['map', MAP_REGION],
-        ] as const) {
-          const seen = snapshot[id]
-          expect(seen.host, `${item.path} ${id} 宿主存在`).toBe(true)
-          expect(seen.shadow, `${item.path} ${id} 已附加 shadow root`).toBe(true)
-          expect(seen.text, `${item.path} ${id} 文案`).toContain(expected)
+        const expectedTexts: Record<string, string> = {
+          ...SNAPSHOT_TEXT,
+          empty: item.empty,
+          table: item.empty,
+          select: item.select,
+          tool: item.tool,
+          map: MAP_REGION,
+          cart: `${CART_ITEM_TITLE}`,
         }
+        for (const [id, tag] of Object.entries(HOSTS)) {
+          if (id === 'safe-area' || id === 'status-bar') continue
+          const expected = id === 'cart' ? item.cartAll : expectedTexts[id]!
+          const seen = snapshot.entries[id]!
+          expect(seen.host, `${item.path} ${id}（${tag}）宿主存在`).toBe(true)
+          expect(seen.shadow, `${item.path} ${id}（${tag}）已附加 shadow root`).toBe(true)
+          expect(seen.text, `${item.path} ${id}（${tag}）文案`).toContain(expected)
+        }
+        // 纯 CSS 占位件无可见文本，核对解析期 shadow 与固定高度；内嵌 oas-price 嵌套 DSD 金额同步可见
+        expect(snapshot.entries['safe-area']!.host && snapshot.entries['safe-area']!.shadow).toBe(true)
+        expect(snapshot.entries['status-bar']!.host && snapshot.entries['status-bar']!.shadow).toBe(true)
+        expect(snapshot.safeAreaHeight).toBe('24px')
+        expect(snapshot.statusBarHeight).toBe('44px')
+        expect(snapshot.submitInnerPriceText).toBe('¥256.00')
         expect(snapshot.leftoverTemplates, `${item.path} DSD 模板不残留`).toBe(0)
         // 禁 JS 场景下组件不可能被注册/升级：文本只能来自服务端快照
         expect(snapshot.clientRegistered, `${item.path} 组件未注册`).toBe(false)
@@ -142,15 +219,9 @@ test.describe('Next.js App Router fixture', () => {
     await page.goto('/zh-CN', { waitUntil: 'commit' })
     await page.locator('[data-case="empty"] oas-empty').waitFor({ state: 'attached' })
 
-    const stamped = await page.evaluate(() => {
+    const stamped = await page.evaluate((hosts) => {
       const map: Record<string, boolean> = {}
-      for (const [id, tag] of Object.entries({
-        empty: 'oas-empty',
-        table: 'oas-table',
-        select: 'oas-select',
-        tool: 'oas-tool-call',
-        map: 'oas-map',
-      })) {
+      for (const [id, tag] of Object.entries(hosts)) {
         const el = document.querySelector(`[data-case="${id}"] ${tag}`)
         const root = el?.shadowRoot
         const meta = root?.querySelector('meta[data-oas-ssr]')
@@ -162,28 +233,19 @@ test.describe('Next.js App Router fixture', () => {
         map[id] = true
       }
       return map
-    })
-    expect(stamped).toEqual({ empty: true, table: true, select: true, tool: true, map: true })
+    }, HOSTS)
+    expect(stamped).toEqual(Object.fromEntries(Object.keys(HOSTS).map((id) => [id, true])))
 
     // 客户端注册完成 → 组件按 DSD 指纹水合
-    await page.waitForFunction(
-      () =>
-        ['oas-empty', 'oas-table', 'oas-select', 'oas-tool-call', 'oas-map'].every((tag) => !!customElements.get(tag)),
-      undefined,
-      { timeout: 30_000 },
-    )
+    await page.waitForFunction((tags) => tags.every((tag) => !!customElements.get(tag)), Object.values(HOSTS), {
+      timeout: 30_000,
+    })
     await page.waitForTimeout(500)
 
-    const after = await page.evaluate(() => {
+    const after = await page.evaluate((hosts) => {
       const result: Record<string, { mark: string | null; meta: boolean; styleCount: number; adoptedCount: number }> =
         {}
-      for (const [id, tag] of Object.entries({
-        empty: 'oas-empty',
-        table: 'oas-table',
-        select: 'oas-select',
-        tool: 'oas-tool-call',
-        map: 'oas-map',
-      })) {
+      for (const [id, tag] of Object.entries(hosts)) {
         const el = document.querySelector(`[data-case="${id}"] ${tag}`)
         result[id] = {
           mark: el?.shadowRoot?.querySelector('[data-hydration-mark]')?.getAttribute('data-hydration-mark') ?? null,
@@ -193,7 +255,7 @@ test.describe('Next.js App Router fixture', () => {
         }
       }
       return result
-    })
+    }, HOSTS)
     for (const id of Object.keys(HOSTS)) {
       expect(after[id]?.mark, `${id} 的快照锚点节点被重建（水合未复用快照）`).toBe(id)
       expect(after[id]?.meta, `${id} 的 SSR 指纹 meta 未被消费（hydrate 未接管，走了 render 重建）`).toBe(false)

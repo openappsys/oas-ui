@@ -219,6 +219,21 @@ export class OASPrice extends OASElement {
     this.update()
   }
 
+  /** 真水合：校验 SSR 快照关键结构后接管（跳过 shadow 重建），随后由基类执行 update() 增量同步 */
+  protected override hydrate(): boolean {
+    if (!this.shadow.querySelector('style')) return false
+    if (
+      !this.shadow.querySelector('.root') ||
+      !this.shadow.querySelector('.price') ||
+      !this.shadow.querySelector('.original') ||
+      !this.shadow.querySelector('.trend')
+    ) {
+      return false
+    }
+    this.bind()
+    return true
+  }
+
   protected override update(): void {
     const root = this.rootEl
     if (!root) return

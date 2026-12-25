@@ -182,3 +182,40 @@ describe('OASECard', () => {
     expect(amount.disabled).toBe(true)
   })
 })
+
+describe('OASECard SSR 快照契约', () => {
+  afterEach(() => {
+    delete (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__
+    document.body.innerHTML = ''
+  })
+
+  it('SSR 段不写模块自增 radio name（多实例快照一致），保留 checked/value 初值；退出 SSR 后补写互斥 name', () => {
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    w.__OAS_SSR__ = true
+    const attrs = { cards: CARDS, 'selected-id': 'c500', agreed: '', amount: '66' }
+    const a = mount(attrs)
+    const ssrPeer = mount(attrs)
+    // 不同实例在 SSR 段产出的 shadow HTML 完全一致（不含自增 uid name）
+    expect(a.shadowRoot!.innerHTML).toBe(ssrPeer.shadowRoot!.innerHTML)
+    expect(a.shadowRoot!.innerHTML).not.toContain('name="oas-ecard-')
+    expect(q<HTMLInputElement>(a, 'input[value="c500"]').hasAttribute('checked')).toBe(true)
+    expect(q<HTMLInputElement>(a, '[part="agreement-input"]').hasAttribute('checked')).toBe(true)
+
+    // 模拟客户端水合接管：hydrate 返回 true 且不重建骨架，update 补写真实互斥 name
+    const bodyBefore = a.shadowRoot!.querySelector('[part="body"]')
+    delete w.__OAS_SSR__
+    const host = a as unknown as { hydrate(): boolean; update(): void }
+    expect(host.hydrate()).toBe(true)
+    host.update()
+    expect(a.shadowRoot!.querySelector('[part="body"]')).toBe(bodyBefore)
+    const names = [...a.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map((r) => r.name)
+    expect(names.every((n) => n.startsWith('oas-ecard-'))).toBe(true)
+    expect(new Set(names).size).toBe(1)
+
+    // 常规 CSR 实例名与已水合实例互不冲突
+    const csr = mount(attrs)
+    const csrName = q<HTMLInputElement>(csr, 'input[value="c500"]').name
+    expect(csrName).toMatch(/^oas-ecard-\d+$/)
+    expect(csrName).not.toBe(names[0])
+  })
+})

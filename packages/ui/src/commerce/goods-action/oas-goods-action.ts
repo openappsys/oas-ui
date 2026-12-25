@@ -405,6 +405,19 @@ export class OASGoodsAction extends OASElement {
     this.update()
   }
 
+  /** 真水合：复用 nav 骨架并接管点击委托（图标/按钮项由 update() 按 items/actions 属性同步） */
+  protected override hydrate(): boolean {
+    if (
+      !this.shadow.querySelector('[part="bar"]') ||
+      !this.shadow.querySelector('[part="icons"]') ||
+      !this.shadow.querySelector('[part="actions"]')
+    ) {
+      return false
+    }
+    this.bind()
+    return true
+  }
+
   protected override onReconnect(): void {
     this.bind()
   }

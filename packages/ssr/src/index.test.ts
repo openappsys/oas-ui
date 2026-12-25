@@ -2027,3 +2027,436 @@ describe('@oas-ui/ssr renderToString', () => {
     expect(tipIdOf(tipA), '不同 content → 不同 tip id').not.toBe(tipIdOf(tipB))
   })
 })
+
+describe('commerce 12 件 + layout 占位 2 件 SSR 白名单快照', () => {
+  const NEW_TAGS = [
+    'oas-price',
+    'oas-submit-bar',
+    'oas-product-card',
+    'oas-member-card',
+    'oas-safe-area',
+    'oas-status-bar',
+    'oas-cart',
+    'oas-goods-list',
+    'oas-order-list',
+    'oas-order-card',
+    'oas-category',
+    'oas-ecard',
+    'oas-logistics',
+    'oas-goods-action',
+  ] as const
+
+  beforeEach(() => {
+    setLocale('zh-CN')
+  })
+
+  it('14 件全部进入 WHITELIST，非白名单报错解除，指纹 meta 位于 shadow 首节点', async () => {
+    for (const tag of NEW_TAGS) {
+      const html = await renderToString(tag, { 'data-probe': 'a"&<>' }, '', { locale: 'zh-CN' })
+      expect(html.startsWith(`<${tag} `), tag).toBe(true)
+      expect(html, tag).toContain(`data-probe="a&quot;&amp;&lt;&gt;"`)
+      expect(html, tag).toContain(`<template shadowrootmode="open"><meta data-oas-ssr="${tag}" data-oas-ssr-v="1">`)
+      expect(html.endsWith(`</${tag}>`), tag).toBe(true)
+    }
+  })
+
+  it('oas-price：单值 + 划线价 + 趋势、区间价与空态形态，含中文读屏前缀与确定性', async () => {
+    const attrs = {
+      value: '1234.5',
+      currency: 'CNY',
+      original: '1999',
+      locale: 'zh-CN',
+      size: 'lg',
+      trend: 'up',
+      'trend-value': '5.2',
+    }
+    const html = await renderToString('oas-price', attrs, '', { locale: 'zh-CN' })
+    expect(html).toContain('data-size="lg"')
+    expect(html).toContain('<span class="symbol" part="symbol">¥</span>')
+    expect(html).toContain('<span class="integer" part="amount">1,234</span>')
+    expect(html).toContain('<span class="decimal" part="decimal">.50</span>')
+    expect(html).toContain('<s class="original" part="original">')
+    expect(html).toContain('原价')
+    expect(html).toContain('part="trend"')
+    expect(html).toContain('data-trend="up"')
+    expect(html).toContain('+5.2%')
+    expect(html).not.toContain('trend-value"></span>')
+
+    const range = await renderToString('oas-price', { min: '10', max: '20', currency: 'CNY', locale: 'zh-CN' }, '', {
+      locale: 'zh-CN',
+    })
+    expect(range).toContain('part="separator"')
+    expect(range).toContain('>~</span>')
+    expect(range).toContain('>10</span>')
+    expect(range).toContain('>20</span>')
+
+    const empty = await renderToString('oas-price', {}, '', { locale: 'zh-CN' })
+    expect(empty).toContain('<span class="price"></span>')
+    expect(empty).toContain('<s class="original" part="original" hidden="">')
+    expect(empty).toBe(await renderToString('oas-price', {}, '', { locale: 'zh-CN' }))
+  })
+
+  it('oas-submit-bar：内嵌 oas-price 包成嵌套 DSD（无 JS 合计金额可读）+ tip / loading / 插槽', async () => {
+    const attrs = {
+      total: '256',
+      label: '合计',
+      'action-text': '立即结算',
+      tip: '满199元包邮',
+      currency: 'CNY',
+      locale: 'zh-CN',
+    }
+    const slot = '<span>含运费</span>'
+    const html = await renderToString('oas-submit-bar', attrs, slot, { locale: 'zh-CN' })
+    // 外层 submit-bar DSD + 内嵌 oas-price 嵌套 DSD 两层 template
+    expect(html.split('shadowrootmode="open"')).toHaveLength(3)
+    expect(html).toContain('<template shadowrootmode="open"><meta data-oas-ssr="oas-price"')
+    expect(html).toContain('data-oas-ssr="oas-price"')
+    expect(html).toContain('立即结算')
+    expect(html).toContain('满199元包邮')
+    expect(html).toContain('>256</span>')
+    // 默认插槽内容保留在宿主 light DOM（template 之后），由 shadow 内 <slot> 投影
+    expect(html).toContain('</template><span>含运费</span></oas-submit-bar>')
+    expect(html).not.toMatch(/class="extra"[^>]*hidden/)
+    expect(html).toBe(await renderToString('oas-submit-bar', attrs, slot, { locale: 'zh-CN' }))
+
+    const loading = await renderToString('oas-submit-bar', { total: '88', 'action-text': '提交中', loading: '' }, '', {
+      locale: 'zh-CN',
+    })
+    expect(loading).toContain('aria-busy="true"')
+    expect(loading).toContain('disabled=""')
+    expect(loading).toContain('class="spinner" part="spinner" aria-hidden="true"')
+
+    const empty = await renderToString('oas-submit-bar', {}, '', { locale: 'zh-CN' })
+    expect(empty).toContain('合计')
+    expect(empty).toMatch(/<button class="action"[^>]*hidden=""[^>]*>/)
+  })
+
+  it('oas-product-card：标题 / 价格内嵌 DSD / 比例样式 / 标签插槽与缺图空态', async () => {
+    const attrs = {
+      image: 'https://example.com/kbd.png',
+      title: '无线机械键盘',
+      price: '299',
+      'original-price': '399',
+      'image-ratio': '16:9',
+      currency: 'CNY',
+      locale: 'zh-CN',
+    }
+    const slot = '<span slot="tags">自营</span><span slot="promo">满减</span>'
+    const html = await renderToString('oas-product-card', attrs, slot, { locale: 'zh-CN' })
+    expect(html).toContain('aria-label="无线机械键盘"')
+    expect(html).toContain('title="无线机械键盘"')
+    expect(html).toContain('aspect-ratio: 16 / 9')
+    expect(html).toContain('data-empty="false"')
+    expect(html).toContain('value="299"')
+    expect(html).toContain('original="399"')
+    expect(html).toContain('<template shadowrootmode="open"><meta data-oas-ssr="oas-price"')
+    expect(html.split('shadowrootmode="open"')).toHaveLength(3)
+    expect(html).toContain('slot="tags"')
+    expect(html).toContain('自营')
+    expect(html).toBe(await renderToString('oas-product-card', attrs, slot, { locale: 'zh-CN' }))
+
+    const empty = await renderToString('oas-product-card', {}, '', { locale: 'zh-CN' })
+    expect(empty).toContain('data-empty="true"')
+    expect(empty).toContain('aria-label="暂无图片"')
+    expect(empty).toBe(await renderToString('oas-product-card', {}, '', { locale: 'zh-CN' }))
+  })
+
+  it('oas-member-card：等级徽章 / 渐变底色反射 / 有效期 / 权益与操作插槽及空态', async () => {
+    const attrs = { grade: '黄金会员', variant: 'gradient', expire: '2027-12-31' }
+    const slot = '<span slot="perks">免费配送</span><button slot="actions" type="button">续费</button>'
+    const html = await renderToString('oas-member-card', attrs, slot, { locale: 'zh-CN' })
+    expect(html.startsWith('<oas-member-card')).toBe(true)
+    expect(html).toContain('data-variant="gradient"')
+    expect(html).toContain('role="group"')
+    expect(html).toContain('aria-label="会员卡：黄金会员"')
+    expect(html).toContain('黄金会员')
+    expect(html).toContain('会员等级')
+    expect(html).toContain('有效期：')
+    expect(html).toContain('2027-12-31')
+    expect(html).toContain('免费配送')
+    expect(html).toContain('续费')
+    expect(html).not.toMatch(/class="perks"[^>]*hidden/)
+    expect(html).toBe(await renderToString('oas-member-card', attrs, slot, { locale: 'zh-CN' }))
+
+    const empty = await renderToString('oas-member-card', {}, '', { locale: 'zh-CN' })
+    expect(empty).toContain('data-variant="solid"')
+    expect(empty).toContain('aria-label="会员卡"')
+    expect(empty).toMatch(/class="grade"[^>]*hidden/)
+    expect(empty).toMatch(/class="perks"[^>]*hidden/)
+    expect(empty).toBe(await renderToString('oas-member-card', {}, '', { locale: 'zh-CN' }))
+  })
+
+  it('oas-safe-area / oas-status-bar：CSS 变量注入宿主 style，属性与插槽透传', async () => {
+    const safe = await renderToString('oas-safe-area', { position: 'bottom', size: '24' }, '', { locale: 'zh-CN' })
+    expect(safe).toContain('position="bottom"')
+    expect(safe).toContain('--oas-safe-area-size: 24px')
+    expect(safe).toContain('<div class="area" part="area"><slot></slot></div>')
+    expect(safe).toBe(
+      await renderToString('oas-safe-area', { position: 'bottom', size: '24' }, '', { locale: 'zh-CN' }),
+    )
+    const safeEmpty = await renderToString('oas-safe-area', {}, '', { locale: 'zh-CN' })
+    // 宿主开标签不写内联覆盖变量（shadow 内 <style> 的 var(--oas-safe-area-size,…) 引用不受影响）
+    expect(safeEmpty.startsWith('<oas-safe-area><template')).toBe(true)
+
+    const status = await renderToString('oas-status-bar', { height: '44', color: 'blue' }, '<span>9:41</span>', {
+      locale: 'zh-CN',
+    })
+    expect(status).toContain('--oas-status-bar-height: 44px')
+    expect(status).toContain('--oas-status-bar-color: var(--oas-preset-blue-text)')
+    expect(status).toContain('</template><span>9:41</span></oas-status-bar>')
+    expect(status).toBe(
+      await renderToString('oas-status-bar', { height: '44', color: 'blue' }, '<span>9:41</span>', { locale: 'zh-CN' }),
+    )
+  })
+
+  it('oas-cart：选中勾选 checked 属性 / 数量 value 属性 / 行与合计 oas-price 嵌套 DSD / 空态', async () => {
+    const items = JSON.stringify([
+      { id: 'i1', title: '咖啡豆', spec: '深烘 200g', price: 68, quantity: 2, selected: true, maxQuantity: 5 },
+      { id: 'i2', title: '滤纸', price: 20, quantity: 1 },
+    ])
+    const attrs = { items, currency: 'CNY', locale: 'zh-CN' }
+    const html = await renderToString('oas-cart', attrs, '<button slot="actions" type="button">去结算</button>', {
+      locale: 'zh-CN',
+    })
+    expect(html).toContain('data-id="i1"')
+    expect(html).toContain('data-id="i2"')
+    expect(html).toContain('咖啡豆')
+    expect(html).toContain('深烘 200g')
+    expect(html).toContain('max="5"')
+    // 选中行 checkbox 带原生 checked 属性（无 JS 快照也呈选中态）
+    expect(html).toMatch(/<input class="check"[^>]*checked=""[^>]*>/)
+    expect(html).toMatch(/<input class="qty"[^>]*value="2"[^>]*>/)
+    // 2 行单价 + 1 合计价 = 3 个内嵌 oas-price DSD，加外层 cart 共 4 个 shadowrootmode template
+    expect(html.split('shadowrootmode="open"')).toHaveLength(5)
+    expect(html).toContain('去结算')
+    // 选中合计 68*2 = 136（subtotal oas-price 的 value=136）
+    expect(html).toContain('value="136"')
+    expect(html).toBe(
+      await renderToString('oas-cart', attrs, '<button slot="actions" type="button">去结算</button>', {
+        locale: 'zh-CN',
+      }),
+    )
+
+    const empty = await renderToString('oas-cart', { items: '[]' }, '', { locale: 'zh-CN' })
+    expect(empty).toContain('购物车还是空的')
+    expect(empty).toMatch(/<ul class="list"[^>]*hidden/)
+    expect(empty).toMatch(/<div class="summary"[^>]*hidden/)
+    expect(empty).toBe(await renderToString('oas-cart', { items: '[]' }, '', { locale: 'zh-CN' }))
+  })
+
+  it('oas-goods-list：固定列数 items 内建卡 + 价格嵌套 DSD + list 单列 / 到底 / 空态', async () => {
+    const items = JSON.stringify([
+      { title: '商品甲', price: 59, originalPrice: 79, tags: ['包邮'] },
+      { title: '商品乙', price: 39 },
+      { title: '商品丙', price: 19 },
+      { title: '商品丁', price: 29 },
+    ])
+    const attrs = { items, columns: '2', layout: 'waterfall', 'no-more': '' }
+    const html = await renderToString('oas-goods-list', attrs, '', { locale: 'zh-CN' })
+    expect(html).toContain('part="grid"')
+    expect(html).toContain('aria-label="商品列表"')
+    expect(html.split('part="col"')).toHaveLength(3)
+    for (const t of ['商品甲', '商品乙', '商品丙', '商品丁']) expect(html).toContain(t)
+    expect(html).toContain('没有更多了')
+    // 4 张内建卡各含 1 个 oas-price DSD + 外层 goods-list = 5 个 template
+    expect(html.split('shadowrootmode="open"')).toHaveLength(6)
+    expect(html).toBe(await renderToString('oas-goods-list', attrs, '', { locale: 'zh-CN' }))
+
+    const listMode = await renderToString('oas-goods-list', { items, layout: 'list' }, '', { locale: 'zh-CN' })
+    expect(listMode).toContain('layout="list"')
+    expect(listMode.split('part="col"')).toHaveLength(2)
+
+    const empty = await renderToString('oas-goods-list', { items: '[]' }, '', { locale: 'zh-CN' })
+    expect(empty).toContain('暂无商品')
+    expect(empty).toBe(await renderToString('oas-goods-list', { items: '[]' }, '', { locale: 'zh-CN' }))
+  })
+
+  it('oas-order-list：tabs JSON 页签 + roving tabindex + active 选中 + light DOM 订单卡嵌套 DSD + 空态', async () => {
+    const tabs = JSON.stringify([
+      { key: 'all', label: '全部', count: 3 },
+      { key: 'pay', label: '待付款', count: 1 },
+    ])
+    const attrs = { tabs, active: 'pay', 'no-more': '' }
+    const slot =
+      '<oas-order-card order-id="ORD-1" status="待付款" items=\'[{"title":"保温杯","quantity":1}]\' payable="89" locale="zh-CN"></oas-order-card>'
+    const html = await renderToString('oas-order-list', attrs, slot, { locale: 'zh-CN' })
+    expect(html).toContain('role="tablist"')
+    expect(html).toContain('aria-label="订单状态"')
+    expect(html).toContain('aria-selected="true"')
+    expect(html).toContain('待付款')
+    expect(html).toContain('ol-panel-')
+    // light DOM 的 order-card 被嵌套递归序列化为 DSD，内部 oas-price 亦为嵌套 DSD
+    expect(html).toContain('data-oas-ssr="oas-order-card"')
+    expect(html).toContain('保温杯')
+    expect(html).toBe(await renderToString('oas-order-list', attrs, slot, { locale: 'zh-CN' }))
+
+    const empty = await renderToString('oas-order-list', { tabs: '[]' }, '', { locale: 'zh-CN' })
+    expect(empty).toContain('暂无订单')
+    expect(empty).toMatch(/class="tabs"[^>]*hidden/)
+    expect(empty).toBe(await renderToString('oas-order-list', { tabs: '[]' }, '', { locale: 'zh-CN' }))
+  })
+
+  it('oas-order-card：状态映射徽标 / 条目 / 价格嵌套 DSD / expandable details id 确定性 / 空态', async () => {
+    const attrs = {
+      'order-id': 'ORD20261225001',
+      status: 'paid',
+      'status-map': JSON.stringify({ paid: { label: '已付款', tone: 'success' } }),
+      items: JSON.stringify([{ title: '保温杯', spec: '白色', quantity: 2 }]),
+      payable: '89',
+      original: '99',
+      discount: '10',
+      expandable: '',
+      locale: 'zh-CN',
+    }
+    const slot = '<div slot="details">物流单号 SF123</div><button slot="actions" type="button">再来一单</button>'
+    const html = await renderToString('oas-order-card', attrs, slot, { locale: 'zh-CN' })
+    expect(html).toContain('aria-label="ORD20261225001"')
+    expect(html).toContain('data-tone="success"')
+    expect(html).toContain('已付款')
+    expect(html).toContain('保温杯')
+    expect(html).toContain('×2')
+    expect(html).toContain('value="89"')
+    expect(html).toContain('value="10"')
+    expect(html).toContain('已优惠')
+    expect(html).toContain('实付')
+    // 2 个 oas-price（优惠 + 实付）+ 外层 order-card = 3 个 template
+    expect(html.split('shadowrootmode="open"')).toHaveLength(4)
+    expect(html).toMatch(/aria-controls="oas-order-card-[0-9a-z]+-details"/)
+    expect(html).toContain('id="oas-order-card-')
+    expect(html).toContain('物流单号 SF123')
+    expect(html).toBe(await renderToString('oas-order-card', attrs, slot, { locale: 'zh-CN' }))
+
+    // details 为空时不显示 toggle、不写 details id，空 items 直出空态文案
+    const noDetails = await renderToString('oas-order-card', { expandable: '' }, '', { locale: 'zh-CN' })
+    expect(noDetails).toContain('暂无商品')
+    expect(noDetails).not.toContain('-details')
+    expect(noDetails).toBe(await renderToString('oas-order-card', { expandable: '' }, '', { locale: 'zh-CN' }))
+  })
+
+  it('oas-category：树节点 aria-expanded / aria-selected + 面板商品格 + 空态', async () => {
+    const categories = JSON.stringify([
+      {
+        key: 'c1',
+        label: '数码',
+        children: [{ key: 'c1-1', label: '耳机' }],
+        items: [{ key: 'g1', label: '降噪耳机', meta: '热卖' }],
+      },
+      { key: 'c2', label: '家居' },
+    ])
+    const attrs = { categories, 'active-key': 'c1' }
+    const html = await renderToString('oas-category', attrs, '', { locale: 'zh-CN' })
+    expect(html).toContain('role="tree"')
+    expect(html).toContain('aria-label="商品分类"')
+    expect(html).toContain('aria-selected="true"')
+    expect(html).toContain('aria-expanded="true"')
+    expect(html).toContain('耳机')
+    expect(html).toContain('降噪耳机')
+    expect(html).toContain('panel-title')
+    expect(html).toContain('热卖')
+    expect(html).toBe(await renderToString('oas-category', attrs, '', { locale: 'zh-CN' }))
+
+    const empty = await renderToString('oas-category', {}, '', { locale: 'zh-CN' })
+    expect(empty).toContain('暂无分类')
+    expect(empty).toBe(await renderToString('oas-category', {}, '', { locale: 'zh-CN' }))
+  })
+
+  it('oas-ecard：radio 互斥 name 不进 SSR 快照（两次渲染逐字节一致）+ checked 选中态 / 自定义面额 / 空态', async () => {
+    const cards = JSON.stringify([
+      { id: 'c1', name: '百元年卡', value: 100, faceValue: '100元', price: '95元' },
+      { id: 'c2', name: '年卡尊享', value: 200, faceValue: '200元' },
+    ])
+    const attrs = { cards, 'selected-id': 'c1', agreed: '', currency: '¥' }
+    const first = await renderToString('oas-ecard', attrs, '', { locale: 'zh-CN' })
+    const second = await renderToString('oas-ecard', attrs, '', { locale: 'zh-CN' })
+    expect(first).toBe(second)
+    expect(first).not.toMatch(/name="oas-ecard-\d+"/)
+    expect(first).toContain('选择卡种')
+    expect(first).toContain('百元年卡')
+    expect(first).toContain('面值 100元')
+    expect(first).toContain('售价 95元')
+    expect(first).toContain('data-id="c1" data-selected=""')
+    expect(first).toMatch(
+      /<input type="radio" value="c1"[^>]*checked=""[^>]*>|<input type="radio"[^>]*checked=""[^>]*value="c1"/,
+    )
+    expect(first).toContain('我已阅读并同意《电子卡使用协议》')
+    expect(first).toContain('确认购买')
+
+    const custom = await renderToString('oas-ecard', { cards, 'selected-id': 'custom', amount: '88' }, '', {
+      locale: 'zh-CN',
+    })
+    expect(custom).toMatch(/class="amount-input"[^>]*value="88"/)
+    expect(custom).not.toMatch(/class="custom-amount"[^>]*hidden/)
+
+    const empty = await renderToString('oas-ecard', { cards: '[]' }, '', { locale: 'zh-CN' })
+    expect(empty).toContain('暂无可用卡种')
+    expect(empty).toBe(await renderToString('oas-ecard', { cards: '[]' }, '', { locale: 'zh-CN' }))
+  })
+
+  it('oas-logistics：折叠截取 / 状态推导 aria-current / 带时区时间 datetime 确定性 / 空态', async () => {
+    const steps = JSON.stringify([
+      { title: '派送中', time: '2026-12-24T10:00:00+08:00', desc: '快递员配送中', state: 'current' },
+      { title: '已发货', time: '2026-12-23T20:00:00+08:00', state: 'done' },
+      { title: '已下单', time: '2026-12-23T12:00:00+08:00', state: 'done' },
+    ])
+    const attrs = { steps, collapsed: '' }
+    const html = await renderToString(
+      'oas-logistics',
+      attrs,
+      '<button slot="actions" type="button">复制单号</button>',
+      {
+        locale: 'zh-CN',
+      },
+    )
+    // 折叠只直出前 2 条 li
+    expect(html.split('part="item"')).toHaveLength(3)
+    expect(html).toContain('aria-current="step"')
+    expect(html).toContain('datetime="2026-12-24T02:00:00.000Z"')
+    expect(html).toContain('datetime="2026-12-23T12:00:00.000Z"')
+    expect(html).toContain('展开全部 3 条')
+    expect(html).toContain('复制单号')
+    expect(html).toBe(
+      await renderToString('oas-logistics', attrs, '<button slot="actions" type="button">复制单号</button>', {
+        locale: 'zh-CN',
+      }),
+    )
+
+    const reverse = await renderToString('oas-logistics', { steps, reverse: '' }, '', { locale: 'zh-CN' })
+    // 在 shadow <template> 内比对渲染序（宿主 steps 属性也含标题原文，不能拿整串 indexOf）
+    const reverseShadow = reverse.slice(reverse.indexOf('<template'))
+    expect(reverseShadow.indexOf('已下单')).toBeLessThan(reverseShadow.indexOf('派送中'))
+
+    const empty = await renderToString('oas-logistics', { steps: '[]' }, '', { locale: 'zh-CN' })
+    expect(empty).toContain('暂无物流信息')
+    expect(empty).toBe(await renderToString('oas-logistics', { steps: '[]' }, '', { locale: 'zh-CN' }))
+  })
+
+  it('oas-goods-action：icon 项角标收敛 99+ / 开关态 / 主按钮档位 / loading / 空态', async () => {
+    const items = JSON.stringify([
+      { key: 'favorite', active: true, badge: 3 },
+      { key: 'cart', label: '购物车', badge: 120 },
+    ])
+    const actions = JSON.stringify([
+      { key: 'add', text: '加入购物车' },
+      { key: 'buy', text: '立即购买', type: 'primary' },
+      { key: 'sub', text: '加载中', loading: true },
+    ])
+    const attrs = { items, actions, label: '商品底部操作' }
+    const html = await renderToString('oas-goods-action', attrs, '', { locale: 'zh-CN' })
+    expect(html).toContain('aria-label="商品底部操作"')
+    expect(html).toContain('aria-pressed="true"')
+    expect(html).toContain('data-active="true"')
+    expect(html).toContain('>99+</span>')
+    expect(html).toContain('加入购物车')
+    expect(html).toContain('data-type="primary"')
+    expect(html).toContain('aria-busy="true"')
+    expect(html).toContain('disabled=""')
+    expect(html).toBe(await renderToString('oas-goods-action', attrs, '', { locale: 'zh-CN' }))
+
+    const empty = await renderToString('oas-goods-action', { items: '[]', actions: '[]' }, '', { locale: 'zh-CN' })
+    expect(empty).toContain('aria-label="商品操作"')
+    expect(empty).not.toContain('data-key=')
+    expect(empty).toBe(
+      await renderToString('oas-goods-action', { items: '[]', actions: '[]' }, '', { locale: 'zh-CN' }),
+    )
+  })
+})

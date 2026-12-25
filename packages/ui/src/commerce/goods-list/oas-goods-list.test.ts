@@ -443,4 +443,18 @@ describe('oas-goods-list', () => {
       document.documentElement.removeAttribute('dir')
     }
   })
+
+  it('默认插槽里的惰性 <template>（无 polyfill 降级残留的 DSD 模板）不被当作插槽卡搬走', () => {
+    const el = mount({ items: JSON.stringify(ITEMS.slice(0, 2)), columns: '2' })
+    const tpl = document.createElement('template')
+    tpl.setAttribute('shadowrootmode', 'open')
+    tpl.innerHTML = '<span>inert snapshot</span>'
+    el.appendChild(tpl)
+    el.setAttribute('items', JSON.stringify(ITEMS.slice(0, 2)))
+
+    // template 仍在宿主 light DOM 原位，未被搬进 shadow 列；items 模式不被切换为插槽模式
+    expect(el.contains(tpl)).toBe(true)
+    expect(el.shadowRoot!.contains(tpl)).toBe(false)
+    expect(parts(el, 'card')).toHaveLength(2)
+  })
 })

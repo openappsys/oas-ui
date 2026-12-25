@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { parseJsonArray } from '../../shared/json-array.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 
 /** 电子卡 / 储值卡（宿主注入契约）：value 为提交金额（数值），faceValue / price 为展示文案 */
 export interface ECard {
@@ -275,7 +276,7 @@ export class OASECard extends OASElement {
           <p class="empty" part="empty" hidden></p>
           <div class="group custom-group">
             <label class="card custom-card" part="custom">
-              <input type="radio" name="${this.uid}" value="${CUSTOM_ID}" />
+              <input type="radio"${isSsrRuntime() ? '' : ` name="${this.uid}"`} value="${CUSTOM_ID}" />
               <span class="card-body">
                 <span class="card-head">
                   <span class="card-name custom-title"></span>
@@ -340,6 +341,22 @@ export class OASECard extends OASElement {
     this.update()
   }
 
+  /** 真水合：复用外层骨架与表单控件节点（不重建 shadow），选中/互斥 name 由紧随的 update() 补齐 */
+  protected override hydrate(): boolean {
+    if (
+      !this.shadow.querySelector('[part="body"]') ||
+      !this.shadow.querySelector('.cards') ||
+      !this.shadow.querySelector('.custom-card input[type="radio"]') ||
+      !this.shadow.querySelector('.amount-input') ||
+      !this.shadow.querySelector('.agreement-row input[type="checkbox"]') ||
+      !this.shadow.querySelector('.confirm')
+    ) {
+      return false
+    }
+    this.bind()
+    return true
+  }
+
   protected override update(): void {
     if (!this.cardsEl) return
     this.shadow.querySelector<HTMLElement>('.group > .label')!.textContent = this.t('ecard.cards')
@@ -389,7 +406,9 @@ export class OASECard extends OASElement {
 
     const input = document.createElement('input')
     input.type = 'radio'
-    input.name = this.uid
+    // 互斥 name 源自模块级自增 uid，不进 SSR 快照（保证同属性两次渲染逐字节一致）；
+    // 升级后由紧随的 syncSelection 补写恢复原生互斥（同 oas-radio-group / oas-segmented SSR 闸门先例）
+    if (!isSsrRuntime()) input.name = this.uid
     input.value = card.id
     input.disabled = card.disabled === true || this.locked()
     input.setAttribute('aria-label', this.t('ecard.selectCard', { name: card.name }))
@@ -469,11 +488,18 @@ export class OASECard extends OASElement {
       const on = card.dataset.id === selected
       card.toggleAttribute('data-selected', on)
       const input = card.querySelector<HTMLInputElement>('input')
-      if (input) input.checked = on
+      if (input) {
+        if (!isSsrRuntime()) input.name = this.uid
+        input.checked = on
+        // 同步 checked 属性使 SSR 快照（happy-dom 不序列化 .checked property）无 JS 时也呈选中态
+        input.toggleAttribute('checked', on)
+      }
     }
     const customRadio = this.shadow.querySelector<HTMLInputElement>('.custom-card input')
     if (customRadio) {
+      if (!isSsrRuntime()) customRadio.name = this.uid
       customRadio.checked = custom
+      customRadio.toggleAttribute('checked', custom)
       customRadio.disabled = this.locked()
     }
     if (this.customRow) this.customRow.hidden = !custom
@@ -483,9 +509,16 @@ export class OASECard extends OASElement {
       if (amount !== this.appliedAmount) {
         this.appliedAmount = amount
         this.amountInput.value = amount
+        // 同步 value 属性（defaultValue）使 SSR 快照无 JS 时即显示初始面额
+        if (amount === '') this.amountInput.removeAttribute('value')
+        else this.amountInput.setAttribute('value', amount)
       }
     }
-    if (this.agreementInput) this.agreementInput.checked = this.hasAttr('agreed')
+    if (this.agreementInput) {
+      const agreed = this.hasAttr('agreed')
+      this.agreementInput.checked = agreed
+      this.agreementInput.toggleAttribute('checked', agreed)
+    }
   }
 
   private currentAmount(): number {

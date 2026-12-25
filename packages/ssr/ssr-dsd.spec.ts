@@ -939,6 +939,227 @@ test.beforeAll(async () => {
   )
   const mapBlock = `<div style="width:520px">${mapSnap}</div>`
 
+  // —— commerce 12 件 + layout 占位 2 件（全部补齐 hydrate 真水合；内嵌 oas-price 的五件带嵌套价格 DSD） ——
+  // 布局稳定性约定：
+  // ① 宿主外层锁 520px 容器宽；goods-list 显式固定 columns="2"（mode=fixed，不挂 RO），4 条内建卡
+  //    同结构/无图占位/单行标题/同尺寸价格 → 等高 → 浏览器最短列分配退化为与 SSR 全 0 高度一致的轮转 [0,1,0,1]，
+  //    升级前后列数与各列卡片序列严格一致；
+  // ② 价格类组件显式 locale="zh-CN"（oas-price 未传 locale 时读 document.documentElement.lang，
+  //    显式 attribute 使 SSR 与浏览器两侧解析同一 locale，金额部件顺序与文案零漂移）；
+  // ③ 时间 steps.time 带显式时区偏移（+08:00），Date.parse → toISOString 跨时区确定；
+  // ④ order-card 独立实例放在 order-list（light DOM 内嵌 order-card）之前，保证通用 querySelector 命中独立实例。
+  const localeOpts = { locale: 'zh-CN' } as const
+  const goodsItems = JSON.stringify([
+    { title: '商品甲', price: 59, originalPrice: 79 },
+    { title: '商品乙', price: 39, originalPrice: 49 },
+    { title: '商品丙', price: 19, originalPrice: 29 },
+    { title: '商品丁', price: 29, originalPrice: 39 },
+  ])
+  const orderTabs = JSON.stringify([
+    { key: 'all', label: '全部', count: 3 },
+    { key: 'pay', label: '待付款', count: 1 },
+    { key: 'done', label: '已完成', count: 2 },
+  ])
+  // light DOM 子组件传原始 tag：renderToString 内部 ensureNestedTags 装载后在 happy-dom 里 upgrade，
+  // 由 serializeLightDom 读取其实时 shadowRoot 生成嵌套 DSD（不能预拼 <template> 字符串，否则会成为子件 light DOM 残留）
+  const innerOrderCardLightHtml = `<oas-order-card order-id="ORD-SSR-01" status="待付款" items="${JSON.stringify([{ title: '马克杯', spec: '哑光白', quantity: 1 }]).replace(/"/g, '&quot;')}" payable="89" currency="CNY" locale="zh-CN"></oas-order-card>`
+  const [
+    priceSnap,
+    submitBarSnap,
+    productCardSnap,
+    memberCardSnap,
+    safeAreaSnap,
+    statusBarSnap,
+    cartSnap,
+    goodsListSnap,
+    orderCardSnap,
+    categorySnap,
+    ecardSnap,
+    logisticsSnap,
+    goodsActionSnap,
+  ] = await Promise.all([
+    renderToString(
+      'oas-price',
+      {
+        id: 'price-dsd',
+        value: '1234.5',
+        original: '1999',
+        currency: 'CNY',
+        locale: 'zh-CN',
+        size: 'lg',
+        trend: 'up',
+        'trend-value': '5.2',
+      },
+      '',
+      localeOpts,
+    ),
+    renderToString(
+      'oas-submit-bar',
+      {
+        id: 'submit-bar-dsd',
+        total: '256',
+        label: '合计',
+        'action-text': '立即结算',
+        tip: '满199元包邮',
+        currency: 'CNY',
+        locale: 'zh-CN',
+      },
+      '<span>含运费</span>',
+      localeOpts,
+    ),
+    renderToString(
+      'oas-product-card',
+      {
+        id: 'product-card-dsd',
+        title: '无线机械键盘',
+        price: '299',
+        'original-price': '399',
+        'image-ratio': '4:3',
+        currency: 'CNY',
+        locale: 'zh-CN',
+      },
+      '',
+      localeOpts,
+    ),
+    renderToString(
+      'oas-member-card',
+      { id: 'member-card-dsd', grade: '黄金会员', variant: 'gradient', expire: '2027-12-31' },
+      '<span slot="perks">免费配送</span><button slot="actions" type="button">续费</button>',
+      localeOpts,
+    ),
+    renderToString('oas-safe-area', { id: 'safe-area-dsd', position: 'bottom', size: '24' }, '', localeOpts),
+    renderToString(
+      'oas-status-bar',
+      { id: 'status-bar-dsd', height: '44', color: 'blue' },
+      '<span>09:41</span>',
+      localeOpts,
+    ),
+    renderToString(
+      'oas-cart',
+      {
+        id: 'cart-dsd',
+        items: JSON.stringify([
+          { id: 'c1', title: '咖啡豆', spec: '深烘 200g', price: 68, quantity: 2, selected: true, maxQuantity: 5 },
+          { id: 'c2', title: '滤纸', price: 20, quantity: 1 },
+        ]),
+        currency: 'CNY',
+        locale: 'zh-CN',
+      },
+      '',
+      localeOpts,
+    ),
+    renderToString(
+      'oas-goods-list',
+      { id: 'goods-list-dsd', items: goodsItems, columns: '2', layout: 'waterfall', 'no-more': '' },
+      '',
+      localeOpts,
+    ),
+    renderToString(
+      'oas-order-card',
+      {
+        id: 'order-card-dsd',
+        'order-id': 'ORD20261225001',
+        status: 'paid',
+        'status-map': JSON.stringify({ paid: { label: '已付款', tone: 'success' } }),
+        items: JSON.stringify([{ title: '保温杯', spec: '白色', quantity: 2 }]),
+        payable: '89',
+        original: '99',
+        discount: '10',
+        currency: 'CNY',
+        locale: 'zh-CN',
+        expandable: '',
+        expanded: '',
+      },
+      '<div slot="details">物流单号 SF123456</div>',
+      localeOpts,
+    ),
+    renderToString(
+      'oas-category',
+      {
+        id: 'category-dsd',
+        categories: JSON.stringify([
+          {
+            key: 'c1',
+            label: '数码',
+            children: [{ key: 'c1-1', label: '耳机' }],
+            items: [{ key: 'g1', label: '降噪耳机', meta: '热卖' }],
+          },
+          { key: 'c2', label: '家居' },
+        ]),
+        'active-key': 'c1',
+      },
+      '',
+      localeOpts,
+    ),
+    renderToString(
+      'oas-ecard',
+      {
+        id: 'ecard-dsd',
+        cards: JSON.stringify([
+          { id: 'card-a', name: '百元年卡', value: 100, faceValue: '100元', price: '95元' },
+          { id: 'card-b', name: '年卡尊享', value: 200, faceValue: '200元' },
+        ]),
+        'selected-id': 'card-a',
+        currency: '¥',
+      },
+      '',
+      localeOpts,
+    ),
+    renderToString(
+      'oas-logistics',
+      {
+        id: 'logistics-dsd',
+        steps: JSON.stringify([
+          { title: '派送中', time: '2026-12-24T10:00:00+08:00', desc: '快递员配送中', state: 'current' },
+          { title: '已发货', time: '2026-12-23T20:00:00+08:00', state: 'done' },
+          { title: '已下单', time: '2026-12-23T12:00:00+08:00', state: 'done' },
+        ]),
+        collapsed: '',
+      },
+      '',
+      localeOpts,
+    ),
+    renderToString(
+      'oas-goods-action',
+      {
+        id: 'goods-action-dsd',
+        items: JSON.stringify([
+          { key: 'favorite', active: true, badge: 3 },
+          { key: 'cart', label: '购物车', badge: 120 },
+        ]),
+        actions: JSON.stringify([
+          { key: 'add', text: '加入购物车' },
+          { key: 'buy', text: '立即购买', primary: true },
+        ]),
+        label: '商品底部操作',
+      },
+      '',
+      localeOpts,
+    ),
+  ])
+  const orderListSnap = await renderToString(
+    'oas-order-list',
+    { id: 'order-list-dsd', tabs: orderTabs, active: 'pay', 'no-more': '' },
+    innerOrderCardLightHtml,
+    localeOpts,
+  )
+  const commerceBlocks = [
+    priceSnap,
+    submitBarSnap,
+    productCardSnap,
+    memberCardSnap,
+    safeAreaSnap,
+    statusBarSnap,
+    cartSnap,
+    goodsListSnap,
+    orderCardSnap,
+    orderListSnap,
+    categorySnap,
+    ecardSnap,
+    logisticsSnap,
+    goodsActionSnap,
+  ].map((snap) => `<div style="width:520px">${snap}</div>`)
+
   dsdHtml = `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -978,6 +1199,7 @@ ${[
   ...finalSnaps,
   ...localeConc,
   mapBlock,
+  ...commerceBlocks,
 ].join('\n')}
 </body>
 </html>`
@@ -1669,6 +1891,359 @@ test('map attribute 通道：禁 JS 数据快照可见，upgrade 后同 attribut
 
   const after = await readMapState()
   expect(after).toEqual(noJs)
+})
+
+/**
+ * commerce 12 件 + layout 占位 2 件：禁 JS 时 DSD 快照关键内容全部可见——
+ * 特别是内嵌 oas-price 的五件（submit-bar / product-card / cart / goods-list / order-card，
+ * 含 order-list light DOM 内嵌的 order-card 内价格）：内嵌 oas-price 以嵌套 DSD 携带自身 shadow，
+ * 浏览器解析期即附加其 shadow root，金额部件（symbol/integer/decimal）在无 JS 下直接可读。
+ */
+test('commerce 与占位 14 件：禁 JS 快照关键内容可见（含内嵌 oas-price 嵌套 DSD 金额）', async ({ page }) => {
+  await openPage(page)
+
+  const res = await page.evaluate(() => {
+    const shadowOf = (sel: string) => document.querySelector(sel)?.shadowRoot ?? null
+    const priceText = (scope: ShadowRoot | HTMLElement, sel: string): string | null => {
+      const p = scope.querySelector(sel)
+      const root = p?.shadowRoot
+      if (!root) return null
+      const price = root.querySelector('.price')
+      return price ? (price.textContent ?? '').replace(/\s+/g, '') : null
+    }
+    const cols = shadowOf('#goods-list-dsd')
+      ? [...shadowOf('#goods-list-dsd')!.querySelectorAll('[part="col"]')].map((col) =>
+          [...col.querySelectorAll('[part="title"]')].map((t) => t.textContent ?? ''),
+        )
+      : []
+    const cartRoot = shadowOf('#cart-dsd')!
+    const firstCartCheck = cartRoot.querySelector<HTMLInputElement>('[part="item-check"]')!
+    const cartRowPrices = [...cartRoot.querySelectorAll('li[part="item"]')].map((li) => {
+      const p = li.querySelector('oas-price')!
+      return p.shadowRoot?.querySelector('.price')?.textContent?.replace(/\s+/g, '') ?? null
+    })
+    const orderListInner = document.querySelector('#order-list-dsd')?.querySelector('oas-order-card')
+    const categoryRoot = shadowOf('#category-dsd')!
+    const ecardRoot = shadowOf('#ecard-dsd')!
+    const firstEcardRadio = ecardRoot.querySelector<HTMLInputElement>('.card input[type="radio"]')!
+    const logisticsItems = [...shadowOf('#logistics-dsd')!.querySelectorAll('li[part="item"]')]
+    const gaRoot = shadowOf('#goods-action-dsd')!
+
+    return {
+      priceMain: shadowOf('#price-dsd')?.querySelector('.price')?.textContent?.replace(/\s+/g, '') ?? null,
+      priceOriginalHidden: shadowOf('#price-dsd')?.querySelector<HTMLElement>('.original')?.hidden ?? null,
+      submitAction: shadowOf('#submit-bar-dsd')?.querySelector('[part="action-text"]')?.textContent ?? null,
+      submitTip: shadowOf('#submit-bar-dsd')?.querySelector('.tip-text')?.textContent ?? null,
+      submitPrice: priceText(shadowOf('#submit-bar-dsd')!, 'oas-price'),
+      productTitle: shadowOf('#product-card-dsd')?.querySelector('[part="title"]')?.textContent ?? null,
+      productPrice: priceText(shadowOf('#product-card-dsd')!, 'oas-price'),
+      memberAria: document.querySelector('#member-card-dsd')?.getAttribute('aria-label') ?? null,
+      memberGrade: shadowOf('#member-card-dsd')?.querySelector('[part="grade-text"]')?.textContent ?? null,
+      safeAreaH: getComputedStyle(document.querySelector('#safe-area-dsd')!).height,
+      statusBarH: getComputedStyle(document.querySelector('#status-bar-dsd')!).height,
+      cartRows: cartRoot.querySelectorAll('li[part="item"]').length,
+      cartFirstChecked: firstCartCheck.checked,
+      cartRowPrices,
+      cartSubtotalPrice: priceText(cartRoot, '[part="subtotal"] oas-price'),
+      goodsCols: cols,
+      orderTabs: shadowOf('#order-list-dsd')?.querySelectorAll('[part="tab"]').length ?? 0,
+      orderSelectedTab:
+        shadowOf('#order-list-dsd')?.querySelector('[part="tab"][aria-selected="true"]')?.getAttribute('data-key') ??
+        null,
+      orderInnerCardShadow: !!orderListInner?.shadowRoot,
+      orderInnerOrderId: orderListInner?.shadowRoot?.querySelector('[part="order-id"]')?.textContent ?? null,
+      orderInnerPrice: orderListInner?.shadowRoot ? priceText(orderListInner.shadowRoot, '.payable-price') : null,
+      orderCardId: shadowOf('#order-card-dsd')?.querySelector('[part="order-id"]')?.textContent ?? null,
+      orderCardStatus: shadowOf('#order-card-dsd')?.querySelector('[part="status"]')?.textContent ?? null,
+      orderCardPayable: priceText(shadowOf('#order-card-dsd')!, '.payable-price'),
+      orderCardDiscount: priceText(shadowOf('#order-card-dsd')!, '.discount-price'),
+      orderCardDetailsText:
+        document.querySelector('#order-card-dsd')?.querySelector('[slot="details"]')?.textContent ?? null,
+      orderCardToggleExpanded:
+        shadowOf('#order-card-dsd')?.querySelector('[part="toggle"]')?.getAttribute('aria-expanded') ?? null,
+      categorySelected:
+        categoryRoot.querySelector('[part="node"][aria-selected="true"]')?.getAttribute('data-key') ?? null,
+      categoryTile: categoryRoot.querySelector('.tile-label')?.textContent ?? null,
+      ecardCards: ecardRoot.querySelectorAll('.cards .card').length,
+      ecardFirstRadioChecked: firstEcardRadio.checked,
+      ecardHasRadioName: ecardRoot.querySelector('.cards input[type="radio"]')?.hasAttribute('name') ?? null,
+      logisticsCount: logisticsItems.length,
+      logisticsFirstState: logisticsItems[0]?.getAttribute('data-state') ?? null,
+      logisticsFirstDatetime: logisticsItems[0]?.querySelector('time')?.getAttribute('datetime') ?? null,
+      logisticsToggleText: shadowOf('#logistics-dsd')?.querySelector('[part="toggle"]')?.textContent ?? null,
+      gaIconButtons: gaRoot.querySelectorAll('[part="icon-button"]').length,
+      gaSecondBadge: gaRoot.querySelectorAll('[part="badge"]')[1]?.textContent ?? null,
+    }
+  })
+
+  expect(res.priceMain).toBe('¥1,234.50')
+  expect(res.priceOriginalHidden).toBe(false)
+  expect(res.submitAction).toBe('立即结算')
+  expect(res.submitTip).toBe('满199元包邮')
+  expect(res.submitPrice).toBe('¥256.00')
+  expect(res.productTitle).toBe('无线机械键盘')
+  expect(res.productPrice).toContain('299')
+  expect(res.memberAria).toBe('会员卡：黄金会员')
+  expect(res.memberGrade).toBe('黄金会员')
+  expect(res.safeAreaH).toBe('24px')
+  expect(res.statusBarH).toBe('44px')
+  expect(res.cartRows).toBe(2)
+  expect(res.cartFirstChecked, 'cart 选中行无 JS 下原生 checkbox 已勾选').toBe(true)
+  expect(res.cartRowPrices[0]).toContain('68.00')
+  expect(res.cartSubtotalPrice).toBe('¥136.00')
+  expect(res.goodsCols).toEqual([
+    ['商品甲', '商品丙'],
+    ['商品乙', '商品丁'],
+  ])
+  expect(res.orderTabs).toBe(3)
+  expect(res.orderSelectedTab).toBe('pay')
+  expect(res.orderInnerCardShadow, 'order-list light DOM 内嵌 order-card 嵌套 DSD 已附加 shadow').toBe(true)
+  expect(res.orderInnerOrderId).toBe('ORD-SSR-01')
+  expect(res.orderInnerPrice).toBe('¥89.00')
+  expect(res.orderCardId).toBe('ORD20261225001')
+  expect(res.orderCardStatus).toBe('已付款')
+  expect(res.orderCardPayable).toBe('¥89.00')
+  expect(res.orderCardDiscount).toBe('¥10.00')
+  expect(res.orderCardDetailsText).toBe('物流单号 SF123456')
+  expect(res.orderCardToggleExpanded).toBe('true')
+  expect(res.categorySelected).toBe('c1')
+  expect(res.categoryTile).toBe('耳机')
+  expect(res.ecardCards).toBe(2)
+  expect(res.ecardFirstRadioChecked, 'ecard 无 JS 下首卡 radio 已勾选').toBe(true)
+  expect(res.ecardHasRadioName, 'ecard SSR 快照不含自增 uid name').toBe(false)
+  expect(res.logisticsCount).toBe(2)
+  expect(res.logisticsFirstState).toBe('current')
+  expect(res.logisticsFirstDatetime).toBe('2026-12-24T02:00:00.000Z')
+  expect(res.logisticsToggleText).toBe('展开全部 3 条')
+  expect(res.gaIconButtons).toBe(2)
+  expect(res.gaSecondBadge).toBe('99+')
+})
+
+/**
+ * commerce 12 件 + layout 占位 2 件：upgrade 后真水合结构/属性/表单态/几何零漂移，
+ * 且真实交互后各派发恰好一次事件（无双绑）并驱动状态更新。
+ *
+ * 防「假水合」（hydrate() 返回 false 退回 render() 全量重建也会得到相同 tree/rect/无 meta）
+ * 的节点身份同一性证明由本文件上方通用用例「真水合：upgrade 后 shadow 未被重建…」统一锁定，
+ * 不重复造第二套锚点引用机制：
+ * - 该用例在 upgrade 前把每个 DSD_TAGS 宿主 shadow 首非 STYLE/META 子节点对象引用存入
+ *   `w.__ssrAnchorRef[t]`，upgrade 后断言 `sameAnchor: shadow.contains(anchor)` 严格为 true
+ *   （DSD_TAGS = WHITELIST 去掉 schema-form，含全部 14 件；cart 为 `.root`、category 为
+ *   `.layout`、ecard 为 `.body`、submit-bar 为 `.bar`、goods-action 为 `.bar` 等骨架锚点）；
+ * - 若 `hydrate()` 返回 false 走 `render()` 的 `this.shadow.innerHTML = template()`，旧 `anchor`
+ *   对象必被替换脱离 shadow，`shadow.contains(anchor)` 立即为 false（`metaRemoved` 因重建也会
+ *   变 true、tree/rect 也会一致，故必须靠 `sameAnchor` 这一节点引用断言识别全量重建）。
+ * 本专项在此基础上补两点增量证明：`metaLeft` 额外要求内嵌 `oas-price` 的指纹 meta 也被消费，
+ * `tree` 逐项深比较确认各骨架内部（含 `update()` 同步过的列表/表单/内嵌价格树）零结构漂移。
+ */
+test('commerce 与占位 14 件：upgrade 结构零漂移 + 交互单发反馈', async ({ page }) => {
+  const problems: string[] = []
+  page.on('pageerror', (e) => problems.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') problems.push(`[console.${m.type()}] ${m.text()}`)
+  })
+  await openPage(page)
+
+  const HOST_IDS = [
+    'price-dsd',
+    'submit-bar-dsd',
+    'product-card-dsd',
+    'member-card-dsd',
+    'safe-area-dsd',
+    'status-bar-dsd',
+    'cart-dsd',
+    'goods-list-dsd',
+    'order-card-dsd',
+    'order-list-dsd',
+    'category-dsd',
+    'ecard-dsd',
+    'logistics-dsd',
+    'goods-action-dsd',
+  ] as const
+
+  const capture = () =>
+    page.evaluate(
+      (ids) => {
+        interface NodeSnap {
+          tag?: string
+          attrs?: Record<string, string>
+          input?: { checked: boolean; value: string; disabled: boolean }
+          text?: string
+          shadow?: NodeSnap[]
+          children: NodeSnap[]
+        }
+        const walk = (parent: ParentNode, skipRadioName: boolean): NodeSnap[] => {
+          const out: NodeSnap[] = []
+          for (const n of Array.from(parent.childNodes)) {
+            if (n.nodeType === 3) {
+              const t = (n.textContent ?? '').trim()
+              if (t) out.push({ text: n.textContent ?? '', children: [] })
+              continue
+            }
+            if (n.nodeType !== 1) continue
+            const el = n as HTMLElement
+            if (el.tagName === 'STYLE' || el.tagName === 'META') continue
+            const attrs: Record<string, string> = {}
+            for (const a of Array.from(el.attributes)) {
+              if (skipRadioName && el.tagName === 'INPUT' && a.name === 'name') continue
+              if (a.name === 'style') continue
+              attrs[a.name] = a.value
+            }
+            if (el.hasAttribute('style')) {
+              attrs.style = el.style.cssText
+                .split(';')
+                .map((s) => s.trim())
+                .filter(Boolean)
+                .sort()
+                .join(';')
+            }
+            const item: NodeSnap = {
+              tag: el.tagName.toLowerCase(),
+              attrs: Object.fromEntries(Object.entries(attrs).sort(([a], [b]) => a.localeCompare(b))),
+              children: walk(el, skipRadioName),
+            }
+            if (el instanceof HTMLInputElement) {
+              item.input = { checked: el.checked, value: el.value, disabled: el.disabled }
+            }
+            if (el.tagName === 'OAS-PRICE' && el.shadowRoot) {
+              item.shadow = walk(el.shadowRoot, false)
+            }
+            out.push(item)
+          }
+          return out
+        }
+        const result: Record<
+          string,
+          { tree: NodeSnap[]; rect: { x: number; y: number; w: number; h: number }; metaLeft: number }
+        > = {}
+        for (const id of ids) {
+          const host = document.getElementById(id)!
+          const root = host.shadowRoot!
+          const r = host.getBoundingClientRect()
+          const round = (v: number) => Math.round(v * 100) / 100
+          const innerPriceMetas = [...root.querySelectorAll('oas-price')].filter(
+            (p) => p.shadowRoot?.querySelector('meta[data-oas-ssr]') != null,
+          ).length
+          result[id] = {
+            tree: walk(root, id === 'ecard-dsd'),
+            rect: {
+              x: round(r.x + window.scrollX),
+              y: round(r.y + window.scrollY),
+              w: round(r.width),
+              h: round(r.height),
+            },
+            metaLeft: (root.querySelector('meta[data-oas-ssr]') ? 1 : 0) + innerPriceMetas,
+          }
+        }
+        return result
+      },
+      [...HOST_IDS],
+    )
+
+  const before = await capture()
+  await upgradeUi(page)
+  const after = await capture()
+
+  for (const id of HOST_IDS) {
+    expect(after[id]!.metaLeft, `${id} 水合后自身与内嵌 oas-price 指纹 meta 均已消费`).toBe(0)
+    // 几何稳定性与全局 layoutOf 同口径：x/y/w/h 四项均在 ±1px 内（含文档绝对 y 的上游亚像素累计抖动）
+    for (const k of ['x', 'y', 'w', 'h'] as const) {
+      expect(
+        Math.abs(after[id]!.rect[k] - before[id]!.rect[k]),
+        `${id} 升级前后 ${k} 应稳定（±1px）`,
+      ).toBeLessThanOrEqual(1)
+    }
+    expect(after[id]!.tree, `${id} 升级前后 shadow 结构/属性/表单初值/内嵌价格树零漂移`).toEqual(before[id]!.tree)
+  }
+
+  // ecard 升级后补齐互斥 radio name（SSR 段按闸门省略自增 name），且同组唯一共享
+  const ecardNames = await page.evaluate(() => {
+    const root = document.getElementById('ecard-dsd')!.shadowRoot!
+    return [...root.querySelectorAll<HTMLInputElement>('.cards input[type="radio"]')].map((r) => r.name)
+  })
+  expect(ecardNames).toHaveLength(2)
+  expect(ecardNames[0]).toMatch(/^oas-ecard-\d+$/)
+  expect(ecardNames[1]).toBe(ecardNames[0])
+
+  // —— 真实点击交互：每个事件恰好一次、宿主/内部状态随之更新 ——
+  await page.evaluate(() => {
+    const counts: Record<string, number> = {}
+    const lastDetail: Record<string, unknown> = {}
+    ;(window as unknown as { __c14: typeof counts; __c14Detail: typeof lastDetail }).__c14 = counts
+    ;(window as unknown as { __c14Detail: Record<string, unknown> }).__c14Detail = lastDetail
+    const bind = (id: string, type: string) => {
+      document.getElementById(id)!.addEventListener(type, (e) => {
+        const k = `${id}:${type}`
+        counts[k] = (counts[k] ?? 0) + 1
+        lastDetail[k] = (e as CustomEvent).detail
+      })
+    }
+    bind('submit-bar-dsd', 'oas-submit')
+    bind('goods-action-dsd', 'oas-action-click')
+    bind('logistics-dsd', 'oas-toggle')
+    bind('order-card-dsd', 'oas-toggle')
+    bind('category-dsd', 'oas-change')
+    bind('cart-dsd', 'oas-change')
+    bind('ecard-dsd', 'oas-change')
+    bind('goods-list-dsd', 'oas-item-click')
+    bind('order-list-dsd', 'oas-tab-change')
+  })
+
+  await page.locator('#submit-bar-dsd [part="action"]').click()
+  await page.locator('#goods-action-dsd [data-key="add"]').click()
+  await page.locator('#logistics-dsd [part="toggle"]').click()
+  await page.locator('#order-card-dsd [part="toggle"]').click()
+  await page.locator('#category-dsd [part="node"][data-key="c1-1"]').click()
+  await page.locator('#cart-dsd li[data-id="c1"] [part="plus"]').click()
+  await page.locator('#ecard-dsd .card[data-id="card-b"]').click()
+  await page.locator('#goods-list-dsd [part="card"][data-index="0"]').click()
+  await page.locator('#order-list-dsd [part="tab"][data-key="all"]').click()
+
+  const events = await page.evaluate(() => {
+    const w = window as unknown as { __c14: Record<string, number>; __c14Detail: Record<string, unknown> }
+    const root = (id: string) => document.getElementById(id)!.shadowRoot!
+    const ecardRadios = [...root('ecard-dsd').querySelectorAll<HTMLInputElement>('.cards input[type="radio"]')]
+    return {
+      counts: w.__c14,
+      submitDetail: w.__c14Detail['submit-bar-dsd:oas-submit'] as { total: number; currency: string } | undefined,
+      actionDetail: w.__c14Detail['goods-action-dsd:oas-action-click'] as { key: string; source: string } | undefined,
+      logisticsCollapsed: document.getElementById('logistics-dsd')!.hasAttribute('collapsed'),
+      logisticsItems: root('logistics-dsd').querySelectorAll('li[part="item"]').length,
+      orderCardExpanded: document.getElementById('order-card-dsd')!.hasAttribute('expanded'),
+      orderCardDetailsHidden: (root('order-card-dsd').querySelector('[part="details"]') as HTMLElement).hidden,
+      categoryActiveKey: document.getElementById('category-dsd')!.getAttribute('active-key'),
+      cartItemsAttr: document.getElementById('cart-dsd')!.getAttribute('items'),
+      ecardSelectedId: document.getElementById('ecard-dsd')!.getAttribute('selected-id'),
+      ecardCheckedFlags: ecardRadios.map((r) => r.checked),
+      goodsClickedKey: (w.__c14Detail['goods-list-dsd:oas-item-click'] as { index: number } | undefined)?.index,
+      orderActiveTab: document.getElementById('order-list-dsd')!.getAttribute('active'),
+    }
+  })
+
+  expect(events.counts).toEqual({
+    'submit-bar-dsd:oas-submit': 1,
+    'goods-action-dsd:oas-action-click': 1,
+    'logistics-dsd:oas-toggle': 1,
+    'order-card-dsd:oas-toggle': 1,
+    'category-dsd:oas-change': 1,
+    'cart-dsd:oas-change': 1,
+    'ecard-dsd:oas-change': 1,
+    'goods-list-dsd:oas-item-click': 1,
+    'order-list-dsd:oas-tab-change': 1,
+  })
+  expect(events.submitDetail).toEqual({ total: 256, currency: 'CNY' })
+  expect(events.actionDetail).toEqual({ key: 'add', source: 'button' })
+  expect(events.logisticsCollapsed).toBe(false)
+  expect(events.logisticsItems).toBe(3)
+  expect(events.orderCardExpanded).toBe(false)
+  expect(events.orderCardDetailsHidden).toBe(true)
+  expect(events.categoryActiveKey).toBe('c1-1')
+  expect(JSON.parse(events.cartItemsAttr!).find((i: { id: string }) => i.id === 'c1').quantity).toBe(3)
+  expect(events.ecardSelectedId).toBe('card-b')
+  expect(events.ecardCheckedFlags).toEqual([false, true])
+  expect(events.goodsClickedKey).toBe(0)
+  expect(events.orderActiveTab).toBe('all')
+  expect(problems).toEqual([])
 })
 
 test('嵌套组合真水合：form>form-item>oas-input 三层父子无双绑、input 可输入派发事件', async ({ page }) => {

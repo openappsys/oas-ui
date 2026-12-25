@@ -375,6 +375,23 @@ export class OASOrderList extends OASElement {
     this.update()
   }
 
+  /** 真水合：复用 shadow 骨架；tablist 按 data-sig 签名比对命中时直接保留 SSR 页签节点 */
+  protected override hydrate(): boolean {
+    if (
+      !this.shadow.querySelector('[part="wrap"]') ||
+      !this.shadow.querySelector('[part="tablist"]') ||
+      !this.shadow.querySelector('[part="body"]') ||
+      !this.shadow.querySelector('[part="more"]') ||
+      !this.shadow.querySelector('[part="sentinel"]') ||
+      !this.shadow.querySelector('[part="empty"]') ||
+      !this.shadow.querySelector('slot.slot-source')
+    ) {
+      return false
+    }
+    this.bind()
+    return true
+  }
+
   protected override onReconnect(): void {
     this.bind()
   }

@@ -6,13 +6,38 @@ import { test, expect, type Page } from '@playwright/test'
  */
 
 const CASES = [
-  { locale: 'zh-CN', render: 'zh-CN', empty: '暂无数据', select: '请选择', tool: '已完成', dir: 'ltr' },
-  { locale: 'en-US', render: 'en', empty: 'No data', select: 'Please select', tool: 'Completed', dir: 'ltr' },
-  { locale: 'ar', render: 'ar', empty: 'لا توجد بيانات', select: 'يرجى الاختيار', tool: 'مكتمل', dir: 'rtl' },
+  {
+    locale: 'zh-CN',
+    render: 'zh-CN',
+    empty: '暂无数据',
+    select: '请选择',
+    tool: '已完成',
+    cartAll: '全选',
+    dir: 'ltr',
+  },
+  {
+    locale: 'en-US',
+    render: 'en',
+    empty: 'No data',
+    select: 'Please select',
+    tool: 'Completed',
+    cartAll: 'Select all',
+    dir: 'ltr',
+  },
+  {
+    locale: 'ar',
+    render: 'ar',
+    empty: 'لا توجد بيانات',
+    select: 'يرجى الاختيار',
+    tool: 'مكتمل',
+    cartAll: 'تحديد الكل',
+    dir: 'rtl',
+  },
 ] as const
 
-/** map 区域名来自 geojson 数据本身（与请求 locale 无关，逐 locale 断言共用） */
+/** map 区域名与 commerce 演示数据文本来自数据本身（与请求 locale 无关，逐 locale 断言共用） */
 const MAP_REGION = '示例区域甲'
+const CART_ITEM_TITLE = '咖啡豆'
 
 const HOSTS = {
   empty: 'oas-empty',
@@ -20,7 +45,37 @@ const HOSTS = {
   select: 'oas-select',
   tool: 'oas-tool-call',
   map: 'oas-map',
+  price: 'oas-price',
+  'submit-bar': 'oas-submit-bar',
+  'product-card': 'oas-product-card',
+  'member-card': 'oas-member-card',
+  'safe-area': 'oas-safe-area',
+  'status-bar': 'oas-status-bar',
+  cart: 'oas-cart',
+  'goods-list': 'oas-goods-list',
+  'order-list': 'oas-order-list',
+  'order-card': 'oas-order-card',
+  category: 'oas-category',
+  ecard: 'oas-ecard',
+  logistics: 'oas-logistics',
+  'goods-action': 'oas-goods-action',
 } as const
+
+/** 各宿主在禁 JS 快照 shadow 内应可见的固定演示文本（safe-area/status-bar 为纯 CSS 占位单独验几何） */
+const SNAPSHOT_TEXT: Record<string, string> = {
+  price: '1,234',
+  'submit-bar': '立即结算',
+  'product-card': '无线机械键盘',
+  'member-card': '黄金会员',
+  cart: CART_ITEM_TITLE,
+  'goods-list': '商品甲',
+  'order-list': '全部',
+  'order-card': 'ORD-1001',
+  category: '数码',
+  ecard: '百元年卡',
+  logistics: '派送中',
+  'goods-action': '加入购物车',
+}
 
 const url = (locale: string, theme = 'light') => `/?locale=${encodeURIComponent(locale)}&theme=${theme}`
 
@@ -58,6 +113,12 @@ test.describe('Nuxt fixture', () => {
       await expect.poll(() => shadowText(page, 'table')).toContain(item.empty)
       await expect.poll(() => shadowText(page, 'select')).toContain(item.select)
       await expect.poll(() => shadowText(page, 'tool')).toContain(item.tool)
+      await expect
+        .poll(() => shadowText(page, 'cart'), { message: `${item.locale} oas-cart 全选` })
+        .toContain(item.cartAll)
+      await expect
+        .poll(() => shadowText(page, 'cart'), { message: `${item.locale} oas-cart 条目` })
+        .toContain(CART_ITEM_TITLE)
     }
   })
 
@@ -69,39 +130,54 @@ test.describe('Nuxt fixture', () => {
         const response = await page.goto(url(item.locale))
         expect(response?.status(), item.locale).toBe(200)
 
-        const snapshot = await page.evaluate(() => {
-          const read = (id: string, tag: string) => {
+        const snapshot = await page.evaluate((hosts) => {
+          const entries: Record<string, { host: boolean; shadow: boolean; text: string }> = {}
+          for (const [id, tag] of Object.entries(hosts)) {
             const el = document.querySelector(`[data-case="${id}"] ${tag}`)
-            return {
+            entries[id] = {
               host: el !== null,
               shadow: !!el?.shadowRoot,
               text: (el?.shadowRoot?.textContent ?? '').replace(/\s+/g, ' ').trim(),
             }
           }
+          const area = document.querySelector('[data-case="safe-area"] oas-safe-area')
+          const status = document.querySelector('[data-case="status-bar"] oas-status-bar')
+          const submitPrice = document
+            .querySelector('[data-case="submit-bar"] oas-submit-bar')
+            ?.shadowRoot?.querySelector('oas-price')
           return {
-            empty: read('empty', 'oas-empty'),
-            table: read('table', 'oas-table'),
-            select: read('select', 'oas-select'),
-            tool: read('tool', 'oas-tool-call'),
-            map: read('map', 'oas-map'),
+            entries,
+            safeAreaHeight: area ? getComputedStyle(area).height : '',
+            statusBarHeight: status ? getComputedStyle(status).height : '',
+            submitInnerPriceText:
+              submitPrice?.shadowRoot?.querySelector('.price')?.textContent?.replace(/\s+/g, '') ?? '',
             leftoverTemplates: document.querySelectorAll('template[shadowrootmode]').length,
             clientRegistered: typeof customElements.get === 'function' && !!customElements.get('oas-empty'),
             theme: document.documentElement.getAttribute('data-theme'),
           }
-        })
+        }, HOSTS)
 
-        for (const [id, expected] of [
-          ['empty', item.empty],
-          ['table', item.empty],
-          ['select', item.select],
-          ['tool', item.tool],
-          ['map', MAP_REGION],
-        ] as const) {
-          const seen = snapshot[id]
-          expect(seen.host, `${item.locale} ${id} 宿主存在`).toBe(true)
-          expect(seen.shadow, `${item.locale} ${id} 已附加 shadow root`).toBe(true)
-          expect(seen.text, `${item.locale} ${id} 文案`).toContain(expected)
+        const expectedTexts: Record<string, string> = {
+          ...SNAPSHOT_TEXT,
+          empty: item.empty,
+          table: item.empty,
+          select: item.select,
+          tool: item.tool,
+          map: MAP_REGION,
         }
+        for (const [id, tag] of Object.entries(HOSTS)) {
+          if (id === 'safe-area' || id === 'status-bar') continue
+          const expected = id === 'cart' ? item.cartAll : expectedTexts[id]!
+          const seen = snapshot.entries[id]!
+          expect(seen.host, `${item.locale} ${id}（${tag}）宿主存在`).toBe(true)
+          expect(seen.shadow, `${item.locale} ${id}（${tag}）已附加 shadow root`).toBe(true)
+          expect(seen.text, `${item.locale} ${id}（${tag}）文案`).toContain(expected)
+        }
+        expect(snapshot.entries['safe-area']!.host && snapshot.entries['safe-area']!.shadow).toBe(true)
+        expect(snapshot.entries['status-bar']!.host && snapshot.entries['status-bar']!.shadow).toBe(true)
+        expect(snapshot.safeAreaHeight).toBe('24px')
+        expect(snapshot.statusBarHeight).toBe('44px')
+        expect(snapshot.submitInnerPriceText).toBe('¥256.00')
         expect(snapshot.leftoverTemplates, `${item.locale} DSD 模板不残留`).toBe(0)
         expect(snapshot.clientRegistered, `${item.locale} 组件未注册`).toBe(false)
       }
@@ -130,15 +206,9 @@ test.describe('Nuxt fixture', () => {
     await page.goto(url('zh-CN'), { waitUntil: 'commit' })
     await page.locator('[data-case="empty"] oas-empty').waitFor({ state: 'attached' })
 
-    const stamped = await page.evaluate(() => {
+    const stamped = await page.evaluate((hosts) => {
       const map: Record<string, boolean> = {}
-      for (const [id, tag] of Object.entries({
-        empty: 'oas-empty',
-        table: 'oas-table',
-        select: 'oas-select',
-        tool: 'oas-tool-call',
-        map: 'oas-map',
-      })) {
+      for (const [id, tag] of Object.entries(hosts)) {
         const el = document.querySelector(`[data-case="${id}"] ${tag}`)
         const root = el?.shadowRoot
         const meta = root?.querySelector('meta[data-oas-ssr]')
@@ -150,28 +220,22 @@ test.describe('Nuxt fixture', () => {
         map[id] = true
       }
       return map
-    })
-    expect(stamped).toEqual({ empty: true, table: true, select: true, tool: true, map: true })
+    }, HOSTS)
+    expect(stamped).toEqual(Object.fromEntries(Object.keys(HOSTS).map((id) => [id, true])))
 
     await page.waitForFunction(
-      () =>
+      (tags) =>
         (window as unknown as { __oasClientReady?: boolean }).__oasClientReady === true &&
-        ['oas-empty', 'oas-table', 'oas-select', 'oas-tool-call', 'oas-map'].every((tag) => !!customElements.get(tag)),
-      undefined,
+        tags.every((tag) => !!customElements.get(tag)),
+      Object.values(HOSTS),
       { timeout: 30_000 },
     )
     await page.waitForTimeout(500)
 
-    const after = await page.evaluate(() => {
+    const after = await page.evaluate((hosts) => {
       const result: Record<string, { mark: string | null; meta: boolean; styleCount: number; adoptedCount: number }> =
         {}
-      for (const [id, tag] of Object.entries({
-        empty: 'oas-empty',
-        table: 'oas-table',
-        select: 'oas-select',
-        tool: 'oas-tool-call',
-        map: 'oas-map',
-      })) {
+      for (const [id, tag] of Object.entries(hosts)) {
         const el = document.querySelector(`[data-case="${id}"] ${tag}`)
         result[id] = {
           mark: el?.shadowRoot?.querySelector('[data-hydration-mark]')?.getAttribute('data-hydration-mark') ?? null,
@@ -181,7 +245,7 @@ test.describe('Nuxt fixture', () => {
         }
       }
       return result
-    })
+    }, HOSTS)
     for (const id of Object.keys(HOSTS)) {
       expect(after[id]?.mark, `${id} 的快照锚点节点被重建（水合未复用快照）`).toBe(id)
       expect(after[id]?.meta, `${id} 的 SSR 指纹 meta 未被消费（hydrate 未接管，走了 render 重建）`).toBe(false)

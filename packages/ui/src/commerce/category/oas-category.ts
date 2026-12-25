@@ -326,6 +326,23 @@ export class OASCategory extends OASElement {
     this.update()
   }
 
+  /**
+   * 真水合：复用外层 layout/tree/panel 容器（不重建 shadow）；内部数据索引 roots/flat/expanded
+   * 由紧随的 update() 按 categories/active-key 属性重建，保证交互状态与客户端一致。
+   */
+  protected override hydrate(): boolean {
+    if (!this.shadow.querySelector('style')) return false
+    if (
+      !this.shadow.querySelector('[part="layout"]') ||
+      !this.shadow.querySelector('.tree') ||
+      !this.shadow.querySelector('.panel')
+    ) {
+      return false
+    }
+    this.bind()
+    return true
+  }
+
   protected override update(): void {
     if (!this.tree) return
     this.tree.setAttribute('role', 'tree')

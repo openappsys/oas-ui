@@ -320,6 +320,9 @@ const STYLE = `
 `
 
 export class OASOrderCard extends OASElement {
+  /** SSR 快照内需一并序列化为嵌套 DSD 的 shadow 内子组件（优惠/实付金额在无 JS 快照中可见） */
+  static readonly ssrNestedShadowTags: readonly string[] = ['oas-price']
+
   static override get observedAttributes(): string[] {
     return [
       'order-id',
@@ -443,6 +446,22 @@ export class OASOrderCard extends OASElement {
     this.shadow.innerHTML = this.template()
     this.bind()
     this.update()
+  }
+
+  /** 真水合：复用卡片骨架与内嵌 oas-price 节点（不重建 shadow），事件与文本由 update() 同步 */
+  protected override hydrate(): boolean {
+    if (
+      !this.shadow.querySelector('[part="card"]') ||
+      !this.shadow.querySelector('[part="order-id"]') ||
+      !this.shadow.querySelector('[part="status"]') ||
+      !this.shadow.querySelector('[part="items"]') ||
+      !this.shadow.querySelector('[part="amount"]') ||
+      !this.shadow.querySelector('[part="toggle"]')
+    ) {
+      return false
+    }
+    this.bind()
+    return true
   }
 
   protected override onReconnect(): void {

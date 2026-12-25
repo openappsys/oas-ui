@@ -42,7 +42,13 @@
  * 同步确定性渲染——投影/色阶/图例全部纯计算，无测量依赖；RO 只用于升级后按真实容器宽
  * 校正，SSR 段不挂载，快照走默认 520 渲染帧；oas-map-render 事件 SSR 段无监听者、
  * 快照属性契约不受污染；oas-map-drill（loadLevel 函数字柄不可序列化）与
- * oas-map-points（map 元素引用属性）维持 NOT_SSR pending 登记）。
+ * oas-map-points（map 元素引用属性）维持 NOT_SSR pending 登记）+ commerce 与布局占位批次
+ * （commerce 12 件 price/submit-bar/product-card/member-card/cart/goods-list/order-list/
+ * order-card/category/ecard/logistics/goods-action + layout 2 件 safe-area/status-bar：
+ * 纯 attribute / JSON attribute 声明式通道，全部补齐 hydrate() 真水合；内嵌 oas-price 的
+ * 五件经 ssrNestedShadowTags 将 shadow 内子组件一并序列化为嵌套 DSD，保证无 JS 时价格
+ * 文本可见且升级后宿主高度零漂移；ecard 互斥 radio name 按 isSsrRuntime 闸门不进快照、
+ * 升级后补写；cart/ecard 原生 input 同步 checked/value 属性使无 JS 表单初值可见）。
  *
  * 嵌套递归序列化：light DOM 里已 upgrade 的子组件（如 form>form-item>oas-input、tabs>tab-panel、
  * layout>sider）会被递归包成嵌套 `<template shadowrootmode="open">`（含子组件指纹），
@@ -125,7 +131,10 @@ import { ensureShim } from './shim.js'
  * 数据走 JSON attribute 声明式通道；定时器/手势/document 监听断开清理、重连恢复；
  * 测量只用于升级后校正，SSR 快照结构由属性决定。swatch-group 与 bottom-sheet 仍不纳入）+
  * map 线收尾（oas-map：geojson/values/insets 走 JSON attribute 声明式通道，同步确定性渲染；
- * drill/points 因函数字柄 / 元素引用属性维持 NOT_SSR）。
+ * drill/points 因函数字柄 / 元素引用属性维持 NOT_SSR）+ commerce 与布局占位批次 14 件
+ * （price/submit-bar/product-card/member-card/safe-area/status-bar + cart/goods-list/
+ * order-list/order-card/category/ecard/logistics/goods-action：全部有 hydrate() 真水合覆写，
+ * 内嵌 oas-price 的宿主声明 ssrNestedShadowTags 输出嵌套 DSD 价格快照）。
  */
 export const WHITELIST = [
   'oas-button',
@@ -320,6 +329,21 @@ export const WHITELIST = [
   // —— SSR map 线收尾：数据地图 choropleth（geojson/values/insets 走 JSON attribute 声明式通道，
   //    同步确定性渲染、无测量/rAF 依赖；RO 只用于升级后按真实容器宽校正，SSR 段不挂） ——
   'oas-map',
+  // —— SSR commerce 12 件 + layout 占位 2 件（纯 attribute / JSON attribute 通道，全部补齐 hydrate 真水合） ——
+  'oas-price',
+  'oas-submit-bar',
+  'oas-product-card',
+  'oas-member-card',
+  'oas-safe-area',
+  'oas-status-bar',
+  'oas-cart',
+  'oas-goods-list',
+  'oas-order-list',
+  'oas-order-card',
+  'oas-category',
+  'oas-ecard',
+  'oas-logistics',
+  'oas-goods-action',
 ] as const
 
 export type WhiteListTag = (typeof WHITELIST)[number]
@@ -616,6 +640,22 @@ const TAG_ENTRY: Record<WhiteListTag, string> = {
   'oas-index-bar': '@oas-ui/ui/navigation/index-bar',
   // —— SSR map 线收尾：数据地图（与 drill/points 同目录，装载 index 只注册 oas-map 本体） ——
   'oas-map': '@oas-ui/ui/data/map',
+  // —— SSR commerce 12 件 + layout 占位 2 件（其中 5 个含内嵌 oas-price 的组件源码各自 import '../price/index.js'
+  //    注册子件，渲染器再按各自 ssrNestedShadowTags 把其 shadow 输出为嵌套 DSD） ——
+  'oas-price': '@oas-ui/ui/commerce/price',
+  'oas-submit-bar': '@oas-ui/ui/commerce/submit-bar',
+  'oas-product-card': '@oas-ui/ui/commerce/product-card',
+  'oas-member-card': '@oas-ui/ui/commerce/member-card',
+  'oas-safe-area': '@oas-ui/ui/layout/safe-area',
+  'oas-status-bar': '@oas-ui/ui/layout/status-bar',
+  'oas-cart': '@oas-ui/ui/commerce/cart',
+  'oas-goods-list': '@oas-ui/ui/commerce/goods-list',
+  'oas-order-list': '@oas-ui/ui/commerce/order-list',
+  'oas-order-card': '@oas-ui/ui/commerce/order-card',
+  'oas-category': '@oas-ui/ui/commerce/category',
+  'oas-ecard': '@oas-ui/ui/commerce/ecard',
+  'oas-logistics': '@oas-ui/ui/commerce/logistics',
+  'oas-goods-action': '@oas-ui/ui/commerce/goods-action',
 }
 
 /** 已装载的组件目录 import promise（按 tag 缓存；Node ESM 模块缓存兜底去重）。 */
@@ -829,7 +869,7 @@ export async function renderToString(
     // shadowRoot 序列化为 DSD template 内容；宿主标签手动序列化：
     // happy-dom 的属性序列化只转义 & 与 "，不转义 < / >（属性值内的 < 可逃逸出属性），
     // 故这里自行做完整转义，同时保留组件在宿主侧同步的属性（如 oas-tag 的 role/tabindex）。
-    const shadowHtml = el.shadowRoot?.innerHTML ?? ''
+    const shadowHtml = serializeHostShadowHtml(el)
     const attrsHtml: string[] = []
     for (let i = 0; i < el.attributes.length; i++) {
       const attr = el.attributes.item(i)
@@ -930,7 +970,9 @@ function serializeLightDom(parent: Element): string {
       continue
     }
     const child = node as Element
-    const shadowHtml = (child as HTMLElement).shadowRoot?.innerHTML ?? ''
+    // 复用宿主 shadow 序列化规则：未声明 ssrNestedShadowTags 的子组件等价于 innerHTML（逐字节不变）；
+    // 已声明的子组件（如 light DOM 里的 oas-order-card）则连同其 shadow 内 oas-price 嵌套 DSD 一并输出
+    const shadowHtml = serializeHostShadowHtml(child as HTMLElement)
     if (shadowHtml !== '') {
       const childTag = child.tagName.toLowerCase()
       const closeTag = `</${qualifiedTagName(child)}>`
@@ -948,4 +990,53 @@ function serializeLightDom(parent: Element): string {
 /** 属性值 HTML 转义（& " < >），防止注入闭合引号/标签 */
 function escapeAttr(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+/**
+ * 宿主 shadow 内容序列化（单遍字符串直拼，不建 <template> 元素、不重解析）：
+ * - 默认（组件未声明 `static ssrNestedShadowTags`）：直接返回 `shadowRoot.innerHTML`，
+ *   与既有全部白名单组件的历史输出逐字节一致；
+ * - 显式声明 `ssrNestedShadowTags` 的组件（如内嵌 `<oas-price>` 的结算栏/商品卡/购物车/
+ *   商品列表/订单卡）：渲染器原生只序列化外层 shadow innerHTML，shadow 内嵌套自定义元素
+ *   不会自动携带自身 shadow——这里把命中名单且已 upgrade 的子组件 shadow 一并包成
+ *   嵌套 `<template shadowrootmode="open">`（含子组件自身指纹 meta），原生解析期 DSD
+ *   与 polyfill 均可递归挂载；浏览器 upgrade 后父子各自按指纹走真水合，无 JS 时子组件
+ *   文本完整可见、宿主几何不跳变。
+ */
+function serializeHostShadowHtml(el: HTMLElement): string {
+  const shadow = el.shadowRoot
+  if (!shadow) return ''
+  const nestedTags = (el.constructor as { ssrNestedShadowTags?: readonly string[] }).ssrNestedShadowTags
+  if (!nestedTags || nestedTags.length === 0) return shadow.innerHTML
+  return serializeShadowChildren(shadow, new Set<string>(nestedTags))
+}
+
+function serializeShadowChildren(parent: ParentNode, nestedTags: ReadonlySet<string>): string {
+  const serializer = (lightDomSerializer ??= new (
+    ensureShim().window.XMLSerializer as unknown as new () => XMLSerializer
+  )())
+  let out = ''
+  for (const node of Array.from(parent.childNodes)) {
+    if (node.nodeType !== 1) {
+      out += serializer.serializeToString(node)
+      continue
+    }
+    const child = node as Element
+    const tagName = child.tagName.toLowerCase()
+    // <style> 内为 CSS 原文：走原生 outerHTML 序列化，不做文本节点 XML 转义
+    if (tagName === 'style') {
+      out += child.outerHTML
+      continue
+    }
+    const closeTag = `</${qualifiedTagName(child)}>`
+    const childShadow = (child as HTMLElement).shadowRoot
+    if (nestedTags.has(tagName) && childShadow && childShadow.innerHTML !== '') {
+      out += `${serializeOpenTag(child)}<template shadowrootmode="open">${fingerprintFor(tagName)}${childShadow.innerHTML}</template>${serializeLightDom(child)}${closeTag}`
+    } else if (child.childNodes.length === 0) {
+      out += child.outerHTML
+    } else {
+      out += `${serializeOpenTag(child)}${serializeShadowChildren(child, nestedTags)}${closeTag}`
+    }
+  }
+  return out
 }

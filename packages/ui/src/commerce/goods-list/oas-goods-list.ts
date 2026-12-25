@@ -296,6 +296,9 @@ const STYLE = `
 `
 
 export class OASGoodsList extends OASElement {
+  /** SSR 快照内需一并序列化为嵌套 DSD 的 shadow 内子组件（内建简版卡价格无 JS 可见） */
+  static readonly ssrNestedShadowTags: readonly string[] = ['oas-price']
+
   static override get observedAttributes(): string[] {
     return ['layout', 'columns', 'items', 'loading', 'no-more', 'currency', 'locale', 'precision']
   }
@@ -442,6 +445,26 @@ export class OASGoodsList extends OASElement {
     this.bindLoadMoreListeners()
   }
 
+  /**
+   * 真水合：复用 shadow 骨架并接管事件/触底/容器宽监听（卡片列由紧随的 update() 按列数与分配内核同步）。
+   * 固定 columns 或 list 形态下列数在 SSR 与客户端完全一致；auto 列数 SSR 端按 clientWidth=0 回退 2 列。
+   */
+  protected override hydrate(): boolean {
+    if (
+      !this.shadow.querySelector('[part="wrap"]') ||
+      !this.shadow.querySelector('[part="grid"]') ||
+      !this.shadow.querySelector('slot.slot-source') ||
+      !this.shadow.querySelector('[part="more"]') ||
+      !this.shadow.querySelector('[part="sentinel"]') ||
+      !this.shadow.querySelector('[part="empty"]')
+    ) {
+      return false
+    }
+    this.bind()
+    this.bindLoadMoreListeners()
+    return true
+  }
+
   protected override onReconnect(): void {
     this.bind()
     this.bindLoadMoreListeners()
@@ -480,7 +503,11 @@ export class OASGoodsList extends OASElement {
     if (assigned.length > 0) {
       const known = new Set(this.capturedCards)
       for (const n of assigned) {
-        if (n instanceof HTMLElement && !known.has(n)) this.capturedCards.push(n)
+        // 跳过惰性 <template>（如 SSR 快照在无 polyfill 降级时残留于 light DOM 的 DSD 模板）：
+        // 模板是定义片段而非展示卡片，搬进 shadow 列既不渲染又会丢失原位置留痕
+        if (n instanceof HTMLElement && !(n instanceof HTMLTemplateElement) && !known.has(n)) {
+          this.capturedCards.push(n)
+        }
       }
     }
     if (!this.assigning) {

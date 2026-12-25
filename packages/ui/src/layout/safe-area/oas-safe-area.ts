@@ -77,6 +77,11 @@ export class OASSafeArea extends OASElement {
     this.update()
   }
 
+  /** 真水合：纯 CSS 占位无事件监听，确认快照骨架存在即接管（高度变量由 update() 幂等同步） */
+  protected override hydrate(): boolean {
+    return this.shadow.querySelector('[part="area"]') !== null
+  }
+
   protected override update(): void {
     const raw = this.getAttr('size', '').trim()
     if (raw === '') {

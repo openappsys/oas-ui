@@ -57,6 +57,15 @@
 
 ---
 
+## 未发布：SSR 白名单扩批一——commerce 12 件 + 布局占位 2 件转正（193 白名单）
+
+- 目标：把已完成 JSON attribute 双通道 / 纯 attribute 通道核查的 14 件组件转正进 `@oas-ui/ssr` 白名单（179 → 193），兑现「SSR 开箱即用」承诺的 commerce 首屏场景（无 JS 可见价格/卡片/表单初值）。
+- 形态：`packages/ssr/src/index.ts` WHITELIST + TAG_ENTRY 同步 14 项；新增 opt-in `ssrNestedShadowTags` 序列化器（5 件 shadow 内嵌 `oas-price` 的宿主按显式名单输出嵌套 DSD——未声明名单的既有 179 件走原 `innerHTML` 路径字节零漂移）；14 件各补最小 `hydrate()` 覆写（校验骨架 + `bind()`，行子树由 `update()` 物化，`oas-upload` 同构）；`oas-cart`/`oas-ecard` 同步原生 `checked`/`value` 属性（无 JS 初值准确）；`oas-ecard` 按 `oas-radio-group`/`oas-segmented` 先例用 `isSsrRuntime()` 闸门使 SSR 快照不写 radio `name`、升级后补写恢复原生互斥。
+- 边界与不做项：不动既有 179 件任何序列化字节（`nested-serialization.test.ts` 读取次数契约保持）；`oas-goods-list` 快照列数语义以 fixture 固定 `columns="2"` 锁死（auto 模式的 RO 宽度校正属升级后行为，快照语义如实记录）；行级节点身份不做 100% 保留（与 upload 先例一致的骨架复用粒度，体积余量仅 188 B 不盲目加）；B 类 2 件（number-keyboard 随机洗牌 / page-loading portal 语义）维持 pending 待语义决定。
+- 验收：`packages/ssr` 全量单测 191 绿 + `ssr:check` 258 = 193 + 65 + 白名单覆盖互斥对账；DSD 浏览器 e2e（真水合节点同一性 `sameAnchor` + 指纹 meta 消费 + 内嵌 `oas-price` 金额禁 JS 可见 + 9 类交互单发）三引擎绿；Next/Nuxt/Astro fixture 19 宿主全量（含 Firefox 原生 DSD/polyfill 降级）绿；全量 `pnpm test` 17332 绿、`release:check:test` 344 绿、typecheck/build/exports 全绿；cdn.js 边际 +698 B gzip（A/B 剥离归因实测），926 KiB 档内 PASS 余量 188 B（WARN 如实亮黄，发布收口统一处理基线与档位）。
+
+---
+
 ## 未发布：内置图标增补——主题切换三件套（sun / moon / monitor）
 
 - 目标：`@oas-ui/icons` 内置集（现 54 个 → 57）补齐主题开关场景的标准三态图标——`sun`（浅色）/ `moon`（暗色）/ `monitor`（跟随系统，对应 config-provider `theme="system"`），使宿主做三态主题切换不必自绘 SVG。全部原创 path，风格对齐既有集（16 网格、`currentColor` 着色；`sun`/`monitor` 为单描边 1.5、`fill="none"`、round 连接，`moon` 为实心 `fill="currentColor"`）。

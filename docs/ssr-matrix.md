@@ -3,8 +3,8 @@
 > 生成物：`pnpm ssr:matrix`。禁止手改；改数据源后重新生成。
 
 - 组件：258
-- SSR 白名单：179
-- 有意不 SSR：79
+- SSR 白名单：193
+- 有意不 SSR：65
 
 | tag | 族 | 源目录 | SSR | 原因 | 父件 | entry | template | hydrate | 单测 | DSD e2e | 文档 zh/en |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -41,8 +41,8 @@
 | `oas-container` | layout | `layout/container` | ✅ 白名单 | — | — | `@oas-ui/ui/layout/container` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-aspect-ratio` | layout | `layout/aspect-ratio` | ✅ 白名单 | — | — | `@oas-ui/ui/layout/aspect-ratio` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-masonry` | layout | `layout/masonry` | ✅ 白名单 | — | — | `@oas-ui/ui/layout/masonry` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
-| `oas-safe-area` | layout | `layout/safe-area` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
-| `oas-status-bar` | layout | `layout/status-bar` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
+| `oas-safe-area` | layout | `layout/safe-area` | ✅ 白名单 | — | — | `@oas-ui/ui/layout/safe-area` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
+| `oas-status-bar` | layout | `layout/status-bar` | ✅ 白名单 | — | — | `@oas-ui/ui/layout/status-bar` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-titlebar` | workbench | `workbench/titlebar` | ✅ 白名单 | — | — | `@oas-ui/ui/workbench/titlebar` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-traffic-lights` | workbench | `workbench/titlebar` | ✅ 白名单 | — | — | `@oas-ui/ui/workbench/titlebar` | ✅ | ✅ | ✅ | ✅ | —/— |
 | `oas-statusbar` | workbench | `workbench/statusbar` | ✅ 白名单 | — | — | `@oas-ui/ui/workbench/statusbar` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
@@ -242,25 +242,25 @@
 | `oas-message-actions` | conversation | `conversation/message-actions` | ✅ 白名单 | — | — | `@oas-ui/ui/conversation/message-actions` | — | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-tool-call` | conversation | `conversation/tool-call` | ✅ 白名单 | — | — | `@oas-ui/ui/conversation/tool-call` | — | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-prompt-input` | conversation | `conversation/prompt-input` | ✅ 白名单 | — | — | `@oas-ui/ui/conversation/prompt-input` | — | ✅ | ✅ | ✅ | ✅/✅ |
-| `oas-price` | commerce | `commerce/price` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
-| `oas-submit-bar` | commerce | `commerce/submit-bar` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
-| `oas-goods-action` | commerce | `commerce/goods-action` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
+| `oas-price` | commerce | `commerce/price` | ✅ 白名单 | — | — | `@oas-ui/ui/commerce/price` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
+| `oas-submit-bar` | commerce | `commerce/submit-bar` | ✅ 白名单 | — | — | `@oas-ui/ui/commerce/submit-bar` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
+| `oas-goods-action` | commerce | `commerce/goods-action` | ✅ 白名单 | — | — | `@oas-ui/ui/commerce/goods-action` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-coupon` | commerce | `commerce/coupon` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
 | `oas-sku` | commerce | `commerce/sku` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
 | `oas-address` | commerce | `commerce/address` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
 | `oas-invoice` | commerce | `commerce/invoice` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
-| `oas-ecard` | commerce | `commerce/ecard` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
-| `oas-category` | commerce | `commerce/category` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
+| `oas-ecard` | commerce | `commerce/ecard` | ✅ 白名单 | — | — | `@oas-ui/ui/commerce/ecard` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
+| `oas-category` | commerce | `commerce/category` | ✅ 白名单 | — | — | `@oas-ui/ui/commerce/category` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-time-select` | commerce | `commerce/time-select` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
-| `oas-cart` | commerce | `commerce/cart` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
-| `oas-order-card` | commerce | `commerce/order-card` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
-| `oas-product-card` | commerce | `commerce/product-card` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
+| `oas-cart` | commerce | `commerce/cart` | ✅ 白名单 | — | — | `@oas-ui/ui/commerce/cart` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
+| `oas-order-card` | commerce | `commerce/order-card` | ✅ 白名单 | — | — | `@oas-ui/ui/commerce/order-card` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
+| `oas-product-card` | commerce | `commerce/product-card` | ✅ 白名单 | — | — | `@oas-ui/ui/commerce/product-card` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-filter` | commerce | `commerce/filter` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
-| `oas-goods-list` | commerce | `commerce/goods-list` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
+| `oas-goods-list` | commerce | `commerce/goods-list` | ✅ 白名单 | — | — | `@oas-ui/ui/commerce/goods-list` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-search-bar` | commerce | `commerce/search-bar` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
-| `oas-logistics` | commerce | `commerce/logistics` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
-| `oas-order-list` | commerce | `commerce/order-list` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
-| `oas-member-card` | commerce | `commerce/member-card` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
+| `oas-logistics` | commerce | `commerce/logistics` | ✅ 白名单 | — | — | `@oas-ui/ui/commerce/logistics` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
+| `oas-order-list` | commerce | `commerce/order-list` | ✅ 白名单 | — | — | `@oas-ui/ui/commerce/order-list` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
+| `oas-member-card` | commerce | `commerce/member-card` | ✅ 白名单 | — | — | `@oas-ui/ui/commerce/member-card` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-config-provider` | framework | `framework/config-provider` | ✅ 白名单 | — | — | `@oas-ui/ui/framework/config-provider` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-app` | framework | `framework/app` | ✅ 白名单 | — | — | `@oas-ui/ui/framework/app` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-theme-editor` | framework | `framework/theme-editor` | ⛔ 不 SSR | dev-tool | — | — | — | — | ✅ | — | ✅/✅ |

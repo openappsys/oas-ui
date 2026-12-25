@@ -39,6 +39,21 @@ function priceText(el: OASCart): string {
   return price.shadowRoot!.querySelector('[part="amount"]')?.textContent ?? ''
 }
 
+describe('OASCart SSR 快照表单初值契约', () => {
+  it('选中 checkbox 同步 checked 属性、数量输入同步 value 属性，使 innerHTML 快照携带原生初值', () => {
+    const el = mount({ items: JSON.stringify(ITEMS) })
+    const checked = checkboxOf(el, 0)
+    const unchecked = checkboxOf(el, 1)
+    expect(checked.hasAttribute('checked')).toBe(true)
+    expect(unchecked.hasAttribute('checked')).toBe(false)
+    const qty = itemEl(el, 0).querySelector<HTMLInputElement>('[part="quantity"]')!
+    expect(qty.getAttribute('value')).toBe('2')
+    // 全选框：存在禁用未选项 → 非全选 → 不带 checked 属性
+    const all = el.shadowRoot!.querySelector<HTMLInputElement>('[part="select-all"]')!
+    expect(all.hasAttribute('checked')).toBe(false)
+  })
+})
+
 const ITEMS: CartItem[] = [
   { id: 'a', title: '纯棉短袖', spec: '白色 / M', price: 99, quantity: 2, selected: true },
   { id: 'b', title: '帆布鞋', spec: '42', price: 199, quantity: 1, selected: false },

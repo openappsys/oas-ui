@@ -39,6 +39,20 @@ const HOSTS = {
   select: 'oas-select',
   tool: 'oas-tool-call',
   map: 'oas-map',
+  price: 'oas-price',
+  'submit-bar': 'oas-submit-bar',
+  'product-card': 'oas-product-card',
+  'member-card': 'oas-member-card',
+  'safe-area': 'oas-safe-area',
+  'status-bar': 'oas-status-bar',
+  cart: 'oas-cart',
+  'goods-list': 'oas-goods-list',
+  'order-list': 'oas-order-list',
+  'order-card': 'oas-order-card',
+  category: 'oas-category',
+  ecard: 'oas-ecard',
+  logistics: 'oas-logistics',
+  'goods-action': 'oas-goods-action',
 } as const
 
 type HostId = keyof typeof HOSTS
@@ -115,26 +129,22 @@ test.beforeAll(() => {
 })
 
 /**
- * 取出响应 HTML 里 4 个 SSR 宿主（含 `<template shadowrootmode>` 快照）的原始标记。
+ * 取出响应 HTML 里各 SSR 宿主（含 `<template shadowrootmode>` 快照）的原始标记。
  * 用 DOMParser 解析响应字符串：它**不会**附加声明式 shadow root，
  * 故 `outerHTML` 仍带着模板——正是运行期注入用例需要的输入。
  */
 async function extractSnapshots(page: Page, html: string): Promise<Record<HostId, string>> {
-  const out = await page.evaluate((raw) => {
-    const doc = new DOMParser().parseFromString(raw, 'text/html')
-    const tags: Record<string, string> = {
-      empty: 'oas-empty',
-      table: 'oas-table',
-      select: 'oas-select',
-      tool: 'oas-tool-call',
-      map: 'oas-map',
-    }
-    const result: Record<string, string> = {}
-    for (const [id, tag] of Object.entries(tags)) {
-      result[id] = doc.querySelector(`[data-case="${id}"] ${tag}`)?.outerHTML ?? ''
-    }
-    return result
-  }, html)
+  const out = await page.evaluate(
+    ({ raw, tags }) => {
+      const doc = new DOMParser().parseFromString(raw, 'text/html')
+      const result: Record<string, string> = {}
+      for (const [id, tag] of Object.entries(tags)) {
+        result[id] = doc.querySelector(`[data-case="${id}"] ${tag}`)?.outerHTML ?? ''
+      }
+      return result
+    },
+    { raw: html, tags: HOSTS },
+  )
   for (const id of IDS) {
     if (!out[id]?.includes('shadowrootmode')) {
       throw new Error(`[next-firefox] 响应里未取到 ${HOSTS[id]} 的 DSD 快照（标记缺失或选择器失效）`)
@@ -399,9 +409,7 @@ test.describe('Next.js fixture · Firefox DSD', () => {
     // 组件随后注册：按 polyfill 挂载出的快照指纹真水合（复用同一 shadow root、指纹被消费）
     await page.unroute(CHUNK_GLOB)
     await page.addScriptTag({ path: UI_BUNDLE, type: 'module' })
-    await page.waitForFunction(() =>
-      ['oas-empty', 'oas-table', 'oas-select', 'oas-tool-call', 'oas-map'].every((tag) => !!customElements.get(tag)),
-    )
+    await page.waitForFunction((tags) => tags.every((tag) => !!customElements.get(tag)), Object.values(HOSTS))
     await page.waitForTimeout(500)
 
     const after = await readHostState(page)
