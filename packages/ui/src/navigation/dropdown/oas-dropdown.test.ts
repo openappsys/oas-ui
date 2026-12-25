@@ -1793,3 +1793,110 @@ describe('OASDropdown visualViewport 可视带', () => {
     expect(band.listenerCount(), '关闭退订 vv 监听').toBe(0)
   })
 })
+
+// ===== trigger 多选 "click hover" 共存：hover 展开后点击触发按钮吸收切换回声 =====
+// 曾现缺陷：hover 已展开菜单后点击触发按钮，click 通道 toggle 直接把菜单关掉；
+// 鼠标停在触发器上不会再触发 mouseenter，菜单从此关死。通行悬停菜单语义：hover 展开后的
+// 首次点击被吸收（保持打开并清掉 hover 标记），第二次点击才正常关闭。
+
+describe('OASDropdown trigger="click hover" 悬停展开后点击吸收回声', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  it('hover 已展开后点击触发按钮：保持打开且不重复派发 open-change；再点一次正常关闭', async () => {
+    const el = mount({ trigger: 'click hover', 'hover-delay': '0', 'hover-hide-delay': '0' })
+    const changes: boolean[] = []
+    el.addEventListener('oas-open-change', (e) => changes.push((e as CustomEvent<{ open: boolean }>).detail.open))
+    const btn = el.querySelector('button') as HTMLElement
+    // 前置：hover 展开（openedByHover = true）
+    el.dispatchEvent(new MouseEvent('mouseenter'))
+    await sleep(20)
+    expect(el.hasAttribute('open'), '前置：hover 已展开').toBe(true)
+    expect(changes).toEqual([true])
+    // 紧随的 click：吸收回声，菜单保持打开、不重复派发
+    btn.click()
+    expect(el.hasAttribute('open'), 'hover 展开后的首次点击不得反手关闭菜单').toBe(true)
+    await sleep(20)
+    expect(el.hasAttribute('open')).toBe(true)
+    expect(changes, '吸收路径不重复派发 oas-open-change').toEqual([true])
+    // 第二次点击：正常切换关闭
+    btn.click()
+    expect(el.hasAttribute('open'), '第二次点击正常关闭').toBe(false)
+    expect(changes).toEqual([true, false])
+  })
+
+  it('click 直接打开（未 hover）不被吸收：再点一次照常关闭', () => {
+    const el = mount({ trigger: 'click hover', 'hover-delay': '0', 'hover-hide-delay': '0' })
+    const btn = el.querySelector('button') as HTMLElement
+    btn.click()
+    expect(el.hasAttribute('open'), 'click 打开').toBe(true)
+    btn.click()
+    expect(el.hasAttribute('open'), 'click 打开的菜单再点即关（不误吸收）').toBe(false)
+  })
+
+  it('纯 click：连续点击两次 = 开 → 关（不受吸收逻辑影响）', () => {
+    const el = mount({ trigger: 'click' })
+    const btn = el.querySelector('button') as HTMLElement
+    btn.click()
+    expect(el.hasAttribute('open')).toBe(true)
+    btn.click()
+    expect(el.hasAttribute('open')).toBe(false)
+  })
+
+  it('纯 hover：点击仍不展开，悬停开合照常', async () => {
+    const el = mount({ trigger: 'hover', 'hover-delay': '0', 'hover-hide-delay': '0' })
+    ;(el.querySelector('button') as HTMLElement).click()
+    expect(el.hasAttribute('open'), '纯 hover 点击不展开').toBe(false)
+    el.dispatchEvent(new MouseEvent('mouseenter'))
+    await sleep(20)
+    expect(el.hasAttribute('open'), '纯 hover 悬停展开').toBe(true)
+    el.dispatchEvent(new MouseEvent('mouseleave'))
+    await sleep(20)
+    expect(el.hasAttribute('open'), '纯 hover 移出关闭').toBe(false)
+  })
+
+  it('coarse 触屏边界：tap 打开后再 tap 正常关闭（不触发吸收）', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(() => ({ matches: true }) as MediaQueryList)
+    const el = mount({ trigger: 'click hover', 'hover-delay': '0', 'hover-hide-delay': '0' })
+    const btn = el.querySelector('button') as HTMLElement
+    btn.click()
+    expect(el.hasAttribute('open'), 'tap 打开').toBe(true)
+    btn.click()
+    expect(el.hasAttribute('open'), 'coarse 下再 tap 正常关闭（不吸收）').toBe(false)
+  })
+
+  it('click 先于 hover-delay：迟到的悬停定时器不得污染 openedByHover（随后点击仍可关闭）', async () => {
+    const el = mount({ trigger: 'click hover', 'hover-delay': '60', 'hover-hide-delay': '0' })
+    const changes: boolean[] = []
+    el.addEventListener('oas-open-change', (e) => changes.push((e as CustomEvent<{ open: boolean }>).detail.open))
+    const btn = el.querySelector('button') as HTMLElement
+    el.dispatchEvent(new MouseEvent('mouseenter'))
+    btn.click() // hover-delay 60ms 内 click 打开（openedByHover=false）
+    expect(el.hasAttribute('open')).toBe(true)
+    await sleep(120) // 跨过 60ms 悬停定时器触发点
+    expect(el.hasAttribute('open'), '菜单仍打开').toBe(true)
+    expect(changes, '只开过 1 次（迟到定时器不重复派发）').toEqual([true])
+    // 迟到定时器若把 openedByHover 误置 true，此次点击会被吸收而关不掉
+    btn.click()
+    expect(el.hasAttribute('open'), '点击应正常关闭（openedByHover 未被污染）').toBe(false)
+    expect(changes).toEqual([true, false])
+  })
+
+  it('click 先开后关先于 hover-delay：迟到悬停定时器不得重开刚关闭的菜单', async () => {
+    const el = mount({ trigger: 'click hover', 'hover-delay': '80', 'hover-hide-delay': '0' })
+    const btn = el.querySelector('button') as HTMLElement
+    el.dispatchEvent(new MouseEvent('mouseenter'))
+    btn.click()
+    expect(el.hasAttribute('open')).toBe(true)
+    btn.click()
+    expect(el.hasAttribute('open')).toBe(false)
+    await sleep(140) // 跨过 80ms 悬停定时器触发点
+    expect(el.hasAttribute('open'), '迟到定时器不得自动重开刚点关的菜单').toBe(false)
+  })
+})

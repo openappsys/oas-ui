@@ -1,7 +1,7 @@
 // 复核回归：dropdown——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { up, visibleSubmenuRects } from './helpers'
+import { gotoFixture, up, visibleSubmenuRects } from './helpers'
 
 // 遗留流程套件：浮层组件 portal 缺省开启后，本套件维持原位路径覆盖（面板驻留组件
 // shadow，shadow 作用域查询/几何断言才成立）。默认 portal 流由各组件 portal 专属回归覆盖
@@ -860,4 +860,61 @@ test('dropdown ARIA 语义：动作项=menuitem 无 aria-checked，选项组=men
   expect(radio.bChecked, '未命中项 aria-checked=false').toBe('false')
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => !document.querySelector('#dd-reserve')?.hasAttribute('open'))
+})
+
+// ===== trigger="click hover" 共存：悬停展开后点击触发按钮吸收回声 =====
+// 曾现缺陷：hover 已展开菜单后点击触发按钮，click 通道 toggle 直接关闭菜单；鼠标停留触发器
+// 上不会再触发 mouseenter，菜单从此关死。通行悬停菜单语义：hover 展开后的首次点击被吸收
+// （保持打开并清掉 hover 标记），第二次点击才正常关闭；纯键盘/click 路径不受影响。
+test('dropdown trigger="click hover"：hover 展开后点击保持打开、移出按 hover-hide-delay 关闭；键盘 Enter/Escape 路径不变', async ({
+  page,
+}) => {
+  const errors = await gotoFixture(page, {
+    body:
+      `<button id="dd-ch-before" type="button">前</button>` +
+      `<oas-dropdown id="dd-ch" trigger="click hover" hover-delay="20" hover-hide-delay="80" placement="bottom-end">` +
+      `<button id="dd-ch-trigger" type="button">触发</button>` +
+      `<oas-dropdown-item value="a">菜单项甲</oas-dropdown-item>` +
+      `<oas-dropdown-item value="b">菜单项乙</oas-dropdown-item>` +
+      `</oas-dropdown>`,
+    waitFor: ['oas-dropdown'],
+  })
+  const dd = page.locator('#dd-ch')
+  const trigger = page.locator('#dd-ch-trigger')
+  const isOpen = (): Promise<boolean> => dd.evaluate((e) => e.hasAttribute('open'))
+
+  const box = await trigger.boundingBox()
+  expect(box, '触发按钮应有布局盒').not.toBeNull()
+  const cx = box!.x + box!.width / 2
+  const cy = box!.y + box!.height / 2
+
+  // (a) 真实鼠标悬停展开 → 原地点击（鼠标不动）→ 菜单仍打开（吸收回声；修复前此处立刻关闭）
+  await page.mouse.move(cx, cy)
+  await expect.poll(isOpen, { timeout: 3000 }).toBe(true)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  await page.mouse.click(cx, cy)
+  await expect.poll(isOpen).toBe(true)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  // 超过 hover-hide-delay（80ms）仍在：鼠标未离开宿主，不得被定时器关闭
+  await page.waitForTimeout(200)
+  expect(await isOpen(), '鼠标仍在触发器上时菜单应保持打开').toBe(true)
+
+  // 移开鼠标到页面空白 → 按 hover-hide-delay 自然关闭
+  await page.mouse.move(1100, 600)
+  await expect.poll(isOpen, { timeout: 3000 }).toBe(false)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+  // (b) 键盘路径：Tab 聚焦触发按钮 → Enter 打开（未 hover）→ Escape 关闭
+  await page.locator('#dd-ch-before').focus()
+  await page.keyboard.press('Tab')
+  await expect(trigger).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect.poll(isOpen).toBe(true)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Escape')
+  await expect.poll(isOpen).toBe(false)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+  // (c) console/pageerror 零告警
+  expect(errors, `console/pageerror 告警：${errors.join(' | ')}`).toEqual([])
 })

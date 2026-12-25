@@ -587,6 +587,14 @@ export class OASDropdown extends OASElement {
   }
 
   private toggle(): void {
+    // 点击已明确表达开合意图：作废尚未触发的悬停待开定时器（防迟到定时器重开/污染打开来源）
+    this.clearHoverShow()
+    // hover 已展开时吸收紧随的 click 切换回声（悬停展开后点击不反手关掉）；纯 click / 纯 hover 零影响
+    if (this.hasAttr('open') && this.openedByHover && this.hasTrigger('click')) {
+      this.openedByHover = false
+      return
+    }
+    this.openedByHover = false
     this.writeOpenAttr(!this.hasAttr('open'))
   }
 
@@ -702,6 +710,9 @@ export class OASDropdown extends OASElement {
     this.clearHoverHide()
     this.hoverShowTimer = setTimeout(
       () => {
+        this.hoverShowTimer = null
+        // 菜单已被其他通道打开（如 click 先到）：不覆写打开来源、不重复 setOpen
+        if (this.hasAttr('open')) return
         this.openedByHover = true
         this.setOpen(true)
       },
