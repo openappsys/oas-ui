@@ -87,6 +87,83 @@ function flushRaf(): void {
   if (cb) cb(performance.now() + 100_000)
 }
 
+interface RafQueue {
+  pending: () => number
+  cancelled: number[]
+  flush: (advance?: number) => void
+}
+
+/** 可控多帧 rAF 队列（可取消）：每次 flush 推进时钟并执行本帧回调，新排帧留到下一帧 */
+function stubRafQueue(): RafQueue {
+  let id = 0
+  let now = performance.now()
+  let live = new Map<number, FrameRequestCallback>()
+  const cancelled: number[] = []
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback): number => {
+    const rid = ++id
+    live.set(rid, cb)
+    return rid
+  })
+  vi.stubGlobal('cancelAnimationFrame', (cid: number): void => {
+    cancelled.push(cid)
+    live.delete(cid)
+  })
+  return {
+    pending: () => live.size,
+    cancelled,
+    flush: (advance = 16): void => {
+      now += advance
+      const frame = live
+      live = new Map()
+      for (const [rid, cb] of frame) {
+        if (cancelled.includes(rid)) continue
+        cb(now)
+      }
+    },
+  }
+}
+
+/** 视口滚动测试地景：scrollY 可读写 + 章节 rect 随 scrollY 相对视口偏移 */
+function scrollFixture(
+  tops: number[],
+  height = 240,
+): {
+  getY: () => number
+  setY: (v: number) => void
+  restore: () => void
+} {
+  let y = 0
+  const orig = Object.getOwnPropertyDescriptor(window, 'scrollY')
+  Object.defineProperty(window, 'scrollY', { configurable: true, get: () => y })
+  tops.forEach((top, i) => {
+    const d = document.createElement('div')
+    d.id = `section${i + 1}`
+    document.body.appendChild(d)
+    d.getBoundingClientRect = () => rect(top - y, height) as DOMRect
+  })
+  return {
+    getY: () => y,
+    setY: (v) => {
+      y = v
+    },
+    restore: () => {
+      if (orig) Object.defineProperty(window, 'scrollY', orig)
+      else delete (window as unknown as Record<string, unknown>).scrollY
+    },
+  }
+}
+
+/** window.scrollTo 模拟：写入模拟 scrollY 并派发真实 scroll 事件（模拟浏览器滚动联动） */
+function spyScrollToScrolling(setY: (v: number) => void): ReturnType<typeof vi.spyOn> {
+  const spy = vi.spyOn(window, 'scrollTo')
+  spy.mockImplementation(((arg?: ScrollToOptions | number, y?: number): void => {
+    const top = typeof arg === 'number' ? (y ?? 0) : Number(arg?.top ?? 0)
+    setY(top)
+    window.dispatchEvent(new Event('scroll'))
+  }) as never)
+  return spy
+}
+
 function stubHistory(): {
   push: ReturnType<typeof vi.spyOn>
   replace: ReturnType<typeof vi.spyOn>
@@ -275,7 +352,7 @@ describe('OASAnchor', () => {
       stubRafInstant()
       stubHistory()
       ;(el.shadowRoot!.querySelector('[part="link"]') as HTMLElement).click()
-      expect(spy).toHaveBeenCalledWith(0, 320)
+      expect(spy).toHaveBeenCalledWith({ top: 320, left: 0, behavior: 'instant' })
     })
 
     it('target-offset 未设置时回退 offset 作为落点偏移', () => {
@@ -285,7 +362,7 @@ describe('OASAnchor', () => {
       stubRafInstant()
       stubHistory()
       ;(el.shadowRoot!.querySelector('[part="link"]') as HTMLElement).click()
-      expect(spy).toHaveBeenCalledWith(0, 320)
+      expect(spy).toHaveBeenCalledWith({ top: 320, left: 0, behavior: 'instant' })
     })
 
     it('item 级 targetOffset 覆盖全局 target-offset', () => {
@@ -298,7 +375,7 @@ describe('OASAnchor', () => {
       stubRafInstant()
       stubHistory()
       ;(el.shadowRoot!.querySelector('[part="link"]') as HTMLElement).click()
-      expect(spy).toHaveBeenCalledWith(0, 360)
+      expect(spy).toHaveBeenCalledWith({ top: 360, left: 0, behavior: 'instant' })
     })
 
     it('scroll-container 容器内点击按容器滚动（target-offset 生效）', () => {
@@ -331,7 +408,7 @@ describe('OASAnchor', () => {
       stubRafInstant()
       stubHistory()
       ;(el.shadowRoot!.querySelector('[part="link"]') as HTMLElement).click()
-      expect(spy).toHaveBeenCalledWith(0, 220) // 400 - (600-240)/2
+      expect(spy).toHaveBeenCalledWith({ top: 220, left: 0, behavior: 'instant' }) // 400 - (600-240)/2
     })
 
     it('block=end 底对齐标定落点', () => {
@@ -343,7 +420,7 @@ describe('OASAnchor', () => {
       stubRafInstant()
       stubHistory()
       ;(el.shadowRoot!.querySelector('[part="link"]') as HTMLElement).click()
-      expect(spy).toHaveBeenCalledWith(0, 40) // 400 - 600 + 240
+      expect(spy).toHaveBeenCalledWith({ top: 40, left: 0, behavior: 'instant' }) // 400 - 600 + 240
     })
 
     it('duration 控制滚动时长（多帧插值滚动）', () => {
@@ -354,8 +431,7 @@ describe('OASAnchor', () => {
       stubHistory()
       ;(el.shadowRoot!.querySelector('[part="link"]') as HTMLElement).click()
       expect(spy.mock.calls.length).toBeGreaterThan(3)
-      const last = spy.mock.calls.at(-1) as [number, number]
-      expect(last).toEqual([0, 320])
+      expect(spy).toHaveBeenLastCalledWith({ top: 320, left: 0, behavior: 'instant' })
     })
 
     it('duration=0 立即滚动（单次定位）', () => {
@@ -365,7 +441,7 @@ describe('OASAnchor', () => {
       stubHistory()
       ;(el.shadowRoot!.querySelector('[part="link"]') as HTMLElement).click()
       expect(spy).toHaveBeenCalledTimes(1)
-      expect(spy).toHaveBeenCalledWith(0, 320)
+      expect(spy).toHaveBeenCalledWith({ top: 320, left: 0, behavior: 'instant' })
     })
 
     it('animation=false 关闭平滑滚动（立即滚动）', () => {
@@ -375,7 +451,7 @@ describe('OASAnchor', () => {
       stubHistory()
       ;(el.shadowRoot!.querySelector('[part="link"]') as HTMLElement).click()
       expect(spy).toHaveBeenCalledTimes(1)
-      expect(spy).toHaveBeenCalledWith(0, 320)
+      expect(spy).toHaveBeenCalledWith({ top: 320, left: 0, behavior: 'instant' })
     })
   })
 
@@ -646,7 +722,7 @@ describe('OASAnchor', () => {
       const spy = spyScrollTo()
       stubRafInstant()
       el.scrollTo('#section1')
-      expect(spy).toHaveBeenCalledWith(0, 320)
+      expect(spy).toHaveBeenCalledWith({ top: 320, left: 0, behavior: 'instant' })
       // 目标不存在时静默
       expect(() => el.scrollTo('#nope')).not.toThrow()
     })
@@ -818,7 +894,7 @@ describe('OASAnchor', () => {
       stubRafInstant()
       stubHistory()
       ;(el.shadowRoot!.querySelector('[part="link"]') as HTMLElement).click()
-      expect(spy).toHaveBeenCalledWith(0, 40) // 400 - 600 + 240
+      expect(spy).toHaveBeenCalledWith({ top: 40, left: 0, behavior: 'instant' }) // 400 - 600 + 240
     })
 
     it('目标在视口上方：对齐顶部（最小滚动露出）', () => {
@@ -829,7 +905,7 @@ describe('OASAnchor', () => {
       stubRafInstant()
       stubHistory()
       ;(el.shadowRoot!.querySelector('[part="link"]') as HTMLElement).click()
-      expect(spy).toHaveBeenCalledWith(0, 700) // -100 + 800
+      expect(spy).toHaveBeenCalledWith({ top: 700, left: 0, behavior: 'instant' }) // -100 + 800
     })
 
     it('容器内目标已可见：不滚动', () => {
@@ -913,6 +989,253 @@ describe('OASAnchor', () => {
       ;(links[2] as HTMLElement).click()
       expect(fired).toBe(1)
       el.remove()
+    })
+  })
+
+  describe('平滑滚动动画生命周期与落点保持', () => {
+    beforeEach(() => {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 })
+      Object.defineProperty(window, 'scrollX', { configurable: true, value: 0 })
+    })
+
+    function addSection(id: string, top: number): HTMLElement {
+      const d = document.createElement('div')
+      d.id = id
+      document.body.appendChild(d)
+      d.getBoundingClientRect = () => rect(top) as DOMRect
+      return d
+    }
+
+    it('点击平滑滚动：动画不被高亮联动取消，落点与高亮稳定且只发一次 oas-change', () => {
+      const raf = stubRafQueue()
+      const fx = scrollFixture([0, 1000, 2000])
+      try {
+        const el = mount({ 'target-offset': '80' })
+        const details: Array<{ href: string; prevHref: string }> = []
+        el.addEventListener('oas-change', (e: Event) => details.push((e as CustomEvent).detail))
+        const spy = spyScrollToScrolling(fx.setY)
+        stubHistory()
+        ;(linksOf(el)[2] as HTMLElement).click()
+        // 动画中途：高亮与 active 属性保持点击项目，不跳到中途章节
+        for (let i = 0; i < 3; i++) raf.flush(16)
+        expect(activeLink(el)).toBe('#section3')
+        expect(el.getAttribute('active')).toBe('#section3')
+        expect(details).toEqual([{ href: '#section3', prevHref: '' }])
+        // 逐帧推进到终点
+        for (let i = 0; i < 40; i++) raf.flush(16)
+        expect(spy.mock.calls.length).toBeGreaterThan(5)
+        expect(fx.getY()).toBe(1920)
+        expect(activeLink(el)).toBe('#section3')
+        expect(el.getAttribute('active')).toBe('#section3')
+        expect(details).toEqual([{ href: '#section3', prevHref: '' }])
+        for (const call of spy.mock.calls) {
+          expect(call[0]).toMatchObject({ behavior: 'instant', left: 0 })
+        }
+      } finally {
+        fx.restore()
+      }
+    })
+
+    it('window 定位显式 behavior=instant 且保留横向 scrollX', () => {
+      Object.defineProperty(window, 'scrollX', { configurable: true, value: 37 })
+      const el = mount({ 'target-offset': '80', duration: '0' })
+      addSection('section1', 400)
+      const spy = spyScrollTo()
+      stubHistory()
+      ;(linksOf(el)[0] as HTMLElement).click()
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(spy).toHaveBeenCalledWith({ top: 320, left: 37, behavior: 'instant' })
+    })
+
+    it('用户 wheel 打断平滑滚动：停止后续帧并交还 scroll spy', () => {
+      const raf = stubRafQueue()
+      const fx = scrollFixture([0, 1000, 2000])
+      try {
+        const el = mount({ 'target-offset': '80' })
+        const spy = spyScrollToScrolling(fx.setY)
+        stubHistory()
+        ;(linksOf(el)[2] as HTMLElement).click()
+        raf.flush(16)
+        raf.flush(16)
+        const callsAtInterrupt = spy.mock.calls.length
+        expect(fx.getY()).toBeGreaterThan(1)
+        window.dispatchEvent(new WheelEvent('wheel', { deltaY: 240, cancelable: true }))
+        for (let i = 0; i < 4; i++) raf.flush(16)
+        expect(spy.mock.calls.length).toBe(callsAtInterrupt)
+        expect(activeLink(el)).toBe('#section1')
+      } finally {
+        fx.restore()
+      }
+    })
+
+    it('连续点击不同项：新动画取代旧动画，最终停在第二项且高亮正确', () => {
+      const raf = stubRafQueue()
+      const fx = scrollFixture([0, 1000, 2000])
+      try {
+        const el = mount({ 'target-offset': '80' })
+        const details: Array<{ href: string; prevHref: string }> = []
+        el.addEventListener('oas-change', (e: Event) => details.push((e as CustomEvent).detail))
+        const spy = spyScrollToScrolling(fx.setY)
+        stubHistory()
+        ;(linksOf(el)[1] as HTMLElement).click()
+        raf.flush(16)
+        raf.flush(16)
+        expect(fx.getY()).toBeLessThan(920)
+        ;(linksOf(el)[2] as HTMLElement).click()
+        for (let i = 0; i < 60; i++) raf.flush(16)
+        expect(fx.getY()).toBe(1920)
+        expect(activeLink(el)).toBe('#section3')
+        expect(el.getAttribute('active')).toBe('#section3')
+        expect(details.map((d) => d.href)).toEqual(['#section2', '#section3'])
+        expect(spy.mock.calls.length).toBeGreaterThan(6)
+      } finally {
+        fx.restore()
+      }
+    })
+
+    it('落点保持期间外部改写 active 立即接管并恢复滚动 spy', () => {
+      const el = mount({ 'target-offset': '80', duration: '0' })
+      const s1 = addSection('section1', 400)
+      const s2 = addSection('section2', 900)
+      const s3 = addSection('section3', 1400)
+      spyScrollTo()
+      stubHistory()
+      ;(linksOf(el)[0] as HTMLElement).click()
+      expect(activeLink(el)).toBe('#section1')
+      el.setAttribute('active', '#section2')
+      expect(activeLink(el)).toBe('#section2')
+      expect(el.getAttribute('active')).toBe('#section2')
+      // 后续滚动高亮恢复由 spy 计算
+      s1.getBoundingClientRect = () => rect(-600) as DOMRect
+      s2.getBoundingClientRect = () => rect(-300) as DOMRect
+      s3.getBoundingClientRect = () => rect(0) as DOMRect
+      window.dispatchEvent(new Event('scroll'))
+      flushRaf()
+      expect(activeLink(el)).toBe('#section3')
+    })
+
+    it('落点保持期间外部移除 active 清除高亮并恢复滚动 spy', () => {
+      const el = mount({ 'target-offset': '80', duration: '0' })
+      const s1 = addSection('section1', 400)
+      const s2 = addSection('section2', 900)
+      const s3 = addSection('section3', 1400)
+      spyScrollTo()
+      stubHistory()
+      ;(linksOf(el)[0] as HTMLElement).click()
+      expect(activeLink(el)).toBe('#section1')
+      el.removeAttribute('active')
+      expect(activeLink(el)).toBeNull()
+      expect(el.hasAttribute('active')).toBe(false)
+      s1.getBoundingClientRect = () => rect(-600) as DOMRect
+      s2.getBoundingClientRect = () => rect(0) as DOMRect
+      s3.getBoundingClientRect = () => rect(300) as DOMRect
+      window.dispatchEvent(new Event('scroll'))
+      flushRaf()
+      expect(activeLink(el)).toBe('#section2')
+      expect(el.getAttribute('active')).toBe('#section2')
+    })
+
+    it('落点保持：容差内抖动不夺高亮，滚离落点后恢复 spy', () => {
+      const raf = stubRafQueue()
+      const fx = scrollFixture([0, 800, 1600])
+      try {
+        const el = mount({ 'target-offset': '80', duration: '0' })
+        const details: Array<{ href: string }> = []
+        el.addEventListener('oas-change', (e: Event) => details.push((e as CustomEvent).detail))
+        spyScrollToScrolling(fx.setY)
+        stubHistory()
+        ;(linksOf(el)[1] as HTMLElement).click()
+        expect(fx.getY()).toBe(720)
+        // 点击落点后 setScrollTop 派发的 scroll 已排队 compute：保持拦截，高亮不被判回上一节
+        raf.flush(16)
+        raf.flush(16)
+        expect(activeLink(el)).toBe('#section2')
+        expect(details.map((d) => d.href)).toEqual(['#section2'])
+        // 落点容差内（2px）小幅抖动：保持高亮
+        fx.setY(718)
+        window.dispatchEvent(new Event('scroll'))
+        raf.flush(16)
+        expect(activeLink(el)).toBe('#section2')
+        // 用户滚离落点 > 2px：交还 spy，按当前视口切换高亮
+        fx.setY(1600)
+        window.dispatchEvent(new Event('scroll'))
+        raf.flush(16)
+        expect(activeLink(el)).toBe('#section3')
+        fx.setY(100)
+        window.dispatchEvent(new Event('scroll'))
+        raf.flush(16)
+        expect(activeLink(el)).toBe('#section1')
+      } finally {
+        fx.restore()
+      }
+    })
+
+    it('prefers-reduced-motion：立即单次定位且高亮落目标项', () => {
+      vi.stubGlobal('matchMedia', (q: string) => ({
+        matches: q.includes('prefers-reduced-motion'),
+        media: q,
+      }))
+      const el = mount({ 'target-offset': '80' })
+      addSection('section1', 400)
+      const spy = spyScrollTo()
+      stubRafFrames(16)
+      stubHistory()
+      ;(linksOf(el)[0] as HTMLElement).click()
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(spy).toHaveBeenCalledWith({ top: 320, left: 0, behavior: 'instant' })
+      expect(activeLink(el)).toBe('#section1')
+    })
+
+    it('block=start 未设 target-offset 尊重目标 scroll-margin-top，显式 target-offset 覆盖之', () => {
+      const el = mount()
+      const s = addSection('section1', 400)
+      s.style.scrollMarginTop = '72px'
+      const spy = spyScrollTo()
+      stubRafInstant()
+      stubHistory()
+      ;(linksOf(el)[0] as HTMLElement).click()
+      expect(spy).toHaveBeenLastCalledWith({ top: 328, left: 0, behavior: 'instant' })
+
+      const el2 = mount({ 'target-offset': '100' })
+      const s2 = addSection('section2', 400)
+      s2.style.scrollMarginTop = '72px'
+      ;(linksOf(el2)[1] as HTMLElement).click()
+      expect(spy).toHaveBeenLastCalledWith({ top: 300, left: 0, behavior: 'instant' })
+    })
+
+    it('断开连接即停动画并摘监听，重连恢复 spy，第二次断开同样清理', () => {
+      const raf = stubRafQueue()
+      const fx = scrollFixture([0, 1000, 2000])
+      try {
+        const el = mount({ 'target-offset': '80' })
+        const spy = spyScrollToScrolling(fx.setY)
+        stubHistory()
+        ;(linksOf(el)[2] as HTMLElement).click()
+        raf.flush(16)
+        raf.flush(16)
+        const callsBeforeRemove = spy.mock.calls.length
+        expect(callsBeforeRemove).toBeGreaterThanOrEqual(2)
+        expect(fx.getY()).toBeGreaterThanOrEqual(2)
+        // 第一次断开：取消动画帧、摘监听
+        el.remove()
+        for (let i = 0; i < 5; i++) raf.flush(16)
+        expect(spy.mock.calls.length).toBe(callsBeforeRemove)
+        expect(fx.getY()).toBeLessThan(1920)
+        // 重连：spy 重新绑定
+        document.body.appendChild(el)
+        fx.setY(100)
+        window.dispatchEvent(new Event('scroll'))
+        raf.flush(16)
+        expect(activeLink(el)).toBe('#section1')
+        // 第二次断开：监听摘除后窗口滚动不再更新高亮
+        el.remove()
+        fx.setY(1600)
+        window.dispatchEvent(new Event('scroll'))
+        raf.flush(16)
+        expect(activeLink(el)).toBe('#section1')
+      } finally {
+        fx.restore()
+      }
     })
   })
 })
@@ -1029,7 +1352,7 @@ describe('子元素声明式通道', () => {
     stubRafInstant()
     stubHistory()
     ;(el.shadowRoot!.querySelector('[part="link"]') as HTMLElement).click()
-    expect(spy).toHaveBeenCalledWith(0, 360)
+    expect(spy).toHaveBeenCalledWith({ top: 360, left: 0, behavior: 'instant' })
   })
 
   it('子元素变化（MutationObserver）动态重渲染：增删与属性更新', async () => {

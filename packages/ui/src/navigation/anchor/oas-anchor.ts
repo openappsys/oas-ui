@@ -247,6 +247,10 @@ export class OASAnchor extends OASElement {
   private scrollRafId = 0
   /** 滚动/尺寸监听的计算 rAF 句柄（每帧最多计算一次） */
   private scrollComputeRafId = 0
+  /** 程序化平滑滚动进行中（动画期间 spy 不抢占高亮） */
+  private animating = false
+  /** 落点保持：停稳后的实际滚动位置；用户未滚离容差内高亮保持在目标项 */
+  private hold: { root: Window | HTMLElement; y: number } | null = null
   /** 墨水条尺寸自愈链路（零尺寸守卫 + 宿主 0→非 0 / 连接后一次性 rAF 复测） */
   private inkMeasurer: MeasureDisposer | null = null
 
@@ -261,14 +265,8 @@ export class OASAnchor extends OASElement {
     `
   }
 
-  /** 缓存节点引用 + 注册清理（render 与水合路径共用；滚动监听由 update 重建时绑定） */
-  private bind(): void {
-    this.onCleanup(() => this.detachSpy())
-  }
-
   protected override render(): void {
     this.shadow.innerHTML = this.template()
-    this.bind()
     this.update()
   }
 
@@ -277,8 +275,14 @@ export class OASAnchor extends OASElement {
   protected override hydrate(): boolean {
     if (!this.shadow.querySelector('nav')) return false
     this.itemsFingerprint = this.computeFingerprint()
-    this.bind()
     return true
+  }
+
+  /** 断连清理：停动画、清落点保持、摘 spy 监听（每次断开都执行，不依赖一次性 onCleanup） */
+  override disconnectedCallback(): void {
+    this.stopScroll()
+    this.detachSpy()
+    super.disconnectedCallback()
   }
 
   protected override update(): void {
@@ -327,22 +331,25 @@ export class OASAnchor extends OASElement {
     nav.classList.toggle('internal-scrollable', this.hasAttr('internal-scrollable'))
   }
 
-  /** 受控 active（attribute 为唯一事实源）：外部设置/清除立即生效 */
+  /** 受控 active（attribute 为唯一事实源）：外部设置/清除立即生效（清落点保持并停动画，立即接管） */
   private applyActive(): void {
     const active = this.getAttr('active', '')
+    // 内部写入均先改 activeHref 再 setAttribute，值不等说明是外部改写/清除
+    if (active !== this.activeHref) this.stopScroll()
     this.activeHref = active
     this.renderActive()
   }
 
   private attachSpy(): void {
-    this.detachSpy()
+    const root: Window | HTMLElement = this.resolveContainer().containerEl ?? window
+    if (this.spyRoot !== root) {
+      this.detachSpy()
+      root.addEventListener('scroll', this.handleScroll, { passive: true })
+      // 容器/视口宽度变化 → 高亮与墨水条可能过期（横向 ink 错位），resize 重算（rAF 节流）
+      window.addEventListener('resize', this.handleResize, { passive: true })
+      this.spyRoot = root
+    }
     this.collectTargets()
-    const { containerEl } = this.resolveContainer()
-    const root: Window | HTMLElement = containerEl ?? window
-    root.addEventListener('scroll', this.handleScroll, { passive: true })
-    // 容器/视口宽度变化 → 高亮与墨水条可能过期（横向 ink 错位），resize 重算（rAF 节流）
-    window.addEventListener('resize', this.handleResize, { passive: true })
-    this.spyRoot = root
   }
 
   private detachSpy(): void {
@@ -351,10 +358,6 @@ export class OASAnchor extends OASElement {
       this.spyRoot = null
     }
     window.removeEventListener('resize', this.handleResize)
-    if (this.scrollRafId) {
-      cancelAnimationFrame(this.scrollRafId)
-      this.scrollRafId = 0
-    }
     if (this.scrollComputeRafId) {
       cancelAnimationFrame(this.scrollComputeRafId)
       this.scrollComputeRafId = 0
@@ -387,6 +390,11 @@ export class OASAnchor extends OASElement {
 
   /** 滚动监听：rAF 节流——每帧最多计算一次（长文档高频滚动不重复同步计算） */
   private handleScroll = (): void => {
+    // 程序化平滑滚动进行中：不抢占高亮（避免中途位置写回 active 触发 update 干扰动画）
+    if (this.animating) return
+    // 落点保持：仍在落点容差内保持目标高亮；用户滚离后交还正常 scroll-spy
+    if (this.hold && Math.abs(this.currentScrollTop(this.hold.root) - this.hold.y) <= 2) return
+    this.hold = null
     // 目标可能晚于挂载出现（动态渲染），滚动时补采一次
     if (this.flatTargets.length === 0) this.collectTargets()
     if (this.flatTargets.length === 0) return
@@ -408,16 +416,26 @@ export class OASAnchor extends OASElement {
   }
 
   private computeAndApply(forceInk: boolean): void {
-    const next = this.computeCurrent()
-    if (next === this.activeHref) {
+    // 动画期间/落点保持期间拦截已排队的重算（resize 等仅刷新墨水条）
+    if (this.animating || this.hold) {
       if (forceInk) this.positionInk()
       return
     }
+    const next = this.computeCurrent()
+    if (next !== this.activeHref) {
+      this.setActive(next)
+      return
+    }
+    if (forceInk) this.positionInk()
+  }
+
+  /** 共用高亮写入：先同步内部值再反射 active 属性（setAttribute 同步触发 update → applyActive →
+   *  renderActive 完成 DOM/墨水条重绘），派发 oas-change */
+  private setActive(href: string): void {
     const prev = this.activeHref
-    this.activeHref = next
-    this.renderActive()
-    this.setAttribute('active', next)
-    this.notifyChange(next, prev)
+    this.activeHref = href
+    this.setAttribute('active', href)
+    this.emit('change', { href, prevHref: prev })
   }
 
   /** 当前高亮判定：最后一个顶越检测线（containerTop + offset + bounds）的章节；
@@ -455,17 +473,9 @@ export class OASAnchor extends OASElement {
     // item 级 target（如 _blank）：交给浏览器默认行为（新窗口等），不拦截、不滚动、不发 change
     if (item.target) return
     e.preventDefault()
-    const prev = this.activeHref
-    this.activeHref = item.href
-    this.setAttribute('active', item.href)
-    this.renderActive()
-    this.notifyChange(item.href, prev)
+    this.setActive(item.href)
     if (this.getAttr('hash', 'true') !== 'false') this.updateHash(item.href)
     this.scrollToTarget(item.href, item.targetOffset)
-  }
-
-  private notifyChange(href: string, prevHref: string): void {
-    this.emit('change', { href, prevHref })
   }
 
   private updateHash(href: string): void {
@@ -483,56 +493,36 @@ export class OASAnchor extends OASElement {
   /** 点击定位：目标内容顶 - 落点偏移（target-offset，item 级 targetOffset 优先，回退 offset） */
   private scrollToTarget(href: string, itemOffset?: number): void {
     if (!href.startsWith('#')) return
+    // 新定位取代旧动画，并清掉落点保持
+    this.stopScroll()
     const target = document.querySelector(href)
     if (!target) return
     const { containerEl } = this.resolveContainer()
-    const targetRect = target.getBoundingClientRect()
-    const targetHeight = targetRect.height || 0
+    const root: Window | HTMLElement = containerEl ?? window
+    const rect = target.getBoundingClientRect()
     const block = this.getAttr('block', 'start') as ScrollBlock
-    const explicitOffset = itemOffset ?? null
-    const landingOffset =
-      explicitOffset !== null
-        ? explicitOffset
-        : Number(this.getAttr('target-offset', '')) || Number(this.getAttr('offset', '0')) || 0
+    const viewTop = containerEl?.getBoundingClientRect().top ?? 0
+    const viewHeight = containerEl?.clientHeight ?? (window.innerHeight || document.documentElement.clientHeight || 0)
+    const relTop = rect.top - viewTop
+    const contentTop = relTop + this.currentScrollTop(root)
+    const endY = contentTop - viewHeight + rect.height
+    let y: number
     // block=nearest：最小滚动量语义——目标已完全可见则不滚动；
     // 目标在上方对齐顶部、在下方对齐底部（不套用落点偏移，偏移只属于 start）
     if (block === 'nearest') {
-      if (containerEl) {
-        const cRect = containerEl.getBoundingClientRect()
-        const clientHeight = containerEl.clientHeight
-        const contentTop = targetRect.top - cRect.top + containerEl.scrollTop
-        if (contentTop >= 0 && contentTop + targetHeight <= clientHeight) return
-        this.smoothScrollTo(
-          containerEl,
-          contentTop < 0 ? Math.max(0, contentTop) : contentTop - clientHeight + targetHeight,
-        )
-      } else {
-        const clientHeight = window.innerHeight || document.documentElement.clientHeight || 0
-        const contentTop = targetRect.top + (window.scrollY || 0)
-        if (targetRect.top >= 0 && targetRect.top + targetHeight <= clientHeight) return
-        this.smoothScrollTo(
-          window,
-          targetRect.top < 0 ? Math.max(0, contentTop) : contentTop - clientHeight + targetHeight,
-        )
-      }
-      return
+      if (relTop >= 0 && relTop + rect.height <= viewHeight) return
+      y = relTop < 0 ? Math.max(0, contentTop) : endY
+    } else if (block === 'center') y = contentTop - (viewHeight - rect.height) / 2
+    else if (block === 'end') y = endY
+    else {
+      const targetOffset = this.getAttr('target-offset', '')
+      const offset = itemOffset ?? (Number(targetOffset) || Number(this.getAttr('offset', '0')) || 0)
+      // 未显式配置 target-offset / item 级偏移时，尊重目标 CSS scroll-margin-top（与原生锚点一致）
+      const margin =
+        itemOffset === undefined && !targetOffset ? parseFloat(getComputedStyle(target).scrollMarginTop) || 0 : 0
+      y = contentTop - Math.max(offset, margin)
     }
-    let y: number
-    if (containerEl) {
-      const cRect = containerEl.getBoundingClientRect()
-      const contentTop = targetRect.top - cRect.top + containerEl.scrollTop
-      const clientHeight = containerEl.clientHeight
-      if (block === 'center') y = contentTop - (clientHeight - targetHeight) / 2
-      else if (block === 'end') y = contentTop - clientHeight + targetHeight
-      else y = contentTop - landingOffset
-      this.smoothScrollTo(containerEl, y)
-    } else {
-      const contentTop = targetRect.top + window.scrollY
-      if (block === 'center') y = contentTop - (window.innerHeight - targetHeight) / 2
-      else if (block === 'end') y = contentTop - window.innerHeight + targetHeight
-      else y = contentTop - landingOffset
-      this.smoothScrollTo(window, y)
-    }
+    this.smoothScrollTo(root, y, href)
   }
 
   /**
@@ -545,23 +535,52 @@ export class OASAnchor extends OASElement {
     else if (x) window.scrollTo(x)
   }
 
-  private smoothScrollTo(root: Window | HTMLElement, y: number): void {
+  /** 用户滚轮/触摸主动打断：停动画、清落点保持、交还 scroll spy 立即按视口计算高亮 */
+  private interruptScroll = (): void => {
+    this.stopScroll()
+    this.scheduleCompute()
+  }
+
+  /** 停止程序滚动动画、清落点保持并移除打断监听 */
+  private stopScroll(): void {
+    cancelAnimationFrame(this.scrollRafId)
+    this.scrollRafId = 0
+    for (const type of ['wheel', 'touchstart']) window.removeEventListener(type, this.interruptScroll)
+    this.animating = false
+    this.hold = null
+  }
+
+  private smoothScrollTo(root: Window | HTMLElement, y: number, href: string): void {
     const duration = Number(this.getAttr('duration', '300'))
-    const smooth = this.getAttr('animation', 'true') !== 'false'
-    if (!smooth || !(duration > 0)) {
-      this.setScrollTop(root, y)
-      return
-    }
     const startY = this.currentScrollTop(root)
     const distance = y - startY
-    if (Math.abs(distance) < 1) return
+    const smooth =
+      this.getAttr('animation', 'true') !== 'false' &&
+      duration > 0 &&
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+    // 到位收尾：停动画、按实际落点记录保持；非点击路径（如公共 scrollTo）补发一次高亮变更
+    const finish = (): void => {
+      this.stopScroll()
+      this.hold = { root, y: this.currentScrollTop(root) }
+      if (this.activeHref !== href) this.setActive(href)
+    }
+    if (!smooth || Math.abs(distance) < 1) {
+      this.setScrollTop(root, y)
+      finish()
+      return
+    }
     // 起点时刻以调用时为准（rAF 回调节点不可作基准：降频/仿真环境下时间戳可能不前进）
     const startTime = performance.now()
-    const ease = (t: number): number => (t < 0.5 ? 4 * t ** 3 : 1 - Math.pow(-2 * t + 2, 3) / 2)
+    const ease = (t: number): number => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
+    this.animating = true
+    for (const type of ['wheel', 'touchstart']) {
+      window.addEventListener(type, this.interruptScroll, { passive: true })
+    }
     const step = (now: number): void => {
       const p = Math.min(1, Math.max(0, (now - startTime) / duration))
       this.setScrollTop(root, Math.round(startY + distance * ease(p)))
       if (p < 1) this.scrollRafId = requestAnimationFrame(step)
+      else finish()
     }
     this.scrollRafId = requestAnimationFrame(step)
   }
@@ -571,8 +590,11 @@ export class OASAnchor extends OASElement {
   }
 
   private setScrollTop(root: Window | HTMLElement, y: number): void {
-    if (root === window) window.scrollTo(0, y)
-    else (root as HTMLElement).scrollTop = y
+    // 显式 instant 绕开页面/容器 CSS scroll-behavior:smooth（避免与 rAF 逐帧插值互相重启）
+    const el = root as HTMLElement
+    const left = root === window ? window.scrollX : el.scrollLeft
+    if (el.scrollTo) el.scrollTo({ top: y, left, behavior: 'instant' })
+    else el.scrollTop = y
   }
 
   /** affix 吸附：sticky 定位 + affix-offset（容器/视口滚动皆适用） */
