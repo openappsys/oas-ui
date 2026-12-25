@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import { resolve } from 'node:path'
-import { stripStyleComments, foldStyleComments } from './scripts/strip-css-comments'
+import { stripStyleComments, foldStyleComments } from './scripts/strip-css-comments.ts'
 
 /**
  * CDN IIFE bundle 构建（多入口，按需打包族）：

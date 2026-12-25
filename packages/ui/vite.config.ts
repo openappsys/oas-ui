@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import { readdirSync, statSync } from 'node:fs'
 import { resolve, relative, join } from 'node:path'
-import { stripStyleComments, foldStyleComments } from './scripts/strip-css-comments'
+import { stripStyleComments, foldStyleComments } from './scripts/strip-css-comments.ts'
 
 function collectEntries(dir: string, root: string, acc: Record<string, string> = {}): Record<string, string> {
   for (const name of readdirSync(dir)) {
