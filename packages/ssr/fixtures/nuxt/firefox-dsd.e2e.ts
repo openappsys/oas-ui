@@ -47,6 +47,18 @@ const HOSTS = {
   ecard: 'oas-ecard',
   logistics: 'oas-logistics',
   'goods-action': 'oas-goods-action',
+  coupon: 'oas-coupon',
+  sku: 'oas-sku',
+  filter: 'oas-filter',
+  address: 'oas-address',
+  invoice: 'oas-invoice',
+  'time-select': 'oas-time-select',
+  matrix: 'oas-matrix',
+  rank: 'oas-rank',
+  'chips-input': 'oas-chips-input',
+  'code-button': 'oas-code-button',
+  'search-bar': 'oas-search-bar',
+  'rolling-text': 'oas-rolling-text',
 } as const
 
 type HostId = keyof typeof HOSTS

@@ -423,6 +423,12 @@ export class OASTimeSelect extends OASElement {
     this.update()
   }
 
+  /** 真水合：复用根骨架并接管容器事件委托（按钮行由紧随的 update() 按签名内核同步） */
+  protected override hydrate(): boolean {
+    this.bind()
+    return !!this.rootEl
+  }
+
   protected override onReconnect(): void {
     this.bind()
   }

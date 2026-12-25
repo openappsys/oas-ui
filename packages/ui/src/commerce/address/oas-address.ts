@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { parseJsonArray } from '../../shared/json-array.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import { syncInputChecked, syncInputValue, syncOptionsSelected } from '../../shared/native-state.js'
 import { regionDepthOf } from './region-depth.js'
 // 下拉箭头 path 与 icons 包同源（与 oas-select 同一几何来源，消除跨组件外观漂移——
 // 原生 select 默认箭头位置/形态与 oas-select 自定义 chevron 不一致）
@@ -427,8 +428,6 @@ const STYLE = `
 }
 `
 
-let addressUid = 0
-
 export class OASAddress extends OASElement {
   static override get observedAttributes(): string[] {
     return [
@@ -468,7 +467,12 @@ export class OASAddress extends OASElement {
   private defaultInput: HTMLInputElement | null = null
   /** 级联 select 集（按数据深度 1~MAX_REGION_DEPTH 动态生成，索引 = 层级 - 1） */
   private regionSelects: HTMLSelectElement[] = []
-  private readonly uid = `oas-address-${++addressUid}`
+  /**
+   * 影子树内 IDREF / radio 组名前缀：全部 id/for/describedby/radio name 只在本实例 shadow root 内解析
+   * （不同 shadow root 的 id 与 radio 组天然隔离），用组件固定标识即可同时满足多实例隔离与 SSR 逐字节确定
+   * （替代原模块级自增计数——自增 id 写进 shadow HTML 会让同属性两次渲染输出不同）。
+   */
+  private readonly uid = 'oas-address'
 
   /** 当前编辑草稿（受控 value 属性在外部变化时覆盖；用户输入只改草稿不反写属性） */
   private draft: AddressEntry = { name: '', phone: '' }
@@ -620,6 +624,12 @@ export class OASAddress extends OASElement {
     this.shadow.innerHTML = this.template()
     this.bind()
     this.update()
+  }
+
+  /** 真水合：复用表单/列表骨架与静态控件节点（不重建 shadow），值与选项由紧随的 update() 同步 */
+  protected override hydrate(): boolean {
+    this.bind()
+    return !!this.form
   }
 
   protected override update(): void {
@@ -933,10 +943,10 @@ export class OASAddress extends OASElement {
       this.draft.regionPath = (parsed.regionPath ?? []).map((code) => this.regionNameOf(code))
       this.syncDraftRegionKeys()
     }
-    if (this.nameInput) this.nameInput.value = this.draft.name
-    if (this.phoneInput) this.phoneInput.value = this.draft.phone
-    if (this.detailInput) this.detailInput.value = this.draft.detail ?? ''
-    if (this.defaultInput) this.defaultInput.checked = this.draft.isDefault === true
+    syncInputValue(this.nameInput, this.draft.name)
+    syncInputValue(this.phoneInput, this.draft.phone)
+    syncInputValue(this.detailInput, this.draft.detail ?? '')
+    syncInputChecked(this.defaultInput, this.draft.isDefault === true)
     this.syncRegions()
   }
 
@@ -1152,7 +1162,7 @@ export class OASAddress extends OASElement {
     input.type = 'radio'
     input.name = this.uid
     input.value = id
-    input.checked = selected
+    syncInputChecked(input, selected)
     input.disabled = this.isLocked()
     input.addEventListener('change', () => this.selectItem(id, item))
     main.appendChild(input)
@@ -1243,7 +1253,7 @@ export class OASAddress extends OASElement {
       card.toggleAttribute('data-selected', on)
       const input = card.querySelector<HTMLInputElement>('input')
       if (input) {
-        input.checked = on
+        syncInputChecked(input, on)
         input.disabled = this.isLocked()
       }
     }
@@ -1397,4 +1407,5 @@ function fillSelect(select: HTMLSelectElement, options: AddressRegion[], placeho
     select.appendChild(el)
   }
   select.value = options.some((o) => o.name === value) ? value : ''
+  syncOptionsSelected(select)
 }

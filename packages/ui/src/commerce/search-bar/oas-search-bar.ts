@@ -327,6 +327,12 @@ export class OASSearchBar extends OASElement {
     this.update()
   }
 
+  /** 真水合：复用搜索栏骨架与输入框节点（不重建 shadow）；联想/历史面板保持聚焦驱动的收起态 */
+  protected override hydrate(): boolean {
+    this.bind()
+    return !!this.inputEl
+  }
+
   protected override onReconnect(): void {
     this.bind()
   }
@@ -343,6 +349,8 @@ export class OASSearchBar extends OASElement {
     this.inputEl.setAttribute('aria-label', this.t('searchBar.label'))
     this.inputEl.setAttribute('placeholder', this.getAttr('placeholder', this.t('searchBar.placeholder')))
     if (this.inputEl.value !== value) this.inputEl.value = value
+    // defaultValue 同步 value 属性（SSR 快照可见），保留上方 value 差异守卫避免光标跳动
+    this.inputEl.defaultValue = value
     if (this.leadEl) this.leadEl.hidden = value !== ''
     // 清除钮：有值且未禁用时显示（tabindex=-1 不进 Tab 序，Enter 直达搜索）
     if (this.clearEl) {

@@ -3,6 +3,7 @@ import { isRtl } from '../../shared/direction.js'
 import { shouldFlipUp } from '../../shared/flip-up.js'
 import { parseJsonArray } from '../../shared/json-array.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import { syncInputValue, syncOptionsSelected } from '../../shared/native-state.js'
 import { resolveRovingMove } from '../../shared/listbox.js'
 // 下拉箭头 path 与 icons 包同源（几何唯一来源：消除与 chevron-down 的漂移失同步——
 // 复用基建配套批 2026-11-25；chevronDownPath 自带 stroke=currentColor 渲染属性）
@@ -313,8 +314,6 @@ const STYLE = `
 }
 `
 
-let invoiceUid = 0
-
 export class OASInvoice extends OASElement {
   static override get observedAttributes(): string[] {
     return ['type', 'title', 'tax-id', 'content', 'contents', 'save-titles', 'disabled', 'readonly']
@@ -330,7 +329,8 @@ export class OASInvoice extends OASElement {
   private savedTrigger: HTMLButtonElement | null = null
   private picker: HTMLElement | null = null
   private pickerList: HTMLElement | null = null
-  private readonly uid = `oas-invoice-${++invoiceUid}`
+  /** 影子树内 label/input IDREF 与 error id 前缀：只在自身 shadow 内解析（实例间天然隔离），SSR 逐字节确定 */
+  private readonly uid = 'oas-invoice'
   private contentItems: InvoiceContent[] = []
   private savedTitleItems: InvoiceSavedTitle[] = []
   private contentsSignature = ''
@@ -434,6 +434,16 @@ export class OASInvoice extends OASElement {
     })
     this.pickerList?.addEventListener('keydown', (e) => this.onPickerKey(e as KeyboardEvent))
 
+    // 分段钮事件委托在容器上只挂一次：选项按签名重建子节点不影响监听，切类型只改 aria-checked/tabIndex
+    const segmentGroup = this.shadow.querySelector<HTMLElement>('.segmented')
+    const onSegClick = (e: Event): void => {
+      const value = (e.target as Element | null)?.closest<HTMLButtonElement>('.segment')?.dataset.value
+      if (value === 'personal' || value === 'company') this.selectType(value)
+    }
+    const onSegKey = (e: Event): void => this.onTypeKey(e as KeyboardEvent)
+    segmentGroup?.addEventListener('click', onSegClick)
+    segmentGroup?.addEventListener('keydown', onSegKey)
+
     // 外点关闭：document 级监听只挂一次（组件存续期），open 门控；断开时统一清理。
     // shadow DOM 内点击会冒泡到 document，用 composedPath 命中宿主即忽略。
     const onDoc = (e: Event): void => {
@@ -442,13 +452,24 @@ export class OASInvoice extends OASElement {
       this.closePicker()
     }
     document.addEventListener('pointerdown', onDoc)
-    this.onCleanup(() => document.removeEventListener('pointerdown', onDoc))
+    this.onCleanup(() => {
+      document.removeEventListener('pointerdown', onDoc)
+      segmentGroup?.removeEventListener('click', onSegClick)
+      segmentGroup?.removeEventListener('keydown', onSegKey)
+    })
   }
 
   protected override render(): void {
     this.shadow.innerHTML = this.template()
     this.bind()
     this.update()
+  }
+
+  /** 真水合：复用表单骨架与静态控件节点（不重建 shadow），分段钮事件由 bind() 容器委托接管 */
+  protected override hydrate(): boolean {
+    if (!this.shadow.querySelector('.segmented')) return false
+    this.bind()
+    return true
   }
 
   protected override update(): void {
@@ -480,17 +501,18 @@ export class OASInvoice extends OASElement {
 
     // 受控回写按「属性原文是否变化」判定：用户输入不反写属性，避免无关 update 用旧属性吞掉草稿
     const title = this.getAttr('title', '')
-    if (this.titleInput && title !== this.appliedTitle) {
+    if (title !== this.appliedTitle) {
       this.appliedTitle = title
-      this.titleInput.value = title
+      syncInputValue(this.titleInput, title)
     }
     const taxId = this.getAttr('tax-id', '')
-    if (this.taxInput && taxId !== this.appliedTax) {
+    if (taxId !== this.appliedTax) {
       this.appliedTax = taxId
-      this.taxInput.value = taxId
+      syncInputValue(this.taxInput, taxId)
     }
     const content = this.getAttr('content', '')
     if (this.contentSelect && content !== this.appliedContent) this.applyContentValue(content)
+    syncOptionsSelected(this.contentSelect)
 
     this.applyDisabled()
     if (this.disabledOrReadonly()) this.closePicker()
@@ -521,7 +543,8 @@ export class OASInvoice extends OASElement {
   private syncTypeButtons(type: InvoiceType): void {
     const group = this.shadow.querySelector<HTMLElement>('.segmented')
     if (!group) return
-    const signature = `${type}|${this.t('invoice.personal')}|${this.t('invoice.company')}`
+    // 签名只含影响结构/文案的项（不含 type）：切类型仅走下方循环更新 aria-checked/tabIndex，不重建按钮
+    const signature = `${this.t('invoice.personal')}|${this.t('invoice.company')}`
     if (group.dataset.signature !== signature) {
       group.dataset.signature = signature
       group.replaceChildren()
@@ -532,13 +555,9 @@ export class OASInvoice extends OASElement {
         btn.setAttribute('part', 'segment')
         btn.setAttribute('role', 'radio')
         btn.dataset.value = value
-        btn.tabIndex = value === type ? 0 : -1
         btn.textContent = value === 'personal' ? this.t('invoice.personal') : this.t('invoice.company')
-        btn.setAttribute('aria-checked', String(value === type))
-        btn.addEventListener('click', () => this.selectType(value))
         group.appendChild(btn)
       }
-      group.addEventListener('keydown', (e) => this.onTypeKey(e as KeyboardEvent))
     }
     for (const btn of group.querySelectorAll<HTMLButtonElement>('.segment')) {
       const checked = btn.dataset.value === type

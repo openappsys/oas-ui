@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { isRtl } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import { syncInputChecked } from '../../shared/native-state.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 
 /**
@@ -347,6 +348,12 @@ export class OASMatrix extends OASElement {
     this.update()
   }
 
+  /** 真水合：复用矩阵容器骨架（不重建 shadow），行列快照与 inputRows 引用由紧随的 update() 重建对齐 */
+  protected override hydrate(): boolean {
+    this.bind()
+    return !!this.matrixEl
+  }
+
   protected override onReconnect(): void {
     this.bind()
   }
@@ -495,10 +502,13 @@ export class OASMatrix extends OASElement {
       const rowDisabled = groupDisabled || row.disabled === true
       const rowMissing = this.invalidActive && this.missingRows.has(row.key)
       // radio 行内 roving：已选项优先，否则首个可用项
+      // 直接按当前行值 rowValue 计算（不依赖 DOM 旧 input.checked 状态）：
+      // 否则 rebuild 后首次 syncStates 读到的全是未勾选旧态，需二次 update 才能收敛，
+      // 真水合单次 update 路径会停在首列 tabindex（SSR 与升级后 tabindex 漂移）。
       let roving = -1
       if (mode === 'radio') {
         const inputs = this.inputRows[i] ?? []
-        roving = inputs.findIndex((input, index) => input.checked && this.cellEnabled(i, index))
+        roving = this.columnSnapshot.findIndex((col, index) => rowValue === col.key && this.cellEnabled(i, index))
         if (roving < 0) roving = inputs.findIndex((_, index) => this.cellEnabled(i, index))
       }
       for (let j = 0; j < this.columnSnapshot.length; j++) {
@@ -507,10 +517,12 @@ export class OASMatrix extends OASElement {
         if (!input) continue
         const disabled = rowDisabled || column.disabled === true
         input.disabled = disabled
-        input.checked =
+        syncInputChecked(
+          input,
           mode === 'radio'
             ? typeof rowValue === 'string' && rowValue === column.key
-            : Array.isArray(rowValue) && rowValue.includes(column.key)
+            : Array.isArray(rowValue) && rowValue.includes(column.key),
+        )
         if (disabled) input.removeAttribute('aria-required')
         else if (required && rowScope) input.setAttribute('aria-required', 'true')
         else input.removeAttribute('aria-required')

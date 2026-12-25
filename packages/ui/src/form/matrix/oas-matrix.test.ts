@@ -323,3 +323,18 @@ describe('OASMatrix', () => {
     expect(warn.mock.calls.filter((call) => String(call[0]).includes('非法 mode'))).toHaveLength(1)
   })
 })
+
+describe('OASMatrix SSR 水合契约', () => {
+  it('radio 行 roving tabindex 按当前行值单遍收敛到选中列、checked 属性同步，两实例 innerHTML 一致', () => {
+    const a = mount({ rows: ROWS, columns: COLUMNS, mode: 'radio', value: JSON.stringify({ speed: 'ok' }) })
+    const b = mount({ rows: ROWS, columns: COLUMNS, mode: 'radio', value: JSON.stringify({ speed: 'ok' }) })
+    expect(a.shadowRoot!.innerHTML).toBe(b.shadowRoot!.innerHTML)
+    expect(inputs(a, 0).map((i) => i.tabIndex)).toEqual([-1, 0, -1])
+    expect(inputs(a, 1).map((i) => i.tabIndex)).toEqual([0, -1, -1])
+    expect(
+      inputs(a, 0)
+        .filter((i) => i.hasAttribute('checked'))
+        .map((i) => i.value),
+    ).toEqual(['ok'])
+  })
+})

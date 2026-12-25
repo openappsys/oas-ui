@@ -215,6 +215,12 @@ export class OASCodeButton extends OASElement {
     this.update()
   }
 
+  /** 真水合：复用原生按钮骨架并接管点击（快照为初始未冷却态，remainingSeconds=0 不启计时器） */
+  protected override hydrate(): boolean {
+    this.bind()
+    return !!this.btnEl
+  }
+
   protected override onReconnect(): void {
     this.bind()
     // 断开时计时器已清理，剩余秒数仍有效：重连后恢复倒计时

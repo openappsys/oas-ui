@@ -134,7 +134,14 @@ import { ensureShim } from './shim.js'
  * drill/points 因函数字柄 / 元素引用属性维持 NOT_SSR）+ commerce 与布局占位批次 14 件
  * （price/submit-bar/product-card/member-card/safe-area/status-bar + cart/goods-list/
  * order-list/order-card/category/ecard/logistics/goods-action：全部有 hydrate() 真水合覆写，
- * 内嵌 oas-price 的宿主声明 ssrNestedShadowTags 输出嵌套 DSD 价格快照）。
+ * 内嵌 oas-price 的宿主声明 ssrNestedShadowTags 输出嵌套 DSD 价格快照）+ A 类收口 12 件
+ * （交易 coupon/sku/filter/address/invoice/time-select/search-bar + 表单 matrix/rank/chips-input/
+ * code-button + 展示 rolling-text：JSON attribute / 纯 attribute / slot 声明通道；coupon/filter
+ * 只承诺关闭态直出、sku 只承诺 layout="embedded" 内嵌形态直出，portal 弹层 open 直出不纳入承诺；
+ * time-select 显式 start-date 固定日期锚点、缺省按渲染端本地当天日期；rolling-text 快照为静止数字帧；
+ * address/invoice 的 shadow 内 IDREF 前缀去自增化、address/invoice/matrix/search-bar/sku 原生表单初值
+ * 经共享助手同步 value/checked/selected/textarea 文本内容属性使快照与升级后 DOM 一致；
+ * 至此 not-ssr.ts 原 A 类可转正候选全部清零，剩余 NOT_SSR 仅 B 条件类 / C 类 / enhancement）。
  */
 export const WHITELIST = [
   'oas-button',
@@ -344,6 +351,19 @@ export const WHITELIST = [
   'oas-ecard',
   'oas-logistics',
   'oas-goods-action',
+  // —— SSR A 类收口 12 件（交易/表单/工具：coupon/sku/filter 关闭态与内嵌形态承诺，其余属性/JSON/slot 直出） ——
+  'oas-coupon',
+  'oas-sku',
+  'oas-filter',
+  'oas-address',
+  'oas-invoice',
+  'oas-time-select',
+  'oas-matrix',
+  'oas-rank',
+  'oas-chips-input',
+  'oas-code-button',
+  'oas-search-bar',
+  'oas-rolling-text',
 ] as const
 
 export type WhiteListTag = (typeof WHITELIST)[number]
@@ -656,6 +676,19 @@ const TAG_ENTRY: Record<WhiteListTag, string> = {
   'oas-ecard': '@oas-ui/ui/commerce/ecard',
   'oas-logistics': '@oas-ui/ui/commerce/logistics',
   'oas-goods-action': '@oas-ui/ui/commerce/goods-action',
+  // —— SSR A 类收口 12 件（目录 index 各自注册本件 tag；sku 内嵌 oas-price 由 sku 源码 import price 注册） ——
+  'oas-coupon': '@oas-ui/ui/commerce/coupon',
+  'oas-sku': '@oas-ui/ui/commerce/sku',
+  'oas-filter': '@oas-ui/ui/commerce/filter',
+  'oas-address': '@oas-ui/ui/commerce/address',
+  'oas-invoice': '@oas-ui/ui/commerce/invoice',
+  'oas-time-select': '@oas-ui/ui/commerce/time-select',
+  'oas-matrix': '@oas-ui/ui/form/matrix',
+  'oas-rank': '@oas-ui/ui/form/rank',
+  'oas-chips-input': '@oas-ui/ui/form/chips-input',
+  'oas-code-button': '@oas-ui/ui/form/code-button',
+  'oas-search-bar': '@oas-ui/ui/commerce/search-bar',
+  'oas-rolling-text': '@oas-ui/ui/data/rolling-text',
 }
 
 /** 已装载的组件目录 import promise（按 tag 缓存；Node ESM 模块缓存兜底去重）。 */

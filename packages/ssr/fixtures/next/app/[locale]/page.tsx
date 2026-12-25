@@ -112,6 +112,75 @@ const GA_ACTIONS = JSON.stringify([
   { key: 'buy', text: '立即购买', primary: true },
 ])
 
+// 其余 12 件（coupon/filter 关闭态、sku 内嵌形态、time-select 固定日期锚点）：中性演示数据
+const COUPON_LIST = JSON.stringify([
+  { code: 'c10', amount: 10, threshold: 50, validity: '本月有效' },
+  { code: 'c20', amount: 20, validity: '长期有效' },
+  { code: 'c30', amount: 30, validity: '已过期', status: 'expired' },
+])
+const SKU_SPECS = JSON.stringify([
+  {
+    key: 'color',
+    label: '颜色',
+    values: [
+      { value: 'black', label: '曜石黑' },
+      { value: 'white', label: '云朵白' },
+    ],
+  },
+])
+const SKU_ROWS = JSON.stringify([
+  { id: 's1', specs: { color: 'black' }, price: 199, stock: 10 },
+  { id: 's2', specs: { color: 'white' }, price: 209, stock: 5 },
+])
+const FILTER_SORTS = JSON.stringify([
+  { key: 'price', label: '价格', toggled: true },
+  { key: 'sales', label: '销量' },
+])
+const FILTER_GROUPS = JSON.stringify([
+  {
+    key: 'color',
+    label: '颜色',
+    options: [
+      { value: 'red', label: '红色' },
+      { value: 'blue', label: '蓝色' },
+    ],
+  },
+])
+const FILTER_CONDITIONS = JSON.stringify({ sort: 'price', order: 'desc', groups: { color: ['red'] } })
+const ADDRESS_VALUE = JSON.stringify({
+  name: '张三',
+  phone: '13800000000',
+  regionPath: ['示例省', '示例市', '示例区'],
+  detail: '示例路 1 号',
+  isDefault: true,
+})
+const ADDRESS_REGIONS = JSON.stringify([
+  { name: '示例省', children: [{ name: '示例市', children: [{ name: '示例区' }] }] },
+])
+const INVOICE_CONTENTS = JSON.stringify([
+  { value: 'goods', label: '商品明细' },
+  { value: 'service', label: '服务费用' },
+])
+const TIME_SLOTS = JSON.stringify([
+  { key: 'am', label: '09:00-12:00' },
+  { key: 'pm', label: '14:00-18:00', full: true },
+  { key: 'night', label: '18:00-21:00', disabled: true },
+])
+const MATRIX_ROWS = JSON.stringify([
+  { key: 'q1', label: '质量' },
+  { key: 'q2', label: '物流' },
+])
+const MATRIX_COLS = JSON.stringify([
+  { key: 'good', label: '好' },
+  { key: 'mid', label: '中' },
+  { key: 'bad', label: '差' },
+])
+const RANK_OPTIONS = JSON.stringify([
+  { key: 'a', label: '选项甲' },
+  { key: 'b', label: '选项乙' },
+  { key: 'c', label: '选项丙' },
+])
+
 interface PageProps {
   params: Promise<{ locale: string }>
   searchParams: Promise<{ theme?: string }>
@@ -139,7 +208,7 @@ export default async function LocalePage({ params, searchParams }: PageProps) {
   const opts = renderOptionsFor(render)
   const { renderToString } = await loadSsr()
 
-  // 同一请求内并发生成 19 个快照：证明 locale 是请求局部状态（无全局锁、无串语言）
+  // 同一请求内并发生成 31 个快照（两批 Promise.all）：证明 locale 是请求局部状态（无全局锁、无串语言）
   const [
     empty,
     table,
@@ -209,6 +278,96 @@ export default async function LocalePage({ params, searchParams }: PageProps) {
     renderToString('oas-goods-action', { items: GA_ITEMS, actions: GA_ACTIONS }, '', opts),
   ])
 
+  const [
+    coupon,
+    sku,
+    filter,
+    address,
+    invoice,
+    timeSelect,
+    matrix,
+    rank,
+    chipsInput,
+    codeButton,
+    searchBar,
+    rollingText,
+  ] = await Promise.all([
+    renderToString(
+      'oas-coupon',
+      { list: COUPON_LIST, 'trigger-text': '选择优惠券', currency: 'CNY', locale: 'zh-CN' },
+      '',
+      opts,
+    ),
+    renderToString(
+      'oas-sku',
+      {
+        layout: 'embedded',
+        specs: SKU_SPECS,
+        skus: SKU_ROWS,
+        value: '{"color":"black"}',
+        quantity: '2',
+        currency: 'CNY',
+        locale: 'zh-CN',
+      },
+      '',
+      opts,
+    ),
+    renderToString(
+      'oas-filter',
+      { sorts: FILTER_SORTS, groups: FILTER_GROUPS, conditions: FILTER_CONDITIONS },
+      '',
+      opts,
+    ),
+    renderToString('oas-address', { mode: 'edit', value: ADDRESS_VALUE, regions: ADDRESS_REGIONS }, '', opts),
+    renderToString(
+      'oas-invoice',
+      {
+        type: 'company',
+        title: '示例科技有限公司',
+        'tax-id': '91330000TEST12345X',
+        content: 'service',
+        contents: INVOICE_CONTENTS,
+        'save-titles': '[{"id":"t1","title":"示例科技（旧抬头）","taxId":"91330000OLD12345X"}]',
+      },
+      '',
+      opts,
+    ),
+    renderToString(
+      'oas-time-select',
+      {
+        'start-date': '2027-08-16',
+        days: '3',
+        mode: 'schedule',
+        slots: TIME_SLOTS,
+        value: '{"date":"2027-08-16","slot":"am"}',
+      },
+      '',
+      opts,
+    ),
+    renderToString(
+      'oas-matrix',
+      {
+        rows: MATRIX_ROWS,
+        columns: MATRIX_COLS,
+        mode: 'radio',
+        value: '{"q1":"good","q2":"mid"}',
+        label: '满意度调查',
+      },
+      '',
+      opts,
+    ),
+    renderToString(
+      'oas-rank',
+      { options: RANK_OPTIONS, value: '["b","a"]', 'min-ranks': '2', label: '偏好排序' },
+      '',
+      opts,
+    ),
+    renderToString('oas-chips-input', { value: '["a@example.com","b@example.com"]' }, '', opts),
+    renderToString('oas-code-button', { cooldown: '60' }, '', opts),
+    renderToString('oas-search-bar', { value: '机械键盘' }, '<span slot="history">键盘</span>', opts),
+    renderToString('oas-rolling-text', { value: '123.45', 'prefix-text': '¥', duration: '400' }, '', opts),
+  ])
+
   const commerceSections = [
     { id: 'price', tag: 'oas-price', html: price },
     { id: 'submit-bar', tag: 'oas-submit-bar', html: submitBar },
@@ -224,6 +383,18 @@ export default async function LocalePage({ params, searchParams }: PageProps) {
     { id: 'ecard', tag: 'oas-ecard', html: ecard },
     { id: 'logistics', tag: 'oas-logistics', html: logistics },
     { id: 'goods-action', tag: 'oas-goods-action', html: goodsAction },
+    { id: 'coupon', tag: 'oas-coupon', html: coupon },
+    { id: 'sku', tag: 'oas-sku', html: sku },
+    { id: 'filter', tag: 'oas-filter', html: filter },
+    { id: 'address', tag: 'oas-address', html: address },
+    { id: 'invoice', tag: 'oas-invoice', html: invoice },
+    { id: 'time-select', tag: 'oas-time-select', html: timeSelect },
+    { id: 'matrix', tag: 'oas-matrix', html: matrix },
+    { id: 'rank', tag: 'oas-rank', html: rank },
+    { id: 'chips-input', tag: 'oas-chips-input', html: chipsInput },
+    { id: 'code-button', tag: 'oas-code-button', html: codeButton },
+    { id: 'search-bar', tag: 'oas-search-bar', html: searchBar },
+    { id: 'rolling-text', tag: 'oas-rolling-text', html: rollingText },
   ]
 
   return (

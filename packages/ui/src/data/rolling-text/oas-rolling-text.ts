@@ -224,6 +224,18 @@ export class OASRollingText extends OASElement {
     this.update()
   }
 
+  /**
+   * 真水合：静止数字帧直出（翻滚动画不在 SSR 承诺内，升级后由后续 value 变化/start() 接管）。
+   * 新实例的 this.columns 缓存为空数组，而快照 .columns 内已有 SSR 列 DOM——先清空列容器交给紧随的
+   * update() 重建列与缓存，避免 SSR 列与新建列叠加翻倍；外层 .root 骨架保持原节点不重建。
+   */
+  protected override hydrate(): boolean {
+    this.bind()
+    if (!this.columnsEl) return false
+    this.columnsEl.replaceChildren()
+    return true
+  }
+
   private resolveDuration(): string {
     const raw = this.getAttr('duration', '').trim()
     const n = Number(raw)

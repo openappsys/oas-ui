@@ -331,6 +331,12 @@ export class OASRank extends OASElement {
     this.update()
   }
 
+  /** 真水合：复用排序容器骨架（不重建 shadow），optionSnapshot 与按钮由紧随的 update() 重建对齐 */
+  protected override hydrate(): boolean {
+    this.bind()
+    return !!this.rankEl
+  }
+
   protected override onReconnect(): void {
     this.bind()
   }

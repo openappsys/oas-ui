@@ -1160,6 +1160,215 @@ test.beforeAll(async () => {
     goodsActionSnap,
   ].map((snap) => `<div style="width:520px">${snap}</div>`)
 
+  // —— 交易/表单/工具收尾 12 件（coupon/filter 关闭态、sku layout="embedded" 内嵌形态、time-select 固定日期锚点） ——
+  // 布局稳定性约定：宿主外层 520px 固定宽；coupon/filter/invoice/search-bar 浮层骨架在快照与升级后均保持 hidden
+  // （关闭态不 portal、不测量）；sku 显式 layout="embedded" 且内嵌价格走嵌套 DSD（bottom-sheet 恒 hidden 不占高）；
+  // time-select 用远离运行当天（2027-08）的 start-date 消除「今天/明天」相对文案跨端差异；rolling-text 锁静止数字帧。
+  const closingOpts = { locale: 'zh-CN' } as const
+  const [
+    couponSnap,
+    skuSnap,
+    filterSnap,
+    addressSnap,
+    invoiceSnap,
+    timeSelectSnap,
+    matrixSnap,
+    rankSnap,
+    chipsInputSnap,
+    codeButtonSnap,
+    searchBarSnap,
+    rollingTextSnap,
+  ] = await Promise.all([
+    renderToString(
+      'oas-coupon',
+      {
+        id: 'coupon-dsd',
+        list: JSON.stringify([
+          { code: 'c10', amount: 10, threshold: 50, validity: '本月有效' },
+          { code: 'c20', amount: 20, threshold: 0, validity: '长期有效' },
+          { code: 'c30', amount: 30, threshold: 100, validity: '已过期', status: 'expired' },
+        ]),
+        'trigger-text': '选择优惠券',
+        currency: 'CNY',
+        locale: 'zh-CN',
+      },
+      '',
+      closingOpts,
+    ),
+    renderToString(
+      'oas-sku',
+      {
+        id: 'sku-dsd',
+        layout: 'embedded',
+        specs: JSON.stringify([
+          {
+            key: 'color',
+            label: '颜色',
+            values: [
+              { value: 'black', label: '曜石黑' },
+              { value: 'white', label: '云朵白' },
+              { value: 'gray', label: '烟云灰' },
+            ],
+          },
+        ]),
+        skus: JSON.stringify([
+          { id: 's1', specs: { color: 'black' }, price: 199, stock: 10 },
+          { id: 's2', specs: { color: 'white' }, price: 209, stock: 5 },
+          { id: 's3', specs: { color: 'gray' }, price: 199, stock: 0 },
+        ]),
+        value: '{"color":"black"}',
+        quantity: '2',
+        currency: 'CNY',
+        locale: 'zh-CN',
+      },
+      '',
+      closingOpts,
+    ),
+    renderToString(
+      'oas-filter',
+      {
+        id: 'filter-dsd',
+        sorts: JSON.stringify([
+          { key: 'price', label: '价格', toggled: true },
+          { key: 'sales', label: '销量' },
+        ]),
+        groups: JSON.stringify([
+          {
+            key: 'color',
+            label: '颜色',
+            options: [
+              { value: 'red', label: '红色' },
+              { value: 'blue', label: '蓝色' },
+            ],
+          },
+        ]),
+        conditions: JSON.stringify({ sort: 'price', order: 'desc', groups: { color: ['red'] } }),
+      },
+      '',
+      closingOpts,
+    ),
+    renderToString(
+      'oas-address',
+      {
+        id: 'address-dsd',
+        mode: 'edit',
+        value: JSON.stringify({
+          name: '张三',
+          phone: '13800000000',
+          regionPath: ['示例省', '示例市', '示例区'],
+          detail: '示例路 1 号',
+          isDefault: true,
+        }),
+        regions: JSON.stringify([{ name: '示例省', children: [{ name: '示例市', children: [{ name: '示例区' }] }] }]),
+      },
+      '',
+      closingOpts,
+    ),
+    renderToString(
+      'oas-invoice',
+      {
+        id: 'invoice-dsd',
+        type: 'company',
+        title: '示例科技有限公司',
+        'tax-id': '91330000TEST12345X',
+        content: 'service',
+        contents: JSON.stringify([
+          { value: 'goods', label: '商品明细' },
+          { value: 'service', label: '服务费用' },
+        ]),
+        'save-titles': JSON.stringify([{ id: 't1', title: '示例科技（旧抬头）', taxId: '91330000OLD12345X' }]),
+      },
+      '',
+      closingOpts,
+    ),
+    renderToString(
+      'oas-time-select',
+      {
+        id: 'time-select-dsd',
+        'start-date': '2027-08-16',
+        days: '3',
+        mode: 'schedule',
+        slots: JSON.stringify([
+          { key: 'am', label: '09:00-12:00' },
+          { key: 'pm', label: '14:00-18:00', full: true },
+          { key: 'night', label: '18:00-21:00', disabled: true },
+        ]),
+        value: '{"date":"2027-08-16","slot":"am"}',
+      },
+      '',
+      closingOpts,
+    ),
+    renderToString(
+      'oas-matrix',
+      {
+        id: 'matrix-dsd',
+        rows: JSON.stringify([
+          { key: 'q1', label: '质量' },
+          { key: 'q2', label: '物流' },
+        ]),
+        columns: JSON.stringify([
+          { key: 'good', label: '好' },
+          { key: 'mid', label: '中' },
+          { key: 'bad', label: '差' },
+        ]),
+        mode: 'radio',
+        value: '{"q1":"good","q2":"mid"}',
+        label: '满意度调查',
+      },
+      '',
+      closingOpts,
+    ),
+    renderToString(
+      'oas-rank',
+      {
+        id: 'rank-dsd',
+        options: JSON.stringify([
+          { key: 'a', label: '选项甲' },
+          { key: 'b', label: '选项乙' },
+          { key: 'c', label: '选项丙' },
+        ]),
+        value: '["b","a"]',
+        'min-ranks': '2',
+        label: '偏好排序',
+      },
+      '',
+      closingOpts,
+    ),
+    renderToString(
+      'oas-chips-input',
+      { id: 'chips-input-dsd', value: '["a@example.com","b@example.com"]', placeholder: '输入邮箱地址' },
+      '',
+      closingOpts,
+    ),
+    renderToString('oas-code-button', { id: 'code-button-dsd', cooldown: '60' }, '', closingOpts),
+    renderToString(
+      'oas-search-bar',
+      { id: 'search-bar-dsd', value: '机械键盘', placeholder: '搜索商品名称' },
+      '<span slot="history">键盘</span><span slot="hot">鼠标</span>',
+      closingOpts,
+    ),
+    renderToString(
+      'oas-rolling-text',
+      { id: 'rolling-text-dsd', value: '123.45', 'prefix-text': '¥', duration: '400' },
+      '',
+      closingOpts,
+    ),
+  ])
+  const closingBatchBlocks = [
+    couponSnap,
+    skuSnap,
+    filterSnap,
+    addressSnap,
+    invoiceSnap,
+    timeSelectSnap,
+    matrixSnap,
+    rankSnap,
+    chipsInputSnap,
+    codeButtonSnap,
+    searchBarSnap,
+    rollingTextSnap,
+  ].map((snap) => `<div style="width:520px">${snap}</div>`)
+
   dsdHtml = `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -1200,6 +1409,7 @@ ${[
   ...localeConc,
   mapBlock,
   ...commerceBlocks,
+  ...closingBatchBlocks,
 ].join('\n')}
 </body>
 </html>`
@@ -1341,6 +1551,94 @@ function layoutOf(
       return out
     },
     [...tags],
+  )
+}
+
+/** 宿主 shadow 结构/属性/原生控件状态/内嵌 oas-price shadow 与宿主几何采样（跳过 <style>/<meta> 与内联 style 声明顺序噪声） */
+async function captureShadowState(
+  page: Page,
+  ids: readonly string[],
+): Promise<
+  Record<string, { tree: unknown[]; rect: { x: number; y: number; w: number; h: number }; metaLeft: number }>
+> {
+  return page.evaluate(
+    (tagIds) => {
+      interface NodeSnap {
+        tag?: string
+        attrs?: Record<string, string>
+        control?: { checked: boolean; value: string; disabled: boolean }
+        text?: string
+        shadow?: NodeSnap[]
+        children: NodeSnap[]
+      }
+      const walk = (parent: ParentNode, skipRadioName: boolean): NodeSnap[] => {
+        const out: NodeSnap[] = []
+        for (const n of Array.from(parent.childNodes)) {
+          if (n.nodeType === 3) {
+            const t = (n.textContent ?? '').trim()
+            if (t) out.push({ text: n.textContent ?? '', children: [] })
+            continue
+          }
+          if (n.nodeType !== 1) continue
+          const el = n as HTMLElement
+          if (el.tagName === 'STYLE' || el.tagName === 'META') continue
+          const attrs: Record<string, string> = {}
+          for (const a of Array.from(el.attributes)) {
+            if (skipRadioName && el.tagName === 'INPUT' && a.name === 'name') continue
+            if (a.name === 'style') continue
+            attrs[a.name] = a.value
+          }
+          if (el.hasAttribute('style')) {
+            attrs.style = el.style.cssText
+              .split(';')
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .sort()
+              .join(';')
+          }
+          const item: NodeSnap = {
+            tag: el.tagName.toLowerCase(),
+            attrs: Object.fromEntries(Object.entries(attrs).sort(([a], [b]) => a.localeCompare(b))),
+            children: walk(el, skipRadioName),
+          }
+          if (el instanceof HTMLInputElement) {
+            item.control = { checked: el.checked, value: el.value, disabled: el.disabled }
+          } else if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) {
+            item.control = { checked: false, value: el.value, disabled: el.disabled }
+          }
+          if (el.tagName === 'OAS-PRICE' && el.shadowRoot) {
+            item.shadow = walk(el.shadowRoot, false)
+          }
+          out.push(item)
+        }
+        return out
+      }
+      const result: Record<
+        string,
+        { tree: NodeSnap[]; rect: { x: number; y: number; w: number; h: number }; metaLeft: number }
+      > = {}
+      for (const id of tagIds) {
+        const host = document.getElementById(id)!
+        const root = host.shadowRoot!
+        const r = host.getBoundingClientRect()
+        const round = (v: number) => Math.round(v * 100) / 100
+        const innerPriceMetas = [...root.querySelectorAll('oas-price')].filter(
+          (p) => p.shadowRoot?.querySelector('meta[data-oas-ssr]') != null,
+        ).length
+        result[id] = {
+          tree: walk(root, id === 'ecard-dsd'),
+          rect: {
+            x: round(r.x + window.scrollX),
+            y: round(r.y + window.scrollY),
+            w: round(r.width),
+            h: round(r.height),
+          },
+          metaLeft: (root.querySelector('meta[data-oas-ssr]') ? 1 : 0) + innerPriceMetas,
+        }
+      }
+      return result
+    },
+    [...ids],
   )
 }
 
@@ -2061,84 +2359,7 @@ test('commerce 与占位 14 件：upgrade 结构零漂移 + 交互单发反馈',
     'goods-action-dsd',
   ] as const
 
-  const capture = () =>
-    page.evaluate(
-      (ids) => {
-        interface NodeSnap {
-          tag?: string
-          attrs?: Record<string, string>
-          input?: { checked: boolean; value: string; disabled: boolean }
-          text?: string
-          shadow?: NodeSnap[]
-          children: NodeSnap[]
-        }
-        const walk = (parent: ParentNode, skipRadioName: boolean): NodeSnap[] => {
-          const out: NodeSnap[] = []
-          for (const n of Array.from(parent.childNodes)) {
-            if (n.nodeType === 3) {
-              const t = (n.textContent ?? '').trim()
-              if (t) out.push({ text: n.textContent ?? '', children: [] })
-              continue
-            }
-            if (n.nodeType !== 1) continue
-            const el = n as HTMLElement
-            if (el.tagName === 'STYLE' || el.tagName === 'META') continue
-            const attrs: Record<string, string> = {}
-            for (const a of Array.from(el.attributes)) {
-              if (skipRadioName && el.tagName === 'INPUT' && a.name === 'name') continue
-              if (a.name === 'style') continue
-              attrs[a.name] = a.value
-            }
-            if (el.hasAttribute('style')) {
-              attrs.style = el.style.cssText
-                .split(';')
-                .map((s) => s.trim())
-                .filter(Boolean)
-                .sort()
-                .join(';')
-            }
-            const item: NodeSnap = {
-              tag: el.tagName.toLowerCase(),
-              attrs: Object.fromEntries(Object.entries(attrs).sort(([a], [b]) => a.localeCompare(b))),
-              children: walk(el, skipRadioName),
-            }
-            if (el instanceof HTMLInputElement) {
-              item.input = { checked: el.checked, value: el.value, disabled: el.disabled }
-            }
-            if (el.tagName === 'OAS-PRICE' && el.shadowRoot) {
-              item.shadow = walk(el.shadowRoot, false)
-            }
-            out.push(item)
-          }
-          return out
-        }
-        const result: Record<
-          string,
-          { tree: NodeSnap[]; rect: { x: number; y: number; w: number; h: number }; metaLeft: number }
-        > = {}
-        for (const id of ids) {
-          const host = document.getElementById(id)!
-          const root = host.shadowRoot!
-          const r = host.getBoundingClientRect()
-          const round = (v: number) => Math.round(v * 100) / 100
-          const innerPriceMetas = [...root.querySelectorAll('oas-price')].filter(
-            (p) => p.shadowRoot?.querySelector('meta[data-oas-ssr]') != null,
-          ).length
-          result[id] = {
-            tree: walk(root, id === 'ecard-dsd'),
-            rect: {
-              x: round(r.x + window.scrollX),
-              y: round(r.y + window.scrollY),
-              w: round(r.width),
-              h: round(r.height),
-            },
-            metaLeft: (root.querySelector('meta[data-oas-ssr]') ? 1 : 0) + innerPriceMetas,
-          }
-        }
-        return result
-      },
-      [...HOST_IDS],
-    )
+  const capture = () => captureShadowState(page, [...HOST_IDS])
 
   const before = await capture()
   await upgradeUi(page)
@@ -3347,4 +3568,234 @@ test('SSR 内置图标集已注册：内置图名的 oas-icon 快照含图标路
   const html = await renderToString('oas-icon', { name: 'check', size: '16' })
   // 未注册内置集时 shadow svg 为空（曾发生）；注册后应含 check 图标 path 特征串
   expect(html).toContain('M3.5 8.5')
+})
+
+/**
+ * 交易/表单/工具收尾 12 件：禁 JS 时 DSD 快照关键内容可见。
+ * 关闭态承诺（coupon/filter/invoice 保存抬头弹层/search-bar 联想面板）只承诺可见触发栏与已选回显、
+ * 弹层骨架保持 hidden；sku 承诺 layout="embedded" 内嵌规格面板与价格可见；rolling-text 承诺静止目标数字帧。
+ */
+test('收尾 12 件：禁 JS 快照关键内容可见（含 sku 内嵌价格嵌套 DSD 与原生表单初值）', async ({ page }) => {
+  await openPage(page)
+  const res = await page.evaluate(() => {
+    const root = (id: string) => document.getElementById(id)!.shadowRoot!
+    const txt = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim()
+    const skuRoot = root('sku-dsd')
+    const skuPrice = skuRoot.querySelector('oas-price')?.shadowRoot?.querySelector('.price')?.textContent ?? ''
+    const skuChecked = skuRoot.querySelector<HTMLInputElement>('input[type="radio"]:checked')
+    const addrRoot = root('address-dsd')
+    const invRoot = root('invoice-dsd')
+    const tsRoot = root('time-select-dsd')
+    const chipsRoot = root('chips-input-dsd')
+    return {
+      couponTrigger: txt(root('coupon-dsd').querySelector('[part="trigger-text"]')),
+      couponOverlayHidden: (root('coupon-dsd').querySelector('[part="overlay"]') as HTMLElement).hidden,
+      couponListModeVisible: !(root('coupon-dsd').querySelector('[part="list-mode"]') as HTMLElement).hidden,
+      skuInHost: skuRoot.querySelector('[part="panel-host"]')!.contains(skuRoot.querySelector('.panel')),
+      skuPrice: skuPrice.replace(/\s+/g, ''),
+      skuCheckedValue: skuChecked?.value ?? null,
+      skuQty: skuRoot.querySelector<HTMLInputElement>('[part="quantity-input"]')?.value ?? null,
+      skuSheetHidden: (skuRoot.querySelector('[part="sheet"]') as HTMLElement).hidden,
+      filterPanelHidden: (root('filter-dsd').querySelector('[part="panel"]') as HTMLElement).hidden,
+      filterBadge: txt(root('filter-dsd').querySelector('[part="badge"]')),
+      filterChip: txt(root('filter-dsd').querySelector('[part="chip"]')),
+      filterPriceChecked: root('filter-dsd').querySelector('[data-key="price"]')?.getAttribute('aria-checked'),
+      addrName: addrRoot.querySelector<HTMLInputElement>('input[name="name"]')!.value,
+      addrPhone: addrRoot.querySelector<HTMLInputElement>('input[name="phone"]')!.value,
+      addrDetail: addrRoot.querySelector<HTMLTextAreaElement>('textarea[name="detail"]')!.value,
+      addrDistrict: addrRoot.querySelector<HTMLSelectElement>('select[part="district"]')!.value,
+      invTitle: invRoot.querySelector<HTMLInputElement>('input[name="title"]')!.value,
+      invTax: invRoot.querySelector<HTMLInputElement>('input[name="taxId"]')!.value,
+      invContent: invRoot.querySelector<HTMLSelectElement>('select[name="content"]')!.value,
+      invPickerHidden: (invRoot.querySelector('[part="picker"]') as HTMLElement).hidden,
+      invSavedVisible: !(invRoot.querySelector('[part="saved"]') as HTMLElement).hidden,
+      tsDates: tsRoot.querySelectorAll('[part="date"]').length,
+      tsSelectedDate: tsRoot.querySelector('[part="date"][aria-selected="true"]')?.getAttribute('data-date') ?? null,
+      tsSlotChecked: tsRoot.querySelector('[part="slot"][aria-checked="true"]')?.getAttribute('data-slot') ?? null,
+      tsFullBadges: tsRoot.querySelectorAll('[data-state="full"]').length,
+      mChecked: [...root('matrix-dsd').querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.value).sort(),
+      mRows: root('matrix-dsd').querySelectorAll('[part="row"]').length,
+      rankItems: root('rank-dsd').querySelectorAll('[part="ranked-item"]').length,
+      rankFirst: txt(root('rank-dsd').querySelector('.ranked-label')),
+      rankHint: txt(root('rank-dsd').querySelector('[part="hint"]')),
+      chipLabels: [...chipsRoot.querySelectorAll('.chip-label')].map((c) => txt(c)),
+      cbText: txt(root('code-button-dsd').querySelector('.fallback')),
+      sbValue: root('search-bar-dsd').querySelector<HTMLInputElement>('[part="input"]')!.value,
+      sbPanelHidden: (root('search-bar-dsd').querySelector('[part="panel"]') as HTMLElement).hidden,
+      sbLightSlot: txt(document.getElementById('search-bar-dsd')!.querySelector('[slot="history"]')),
+      rtDigits: root('rolling-text-dsd').querySelectorAll('.digit-col').length,
+      rtSr: txt(root('rolling-text-dsd').querySelector('[part="sr"]')),
+      rtFirstN: root('rolling-text-dsd').querySelector<HTMLElement>('.strip')?.style.getPropertyValue('--n') ?? '',
+    }
+  })
+
+  expect(res.couponTrigger).toBe('选择优惠券')
+  expect(res.couponOverlayHidden).toBe(true)
+  expect(res.couponListModeVisible).toBe(true)
+  expect(res.skuInHost).toBe(true)
+  expect(res.skuPrice).toBe('¥199.00')
+  expect(res.skuCheckedValue).toBe('black')
+  expect(res.skuQty).toBe('2')
+  expect(res.skuSheetHidden).toBe(true)
+  expect(res.filterPanelHidden).toBe(true)
+  expect(res.filterBadge).toBe('1')
+  expect(res.filterChip).toContain('颜色：红色')
+  expect(res.filterPriceChecked).toBe('true')
+  expect(res.addrName).toBe('张三')
+  expect(res.addrPhone).toBe('13800000000')
+  expect(res.addrDetail).toBe('示例路 1 号')
+  expect(res.addrDistrict).toBe('示例区')
+  expect(res.invTitle).toBe('示例科技有限公司')
+  expect(res.invTax).toBe('91330000TEST12345X')
+  expect(res.invContent).toBe('service')
+  expect(res.invPickerHidden).toBe(true)
+  expect(res.invSavedVisible).toBe(true)
+  expect(res.tsDates).toBe(3)
+  expect(res.tsSelectedDate).toBe('2027-08-16')
+  expect(res.tsSlotChecked).toBe('am')
+  expect(res.tsFullBadges).toBe(1)
+  expect(res.mChecked).toEqual(['good', 'mid'])
+  expect(res.mRows).toBe(2)
+  expect(res.rankItems).toBe(2)
+  expect(res.rankFirst).toBe('选项乙')
+  expect(res.rankHint).toContain('已排序 2 项')
+  expect(res.chipLabels).toEqual(['a@example.com', 'b@example.com'])
+  expect(res.cbText).toBe('获取验证码')
+  expect(res.sbValue).toBe('机械键盘')
+  expect(res.sbPanelHidden).toBe(true)
+  expect(res.sbLightSlot).toBe('键盘')
+  expect(res.rtDigits).toBe(5)
+  expect(res.rtSr).toBe('¥123.45')
+  expect(res.rtFirstN).toBe('1')
+})
+
+/**
+ * 收尾 12 件：upgrade 后结构/属性/表单初值/内嵌价格/几何零漂移，交互单发反馈。
+ * 防「假水合」节点身份同一性（hydrate 返回 false 走 render 全量重建也能得到相同 tree/rect/metaRemoved）
+ * 由本文件通用用例「真水合：upgrade 后 shadow 未被重建…」统一锁定（DSD_TAGS 含全部 12 件，
+ * 逐件以 upgrade 前保存的首非 STYLE/META 锚点对象引用断言 `shadow.contains(anchor)` 严格为 true，
+ * 覆盖 coupon 的 .card-mode、sku 的 [part=panel-host]、filter 的 .bar、address/invoice 的 form、
+ * time-select/matrix/rank/chips-input/search-bar/rolling-text/code-button 各自首锚点）；此处不重复第二套。
+ */
+test('收尾 12 件：upgrade 结构零漂移 + 交互单发反馈', async ({ page }) => {
+  const problems: string[] = []
+  page.on('pageerror', (e) => problems.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') problems.push(`[console.${m.type()}] ${m.text()}`)
+  })
+  await openPage(page)
+
+  const IDS = [
+    'coupon-dsd',
+    'sku-dsd',
+    'filter-dsd',
+    'address-dsd',
+    'invoice-dsd',
+    'time-select-dsd',
+    'matrix-dsd',
+    'rank-dsd',
+    'chips-input-dsd',
+    'code-button-dsd',
+    'search-bar-dsd',
+    'rolling-text-dsd',
+  ] as const
+
+  const before = await captureShadowState(page, IDS)
+  await upgradeUi(page)
+  const after = await captureShadowState(page, IDS)
+
+  for (const id of IDS) {
+    expect(after[id]!.metaLeft, `${id} 自身与内嵌 oas-price 指纹 meta 均已消费`).toBe(0)
+    for (const k of ['x', 'y', 'w', 'h'] as const) {
+      expect(
+        Math.abs(after[id]!.rect[k] - before[id]!.rect[k]),
+        `${id} 升级前后 ${k} 应稳定（±1px）`,
+      ).toBeLessThanOrEqual(1)
+    }
+    expect(after[id]!.tree, `${id} 升级前后 shadow 结构/属性/控件初值零漂移`).toEqual(before[id]!.tree)
+  }
+
+  // —— 交互单发：listener 挂在宿主上收集（bubbles+composed 出 shadow） ——
+  await page.evaluate(() => {
+    const counts: Record<string, number> = {}
+    const last: Record<string, unknown> = {}
+    const w = window as unknown as { __b2Counts: typeof counts; __b2Last: typeof last }
+    w.__b2Counts = counts
+    w.__b2Last = last
+    const on = (id: string, type: string, prevent = false) => {
+      document.getElementById(id)!.addEventListener(type, (e) => {
+        if (prevent) e.preventDefault()
+        const key = `${id}:${type}`
+        counts[key] = (counts[key] ?? 0) + 1
+        last[key] = (e as CustomEvent).detail
+      })
+    }
+    on('sku-dsd', 'oas-change')
+    on('filter-dsd', 'oas-change')
+    on('address-dsd', 'oas-change')
+    on('invoice-dsd', 'oas-change')
+    on('time-select-dsd', 'oas-change')
+    on('matrix-dsd', 'oas-change')
+    on('rank-dsd', 'oas-change')
+    on('chips-input-dsd', 'oas-change')
+    on('code-button-dsd', 'oas-send', true) // 拦截默认冷却启动，保持测试页面静态
+    on('search-bar-dsd', 'oas-search')
+  })
+
+  await page.locator('#sku-dsd label[data-value="white"]').click()
+  await page.locator('#filter-dsd [part="sort-item"][data-key="sales"]').click()
+  await page.locator('#address-dsd input[name="name"]').fill('张三丰')
+  await page.locator('#invoice-dsd [part="segment"][data-value="personal"]').click()
+  await page.locator('#time-select-dsd [part="date"][data-date="2027-08-17"]').click()
+  await page.locator('#matrix-dsd input[data-row-index="0"][value="mid"]').click()
+  await page.locator('#rank-dsd [data-action="add"][data-key="c"]').click()
+  await page.locator('#chips-input-dsd .chip-remove').first().click()
+  await page.locator('#code-button-dsd [part="button"]').click()
+  await page.locator('#search-bar-dsd [part="go"]').click()
+
+  const out = await page.evaluate(() => {
+    const w = window as unknown as { __b2Counts: Record<string, number>; __b2Last: Record<string, unknown> }
+    const attr = (id: string, name: string) => document.getElementById(id)!.getAttribute(name)
+    return {
+      counts: w.__b2Counts,
+      skuChange: w.__b2Last['sku-dsd:oas-change'] as { value: Record<string, string> } | undefined,
+      filterSort: (w.__b2Last['filter-dsd:oas-change'] as { sort: string } | undefined)?.sort,
+      addressNameInput: document
+        .getElementById('address-dsd')!
+        .shadowRoot!.querySelector<HTMLInputElement>('input[name="name"]')!.value,
+      invType: attr('invoice-dsd', 'type'),
+      tsDate: (w.__b2Last['time-select-dsd:oas-change'] as { date: string } | undefined)?.date,
+      mValue: attr('matrix-dsd', 'value'),
+      rankValue: attr('rank-dsd', 'value'),
+      chipsValue: attr('chips-input-dsd', 'value'),
+      codeSendDetail: w.__b2Last['code-button-dsd:oas-send'] as { cooldown: number } | undefined,
+      codeCounting: attr('code-button-dsd', 'data-counting'),
+      sbSearch: w.__b2Last['search-bar-dsd:oas-search'] as { value: string } | undefined,
+    }
+  })
+
+  expect(out.counts).toEqual({
+    'sku-dsd:oas-change': 1,
+    'filter-dsd:oas-change': 1,
+    'address-dsd:oas-change': 1,
+    'invoice-dsd:oas-change': 1,
+    'time-select-dsd:oas-change': 1,
+    'matrix-dsd:oas-change': 1,
+    'rank-dsd:oas-change': 1,
+    'chips-input-dsd:oas-change': 1,
+    'code-button-dsd:oas-send': 1,
+    'search-bar-dsd:oas-search': 1,
+  })
+  expect(out.skuChange?.value.color).toBe('white')
+  expect(out.filterSort).toBe('sales')
+  expect(out.addressNameInput).toBe('张三丰')
+  expect(out.invType).toBe('personal')
+  expect(out.tsDate).toBe('2027-08-17')
+  expect(JSON.parse(out.mValue!).q1).toBe('mid')
+  expect(JSON.parse(out.rankValue!)).toEqual(['b', 'a', 'c'])
+  expect(JSON.parse(out.chipsValue!)).toEqual(['b@example.com'])
+  expect(out.codeSendDetail?.cooldown).toBe(60)
+  expect(out.codeCounting).toBeNull()
+  expect(out.sbSearch?.value).toBe('机械键盘')
+  expect(problems).toEqual([])
 })

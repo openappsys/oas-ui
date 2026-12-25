@@ -13,6 +13,7 @@ const CASES = [
     select: '请选择',
     tool: '已完成',
     cartAll: '全选',
+    codeSend: '获取验证码',
     dir: 'ltr',
   },
   {
@@ -22,6 +23,7 @@ const CASES = [
     select: 'Please select',
     tool: 'Completed',
     cartAll: 'Select all',
+    codeSend: 'Get code',
     dir: 'ltr',
   },
   {
@@ -31,6 +33,7 @@ const CASES = [
     select: 'يرجى الاختيار',
     tool: 'مكتمل',
     cartAll: 'تحديد الكل',
+    codeSend: 'الحصول على الرمز',
     dir: 'rtl',
   },
 ] as const
@@ -59,6 +62,18 @@ const HOSTS = {
   ecard: 'oas-ecard',
   logistics: 'oas-logistics',
   'goods-action': 'oas-goods-action',
+  coupon: 'oas-coupon',
+  sku: 'oas-sku',
+  filter: 'oas-filter',
+  address: 'oas-address',
+  invoice: 'oas-invoice',
+  'time-select': 'oas-time-select',
+  matrix: 'oas-matrix',
+  rank: 'oas-rank',
+  'chips-input': 'oas-chips-input',
+  'code-button': 'oas-code-button',
+  'search-bar': 'oas-search-bar',
+  'rolling-text': 'oas-rolling-text',
 } as const
 
 /** 各宿主在禁 JS 快照 shadow 内应可见的固定演示文本（safe-area/status-bar 为纯 CSS 占位单独验几何） */
@@ -75,6 +90,16 @@ const SNAPSHOT_TEXT: Record<string, string> = {
   ecard: '百元年卡',
   logistics: '派送中',
   'goods-action': '加入购物车',
+  coupon: '选择优惠券',
+  sku: '曜石黑',
+  filter: '颜色：红色',
+  address: '示例市',
+  invoice: '服务费用',
+  'time-select': '09:00-12:00',
+  matrix: '质量',
+  rank: '选项乙',
+  'chips-input': 'a@example.com',
+  'rolling-text': '123.45',
 }
 
 const url = (locale: string, theme = 'light') => `/?locale=${encodeURIComponent(locale)}&theme=${theme}`
@@ -145,12 +170,22 @@ test.describe('Nuxt fixture', () => {
           const submitPrice = document
             .querySelector('[data-case="submit-bar"] oas-submit-bar')
             ?.shadowRoot?.querySelector('oas-price')
+          const skuPrice = document.querySelector('[data-case="sku"] oas-sku')?.shadowRoot?.querySelector('oas-price')
+          const searchInput = document
+            .querySelector('[data-case="search-bar"] oas-search-bar')
+            ?.shadowRoot?.querySelector('input')
+          const addressNameInput = document
+            .querySelector('[data-case="address"] oas-address')
+            ?.shadowRoot?.querySelector('input[name="name"]')
           return {
             entries,
             safeAreaHeight: area ? getComputedStyle(area).height : '',
             statusBarHeight: status ? getComputedStyle(status).height : '',
             submitInnerPriceText:
               submitPrice?.shadowRoot?.querySelector('.price')?.textContent?.replace(/\s+/g, '') ?? '',
+            skuInnerPriceText: skuPrice?.shadowRoot?.querySelector('.price')?.textContent?.replace(/\s+/g, '') ?? '',
+            searchBarValue: searchInput instanceof HTMLInputElement ? searchInput.value : '',
+            addressNameValue: addressNameInput instanceof HTMLInputElement ? addressNameInput.value : '',
             leftoverTemplates: document.querySelectorAll('template[shadowrootmode]').length,
             clientRegistered: typeof customElements.get === 'function' && !!customElements.get('oas-empty'),
             theme: document.documentElement.getAttribute('data-theme'),
@@ -166,8 +201,8 @@ test.describe('Nuxt fixture', () => {
           map: MAP_REGION,
         }
         for (const [id, tag] of Object.entries(HOSTS)) {
-          if (id === 'safe-area' || id === 'status-bar') continue
-          const expected = id === 'cart' ? item.cartAll : expectedTexts[id]!
+          if (id === 'safe-area' || id === 'status-bar' || id === 'search-bar') continue
+          const expected = id === 'cart' ? item.cartAll : id === 'code-button' ? item.codeSend : expectedTexts[id]!
           const seen = snapshot.entries[id]!
           expect(seen.host, `${item.locale} ${id}（${tag}）宿主存在`).toBe(true)
           expect(seen.shadow, `${item.locale} ${id}（${tag}）已附加 shadow root`).toBe(true)
@@ -178,6 +213,9 @@ test.describe('Nuxt fixture', () => {
         expect(snapshot.safeAreaHeight).toBe('24px')
         expect(snapshot.statusBarHeight).toBe('44px')
         expect(snapshot.submitInnerPriceText).toBe('¥256.00')
+        expect(snapshot.skuInnerPriceText).toBe('¥199.00')
+        expect(snapshot.searchBarValue).toBe('机械键盘')
+        expect(snapshot.addressNameValue).toBe('张三')
         expect(snapshot.leftoverTemplates, `${item.locale} DSD 模板不残留`).toBe(0)
         expect(snapshot.clientRegistered, `${item.locale} 组件未注册`).toBe(false)
       }

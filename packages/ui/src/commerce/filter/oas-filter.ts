@@ -688,6 +688,12 @@ export class OASFilter extends OASElement {
     this.update()
   }
 
+  /** 真水合：复用筛选栏骨架（跳过 shadow 重建）；关闭态快照不挂外点/Esc 监听、不搬移 portal */
+  protected override hydrate(): boolean {
+    this.bind()
+    return !!this.barEl
+  }
+
   protected override onReconnect(): void {
     this.bind()
     // 重连后按当前 open 恢复全局监听（disconnectedCallback 已摘）

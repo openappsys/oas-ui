@@ -2,6 +2,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { parseJsonArray } from '../../shared/json-array.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import { syncInputChecked, syncInputValue } from '../../shared/native-state.js'
 import { safeUrl } from '../../shared/safe-url.js'
 import { portalHostClass } from '../../shared/overlay-portal.js'
 import '../price/index.js'
@@ -414,6 +415,9 @@ function normalizeSkus(raw: unknown[]): SkuItem[] {
 }
 
 export class OASSku extends OASElement {
+  /** SSR 快照内需一并序列化为嵌套 DSD 的 shadow 内子组件（内嵌面板价格在无 JS 快照中直接可见） */
+  static readonly ssrNestedShadowTags: readonly string[] = ['oas-price']
+
   static override get observedAttributes(): string[] {
     return ['specs', 'skus', 'value', 'quantity', 'currency', 'locale', 'precision', 'disabled', 'layout', 'open']
   }
@@ -557,6 +561,16 @@ export class OASSku extends OASElement {
     this.shadow.innerHTML = this.template()
     this.bind()
     this.update()
+  }
+
+  /**
+   * 真水合：复用面板宿主/面板骨架并接管事件（不重建 shadow）。
+   * SSR 直出承诺为 layout="embedded" 内嵌形态；popup 弹层形态面板会搬进 bottom-sheet 承载件，
+   * 不在 SSR 快照承诺内（fixture 与文档均显式锁定 layout="embedded"）。
+   */
+  protected override hydrate(): boolean {
+    this.bind()
+    return !!this.panelHostEl
   }
 
   protected override onReconnect(): void {
@@ -1019,7 +1033,7 @@ export class OASSku extends OASElement {
     input.name = `${this.instanceId}-${group.key}`
     input.value = option.value
     input.setAttribute('data-group', group.key)
-    input.checked = checked
+    syncInputChecked(input, checked)
     input.disabled = this.disabledState() || !available
 
     const text = document.createElement('span')
@@ -1061,7 +1075,7 @@ export class OASSku extends OASElement {
         label.setAttribute('data-checked', String(checked))
         const input = label.querySelector<HTMLInputElement>('input')
         if (input) {
-          input.checked = checked
+          syncInputChecked(input, checked)
           input.disabled = disabled || !available
         }
         const out = label.querySelector<HTMLElement>('[part="option-sold-out"]')
@@ -1110,7 +1124,7 @@ export class OASSku extends OASElement {
     const soldOut = matched !== null && (matched.stock ?? 0) <= 0
     const quantity = this.resolveQuantity(matched?.stock ?? null)
     if (this.qtyInputEl) {
-      this.qtyInputEl.value = String(quantity)
+      syncInputValue(this.qtyInputEl, String(quantity))
       this.qtyInputEl.disabled = disabled || soldOut
       if (matched?.stock != null && matched.stock > 0) this.qtyInputEl.setAttribute('max', String(matched.stock))
       else this.qtyInputEl.removeAttribute('max')

@@ -672,6 +672,12 @@ export class OASCoupon extends OASElement {
     this.update()
   }
 
+  /** 真水合：复用券面/触发器与弹层骨架（跳过 shadow 重建）；关闭态承诺下不搬移 portal、不抢焦点 */
+  protected override hydrate(): boolean {
+    this.bind()
+    return !!this.cardModeEl
+  }
+
   protected override onReconnect(): void {
     this.bind()
   }

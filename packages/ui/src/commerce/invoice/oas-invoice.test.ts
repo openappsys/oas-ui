@@ -270,3 +270,68 @@ describe('OASInvoice', () => {
     expect((el.shadowRoot!.activeElement as HTMLElement | null)?.dataset.value).toBe('company')
   })
 })
+
+describe('OASInvoice SSR 快照契约', () => {
+  it('切多次类型后按方向键只推进一次（事件单发、按钮节点不重建、aria/tabIndex 单遍同步）', () => {
+    const el = mount({ type: 'personal' })
+    const group = q<HTMLElement>(el, '.segmented')
+    const initialBtns = [...group.querySelectorAll<HTMLButtonElement>('.segment')]
+
+    // 先经点击往返切换多次类型：旧实现每次按 type 重建按钮并在同一 group 上重复累加匿名 keydown 监听
+    q<HTMLButtonElement>(el, '.segment[data-value="company"]').click()
+    q<HTMLButtonElement>(el, '.segment[data-value="personal"]').click()
+    expect(el.getAttribute('type')).toBe('personal')
+
+    let changeCount = 0
+    el.addEventListener('oas-change', () => {
+      changeCount += 1
+    })
+    q<HTMLElement>(el, '.segment[data-value="personal"]').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+    )
+
+    expect(el.getAttribute('type')).toBe('company')
+    expect(changeCount).toBe(1)
+    expect((el.shadowRoot!.activeElement as HTMLElement | null)?.dataset.value).toBe('company')
+    expect(q<HTMLElement>(el, '.segment[data-value="company"]').getAttribute('aria-checked')).toBe('true')
+    expect(q<HTMLElement>(el, '.segment[data-value="company"]').tabIndex).toBe(0)
+    expect(q<HTMLElement>(el, '.segment[data-value="personal"]').getAttribute('aria-checked')).toBe('false')
+    expect(q<HTMLElement>(el, '.segment[data-value="personal"]').tabIndex).toBe(-1)
+    // 仅切类型不重建分段按钮（初始两个按钮节点引用保持不变）
+    expect([...group.querySelectorAll<HTMLButtonElement>('.segment')]).toEqual(initialBtns)
+
+    // 委托 click 在反复切换后仍恰好触发一次
+    changeCount = 0
+    q<HTMLButtonElement>(el, '.segment[data-value="personal"]').click()
+    expect(el.getAttribute('type')).toBe('personal')
+    expect(changeCount).toBe(1)
+  })
+
+  it('两实例 label/input id 自洽且 innerHTML 逐字节一致（uid 去自增、隔离在各自 shadow）', () => {
+    const attrs = {
+      type: 'company',
+      title: '示例科技有限公司',
+      'tax-id': '91330000TEST12345X',
+      content: 'services',
+      contents: JSON.stringify([
+        { value: 'goods', label: '商品明细' },
+        { value: 'services', label: '服务费' },
+      ]),
+    }
+    const a = mount(attrs)
+    const b = mount(attrs)
+    expect(a.shadowRoot!.innerHTML).toBe(b.shadowRoot!.innerHTML)
+    const titleLabel = a.shadowRoot!.querySelector<HTMLLabelElement>('label[for$="-title"]')!
+    expect(
+      a.shadowRoot!.querySelector<HTMLInputElement>(`#${CSS.escape(titleLabel.htmlFor)}`)?.getAttribute('name'),
+    ).toBe('title')
+    expect(q<HTMLInputElement>(a, 'input[name="title"]').getAttribute('value')).toBe('示例科技有限公司')
+    expect(q<HTMLInputElement>(a, 'input[name="taxId"]').getAttribute('value')).toBe('91330000TEST12345X')
+    expect(a.shadowRoot!.querySelector<HTMLOptionElement>('option[value="services"]')?.hasAttribute('selected')).toBe(
+      true,
+    )
+    expect(a.shadowRoot!.querySelector<HTMLOptionElement>('option[value="goods"]')?.hasAttribute('selected')).toBe(
+      false,
+    )
+  })
+})

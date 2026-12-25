@@ -15,16 +15,16 @@
  *   （客户端加载后原位接管），并非「客户端专属」；仅因不走 DSD 快照渲染器而登记于此。
  * - pending：SSR 尚未立项，后续可推进（scaffold 新建组件的默认登记原因）。
  *
- * 不 SSR 定态口径（长尾审计 + sidenav 增强型新增 + commerce/布局占位 14 件转正后，
- * 全量 65 项 = A 12 / B 2 / C 50 / enhancement 1）：
+ * 不 SSR 定态口径（长尾审计 + sidenav 增强型新增，原 A 类可转正候选 26 项分两批全部转正后，
+ * 全量 53 项 = A 0 / B 2 / C 50 / enhancement 1）：
  * - C 真不能 SSR / 无 SSR 语义（50 项）：subcomponent 31（父件白名单化后嵌套递归序列化已覆盖，
  *   无独立快照语义）、imperative 5（无初始 DOM）、dev-tool 1、client-only 10（浏览器 API 本质
  *   依赖：canvas / getUserMedia / 元素引用 / localStorage 判定等，逐项 note 写明）+ 3 个带
  *   不可序列化 property 的 pending（oas-map-drill / oas-map-points / oas-password-strength，
  *   函数字柄或元素引用，理由见各自 note）；
- * - A 可转正（剩余 12 项，note 以「可转正路线：登记翻转」开头）：数据型 property 已走 JSON attribute 双通道
- *   或纯 attribute 通道，渲染路径同步确定性（或测量已有确定性回退 + 升级后校正，同 oas-map
- *   RO 先例）——转正 = 登记翻转 + WHITELIST/TAG_ENTRY 补映射 + fixture 验证，不缺机制；
+ * - A 可转正（0 项，已全部转入 WHITELIST）：原 A 类 26 项已全部完成核查并白名单化，当前 NOT_SSR
+ *   内不再存在「仅缺登记翻转即可 SSR」的 A 类条目；剩余 pending reason 条目为 B 条件类（2）或
+ *   带不可序列化 property 的 C 类（3），各自 note 写明边界；
  * - B 条件可转正（2 项，note 写明缺的机制）：oas-number-keyboard（random 洗牌 Math.random
  *   在渲染路径，快照不确定，需先定「SSR 段禁用洗牌」语义）、oas-page-loading（主场景 open 态
  *   直出受 portal 搬移与快照子树边界冲突，需先定「portal × SSR」语义）。
@@ -127,11 +127,6 @@ export const NOT_SSR: readonly NotSsrEntry[] = [
     note: '宿主受控浮层容器，服务端直出展开态无意义',
   },
   { tag: 'oas-theme-editor', reason: 'dev-tool', note: '开发期主题编辑面板' },
-  {
-    tag: 'oas-chips-input',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——value 已走 JSON attribute 双通道（setter 回写 attribute、writeBack 防回环），模板纯函数；clipboard 仅粘贴事件期引用',
-  },
   { tag: 'oas-scanner', reason: 'client-only', note: 'getUserMedia 相机能力仅客户端可用' },
   { tag: 'oas-signature', reason: 'client-only', note: 'canvas 笔迹绘制仅客户端可用' },
   {
@@ -140,58 +135,12 @@ export const NOT_SSR: readonly NotSsrEntry[] = [
     note: '维持不 SSR：核心输入源为运行时 DOM 引用（for 指向密码输入框，MutationObserver 换绑 + slotchange 监听），SSR 快照无输入值可评、只能空态直出；scoreFn 为函数字柄不可序列化（同 oas-map-drill loadLevel 口径）',
   },
   {
-    tag: 'oas-coupon',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可（关闭态直出承诺，同 oas-dropdown 浮层触发类先例）——list 已走 JSON attribute 双通道；portal 会话仅 open 路径建，关闭态快照确定性；open 态直出涉 portal 快照边界（附注见 oas-page-loading）',
-  },
-  {
-    tag: 'oas-sku',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可（关闭态直出承诺）——specs/skus/value/quantity 已走 JSON attribute 双通道；matchMedia 有 typeof 守卫、SSR 段确定性回退默认布局；sheet 测量仅 open 路径',
-  },
-  {
-    tag: 'oas-address',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——value/items/regions 已走 JSON attribute 双通道（数据通道同已白名单化的 oas-cascader / oas-tree-select 先例）',
-  },
-  {
-    tag: 'oas-invoice',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——contents/save-titles 已走 JSON attribute 双通道；getBoundingClientRect 仅保存抬头弹层 open 路径，关闭态快照确定性',
-  },
-  {
-    tag: 'oas-time-select',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——days/slots/slots-override/value 已走 JSON attribute 双通道；start-date 供宿主固定日期锚点（同 oas-scheduler page-show-date 先例）；Intl 与日期计算裸 Node 安全',
-  },
-  {
-    tag: 'oas-filter',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可（关闭态直出承诺，同 oas-dropdown 浮层触发类先例）——sorts/groups/conditions 已走 JSON attribute 双通道；portal 与面板测量仅 open 路径',
-  },
-  {
-    tag: 'oas-search-bar',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——纯 attribute 通道（value/placeholder 等）；history/hot 历史词走 slot 声明式通道（同 oas-questionnaire 步骤内容先例），组件自身不读写 localStorage',
-  },
-  {
     tag: 'oas-number-keyboard',
     reason: 'pending',
     note: '可转正路线：条件转正（B 类）——random 洗牌用 Math.random 在渲染路径（shuffle 于 update 内调用），SSR 快照键序不确定且两次渲染输出不同；需先定「SSR 段禁用洗牌、快照自然序 + 升级后重排」语义（或种子化洗牌），再登记翻转',
   },
-  {
-    tag: 'oas-code-button',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——纯 attribute 通道（cooldown/disabled/loading）；setInterval 仅倒计时激活期，快照为初始未冷却态',
-  },
   { tag: 'oas-image-picker', reason: 'client-only', note: 'File / objectURL 选图仅客户端可用' },
   { tag: 'oas-image-cropper', reason: 'client-only', note: 'canvas 裁剪与舞台测量仅客户端可用' },
-  {
-    tag: 'oas-matrix',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——rows/columns/value 已走 JSON attribute 双通道（writeJsonAttr 回写）；template 注释自证「SSR 快照与客户端渲染共用同一份模板」的同构预留',
-  },
-  { tag: 'oas-rank', reason: 'pending', note: '可转正路线：登记翻转即可——options/value 已走 JSON attribute 双通道' },
   { tag: 'oas-share-sheet', reason: 'client-only', note: '受控浮层与焦点管理依赖客户端交互' },
   { tag: 'oas-curtain', reason: 'client-only', note: '首次弹出判定依赖 localStorage' },
   {
@@ -204,11 +153,6 @@ export const NOT_SSR: readonly NotSsrEntry[] = [
     tag: 'oas-page-loading',
     reason: 'pending',
     note: '可转正路线：条件转正（B 类）——关闭态直出可行（纯 attribute 通道），但主场景 open 态直出受 portal 搬移影响：面板移入 body 级宿主后不在 renderToString 序列化子树内、快照丢面板；需先定「portal × SSR」语义（SSR 段 portal=off 原位直出，对齐 oas-modal open 直出先例），再登记翻转',
-  },
-  {
-    tag: 'oas-rolling-text',
-    reason: 'pending',
-    note: '可转正路线：登记翻转即可——value 已走 JSON attribute 双通道；offsetWidth 仅为强制 reflow 重启动画的惯用法（不参与逻辑分支），快照为初始帧，动画客户端接管（同 oas-countdown / oas-number-animation 先例）',
   },
   { tag: 'oas-barrage', reason: 'client-only', note: '轨道排期依赖 DOM 测量与计时器' },
   {

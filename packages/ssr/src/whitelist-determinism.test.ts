@@ -125,13 +125,74 @@ const SAMPLE_ATTRS: Partial<Record<WhiteListTag, Record<string, string>>> = {
     actions: '[{"key":"add","text":"加入购物车"},{"key":"buy","text":"立即购买","primary":true,"loading":true}]',
     label: '商品底部操作',
   },
+  // 其余 12 件 A 类收口：全量带非空样本触发主输出路径（浮层类锁关闭态、sku 锁内嵌形态、time-select 固定日期锚点）
+  'oas-coupon': {
+    list: '[{"code":"c10","amount":10,"threshold":50,"validity":"本月有效"},{"code":"c20","amount":20,"validity":"长期有效","status":"used"}]',
+    currency: 'CNY',
+    locale: 'zh-CN',
+  },
+  'oas-sku': {
+    layout: 'embedded',
+    specs: '[{"key":"color","label":"颜色","values":[{"value":"black","label":"曜石黑"}]}]',
+    skus: '[{"id":"s1","specs":{"color":"black"},"price":199,"stock":10}]',
+    value: '{"color":"black"}',
+    quantity: '2',
+    currency: 'CNY',
+    locale: 'zh-CN',
+  },
+  'oas-filter': {
+    sorts: '[{"key":"price","label":"价格","toggled":true},{"key":"sales","label":"销量"}]',
+    groups:
+      '[{"key":"color","label":"颜色","options":[{"value":"red","label":"红色"},{"value":"blue","label":"蓝色"}]}]',
+    conditions: '{"sort":"price","order":"desc","groups":{"color":["red"]}}',
+    panel: 'dropdown',
+  },
+  'oas-address': {
+    mode: 'edit',
+    value:
+      '{"name":"张三","phone":"13800000000","regionPath":["示例省","示例市","示例区"],"detail":"示例路 1 号","isDefault":true}',
+    regions: '[{"name":"示例省","children":[{"name":"示例市","children":[{"name":"示例区"}]}]}]',
+  },
+  'oas-invoice': {
+    type: 'company',
+    title: '示例科技有限公司',
+    'tax-id': '91330000TEST12345X',
+    content: 'goods',
+    contents: '[{"value":"goods","label":"商品明细"},{"value":"service","label":"服务费用"}]',
+    'save-titles': '[{"id":"t1","title":"示例科技（旧抬头）","taxId":"91330000OLD12345X"}]',
+  },
+  'oas-time-select': {
+    'start-date': '2027-03-15',
+    days: '3',
+    mode: 'schedule',
+    slots:
+      '[{"key":"am","label":"09:00-12:00"},{"key":"pm","label":"14:00-18:00","full":true},{"key":"night","label":"18:00-21:00","disabled":true}]',
+    value: '{"date":"2027-03-15","slot":"am"}',
+  },
+  'oas-matrix': {
+    rows: '[{"key":"q1","label":"质量"},{"key":"q2","label":"物流"}]',
+    columns: '[{"key":"good","label":"好"},{"key":"mid","label":"中"},{"key":"bad","label":"差"}]',
+    mode: 'radio',
+    value: '{"q1":"good","q2":"mid"}',
+    label: '满意度矩阵',
+  },
+  'oas-rank': {
+    options: '[{"key":"a","label":"选项甲"},{"key":"b","label":"选项乙"},{"key":"c","label":"选项丙"}]',
+    value: '["b","a"]',
+    'min-ranks': '2',
+    label: '偏好排序',
+  },
+  'oas-chips-input': { value: '["a@example.com","b@example.com"]', placeholder: '输入邮箱地址', max: '5' },
+  'oas-code-button': { cooldown: '30', loading: '' },
+  'oas-search-bar': { value: '机械键盘', placeholder: '搜索商品名称' },
+  'oas-rolling-text': { value: '1234.5', precision: '2', 'prefix-text': '¥', 'suffix-text': '元' },
 }
 
 describe('全白名单快照确定性（穷尽实测）', () => {
-  // timeout 30s：193 tag × 两次最小渲染是全 CPU 型串行工作，空闲 ~1.4s，但全量套件并发负载下
+  // timeout 30s：205 tag × 两次最小渲染是全 CPU 型串行工作，空闲 ~1.4s，但全量套件并发负载下
   // 5s 阈值反复超时（rehearse 实抓）——本测试断言快照确定性而非性能（性能有 perf 系列门禁），
   // 阈值只防挂死。
-  it('每个白名单 tag 最小渲染两次逐字节一致（193 tag 穷尽）', { timeout: 30_000 }, async () => {
+  it('每个白名单 tag 最小渲染两次逐字节一致（205 tag 穷尽）', { timeout: 30_000 }, async () => {
     const nondeterministic: string[] = []
     for (const tag of WHITELIST) {
       const attrs = SAMPLE_ATTRS[tag] ?? {}

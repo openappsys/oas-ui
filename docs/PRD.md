@@ -57,6 +57,15 @@
 
 ---
 
+## 未发布：SSR 白名单扩批二——表单与交易收尾 12 件转正（205 白名单，A 类清零）
+
+- 目标：完成 A 类剩余 12 件转正（193 → 205），`not-ssr.ts` 的 A 类（可转正）登记清零——至此不 SSR 清单只剩 B 类 2 件（待语义决定）、C 类 50 件（真不能 SSR）与 enhancement 1 件，白名单覆盖达 205/258。
+- 形态：coupon/sku/filter 只承诺**关闭态**直出（排序栏/触发条/隐藏面板骨架；open 态与 sku 缺省窄屏自动切 popup 不承诺——sku 需显式 `layout="embedded"`）；`time-select` 未传 `start-date` 取服务端本地当天（跨时区须显式传参）；`rolling-text` 承诺静止数字帧（动画升级后接管）；新增共享助手 `packages/ui/src/shared/native-state.ts`（`syncInputValue`/`syncInputChecked`/`syncOptionsSelected`，表单初值内容属性同步单一真源，address/invoice/sku/matrix 复用 TDD 落地）——「表单初值必须经组件 `update()` 同步内容属性」成为新契约（SSR 序列化器反射方案已被实验证伪撤回）；`address`/`invoice` 固定 uid 去自增（shadow 内隔离无全局污染）；`matrix` 顺手修复 roving tabindex 按旧 `input.checked` 计算的首帧错位 bug（改按 `rowValue` 单遍）。
+- 边界与不做项：multi-select 的 `syncOptionsSelected` 仅支持单选（无调用方，注释写明）；`invoice` hydrate 以「bind 委托 + 签名去 type」声明式方案落地（替代指纹 hack，顺带消除切类型重复绑定监听的潜伏缺陷）；cdn.js 边际 +148 B（A/B 归因），926 KiB 档内余量 40 B WARN 如实（发布收口统一处理档位/基线）。
+- 验收：同 A1 全套（`packages/ssr` 204 单测、`ssr:check` 258 = 205 + 53、DSD 三引擎 e2e 27 + 6、fixture 31 宿主全量、全量 `pnpm test` 17351、`release:check:test` 344、typecheck/build/exports/api/docs/qa/llms/perf 全绿、A/B 归因归档）；独立三标尺审核可收口（0 阻塞，4 项审后小修已落地）。
+
+---
+
 ## 未发布：SSR 白名单扩批一——commerce 12 件 + 布局占位 2 件转正（193 白名单）
 
 - 目标：把已完成 JSON attribute 双通道 / 纯 attribute 通道核查的 14 件组件转正进 `@oas-ui/ssr` 白名单（179 → 193），兑现「SSR 开箱即用」承诺的 commerce 首屏场景（无 JS 可见价格/卡片/表单初值）。

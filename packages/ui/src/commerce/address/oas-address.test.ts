@@ -716,3 +716,100 @@ describe('OASAddress', () => {
     warn.mockRestore()
   })
 })
+
+describe('OASAddress SSR 快照契约', () => {
+  it('两实例 shadow 内 id/for 各自自洽、radio name 用固定 shadow 前缀且 innerHTML 逐字节一致', () => {
+    const attrs = {
+      mode: 'edit',
+      value: JSON.stringify({
+        name: '张三',
+        phone: '13800000000',
+        regionPath: ['示例省', '示例市', '示例区'],
+        detail: '示例路 1 号',
+        isDefault: true,
+      }),
+      regions: JSON.stringify([{ name: '示例省', children: [{ name: '示例市', children: [{ name: '示例区' }] }] }]),
+    }
+    const a = mount(attrs)
+    const b = mount(attrs)
+    expect(a.shadowRoot!.innerHTML).toBe(b.shadowRoot!.innerHTML)
+    const label = q<HTMLLabelElement>(a, 'label[for]')
+    const target = a.shadowRoot!.querySelector<HTMLInputElement>(`#${CSS.escape(label.htmlFor)}`)
+    expect(target?.getAttribute('name')).toBe('name')
+    expect(q<HTMLInputElement>(a, 'input[name="name"]').getAttribute('value')).toBe('张三')
+    expect(q<HTMLInputElement>(a, 'input[name="phone"]').getAttribute('value')).toBe('13800000000')
+    expect(a.shadowRoot!.querySelector('textarea[name="detail"]')?.textContent).toBe('示例路 1 号')
+    expect(a.shadowRoot!.querySelector<HTMLOptionElement>('option[value="示例区"]')?.hasAttribute('selected')).toBe(
+      true,
+    )
+  })
+
+  it('双实例 list 模式 radio name 自洽：label 关联可解析、同实例单选互斥、双实例选择互不干扰', () => {
+    const listAttrs = {
+      mode: 'list',
+      items: ITEMS_JSON,
+      'selected-id': 'a1',
+    }
+    const a = mount({ ...listAttrs })
+    const b = mount({ ...listAttrs, 'selected-id': 'a2' })
+    const radiosOf = (el: OASAddress) => [...el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="radio"]')]
+    const cardsOf = (el: OASAddress) => [...el.shadowRoot!.querySelectorAll<HTMLElement>('.card')]
+    const ra = radiosOf(a)
+    const rb = radiosOf(b)
+    expect(ra.length).toBe(2)
+    expect(rb.length).toBe(2)
+
+    // 每个实例内 radio name 一致非空（固定 shadow 前缀 'oas-address'），且 label 解析均落在本实例内
+    const namesA = new Set(ra.map((r) => r.name))
+    const namesB = new Set(rb.map((r) => r.name))
+    expect(namesA).toEqual(new Set(['oas-address']))
+    expect(namesB).toEqual(namesA)
+    for (const host of [a, b]) {
+      for (const lbl of host.shadowRoot!.querySelectorAll<HTMLLabelElement>('label')) {
+        if (lbl.htmlFor) {
+          const target = host.shadowRoot!.getElementById(lbl.htmlFor)
+          expect(target !== null && host.shadowRoot!.contains(target)).toBe(true)
+        }
+        if (lbl.querySelector('input[type="radio"]')) {
+          expect(lbl.control === lbl.querySelector('input[type="radio"]')).toBe(true)
+        }
+      }
+    }
+    // 每个 radio 的外包 label.control 精确指向该 radio 自身（不串到另一实例）
+    expect(ra.map((r) => (r.closest('label') as HTMLLabelElement).control)).toEqual(ra)
+    expect(rb.map((r) => (r.closest('label') as HTMLLabelElement).control)).toEqual(rb)
+
+    // 初始选中互异：A 选第 1 项、B 选第 2 项
+    expect(ra.map((r) => r.checked)).toEqual([true, false])
+    expect(rb.map((r) => r.checked)).toEqual([false, true])
+
+    let selectA = 0
+    let selectB = 0
+    a.addEventListener('oas-select', () => {
+      selectA += 1
+    })
+    b.addEventListener('oas-select', () => {
+      selectB += 1
+    })
+
+    // A 点第 2 项：A 内互斥切换、宿主 selected-id 与卡片态同步；B 完全不变
+    ra[1]!.click()
+    expect(a.getAttribute('selected-id')).toBe(ra[1]!.value)
+    expect(ra.map((r) => r.checked)).toEqual([false, true])
+    expect(cardsOf(a).map((c) => c.hasAttribute('data-selected'))).toEqual([false, true])
+    expect(rb.map((r) => r.checked)).toEqual([false, true])
+    expect(cardsOf(b).map((c) => c.hasAttribute('data-selected'))).toEqual([false, true])
+    expect(b.getAttribute('selected-id')).toBe(rb[1]!.value)
+    expect(selectA).toBe(1)
+    expect(selectB).toBe(0)
+
+    // B 点第 1 项：B 内互斥切换；A 保持刚才的选择不被改回
+    rb[0]!.click()
+    expect(rb.map((r) => r.checked)).toEqual([true, false])
+    expect(ra.map((r) => r.checked)).toEqual([false, true])
+    expect(a.getAttribute('selected-id')).toBe(ra[1]!.value)
+    expect(b.getAttribute('selected-id')).toBe(rb[0]!.value)
+    expect(selectA).toBe(1)
+    expect(selectB).toBe(1)
+  })
+})
