@@ -23554,10 +23554,7 @@
               "default": "true"
             },
             {
-              "name": "arrow-point-at-center",
-              "type": {
-                "text": "boolean"
-              }
+              "name": "arrow-point-at-center"
             },
             {
               "name": "auto-adjust-overflow",
@@ -26723,18 +26720,18 @@
           ],
           "events": [
             {
+              "name": "oas-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "{ href, prevHref: prev }"
+            },
+            {
               "name": "oas-click",
               "type": {
                 "text": "CustomEvent"
               },
               "description": "{ href: item.href, item }"
-            },
-            {
-              "name": "oas-change",
-              "type": {
-                "text": "CustomEvent"
-              },
-              "description": "{ href, prevHref }"
             }
           ],
           "slots": [],
@@ -37608,6 +37605,15 @@
             },
             {
               "name": "locale"
+            },
+            {
+              "name": "geojson"
+            },
+            {
+              "name": "values"
+            },
+            {
+              "name": "insets"
             }
           ],
           "events": [
