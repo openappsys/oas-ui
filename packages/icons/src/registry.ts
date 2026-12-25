@@ -1,4 +1,4 @@
-import { alertCirclePath, arrowDownPath, arrowLeftPath, arrowRightPath, arrowUpPath, calendarPath, cartPath, checkCirclePath, checkPath, chevronDownPath, chevronLeftPath, chevronRightPath, chevronUpPath, clockPath, closeCirclePath, closePath, copyPath, creditCardAmexPath, creditCardDinersPath, creditCardJcbPath, creditCardMastercardPath, creditCardUnionpayPath, creditCardVisaPath, downloadPath, editPath, errorPath, externalLinkPath, eyePath, filterPath, formPath, gearPath, heartPath, infoPath, languagePath, loadingPath, lockPath, mailPath, menuPath, minusPath, moreVerticalPath, morePath, organizationPath, plusPath, refreshPath, searchPath, sortPath, starFilledPath, starPath, translatePath, trashPath, treePath, uploadPath, userPath, warningPath } from './icons/index.js'
+import { alertCirclePath, arrowDownPath, arrowLeftPath, arrowRightPath, arrowUpPath, calendarPath, cartPath, checkCirclePath, checkPath, chevronDownPath, chevronLeftPath, chevronRightPath, chevronUpPath, clockPath, closeCirclePath, closePath, copyPath, creditCardAmexPath, creditCardDinersPath, creditCardJcbPath, creditCardMastercardPath, creditCardUnionpayPath, creditCardVisaPath, downloadPath, editPath, errorPath, externalLinkPath, eyePath, filterPath, formPath, gearPath, heartPath, infoPath, languagePath, loadingPath, lockPath, mailPath, menuPath, minusPath, monitorPath, moonPath, moreVerticalPath, morePath, organizationPath, plusPath, refreshPath, searchPath, sortPath, starFilledPath, starPath, sunPath, translatePath, trashPath, treePath, uploadPath, userPath, warningPath } from './icons/index.js'
 
 export const iconRegistry = {
   'alert-circle': alertCirclePath,
@@ -40,6 +40,8 @@ export const iconRegistry = {
   'mail': mailPath,
   'menu': menuPath,
   'minus': minusPath,
+  'monitor': monitorPath,
+  'moon': moonPath,
   'more-vertical': moreVerticalPath,
   'more': morePath,
   'organization': organizationPath,
@@ -49,6 +51,7 @@ export const iconRegistry = {
   'sort': sortPath,
   'star-filled': starFilledPath,
   'star': starPath,
+  'sun': sunPath,
   'translate': translatePath,
   'trash': trashPath,
   'tree': treePath,
@@ -99,6 +102,8 @@ export const iconNames: readonly IconName[] = [
   "mail",
   "menu",
   "minus",
+  "monitor",
+  "moon",
   "more-vertical",
   "more",
   "organization",
@@ -108,6 +113,7 @@ export const iconNames: readonly IconName[] = [
   "sort",
   "star-filled",
   "star",
+  "sun",
   "translate",
   "trash",
   "tree",

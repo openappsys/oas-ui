@@ -10,6 +10,9 @@ import {
   arrowRightPath,
   languagePath,
   translatePath,
+  sunPath,
+  moonPath,
+  monitorPath,
 } from './index.js'
 
 describe('@oas-ui/icons', () => {
@@ -87,5 +90,74 @@ describe('方向类图标几何语义（SVG y 轴向下）', () => {
     expect(translatePath).toContain('M5.9 4.9 L1.7 10.3')
     expect(translatePath).toMatch(/L11\.8 8\.5 L13\.8 14\.5/)
     expect(iconRegistry['translate']).toBe(translatePath)
+  })
+})
+
+describe('主题切换三件套（sun/moon/monitor，对应 config-provider theme 三态）', () => {
+  const THEME_TRIO = ['sun', 'moon', 'monitor'] as const
+
+  it('registry 登记三枚 kebab 名且全表无重名（54 + 3 = 57）', () => {
+    for (const name of THEME_TRIO) {
+      expect(iconRegistry[name], `${name} 应在 registry`).toEqual(expect.any(String))
+      expect(iconNames.filter((n) => n === name).length, `${name} 应恰好出现一次`).toBe(1)
+    }
+    expect(new Set(iconNames).size).toBe(iconNames.length)
+    expect(iconNames.length).toBe(57)
+  })
+
+  it('三枚 path 为合法 SVG 片段（图形元素 + currentColor + 1.5 单描边 + fill none）', () => {
+    for (const name of THEME_TRIO) {
+      const content = iconRegistry[name]
+      expect(content).toMatch(/<(path|circle|rect)/)
+      expect(content).toContain('currentColor')
+      expect(content).toContain('stroke-width="1.5"')
+      expect(content).toContain('fill="none"')
+      for (const m of content.matchAll(/d="([^"]+)"/g)) {
+        expect(m[1]!.length, `${name} 的 d 不应为空`).toBeGreaterThan(5)
+        expect(m[1]).toMatch(/[MLAZHVCSQ]/)
+      }
+    }
+  })
+
+  it('sun（浅色态）= 居中圆 + 8 短射线（45° 均布，几何对称）', () => {
+    expect(sunPath).toMatch(/<circle[^>]*cx="8" cy="8" r="3\.2"/)
+    const d = /d="([^"]+)"/.exec(sunPath)![1]!
+    const rays = d.split('M').filter(Boolean)
+    expect(rays.length, '应为 8 条射线').toBe(8)
+    // 角度/半径等距锁定（防只数段数不看几何）：每条射线端点须落在 45° 均布方向上（±0.75°）
+    const coords = rays.map((seg) => {
+      const m = seg.match(/([\d.]+) ([\d.]+) L ?([\d.]+) ([\d.]+)/)!
+      return [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])] as [number, number, number, number]
+    })
+    for (const [x0, y0, x1, y1] of coords) {
+      const midAngle = ((Math.atan2((y0 + y1) / 2 - 8, (x0 + x1) / 2 - 8) * 180) / Math.PI + 360) % 360
+      const nearest45 = Math.round(midAngle / 45) * 45
+      expect(Math.abs(midAngle - nearest45), `射线角度 ${midAngle} 应贴近 ${nearest45}°`).toBeLessThan(0.75)
+      const r0 = Math.hypot(x0 - 8, y0 - 8)
+      const r1 = Math.hypot(x1 - 8, y1 - 8)
+      expect(r0, '射线内径 ≈ 4.9').toBeGreaterThan(4.7)
+      expect(r0).toBeLessThan(5.1)
+      expect(r1, '射线外径 ≈ 6.6').toBeGreaterThan(6.4)
+      expect(r1).toBeLessThan(6.8)
+    }
+    expect(iconRegistry['sun']).toBe(sunPath)
+  })
+
+  it('moon（暗色态）= 外弧 + 内弧内凹月牙（双弧单 path 闭合，单描边无实心，内弧向左内凹非外凸圆环）', () => {
+    const d = /d="([^"]+)"/.exec(moonPath)![1]!
+    expect(d.match(/A/g)!.length, '应恰为外弧 + 内弧两段弧').toBe(2)
+    // 外弧 0 1 0（大弧经左缘 x=2.1），内弧 0 0 1（向左内凹至中线 x≈6.0，双弧夹出月牙而非外凸透镜/圆环）
+    expect(d).toBe('M11.6 2.4 A6.4 6.4 0 1 0 11.6 13.6 A5.6 5.6 0 0 1 11.6 2.4 Z')
+    expect(d.trim().endsWith('Z')).toBe(true)
+    expect(moonPath).not.toContain('fill="currentColor"')
+    expect(iconRegistry['moon']).toBe(moonPath)
+  })
+
+  it('monitor（跟随系统态）= 圆角矩形屏（4 圆角弧）+ 底座支架', () => {
+    const d = /d="([^"]+)"/.exec(monitorPath)![1]!
+    expect(d.match(/A/g)!.length, '屏体应恰为 4 个圆角弧').toBe(4)
+    expect(monitorPath).toContain('M8 10.5 V12.8')
+    expect(monitorPath).toContain('M5.5 13.8 H10.5')
+    expect(iconRegistry['monitor']).toBe(monitorPath)
   })
 })

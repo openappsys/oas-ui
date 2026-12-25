@@ -39,6 +39,15 @@
 
 ---
 
+## 未发布：内置图标增补——主题切换三件套（sun / moon / monitor）
+
+- 目标：`@oas-ui/icons` 内置集（现 54 个 → 57）补齐主题开关场景的标准三态图标——`sun`（浅色）/ `moon`（暗色）/ `monitor`（跟随系统，对应 config-provider `theme="system"`），使宿主做三态主题切换不必自绘 SVG。全部原创 path，风格对齐既有集（16 网格、单描边 1.5、`stroke="currentColor"`、`fill="none"`、round 连接）。
+- 形态：三个新 SVG 源文件（`svg/sun.svg` / `svg/moon.svg` / `svg/monitor.svg`）经 `generate` 生成 `src/icons/{sun,moon,monitor}.ts` + barrel 导出 + `iconRegistry` 登记（kebab 名）+ `iconNames` + `IconName` 类型自动扩（总计 54 → 57）。几何定稿：`sun` 为 `cx=8 cy=8 r=3.2` 圆 + 内径 4.9 / 外径 6.6 的 45° 均布 8 短射线（单 path 8 段 M…L，round linecap）；`moon` 为单 path 双弧闭合月牙（外弧 `A6.4 6.4 0 1 0` 经左缘 + 内弧 `A5.6 5.6 0 0 1` 向左内凹，交点 `(11.6,2.4)`/`(11.6,13.6)`，`Z` 闭合，纯描边；中线 y=8 两交点 x≈2.1/6.0、厚度约 3.9，qa-regression 以 `getPointAtLength` 采样锁内凹几何防退化为圆环）；`monitor` 为圆角矩形屏（(2,2.5)–(14,10.5)，rx=1.5，4 圆角弧）+ 支架 `M8 10.5 V12.8` 与底座 `M5.5 13.8 H10.5`。oas-icon `name` 属性即刻可用；文档 icon 页内置集画廊随 `iconNames` 自动带出，中英文 icon 页名称清单一并补三项。
+- 边界与不做项：不动既有 54 个 path 的任何一个 d；不做多色/实心变体（moon 实心态不做，三件套保持单描边同风）；不涉 oas-icon 组件 API 变更（无新属性/事件）；不内置「三态切换按钮」组件（宿主组合 oas-button + 三图标即可，应用层能力）。
+- 验收：icons 包单测（registry 完整性/名称唯一/路径可解析/moon 双弧精确 d）+ oas-icon `name="sun"|"moon"|"monitor"` 渲染三引擎 e2e（含 moon `getPointAtLength` 中线内凹采样断言）+ 亮/暗截图识图（同 token 色下三图标清晰可辨，月牙内凹非圆环）+ `perf:size` icons 链归因入账 `size.mjs` basis（A/B 剥离实测：cdn.js 单 bundle 边际 +216 B gzip / +599 B brotli / +816 B raw；全量入口链逐文件 gzip 求和边际 +708 B、+3 文件；limit 均不动）+ 文档图标名清单与 PRD 计数同步（icon.md 中英文清单、PRD「现 54 个 → 57」；stats.json 无图标计数字段，tests 计数随新增测试同步）+ format。
+
+---
+
 ## 未发布：oas-sidenav 站点导航链接树
 
 - 目标：为站点/文档站场景补齐**链接导航树**组件——分组可折叠、当前页高亮、无 JS 可用的侧边导航。采用 Light-DOM 增强型终态架构：组件直接 `extends HTMLElement`（无 Shadow DOM），服务端由组件包导出的纯渲染函数 `renderSidenavHtml` + `renderSidenavStyleTag` 直出语义 DOM（裸 Node 可执行），浏览器加载后原位接管已有 DOM（节点身份不变、不重建）；纯 CSR 空标签用法复用同一模板，SSR 与 CSR 结构完全一致。

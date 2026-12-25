@@ -131,3 +131,90 @@ test('icon iconfont-url：项目脚本注入 + 别名前缀解析，内联渲染
 // side-top 缺三档（只有通用 bottom/rotate 规则）——position:absolute 无 left/right 时停在
 // 面板内容起始位（左缘附近），而面板右对齐触发器时箭头偏左、不指向触发器右端。
 // 修复：side-top 补 align-start/center/end 三档（与 side-bottom 对称）。
+
+// —— 内置图标增补回归：主题切换三件套 sun/moon/monitor ——
+// 固化点：registry 三枚新名 → 运行时 → <oas-icon> 渲染全链路（svg 真实几何非空、name 回读），
+// 以及文档站图标墙（从 iconNames 动态生成）自动纳入三枚新图标。
+test('icon 内置主题三件套（sun/moon/monitor）：渲染 SVG 且图形几何非空、name 回读、图标墙纳入', async ({ page }) => {
+  await page.goto('/components/icon.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-icon[name="check"]')
+  // 图标墙由页面异步脚本（await import registry/ui 后）填充，显式等待首批单元渲染，避免快路径读到空墙
+  await page.waitForSelector('#icon-wall .icon-name', { timeout: 15000 })
+  // 动态挂载三枚 oas-icon（与宿主手写标签同一路径：name → lookupIcon → 内联 SVG）
+  await page.evaluate(() => {
+    const host = document.createElement('div')
+    host.id = 'icon-trio-probe'
+    host.style.cssText = 'display:flex;gap:8px'
+    for (const name of ['sun', 'moon', 'monitor']) {
+      const el = document.createElement('oas-icon')
+      el.setAttribute('name', name)
+      el.setAttribute('size', '24')
+      host.appendChild(el)
+    }
+    document.body.appendChild(host)
+  })
+  await page.waitForFunction(() => {
+    const host = document.querySelector('#icon-trio-probe')
+    if (!host) return false
+    return [...host.querySelectorAll('oas-icon')].every((el) => el.shadowRoot?.querySelector('svg path, svg circle'))
+  })
+  const r = await page.evaluate(() => {
+    const trio = [...document.querySelectorAll('#icon-trio-probe oas-icon')] as HTMLElement[]
+    return {
+      items: trio.map((el) => {
+        const svg = el.shadowRoot!.querySelector('svg')!
+        const shape = svg.querySelector('path, circle')!
+        const box = svg.getBBox()
+        return {
+          name: el.getAttribute('name'),
+          dOrCx: shape.getAttribute('d') ?? shape.getAttribute('cx'),
+          hasStroke: svg.innerHTML.includes('currentColor'),
+          geoW: box.width,
+          geoH: box.height,
+        }
+      }),
+      // 图标墙由 iconNames 动态生成：三枚新名应出现在墙内
+      wallNames: [...document.querySelectorAll('#icon-wall .icon-name')].map((n) => n.textContent),
+      // moon 几何回归：沿真实 path 采样 y=8 中线交点，验证内弧向内凹成月牙（非外凸圆环）
+      moonCrossings: (() => {
+        const moonIcon = trio.find((el) => el.getAttribute('name') === 'moon')!
+        const path = moonIcon.shadowRoot!.querySelector('path') as SVGPathElement
+        const len = path.getTotalLength()
+        const pts = Array.from({ length: 801 }, (_, i) => {
+          const p = path.getPointAtLength((len * i) / 800)
+          return [p.x, p.y] as const
+        })
+        const xs: number[] = []
+        for (let i = 1; i < pts.length; i++) {
+          const [x0, y0] = pts[i - 1]!
+          const [x1, y1] = pts[i]!
+          // 半开区间符号判定避免采样点恰落在 y=8 顶点时相邻两段重复计数
+          if (((y0 - 8 < 0 && y1 - 8 >= 0) || (y0 - 8 > 0 && y1 - 8 <= 0)) && y0 !== y1) {
+            xs.push(x0 + ((x1 - x0) * (8 - y0)) / (y1 - y0))
+          }
+        }
+        return xs
+      })(),
+    }
+  })
+  for (const item of r.items) {
+    expect(item.name).toMatch(/^(sun|moon|monitor)$/)
+    expect(item.dOrCx).toMatch(/\S/)
+    expect(item.hasStroke, `${item.name} 应走 currentColor 描边`).toBe(true)
+    // getBBox 返回 16×16 viewBox 用户坐标（不含描边）：sun 13.2×13.2、moon 9.5×12.8、monitor 12×11.3，
+    // 既非空渲染/缩成一点，也不顶满整个画布
+    expect(item.geoW).toBeGreaterThan(9)
+    expect(item.geoW).toBeLessThan(15)
+    expect(item.geoH).toBeGreaterThan(10)
+    expect(item.geoH).toBeLessThan(15)
+  }
+  expect(r.items.map((i) => i.name)).toEqual(['sun', 'moon', 'monitor'])
+  // 月牙 y=8 中线恰两个交点：外缘 x≈2.1、内凹缘 x≈6.0，厚度 ≈3.9（圆环/透镜内缘在 x≈14+，厚度 >11，必失败）
+  expect(r.moonCrossings.length).toBe(2)
+  const moonThickness = r.moonCrossings[1]! - r.moonCrossings[0]!
+  expect(moonThickness).toBeGreaterThan(3)
+  expect(moonThickness).toBeLessThan(4.5)
+  for (const name of ['sun', 'moon', 'monitor']) {
+    expect(r.wallNames, `图标墙应纳入 ${name}`).toContain(name)
+  }
+})
