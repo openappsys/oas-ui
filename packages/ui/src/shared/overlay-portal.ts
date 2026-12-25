@@ -44,6 +44,11 @@ import { adoptSharedStyle } from '@oas-ui/core/oas-element'
  *   缺省挂载目标按全屏状态解析（owner 在全屏元素逻辑子树内挂入全屏元素，否则 body，
  *   显式 target 不劫持），并挂共享 fullscreenchange 监听（同主题监听的成对启停模式）对
  *   自动目标会话无损迁移挂载点（session.retarget 移动宿主，不销毁会话、不丢焦点）。
+ * - **宿主脚手架守卫**：消费方传入的全量 STYLE 常含裸 `:host`（或镜像属性命中的 `:host([...])`）
+ *   几何/画色/溢出/过渡规则——它们会命中承载 shadow 的宿主脚手架本身（inline 未设 width/height/
+ *   background/box-shadow/border-radius/overflow/transform/transition/min-width 等项）。注入样式在
+ *   组件 STYLE 之后、`@media print` 之前统一追加 `:host` 守卫，只复位宿主自身脚手架属性，不动自定义
+ *   属性与继承排版属性，也不影响 `:host(...) 后代` 规则；与消费方自带守卫幂等共存。
  * - **打印媒体隐藏**：宿主 shadow 注入样式尾部统一追加 `@media print` 的 `:host{display:none}`，
  *   打印输出不含浮层（不删 DOM、不派发关闭，切回屏幕自动恢复开态）。
  * - **`::part` 定位迁移**：面板 part 在 portal 宿主 shadow 内，组件级
@@ -127,6 +132,21 @@ const THEME_ATTRS = ['class', 'data-theme', 'data-mode', 'style']
  * 不派发关闭事件，切回屏幕媒体自动恢复原开态（PRD 浮层宿主表面适配④）。
  */
 const PRINT_HIDE_CSS = '@media print{:host{display:none!important}}'
+
+/**
+ * portal 宿主脚手架守卫（拼在消费方 STYLE 之后、PRINT_HIDE_CSS 之前）：
+ * 宿主是 position:fixed; inset:0 的透明穿透脚手架，视觉遮罩与面板样式由宿主 shadow 内层节点承载。
+ * 组件 `:host` 盒模型/画色规则一旦命中宿主（含 mirrorHostAttrs 镜像激活的 `:host([...])`），会压窄
+ * 宿主宽度、画底色/阴影/圆角、加 overflow 裁剪或 transform 包含块；守卫统一以 `!important` 复位——
+ * 当前全库组件 `:host` 盒/画色规则均无 `!important`（此时守卫 !important 必胜）；少数 !important 的
+ * `:host([hidden]) display:none` 所在组件未镜像 hidden（不命中），组件自带 @media print 隐藏与屏幕守卫
+ * 在打印下由后位 PRINT_HIDE_CSS 收口（display:none!important 后位胜）。
+ * 级联边界：无参数 `:host` 特异度为 (0,1,0)，若未来出现带 `!important` 的 `:host([attr])`（0,2,0）或新增
+ * mirrorHostAttrs 激活此类规则，守卫不敌特异度更高的 important——届时须同步扩展守卫覆盖对应选择器。
+ * min-width:0 防 select reserve-width 的 :host min-width: var(--oas-select-reserve) 顶宽宿主。
+ */
+const PORTAL_HOST_GUARD_CSS =
+  ':host{display:block!important;width:auto!important;height:auto!important;min-width:0!important;background:none!important;box-shadow:none!important;border:none!important;border-radius:0!important;margin:0!important;padding:0!important;overflow:visible!important;transform:none!important;transition:none!important}'
 
 /**
  * 全屏共享监听事件清单：标准 + Safari 旧版前缀（同一回调双挂，引擎触发其一即迁移）。
@@ -680,7 +700,7 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       shadow = el.attachShadow({ mode: 'open' })
     }
     // 宿主样式走共享 adoptedStyleSheets（同组件多个浮层宿主共享同一 sheet）；不支持环境回退 <style>
-    const fullCss = `${style}${kind === 'top-layer' ? TOP_LAYER_BACKDROP_CSS : ''}${PRINT_HIDE_CSS}`
+    const fullCss = `${style}${kind === 'top-layer' ? TOP_LAYER_BACKDROP_CSS : ''}${PORTAL_HOST_GUARD_CSS}${PRINT_HIDE_CSS}`
     if (!adoptSharedStyle(shadow, fullCss)) {
       shadow.innerHTML = `<style>${fullCss}</style>`
     }

@@ -1086,6 +1086,76 @@ describe('shared/overlay-portal', () => {
     expect(css.indexOf('.panel'), '组件样式在前，打印规则追加在尾部').toBeLessThan(css.indexOf('@media print'))
   })
 
+  // —— 门户宿主脚手架守卫：统一抵消组件 STYLE 内 :host 自身盒/画色规则（不影响 :host(...) 后代规则） ——
+
+  function findScaffoldGuardRule(css: string): { body: string; start: number; end: number } | null {
+    const re = /:host\s*\{([^}]*)\}/g
+    let m: RegExpExecArray | null
+    let found: { body: string; start: number; end: number } | null = null
+    while ((m = re.exec(css))) {
+      if (/background\s*:\s*none\s*!important/i.test(m[1]!)) {
+        found = { body: m[1]!, start: m.index, end: re.lastIndex }
+      }
+    }
+    return found
+  }
+
+  it('门户宿主守卫：设施统一注入于组件 style 之后、@media print 之前，13 项脚手架属性全 !important', () => {
+    const consumerStyle = ':host { width: 220px; background: rgb(1, 2, 3); } .panel { position: fixed; }'
+    const backends: Array<'portal' | 'top-layer'> = ['portal', 'top-layer']
+    for (const backend of backends) {
+      const { owner, panel } = rig(consumerStyle)
+      const s = mountOverlayPortal({ component: `guard-${backend}`, style: consumerStyle, panel, owner, backend })!
+      sessions.push(s)
+      const css = readShadowStyleText(s.host.shadowRoot!)
+      const guard = findScaffoldGuardRule(css)
+      if (!guard) throw new Error(`${backend} 后端未注入门户宿主守卫规则`)
+      const printIdx = css.lastIndexOf('@media print{:host{display:none!important}}')
+      expect(printIdx, `${backend} 打印隐藏规则仍在`).toBeGreaterThan(-1)
+      expect(css.endsWith('@media print{:host{display:none!important}}'), `${backend} 打印隐藏规则居尾`).toBe(true)
+      expect(guard.start, `${backend} 守卫位于组件样式之后`).toBeGreaterThan(css.indexOf('.panel'))
+      expect(guard.end, `${backend} 守卫位于打印隐藏之前（print 后位胜）`).toBeLessThanOrEqual(printIdx)
+      const compact = guard.body.replace(/\s+/g, '')
+      for (const decl of [
+        'display:block!important',
+        'width:auto!important',
+        'height:auto!important',
+        'min-width:0!important',
+        'background:none!important',
+        'box-shadow:none!important',
+        'border:none!important',
+        'border-radius:0!important',
+        'margin:0!important',
+        'padding:0!important',
+        'overflow:visible!important',
+        'transform:none!important',
+        'transition:none!important',
+      ]) {
+        expect(compact, `${backend} 守卫含 ${decl}`).toContain(decl)
+      }
+      // 守卫只走 shadow 样式表，不改宿主 inline cssText 契约
+      expect(s.host.style.cssText).toContain('position: fixed')
+      expect(s.host.style.cssText).toContain('pointer-events: none')
+      s.destroy()
+    }
+  })
+
+  it('门户宿主守卫幂等共存：消费方自带 PORTAL_HOST_GUARD 时不冲突且打印隐藏仍最后', () => {
+    const consumerGuard = ':host { display: block !important; width: auto !important; background: none !important; }'
+    const consumerStyle = `:host { width: 180px; } .panel { position: fixed; } ${consumerGuard}`
+    const { owner, panel } = rig(consumerStyle)
+    const s = mountOverlayPortal({ component: 'demo-idempotent', style: consumerStyle, panel, owner })!
+    sessions.push(s)
+    const css = readShadowStyleText(s.host.shadowRoot!)
+    const guard = findScaffoldGuardRule(css)
+    if (!guard) throw new Error('幂等场景未注入设施层门户宿主守卫规则')
+    // 最后一个匹配守卫位于消费方自带守卫之后，打印规则仍居最尾
+    expect(guard.start).toBeGreaterThan(css.indexOf(consumerGuard) + consumerGuard.length - 1)
+    expect(css.endsWith('@media print{:host{display:none!important}}')).toBe(true)
+    expect(css).toContain('.panel')
+    s.destroy()
+  })
+
   // —— top-layer 后端（opt-in）：原生 <dialog>.showModal() 宿主 + 不支持回退 portal ——
 
   /** 临时改写 dialog.showModal（undefined = 模拟不支持；函数 = 自定义行为），finally 还原原型 */
