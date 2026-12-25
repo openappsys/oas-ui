@@ -133,12 +133,12 @@
   ],
   "events": [
     {
-      "name": "oas-click",
-      "detail": "{ href: item.href, item }"
+      "name": "oas-change",
+      "detail": "{ href, prevHref: prev }"
     },
     {
-      "name": "oas-change",
-      "detail": "{ href, prevHref }"
+      "name": "oas-click",
+      "detail": "{ href: item.href, item }"
     }
   ],
   "slots": [],
