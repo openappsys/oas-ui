@@ -182,7 +182,10 @@ tr.row[data-stripe='odd'] td[data-fixed='right'] {
 /* 选中行底色（单点定义，固定列/吸顶行复用）：primary 混入「抬升表面」这一层主题表面，
    颜色随 token 自动适配——light 下 bg-elevated 与 bg 同为白（观感与既有 8% 淡染基本一致），
    dark 下 bg-elevated 比 bg 亮一档，同一混合在暗底上获得可辨对比（原 8% 混 transparent
-   叠在暗底上几乎看不见）。不得改为硬编码色值或 :host-context（后者已从规范移除且本库禁用）。 */
+   叠在暗底上几乎看不见）。不得改为硬编码色值或改用 :host-context 感知外层主题：
+   :host-context 已被 MDN/BCD 标为 Deprecated（CSS Shadow 1 ED 仍留有条文），且实测仅
+   Chromium 支持，Firefox / WebKit 不解析（规则静默丢弃）；本库仅 sidebar、log 有少量
+   兜底/增强用法，跨引擎主题适配须走 token 变量继承（如 --oas-color-bg-elevated）。 */
 tr.row[data-selected='true'],
 tr[data-sticky='true'][data-selected='true'] {
   --_row-selected-bg: color-mix(in srgb, var(--oas-color-primary) 10%, var(--oas-color-bg-elevated));

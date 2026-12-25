@@ -1332,14 +1332,11 @@ export class OASSelect extends OASFormElement {
   }
 
   /**
-   * portal 开关（**默认开启**）：`portal="off"`（大小写不敏感）回退原位——打开时
-   * 面板 portal 到 body 级宿主，规避 transform / filter / backdrop-filter / contain 祖先的
-   * fixed 包含块捕获。缺省（含空/非法值）原位（与旧版行为一致）。
-   *
-   * 为什么默认不翻转：portal 侧尚有三类待消解副作用——① 宿主状态属性镜像（`:host([data-size])`
-   * 等规则在 portal shadow 不命中）；② direction / font / color 等继承排版上下文需快照转发；
-   * ③ `aria-activedescendant` 跨 shadow 断链（NVDA 不解析，读屏播报需改通道）。三项收口前
-   * 默认保持原位（见 demands T9 成熟清单）；现在启用 portal 的宿主接受这些已知边界。
+   * portal 开关（**默认开启**）：`portal="off"`（大小写不敏感）回退原位，其余值
+   * （含缺省、空值与非法值）均开启。开启时桌面形态面板 portal 到 body 级宿主，规避
+   * transform / filter / backdrop-filter / contain 祖先的 fixed 包含块捕获；移动
+   * bottom-sheet 形态仍原位承载（见 syncPortalSession）。宿主状态属性镜像、继承排版
+   * 上下文转发与跨 shadow ARIA/播报同步由 syncPortalSession 一并接线。
    */
   private portalOn(): boolean {
     return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'

@@ -130,3 +130,31 @@ test('dropdown 默认 portal + click hover：Esc 关闭后指针不动不得因�
   await expect.poll(isOpen, { timeout: 4000 }).toBe(false)
   expect(errors, `console/pageerror 告警：${errors.join(' | ')}`).toEqual([])
 })
+
+test('dropdown 默认 portal：局部 dir/字体/文字色继承到面板菜单', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    body:
+      `<div dir="rtl" style="font-family: monospace; color: rgb(200, 30, 30)">` +
+      `<oas-dropdown id="dd-ctx" trigger="click"><button type="button">菜单</button>` +
+      `<oas-dropdown-item value="a">操作一</oas-dropdown-item></oas-dropdown></div>`,
+    waitFor: ['oas-dropdown'],
+  })
+  await page.click('#dd-ctx button')
+  await expect(page.locator('.oas-portal-dropdown .item')).toHaveCount(1)
+  await expect(page.locator('.oas-portal-dropdown .item').first()).toBeVisible()
+  const got = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('.oas-portal-dropdown')!
+    const anchor = host.shadowRoot!.querySelector<HTMLElement>('.menu-anchor')!
+    const menu = anchor.querySelector('oas-menu')!
+    const item = menu.shadowRoot!.querySelector<HTMLElement>('.item')!
+    return {
+      font: getComputedStyle(item).fontFamily,
+      dir: getComputedStyle(item).direction,
+      anchorColor: getComputedStyle(anchor).color,
+    }
+  })
+  expect(got.dir, '面板菜单书写方向继承局部 RTL').toBe('rtl')
+  expect(got.font, '面板菜单字体继承局部容器字体').toContain('monospace')
+  expect(got.anchorColor, '面板容器文字色继承局部容器颜色').toBe('rgb(200, 30, 30)')
+  expect(errors, `console/pageerror 告警：${errors.join(' | ')}`).toEqual([])
+})

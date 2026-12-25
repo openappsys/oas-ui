@@ -49,7 +49,7 @@ test('select 下拉默认 portal：transform 祖先内锚定精确 + 回收 + �
   await page.setViewportSize({ width: 1200, height: 900 })
   await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
   await up(page, SELECT)
-  // 实验性 opt-in：显式启用 portal
+  // 显式声明 portal="on"（与缺省默认值一致，幂等确认默认 portal 通道）
   await page.evaluate((sel) => document.querySelector(sel)!.setAttribute('portal', 'on'), SELECT)
   await wrapInTransform(page)
 

@@ -645,6 +645,9 @@ export class OASDropdown extends OASElement {
       panel: this.anchorEl,
       owner: this,
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      // dir 属性镜像（宿主直挂 dir 时的 :dir() 方向性）+ 继承排版上下文（computed direction/font/color）
+      mirrorHostAttrs: ['dir'],
+      inheritContext: true,
     })
     if (!session) return
     this.portalSession = session
