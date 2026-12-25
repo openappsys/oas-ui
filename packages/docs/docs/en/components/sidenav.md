@@ -132,14 +132,16 @@ onMounted(async () => {
 
 <DemoBlock title="Three-level nesting + disabled leaf + new-window link">
   <div style="width: 260px">
-    <oas-sidenav id="sidenav-nested" items='[{"label":"Top group","children":[{"label":"Second group","children":[{"label":"Third page","value":"level-3-a","href":"#level-3-a"},{"label":"Disabled page","value":"level-3-x","href":"#level-3-x","disabled":true}]},{"label":"Second page","value":"level-2-b","href":"#level-2-b"}]},{"label":"External link (new window)","value":"ext","href":"https://oas-ui.dev/","target":"_blank","rel":"noopener noreferrer"}]' value="level-3-a" expanded='["group-0","group-0-0"]'></oas-sidenav>
+    <oas-sidenav id="sidenav-nested" tree-lines items='[{"label":"Top group","children":[{"label":"Second group","children":[{"label":"Third page","value":"level-3-a","href":"#level-3-a"},{"label":"Disabled page","value":"level-3-x","href":"#level-3-x","disabled":true}]},{"label":"Second page","value":"level-2-b","href":"#level-2-b"}]},{"label":"External link (new window)","value":"ext","href":"https://oas-ui.dev/","target":"_blank","rel":"noopener noreferrer"}]' value="level-3-a" expanded='["group-0","group-0-0"]'></oas-sidenav>
   </div>
 </DemoBlock>
+
+This example enables `tree-lines` to show group vertical guide lines (off by default).
 
 - Disabled leaf: `aria-disabled="true"` + `tabindex="-1"`, the default navigation is prevented on click (`href` stays in place; left button `preventDefault` only — middle/right-click native behavior is not hijacked);
 - Disabled group: the `disabled` button only blocks user toggling; if the current `value` matches a leaf inside, the group still expands on first connection (data ownership is not blocked);
 - For external links prefer `target="_blank"` with `rel="noopener noreferrer"`; executable protocols such as `javascript:` are blocked by the URL filter and emit **no `href`** at all;
-- Sublists indent per level (`--oas-sidenav-indent`, no vertical guide line); the active link is a tinted pill with a short indicator bar inside its left edge; top-level groups breathe 10px apart by default;
+- Sublists indent per level (`--oas-sidenav-indent`, plain indentation with no vertical guide line by default; set the boolean `tree-lines` attribute (or property `treeLines = true`) to show group vertical guide lines — pure styling that works without JS, with color and gap customizable via `--oas-sidenav-guide-color` / `--oas-sidenav-guide-pad`); the active link is a tinted pill with a short indicator bar inside its left edge; top-level groups breathe 10px apart by default;
 - The id prefix is fixed at first connection (host `id` wins): changing the host `id` afterwards does not rewrite existing node ids; keep the document-wide `id` unique.
 
 ## No-JS availability (progressive enhancement contract)
@@ -177,6 +179,7 @@ DOM and styles live in the light DOM: customize directly with CSS variables — 
 | `expanded` | Expanded group keys (JSON array attribute): when absent, the first connection seeds it with the ancestor groups of the leaf matched by value; programmatic updates sync aria-expanded and panel inert in place, no event (only user clicks dispatch); group key = item.value, falling back to `group-<index path>` | `string[] \| string \| null` | — |
 | `items` | Item data (JSON attribute + property dual channel): `[{label, value?, href?, target?, rel?, icon?, iconColor?, disabled?, children?}]`. An item with children is a group (group key = value, falling back to `group-<index path>`); a leaf is a link (active match value = value, falling back to href); label renders as escaped plain text; icon resolves through the icon runtime (missing or unknown names render no icon slot, no placeholder); href passes a protocol allowlist (executable protocols like `javascript:` emit no href) | `SidenavItem[] \| string \| null` | — |
 | `label` | Readable name of the inner nav (aria-label): a non-empty label wins; falls back to the host aria-label; when neither is given the SSR-rendered name is kept (built-in English fallback only if missing); updates dynamically after connection (in place, no rebuild) | — | — |
+| `tree-lines` | Group vertical guide line toggle (boolean presence attribute): when set, sublists draw a 1px guide line along their logical start edge and reserve `--oas-sidenav-guide-pad` inline padding; off by default (plain indentation, no line); pure attribute-selector styling, toggling applies instantly without rebuilding the DOM | `boolean` | — |
 | `value` | Current page route/value: the matched leaf gets `aria-current="page"` (at most one; empty string or no match removes all). Programmatic updates sync in place — no rebuild, no expansion change, no event | `string \| null` | — |
 
 #### Property (JS property; see each row for attribute reflection)
@@ -185,6 +188,7 @@ DOM and styles live in the light DOM: customize directly with CSS variables — 
 | --- | --- | --- | --- |
 | `expanded` | Property channel (string[] direct assignment, JSON string tolerated): assigning writes the expanded attribute and syncs collapse state; null removes it (= all collapsed) | `string[] \| string \| null` | — |
 | `items` | Property channel (SidenavItem[] direct assignment, JSON string tolerated): assigning writes the items attribute and rebuilds the inner DOM (host id as the id prefix, no conflicts across instances); null removes it (empty nav) | `SidenavItem[] \| string \| null` | — |
+| `treeLines` | Property channel (boolean): assigning true sets the tree-lines attribute to enable group vertical guide lines, assigning false removes it (off by default); reads and writes map to attribute presence and toggling never rebuilds the DOM | `boolean` | — |
 | `value` | Property channel (string): assigning writes the value attribute and syncs the highlight in place; null removes it | `string \| null` | — |
 
 #### Events
@@ -209,6 +213,8 @@ DOM and styles live in the light DOM: customize directly with CSS variables — 
 | `--oas-sidenav-group-icon-size` | Group icon slot size (rendered only for valid icons) | `16px` |
 | `--oas-sidenav-group-pad-block` | Group button block padding | `6px` |
 | `--oas-sidenav-group-pad-inline` | Group button inline padding | `8px` |
+| `--oas-sidenav-guide-color` (derived) | Group vertical guide line color (tree-lines only) | `var(--oas-color-border)` |
+| `--oas-sidenav-guide-pad` | Inline gap between the group guide line and sub-items (tree-lines only) | `8px` |
 | `--oas-sidenav-icon-color` (derived) | Group icon and chevron color | `var(--oas-color-text-secondary)` |
 | `--oas-sidenav-indent` | Sublist indentation from the group row (logical inline-start margin) | `16px` |
 | `--oas-sidenav-indicator-color` (derived) | Active indicator color | `var(--oas-color-primary)` |

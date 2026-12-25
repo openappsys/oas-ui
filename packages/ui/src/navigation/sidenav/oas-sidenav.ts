@@ -26,6 +26,10 @@
  * `aria-label`；两者都未给时保留 SSR 已渲染名称（仍缺失才写内置英文兜底）。连接后动态
  * 更新（observedAttributes 含 `label`）。
  *
+ * `tree-lines` 属性（属性 + property 双通道，布尔 presence 语义）：分组竖向连接线开关，
+ * 默认关闭为纯缩进。外观完全由 `oas-sidenav[tree-lines] .oas-sidenav-sublist` 属性选择器
+ * 驱动（CSS 自动响应），attributeChangedCallback 走空分支——不重建 DOM、不重算高亮/开合。
+ *
  * 实例归属：事件与同步循环全部经 `owns()` 过滤（`node.closest('oas-sidenav') === this`），
  * 嵌套的子实例（挂在本实例子树内）不被外层改写状态、不触发外层事件处理。
  *
@@ -52,7 +56,7 @@ let uidSeed = 0
 
 export class OASSidenav extends HTMLElement {
   static get observedAttributes(): string[] {
-    return ['items', 'value', 'expanded', 'label']
+    return ['items', 'value', 'expanded', 'label', 'tree-lines']
   }
 
   /** 展开的分组 key 集合（单一内部状态源；attribute 是它的声明式镜像） */
@@ -186,6 +190,8 @@ export class OASSidenav extends HTMLElement {
       // 可读名称原地同步（不重建 DOM）
       this.syncLabel()
     }
+    // tree-lines：纯样式开关，属性选择器由 CSS 自动响应（无 JS 时同样生效），
+    // 不重建 DOM、不同步高亮/开合，此处显式空分支。
   }
 
   /** 重建前记录本实例内的键盘焦点（组按钮记 key、链接记 href 优先/无 href 记 data-value） */
@@ -280,6 +286,18 @@ export class OASSidenav extends HTMLElement {
       return
     }
     this.setAttribute('items', typeof v === 'string' ? v : JSON.stringify(v))
+  }
+
+  /**
+   * 分组竖向连接线开关（attribute + property 双通道，布尔 presence 语义）：默认关闭为纯缩进。
+   * @apiProperty 赋值回写 tree-lines 属性（Boolean 归一）；纯样式属性选择器驱动外观，切换不重建 DOM
+   */
+  get treeLines(): boolean {
+    return this.hasAttribute('tree-lines')
+  }
+
+  set treeLines(v: boolean) {
+    this.toggleAttribute('tree-lines', Boolean(v))
   }
 
   /** 解析 items（attribute JSON 通道统一入口；非法 JSON/非数组/脏项容错回落，不抛异常） */

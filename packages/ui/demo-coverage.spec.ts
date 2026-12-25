@@ -34,7 +34,7 @@ const SUPPLEMENT_ATTRS: Record<string, string[]> = { compact: ['block'] }
 // 正则扫描抓不到能力）：能力面显式登记。value/expanded/label/items 为全部公开属性，
 // oas-expand-change 为全部公开事件。
 const LIGHT_DOM_CAPS: Record<string, { attrs: string[]; events: string[] }> = {
-  sidenav: { attrs: ['items', 'value', 'expanded', 'label'], events: ['oas-expand-change'] },
+  sidenav: { attrs: ['items', 'value', 'expanded', 'label', 'tree-lines'], events: ['oas-expand-change'] },
 }
 const IMPERATIVE = new Set(['message', 'notification', 'toast', 'snackbar', 'confirm', 'loading-bar'])
 

@@ -6837,12 +6837,14 @@
       "items": "Item data (JSON attribute + property dual channel): `[{label, value?, href?, target?, rel?, icon?, iconColor?, disabled?, children?}]`. An item with children is a group (group key = value, falling back to `group-<index path>`); a leaf is a link (active match value = value, falling back to href); label renders as escaped plain text; icon resolves through the icon runtime (missing or unknown names render no icon slot, no placeholder); href passes a protocol allowlist (executable protocols like `javascript:` emit no href)",
       "value": "Current page route/value: the matched leaf gets `aria-current=\"page\"` (at most one; empty string or no match removes all). Programmatic updates sync in place — no rebuild, no expansion change, no event",
       "expanded": "Expanded group keys (JSON array attribute): when absent, the first connection seeds it with the ancestor groups of the leaf matched by value; programmatic updates sync aria-expanded and panel inert in place, no event (only user clicks dispatch); group key = item.value, falling back to `group-<index path>`",
-      "label": "Readable name of the inner nav (aria-label): a non-empty label wins; falls back to the host aria-label; when neither is given the SSR-rendered name is kept (built-in English fallback only if missing); updates dynamically after connection (in place, no rebuild)"
+      "label": "Readable name of the inner nav (aria-label): a non-empty label wins; falls back to the host aria-label; when neither is given the SSR-rendered name is kept (built-in English fallback only if missing); updates dynamically after connection (in place, no rebuild)",
+      "tree-lines": "Group vertical guide line toggle (boolean presence attribute): when set, sublists draw a 1px guide line along their logical start edge and reserve `--oas-sidenav-guide-pad` inline padding; off by default (plain indentation, no line); pure attribute-selector styling, toggling applies instantly without rebuilding the DOM"
     },
     "props": {
       "value": "Property channel (string): assigning writes the value attribute and syncs the highlight in place; null removes it",
       "expanded": "Property channel (string[] direct assignment, JSON string tolerated): assigning writes the expanded attribute and syncs collapse state; null removes it (= all collapsed)",
-      "items": "Property channel (SidenavItem[] direct assignment, JSON string tolerated): assigning writes the items attribute and rebuilds the inner DOM (host id as the id prefix, no conflicts across instances); null removes it (empty nav)"
+      "items": "Property channel (SidenavItem[] direct assignment, JSON string tolerated): assigning writes the items attribute and rebuilds the inner DOM (host id as the id prefix, no conflicts across instances); null removes it (empty nav)",
+      "treeLines": "Property channel (boolean): assigning true sets the tree-lines attribute to enable group vertical guide lines, assigning false removes it (off by default); reads and writes map to attribute presence and toggling never rebuilds the DOM"
     },
     "events": {
       "oas-expand-change": "Emitted after the user toggles a group button, detail { expanded: string[] } (bubbles + composed); programmatic setAttribute(\"expanded\") does not emit"
@@ -6851,6 +6853,8 @@
       "--oas-sidenav-item-gap": "Vertical breathing gap between sibling items in a sublist",
       "--oas-sidenav-section-gap": "Vertical breathing gap between top-level groups",
       "--oas-sidenav-indent": "Sublist indentation from the group row (logical inline-start margin)",
+      "--oas-sidenav-guide-color": "Group vertical guide line color (tree-lines only)",
+      "--oas-sidenav-guide-pad": "Inline gap between the group guide line and sub-items (tree-lines only)",
       "--oas-sidenav-group-gap": "Gap between icon / label / chevron inside a group button",
       "--oas-sidenav-group-pad-block": "Group button block padding",
       "--oas-sidenav-group-pad-inline": "Group button inline padding",

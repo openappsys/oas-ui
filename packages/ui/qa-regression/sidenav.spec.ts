@@ -526,6 +526,84 @@ test('sidenav 默认皮肤：无竖向导轨线 + 胶囊内左侧短指示条 + 
   // 收起面板高度为 0 由「sidenav 分组开合」用例覆盖（沿用同一断言，不重复加）
 })
 
+test('sidenav tree-lines：动态开关即时生效（默认 0px → 1px）、节点身份不变、收起无残留、RTL 镜像', async ({ page }) => {
+  await page.goto(PAGE, { waitUntil: 'domcontentloaded' })
+  await upSidenav(page, '#sidenav-ssr')
+  // 默认（未设属性）展开态子列表无连接线
+  const initial = await page.evaluate(() => {
+    const el = document.querySelector('#sidenav-ssr') as HTMLElement
+    const sublist = el.querySelector('.oas-sidenav-sublist') as HTMLElement
+    return {
+      hasAttr: el.hasAttribute('tree-lines'),
+      width: getComputedStyle(sublist).borderInlineStartWidth,
+    }
+  })
+  expect(initial.hasAttr, '默认无 tree-lines 属性').toBe(false)
+  expect(initial.width, '默认子列表无连接线（0px）').toBe('0px')
+
+  // 动态创建（LTR）：toggleAttribute 即时生效，链接节点引用不变；收起后面板高度 0（无残留线头）
+  const ltr = await page.evaluate(async () => {
+    const items = JSON.stringify([
+      {
+        label: '组',
+        children: [
+          { label: '页一', value: 'p1', href: '#p1' },
+          { label: '页二', value: 'p2', href: '#p2' },
+        ],
+      },
+    ])
+    const el = document.createElement('oas-sidenav') as HTMLElement
+    el.id = 'sidenav-treelines-ltr'
+    el.setAttribute('items', items)
+    el.setAttribute('expanded', '["group-0"]')
+    document.body.appendChild(el)
+    await new Promise((res) => setTimeout(res, 60))
+    const sublist = el.querySelector('.oas-sidenav-sublist') as HTMLElement
+    const link = el.querySelector('a.oas-sidenav-link') as HTMLElement
+    const before = getComputedStyle(sublist).borderInlineStartWidth
+    el.toggleAttribute('tree-lines', true)
+    const after = getComputedStyle(sublist).borderInlineStartWidth
+    const afterLeft = getComputedStyle(sublist).borderLeftWidth
+    const afterRight = getComputedStyle(sublist).borderRightWidth
+    const sameLink = el.querySelector('a.oas-sidenav-link') === link
+    const btn = el.querySelector('button.oas-sidenav-group-btn') as HTMLButtonElement
+    const panel = btn.nextElementSibling as HTMLElement
+    btn.click()
+    await new Promise((res) => setTimeout(res, 450))
+    const collapsedHeight = panel.querySelector('ul')!.getBoundingClientRect().height
+    el.remove()
+    return { before, after, afterLeft, afterRight, sameLink, collapsedHeight }
+  })
+  expect(ltr.before, '开启前 0px').toBe('0px')
+  expect(ltr.after, '开启后 1px（不刷新即时生效）').toBe('1px')
+  expect(ltr.afterLeft, 'LTR 连接线在左缘').toBe('1px')
+  expect(ltr.afterRight).toBe('0px')
+  expect(ltr.sameLink, '纯样式开关不重建链接节点').toBe(true)
+  expect(ltr.collapsedHeight, '开启后收起面板高度归 0（连接线随 overflow 收拢无残留）').toBe(0)
+
+  // RTL 镜像：连接线在右缘
+  const rtl = await page.evaluate(async () => {
+    const items = JSON.stringify([{ label: '组', children: [{ label: '页', value: 'p', href: '#p' }] }])
+    const el = document.createElement('oas-sidenav') as HTMLElement
+    el.id = 'sidenav-treelines-rtl'
+    el.setAttribute('dir', 'rtl')
+    el.setAttribute('items', items)
+    el.setAttribute('expanded', '["group-0"]')
+    el.toggleAttribute('tree-lines', true)
+    document.body.appendChild(el)
+    await new Promise((res) => setTimeout(res, 60))
+    const sublist = el.querySelector('.oas-sidenav-sublist') as HTMLElement
+    const out = {
+      left: getComputedStyle(sublist).borderLeftWidth,
+      right: getComputedStyle(sublist).borderRightWidth,
+    }
+    el.remove()
+    return out
+  })
+  expect(rtl.right, 'RTL 连接线镜像到右缘').toBe('1px')
+  expect(rtl.left, 'RTL 左缘无线').toBe('0px')
+})
+
 test('sidenav 暗色主题：demo 块跟随暗色 + 组件 token 自适应（无裸黑残留）', async ({ page }) => {
   await page.goto(PAGE, { waitUntil: 'domcontentloaded' })
   await upSidenav(page, '#sidenav-ssr')

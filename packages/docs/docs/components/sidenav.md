@@ -131,14 +131,16 @@ onMounted(async () => {
 
 <DemoBlock title="三层嵌套 + 禁用叶子 + 新窗口外链">
   <div style="width: 260px">
-    <oas-sidenav id="sidenav-nested" items='[{"label":"一级分组","children":[{"label":"二级分组","children":[{"label":"三级页面","value":"level-3-a","href":"#level-3-a"},{"label":"禁用页面","value":"level-3-x","href":"#level-3-x","disabled":true}]},{"label":"二级页面","value":"level-2-b","href":"#level-2-b"}]},{"label":"外链（新窗口）","value":"ext","href":"https://oas-ui.dev/","target":"_blank","rel":"noopener noreferrer"}]' value="level-3-a" expanded='["group-0","group-0-0"]'></oas-sidenav>
+    <oas-sidenav id="sidenav-nested" tree-lines items='[{"label":"一级分组","children":[{"label":"二级分组","children":[{"label":"三级页面","value":"level-3-a","href":"#level-3-a"},{"label":"禁用页面","value":"level-3-x","href":"#level-3-x","disabled":true}]},{"label":"二级页面","value":"level-2-b","href":"#level-2-b"}]},{"label":"外链（新窗口）","value":"ext","href":"https://oas-ui.dev/","target":"_blank","rel":"noopener noreferrer"}]' value="level-3-a" expanded='["group-0","group-0-0"]'></oas-sidenav>
   </div>
 </DemoBlock>
+
+本例开启 `tree-lines` 展示分组竖向连接线（默认关闭）。
 
 - 禁用叶子：`aria-disabled="true"` + `tabindex="-1"`，点击拦截默认导航（`href` 仍保留，左键 `preventDefault`；中键/右键原生行为不劫持）；
 - 禁用分组：按钮 `disabled` 只禁止用户开合；若当前 `value` 命中其内部叶子，首次连接仍会初始展开（数据归属不被禁用阻断）；
 - 外链建议 `target="_blank"` 配 `rel="noopener noreferrer"`；`javascript:` 等可执行协议经安全过滤后**不输出 `href`**（退化为无 href 锚点）；
-- 嵌套子列表逐级缩进（`--oas-sidenav-indent`，无竖向导轨线）；当前页链接为淡底胶囊 + 胶囊内左侧短指示条；顶层分组之间默认 10px 呼吸间距；
+- 嵌套子列表逐级缩进（`--oas-sidenav-indent`，默认纯缩进无竖向导轨线；设置布尔属性 `tree-lines`（或 property `treeLines = true`）开启分组竖向连接线，纯样式驱动、无 JS 时同样生效，颜色与间隙由 `--oas-sidenav-guide-color` / `--oas-sidenav-guide-pad` 定制）；当前页链接为淡底胶囊 + 胶囊内左侧短指示条；顶层分组之间默认 10px 呼吸间距；
 - `id` 前缀在首次连接时确定（宿主 `id` 优先）：连接后再改宿主 `id` 不会重写已有节点 id，宿主需保证同文档 `id` 唯一。
 
 ## 无 JS 可用性（渐进增强契约）
@@ -176,6 +178,7 @@ DOM 与样式都在 light DOM：宿主直接用 CSS 变量定制即可，**无�
 | `expanded` | 展开的分组 key 集合（JSON 数组 attribute）：缺席时首次连接按当前 value 命中叶子的祖先分组播种回写；程序化设置原地同步组按钮 aria-expanded 与面板 inert，不派发事件（仅用户点击开合派发）；分组 key = item.value 缺省回落 `group-<索引路径>` | `string[] \| string \| null` | — |
 | `items` | 条目数据（JSON attribute + property 双通道）：`[{label, value?, href?, target?, rel?, icon?, iconColor?, disabled?, children?}]`。带 children 的条目为分组（分组 key = value，缺省回落 `group-<索引路径>`）；叶子为链接（当前页匹配值 = value，缺省回落 href）；label 为纯文本转义渲染；icon 走图标运行时查表（无图标或未注册名不渲染图标位，不占位）；href 经协议白名单过滤（`javascript:` 等不输出 href） | `SidenavItem[] \| string \| null` | — |
 | `label` | 内部 nav 的可读名称（aria-label）：非空 label 优先；缺省回落宿主 aria-label；两者都未给时保留 SSR 已渲染名称（仍缺失才写内置英文兜底）；连接后动态更新（原地同步，不重建 DOM） | — | — |
+| `tree-lines` | 分组竖向连接线开关（布尔 presence 属性）：开启后子列表沿逻辑起点绘制 1px 连接细线并让出 `--oas-sidenav-guide-pad` 内距；默认关闭为纯缩进无竖线；纯样式属性选择器驱动，动态切换即时生效、不重建 DOM | `boolean` | — |
 | `value` | 当前页路由/当前值：命中的叶子标 `aria-current="page"`（至多一个；空串或不匹配全部移除）。程序化设置原地增量同步——不重建节点、不改展开集合、不派发事件 | `string \| null` | — |
 
 #### Property（JS property；是否写回 attribute 见各行说明）
@@ -184,6 +187,7 @@ DOM 与样式都在 light DOM：宿主直接用 CSS 变量定制即可，**无�
 | --- | --- | --- | --- |
 | `expanded` | property 通道（string[] 数组直赋或 JSON 字符串容错）：赋值回写 expanded 属性并同步开合；null 移除属性（= 全部收起） | `string[] \| string \| null` | — |
 | `items` | property 通道（SidenavItem[] 数组直赋或 JSON 字符串容错）：赋值回写 items 属性并重建内部 DOM（宿主 id 作 id 前缀，多实例 id 不冲突）；null 移除属性（渲染空导航） | `SidenavItem[] \| string \| null` | — |
+| `treeLines` | property 通道（boolean）：赋 true 写入 tree-lines 属性开启分组竖向连接线，赋 false 移除属性（默认关闭）；读写均映射属性 presence，切换不重建 DOM | `boolean` | — |
 | `value` | property 通道（string）：赋值回写 value 属性并原地同步高亮；null 移除属性 | `string \| null` | — |
 
 #### 事件
@@ -208,6 +212,8 @@ DOM 与样式都在 light DOM：宿主直接用 CSS 变量定制即可，**无�
 | `--oas-sidenav-group-icon-size` | 分组图标槽位尺寸（仅有效图标时渲染） | `16px` |
 | `--oas-sidenav-group-pad-block` | 组按钮纵向内边距 | `6px` |
 | `--oas-sidenav-group-pad-inline` | 组按钮横向内边距 | `8px` |
+| `--oas-sidenav-guide-color`（派生） | 分组竖向连接线颜色（仅 tree-lines 开启时生效） | `var(--oas-color-border)` |
+| `--oas-sidenav-guide-pad` | 分组竖向连接线与子项之间的横向间隙（仅 tree-lines 开启时生效） | `8px` |
 | `--oas-sidenav-icon-color`（派生） | 组图标与 chevron 颜色 | `var(--oas-color-text-secondary)` |
 | `--oas-sidenav-indent` | 子列表相对分组行的缩进（逻辑起点外距） | `16px` |
 | `--oas-sidenav-indicator-color`（派生） | 当前页指示条颜色 | `var(--oas-color-primary)` |

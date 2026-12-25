@@ -556,6 +556,27 @@ describe('OASSidenav（Light-DOM 增强型）', () => {
       expect(el.items).toEqual([{ label: '字符串通道', href: '#s' }])
     })
 
+    it('treeLines property 与 tree-lines attribute 双向反映；切换不重建节点', () => {
+      expect(OASSidenav.observedAttributes).toContain('tree-lines')
+      const el = csr({ items: JSON.stringify(ITEMS), expanded: '["group-0"]' })
+      const linksBefore = links(el)
+      const navBefore = el.querySelector('nav.oas-sidenav-nav')
+      expect(el.treeLines, '默认关闭').toBe(false)
+      el.treeLines = true
+      expect(el.hasAttribute('tree-lines')).toBe(true)
+      expect(el.treeLines).toBe(true)
+      expect(el.querySelector('nav.oas-sidenav-nav')).toBe(navBefore)
+      expect(links(el)).toEqual(linksBefore)
+      el.removeAttribute('tree-lines')
+      expect(el.treeLines).toBe(false)
+      el.setAttribute('tree-lines', '')
+      expect(el.treeLines).toBe(true)
+      el.treeLines = false
+      expect(el.hasAttribute('tree-lines')).toBe(false)
+      // 属性往返后链接节点身份不变（纯样式开关不重建 DOM）
+      expect(links(el)).toEqual(linksBefore)
+    })
+
     it('expanded property 数组直赋 → attribute 镜像（不派发事件）', () => {
       const el = new OASSidenav()
       el.setAttribute('items', JSON.stringify(ITEMS))

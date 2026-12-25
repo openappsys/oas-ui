@@ -30,13 +30,20 @@ oas-sidenav .oas-sidenav-list {
   gap: var(--oas-sidenav-section-gap, 10px);
 }
 /* 子列表只做逻辑起点缩进（默认 16px：纯文字组名在按钮左 +8px，子链接盒子在 +16px、
-   链接文字在 +26px，形成清晰层级；无竖向导轨线）；margin-block 继承共享规则 margin: 0；
-   min-height/overflow 供面板 grid 0fr 收拢动画压到 0 高 */
+   链接文字在 +26px，形成清晰层级；默认无竖向导轨线，tree-lines 属性开启时见下方规则）；
+   margin-block 继承共享规则 margin: 0；min-height/overflow 供面板 grid 0fr 收拢动画压到 0 高 */
 oas-sidenav .oas-sidenav-sublist {
   gap: var(--oas-sidenav-item-gap, 2px);
   margin-inline-start: var(--oas-sidenav-indent, 16px);
   min-height: 0;
   overflow: hidden;
+}
+/* 可选分组竖向连接线（tree-lines 属性开启，默认关闭）：纯样式属性选择器驱动，无 JS 时同样
+   生效；border-inline-start 画在子列表逻辑起点（RTL 自动镜像），padding-inline-start 给连接线
+   与链接留出间隙。特异性 (0,2,1) 高于共享规则 padding: 0（(0,1,1)）与基础 sublist 规则 */
+oas-sidenav[tree-lines] .oas-sidenav-sublist {
+  border-inline-start: 1px solid var(--oas-sidenav-guide-color, var(--oas-color-border));
+  padding-inline-start: var(--oas-sidenav-guide-pad, 8px);
 }
 oas-sidenav .oas-sidenav-group-btn {
   display: flex;

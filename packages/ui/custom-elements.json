@@ -29282,6 +29282,9 @@
             },
             {
               "name": "label"
+            },
+            {
+              "name": "tree-lines"
             }
           ],
           "events": [
@@ -29318,6 +29321,14 @@
                 "text": "SidenavItem[] | string | null"
               },
               "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "treeLines",
+              "type": {
+                "text": "boolean"
+              },
+              "privacy": "public"
             }
           ],
           "cssProperties": [
@@ -29334,6 +29345,19 @@
             {
               "name": "--oas-sidenav-indent",
               "description": "默认 16px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-sidenav-guide-color",
+              "description": "默认 var(--oas-color-border)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-color-border)",
+              "defaultToken": "--oas-color-border"
+            },
+            {
+              "name": "--oas-sidenav-guide-pad",
+              "description": "默认 8px",
               "visibility": "public"
             },
             {

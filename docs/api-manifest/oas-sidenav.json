@@ -17,6 +17,10 @@
     {
       "name": "label",
       "observed": true
+    },
+    {
+      "name": "tree-lines",
+      "observed": true
     }
   ],
   "props": [
@@ -33,6 +37,11 @@
     {
       "name": "items",
       "type": "SidenavItem[] | string | null",
+      "api": true
+    },
+    {
+      "name": "treeLines",
+      "type": "boolean",
       "api": true
     }
   ],
@@ -58,6 +67,19 @@
     {
       "name": "--oas-sidenav-indent",
       "default": "16px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-sidenav-guide-color",
+      "default": "var(--oas-color-border)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border)",
+      "defaultToken": "--oas-color-border"
+    },
+    {
+      "name": "--oas-sidenav-guide-pad",
+      "default": "8px",
       "visibility": "public"
     },
     {

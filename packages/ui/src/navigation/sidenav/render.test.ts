@@ -426,12 +426,24 @@ describe('样式常量与注入', () => {
     expect(body).toContain('background: var(--oas-sidenav-indicator-color, var(--oas-color-primary))')
     // 旧选择器（仅 sublist 内链接 + 压在导轨线上）不再存在
     expect(SIDENAV_STYLE).not.toContain('.oas-sidenav-sublist a.oas-sidenav-link')
-    expect(SIDENAV_STYLE).not.toContain('border-inline-start')
+    // 连接线只出现在 tree-lines 属性规则里，默认（无属性）子列表无 border-inline-start
+    expect(ruleBodyOf('oas-sidenav .oas-sidenav-sublist')).not.toContain('border-inline-start')
   })
 
-  it('已删除的导轨线变量不出现在样式表（防死变量/回潮）', () => {
-    expect(SIDENAV_STYLE).not.toContain('--oas-sidenav-guide-color')
-    expect(SIDENAV_STYLE).not.toContain('--oas-sidenav-guide-pad')
+  it('tree-lines 属性规则：属性选择器驱动的分组竖向连接线（颜色/padding 走公开变量）', () => {
+    const body = ruleBodyOf('oas-sidenav[tree-lines] .oas-sidenav-sublist')
+    expect(body, 'tree-lines 子列表规则块存在').toBeTruthy()
+    expect(body).toContain('border-inline-start: 1px solid var(--oas-sidenav-guide-color, var(--oas-color-border))')
+    expect(body).toContain('padding-inline-start: var(--oas-sidenav-guide-pad, 8px)')
+    // 默认（无 tree-lines）规则不带连接线
+    expect(ruleBodyOf('oas-sidenav .oas-sidenav-sublist')).not.toContain('border-inline-start')
+    // 连接线不限定层级/不压在选中指示条上：无 sublist 后代的 ::before 覆盖规则
+    expect(SIDENAV_STYLE).not.toContain('.oas-sidenav-sublist a.oas-sidenav-link')
+  })
+
+  it('导轨线变量只在 tree-lines 规则内消费；已删除的旧变量不回潮', () => {
+    expect(SIDENAV_STYLE).toContain('var(--oas-sidenav-guide-color, var(--oas-color-border))')
+    expect(SIDENAV_STYLE).toContain('var(--oas-sidenav-guide-pad, 8px)')
     expect(SIDENAV_STYLE).not.toContain('--oas-sidenav-indicator-offset')
   })
 
@@ -443,9 +455,11 @@ describe('样式常量与注入', () => {
       const consumed = new RegExp(`var\\(\\s*${escaped}\\s*[,)]`).test(SIDENAV_STYLE)
       expect(consumed, `变量 ${name} 在样式表出现但无 var() 消费`).toBe(true)
     }
-    // 新增的两枚公开变量都在表内
+    // 新增的公开变量都在表内
     expect(names).toContain('--oas-sidenav-section-gap')
     expect(names).toContain('--oas-sidenav-indicator-inset')
+    expect(names).toContain('--oas-sidenav-guide-color')
+    expect(names).toContain('--oas-sidenav-guide-pad')
   })
 
   it('无 JS 缺省展开：折叠/chevron 旋转只在 .is-enhanced 作用域内定义', () => {
