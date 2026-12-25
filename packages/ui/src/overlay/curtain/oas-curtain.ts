@@ -105,8 +105,8 @@ const STYLE = `
   color: var(--oas-color-text-primary);
 }
 .close-btn:focus-visible {
-  outline: 2px solid var(--oas-focus-ring);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--oas-focus-ring);
 }
 .close-btn svg {
   display: block;
@@ -118,6 +118,13 @@ const STYLE = `
     animation: none;
   }
 }
+@media (forced-colors: active) {
+  /* 强制色下 box-shadow 被 UA 弃用：焦点环回退系统色实线 outline（WCAG 2.4.7） */
+  .close-btn:focus-visible {
+    outline: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
 `
 
 type CloseReason = 'button' | 'esc' | 'backdrop' | 'api'

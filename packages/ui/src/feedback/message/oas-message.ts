@@ -149,8 +149,8 @@ const STYLE = `
   opacity: 1;
 }
 .close:focus-visible {
-  outline: 2px solid var(--oas-focus-ring);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--oas-focus-ring);
 }
 .badge {
   position: absolute;
@@ -228,6 +228,13 @@ const STYLE = `
     animation: none;
   }
 }
+@media (forced-colors: active) {
+  /* 强制色下 box-shadow 被 UA 弃用：焦点环回退系统色实线 outline（WCAG 2.4.7） */
+  .close:focus-visible {
+    outline: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
 `
 
 export type MessageType = 'info' | 'success' | 'warning' | 'error' | 'loading' | 'question'

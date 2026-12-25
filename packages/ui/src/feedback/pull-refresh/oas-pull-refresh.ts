@@ -103,8 +103,8 @@ const STYLE = `
 }
 /* 键盘可达（axe scrollable-region-focusable）：滚动盒 tabindex=0，聚焦时焦点环可见 */
 .root:focus-visible {
-  outline: var(--oas-focus-ring);
-  outline-offset: -1px;
+  outline: none;
+  box-shadow: inset var(--oas-focus-ring);
 }
 /* 位移层：拉动 transform 跟手；释放回弹/停驻走过渡（拖拽中关过渡保证跟手） */
 .track {
@@ -183,6 +183,13 @@ const STYLE = `
     transition: none;
   }
 }
+@media (forced-colors: active) {
+  /* 强制色下 box-shadow 被 UA 弃用：焦点环回退系统色实线 outline（WCAG 2.4.7） */
+  .root:focus-visible {
+    outline: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
 `
 
 export class OASPullRefresh extends OASElement {

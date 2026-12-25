@@ -24,8 +24,8 @@ const STYLE = `
   scrollbar-width: thin;
 }
 .group:focus-visible {
-  outline: var(--oas-focus-ring);
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: inset var(--oas-focus-ring);
 }
 .group ::slotted(*) {
   flex: 0 0 auto;
@@ -62,6 +62,13 @@ const STYLE = `
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
 }
+@media (forced-colors: active) {
+  /* 强制色下 box-shadow 被 UA 弃用：焦点环回退系统色实线 outline（WCAG 2.4.7） */
+  .group:focus-visible {
+    outline: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
 `
 
 /**

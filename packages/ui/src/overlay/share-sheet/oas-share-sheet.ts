@@ -143,8 +143,8 @@ const STYLE = `
   color: var(--oas-color-text-primary);
 }
 .close-btn:focus-visible {
-  outline: 2px solid var(--oas-focus-ring);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--oas-focus-ring);
 }
 .close-btn svg {
   display: block;
@@ -177,8 +177,8 @@ const STYLE = `
   background: var(--oas-color-bg-elevated);
 }
 .channel:focus-visible {
-  outline: 2px solid var(--oas-focus-ring);
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: inset var(--oas-focus-ring);
 }
 .channel-icon {
   display: inline-flex;
@@ -230,8 +230,8 @@ const STYLE = `
   background: var(--oas-color-bg-elevated);
 }
 .cancel:focus-visible {
-  outline: 2px solid var(--oas-focus-ring);
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: inset var(--oas-focus-ring);
 }
 .empty {
   padding: var(--oas-space-5);
@@ -239,6 +239,15 @@ const STYLE = `
   font-size: var(--oas-font-size-sm);
   text-align: center;
 }
+@media (forced-colors: active) {
+  /* 强制色下 box-shadow 被 UA 弃用：焦点环回退系统色实线 outline（WCAG 2.4.7） */
+  .close-btn:focus-visible,
+  .channel:focus-visible,
+  .cancel:focus-visible {
+    outline: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
 `
 
 export interface ShareSheetChannel {

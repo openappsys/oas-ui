@@ -235,8 +235,8 @@ const STYLE = `
   color: var(--oas-color-text-primary);
 }
 .reaction:focus-visible {
-  outline: var(--oas-focus-ring);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--oas-focus-ring);
 }
 .reaction[aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--oas-color-primary) 45%, transparent);
@@ -246,6 +246,13 @@ const STYLE = `
 .reaction .count {
   font-variant-numeric: tabular-nums;
 }
+@media (forced-colors: active) {
+  /* 强制色下 box-shadow 被 UA 弃用：焦点环回退系统色实线 outline（WCAG 2.4.7） */
+  .reaction:focus-visible {
+    outline: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
 `
 
 /**

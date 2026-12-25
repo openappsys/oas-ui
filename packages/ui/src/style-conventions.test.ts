@@ -151,6 +151,50 @@ describe('样式约定：-webkit-line-clamp 规则块内禁止并存无前缀 li
   })
 })
 
+/**
+ * 找出把阴影 token `--oas-focus-ring` 写进 outline 的声明所在行号。
+ * --oas-focus-ring 是 box-shadow 简写（`0 0 0 2px ...`），作 outline 值是非法 CSS 会被浏览器整条丢弃；
+ * 先剥离块注释（保留换行以维持行号）防止注释举例误报。
+ */
+function findFocusRingOutlineViolations(text: string): number[] {
+  const stripped = text.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
+  const lines: number[] = []
+  for (const m of stripped.matchAll(/outline\s*:\s*[^;{}]*var\(\s*--oas-focus-ring\s*\)/g)) {
+    lines.push(stripped.slice(0, m.index).split('\n').length)
+  }
+  return lines
+}
+
+describe('焦点环约定：--oas-focus-ring 为阴影值，禁止写进 outline（非法声明被 UA 丢弃）', () => {
+  it('全库源码不得把 --oas-focus-ring 写进 outline（统一用 outline: none + box-shadow 焦点环）', () => {
+    const offenders: string[] = []
+    for (const file of walk(here)) {
+      const text = readFileSync(file, 'utf8')
+      for (const line of findFocusRingOutlineViolations(text)) {
+        offenders.push(`${file.slice(here.length + 1)}:${line}`)
+      }
+    }
+    expect(
+      offenders,
+      '--oas-focus-ring 是 box-shadow 简写，写进 outline 会被浏览器整条丢弃（常规模式焦点环不可见）；改用 outline: none + box-shadow（内嵌防裁切用 inset）',
+    ).toEqual([])
+  })
+
+  it('守卫自身有效：识别两种误写形式、不误报 box-shadow 焦点环与合法 outline', () => {
+    expect(findFocusRingOutlineViolations('.x:focus-visible {\n  outline: var(--oas-focus-ring);\n}')).toEqual([2])
+    expect(
+      findFocusRingOutlineViolations('.x:focus-visible {\n  outline: 2px solid var(--oas-focus-ring);\n}'),
+    ).toEqual([2])
+    expect(findFocusRingOutlineViolations('.x:focus-visible { box-shadow: var(--oas-focus-ring); }')).toEqual([])
+    expect(findFocusRingOutlineViolations('.x { outline: var( --oas-focus-ring ); }')).toEqual([1])
+    expect(findFocusRingOutlineViolations('.x:focus-visible { box-shadow: inset var(--oas-focus-ring); }')).toEqual([])
+    expect(findFocusRingOutlineViolations('.x:focus-visible { outline: 2px solid var(--oas-color-primary); }')).toEqual(
+      [],
+    )
+    expect(findFocusRingOutlineViolations('/* outline: var(--oas-focus-ring) 反例说明 */\n.x {}')).toEqual([])
+  })
+})
+
 /** 规范 chevron V 形（与 @oas-ui/icons 的 chevron-down 一致） */
 const CANONICAL_CHEVRON = 'M4 6 L8 10 L12 6'
 

@@ -70,8 +70,8 @@ const STYLE = `
 }
 /* 键盘可达：Tab 聚焦视口后方向键滚动；焦点环走 token */
 .viewport:focus-visible {
-  outline: var(--oas-focus-ring);
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: inset var(--oas-focus-ring);
 }
 /* 首屏防跳：初始定位（end / last-anchor）应用前隐藏 viewport——visibility 保留布局供定位测量，
    定位与移除在同一帧完成，读者看不到「未定位帧」（闪现顶部再跳底） */
@@ -117,8 +117,8 @@ const STYLE = `
   color: var(--oas-color-text-primary);
 }
 .jump:focus-visible {
-  outline: var(--oas-focus-ring);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--oas-focus-ring);
 }
 .jump[hidden] {
   display: none;
@@ -135,6 +135,14 @@ const STYLE = `
   white-space: nowrap;
   border: 0;
 }
+@media (forced-colors: active) {
+  /* 强制色下 box-shadow 被 UA 弃用：焦点环回退系统色实线 outline（WCAG 2.4.7） */
+  .viewport:focus-visible,
+  .jump:focus-visible {
+    outline: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
 `
 
 interface ScrollMetrics {

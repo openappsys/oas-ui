@@ -92,8 +92,8 @@ a.trigger:hover .title {
   text-decoration: underline;
 }
 a.trigger:focus-visible {
-  outline: var(--oas-focus-ring);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--oas-focus-ring);
 }
 .media {
   flex-shrink: 0;
@@ -200,12 +200,20 @@ a.trigger:focus-visible {
   color: var(--oas-color-text-primary);
 }
 .actions button:focus-visible {
-  outline: var(--oas-focus-ring);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--oas-focus-ring);
 }
 .actions button[hidden] {
   display: none;
 }
+@media (forced-colors: active) {
+  /* 强制色下 box-shadow 被 UA 弃用：焦点环回退系统色实线 outline（WCAG 2.4.7） */
+  a.trigger:focus-visible,
+  .actions button:focus-visible {
+    outline: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
 `
 
 /**
