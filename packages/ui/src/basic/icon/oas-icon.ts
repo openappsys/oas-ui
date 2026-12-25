@@ -547,9 +547,20 @@ export class OASIcon extends OASElement {
 
     const hasSource = !!slotSvg || !!src || !!libOptions || !!(iconfontUrl && name) || !!content
     if (!hasSource) {
-      // dev-only 提示：给了 name 却解析不到（既非内置、也非自定义/远程/iconfont/slot）——延迟判定，
-      // 避开「onMounted 才 registerIcon」的晚注册；生产构建剔除
-      if (rawName) hintUnresolvedIcon(rawName)
+      // dev-only 提示：给了 name 却暂未解析——推迟到宽限窗口结束再判，覆盖异步 registerIcon /
+      // registerIconLibrary / 补挂 iconfont-url 的晚注册；库已注册或已挂 iconfont 来源时按对应通道判，
+      // 不按 lookupIcon（仅内联表）判缺失；生产构建剔除
+      if (rawName) {
+        hintUnresolvedIcon(rawName, {
+          library: library || undefined,
+          iconfontUrl: iconfontUrl || undefined,
+          isResolved: () => {
+            const curLibrary = this.getAttr('library', '')
+            if (curLibrary !== '' && getIconLibrary(curLibrary) !== undefined) return true
+            return this.getAttr('iconfont-url', '') !== ''
+          },
+        })
+      }
       // 空态兜底：保留骨架，清空内容与宿主样式
       host.removeAttribute('data-duotone')
       host.removeAttribute('data-swap')

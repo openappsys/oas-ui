@@ -229,3 +229,63 @@ test('icon 内置主题三件套（sun/moon/monitor）：渲染 SVG 且图形几
     expect(r.wallNames, `图标墙应纳入 ${name}`).toContain(name)
   }
 })
+
+test('icon 异步注册多通道（自定义/library sprite/iconfont）全部真实渲染且真缺失空态兜底', async ({ page }) => {
+  // 回归：onMounted 异步 import() 后才 registerIcon / registerIconLibrary / 补挂 iconfont-url 时，
+  // 首帧 name 查不到内联表属正常晚注册（dev 下曾因此误报未解析告警）；渲染通道最终必须全部就位。
+  // 真缺失 name 保持空态兜底，不影响已渲染图标。
+  // 注：「未解析」提示为 dev-only（生产 preview 中 devWarn 静态剔除，不在此验 console 告警）——
+  // 真缺失恰告警一次由 icon-hint.test.ts 假时钟单测 + dev 页面探针双重锁定。
+  for (const url of ['/components/icon.html', '/en/components/icon.html']) {
+    await page.goto(url, { waitUntil: 'domcontentloaded' })
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() => {
+            const drawn = (el: Element | null) =>
+              !!el?.shadowRoot?.querySelector('path, circle, rect, line, polyline, polygon, use')
+            const wall = [...(document.querySelector('#icon-wall')?.querySelectorAll('oas-icon') ?? [])]
+            const libIcon = document.querySelector('oas-icon[library="demo-weight"][name="demo-icon"]')
+            const libDrawn =
+              !!libIcon?.shadowRoot?.querySelector('path, circle, rect, use') &&
+              !!libIcon.shadowRoot.querySelector('path')
+            return {
+              wallTotal: wall.length,
+              wallDrawn: wall.filter(drawn).length,
+              customDrawn: drawn(document.querySelector('oas-icon[name="custom-star"]')),
+              spriteDrawn: drawn(document.querySelector('oas-icon[name="sprite-star"]')),
+              iconfontDrawn: drawn(document.querySelector('oas-icon[data-iconfont-demo]')),
+              libDrawn,
+            }
+          }),
+        { timeout: 15000 },
+      )
+      .toMatchObject({
+        customDrawn: true,
+        spriteDrawn: true,
+        iconfontDrawn: true,
+        libDrawn: true,
+      })
+
+    const r = await page.evaluate(() => {
+      const wall = [...document.querySelector('#icon-wall')!.querySelectorAll('oas-icon')]
+      const drawn = (el: Element) => !!el.shadowRoot?.querySelector('path, circle, rect, line, polyline, polygon, use')
+      const missing = document.createElement('oas-icon')
+      missing.setAttribute('name', 'definitely-missing-xyz-e2e')
+      document.body.appendChild(missing)
+      const svg = missing.shadowRoot?.querySelector('svg') ?? null
+      const res = {
+        wallTotal: wall.length,
+        wallDrawn: wall.filter(drawn).length,
+        missingHasSvg: svg !== null,
+        missingChildCount: svg ? svg.childElementCount : -1,
+      }
+      missing.remove()
+      return res
+    })
+    expect(r.wallTotal).toBeGreaterThan(10)
+    expect(r.wallDrawn).toBe(r.wallTotal)
+    expect(r.missingHasSvg).toBe(true)
+    expect(r.missingChildCount).toBe(0)
+  }
+})

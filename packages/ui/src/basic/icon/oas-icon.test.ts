@@ -942,3 +942,144 @@ describe('OASIcon', () => {
     })
   })
 })
+
+describe('OASIcon 未解析 dev 提示（icon-hint）通道与宽限集成', () => {
+  let appendedScripts: HTMLScriptElement[]
+  let appendSpy: ReturnType<typeof vi.spyOn>
+  const GRACE = 1000
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    document.body.innerHTML = ''
+    document.head.innerHTML = ''
+    appendedScripts = []
+    const head = document.head
+    const orig = head.appendChild.bind(head)
+    appendSpy = vi.spyOn(head, 'appendChild').mockImplementation(((node: Node) => {
+      if (node instanceof HTMLScriptElement) {
+        appendedScripts.push(node)
+        return node
+      }
+      return orig(node)
+    }) as typeof head.appendChild)
+  })
+
+  afterEach(() => {
+    appendSpy.mockRestore()
+    vi.clearAllTimers()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    document.body.innerHTML = ''
+  })
+
+  // 本文件前序 describe 在真实计时器下挂载过 'not-exist' 等未注册图标，其宽限期真实 timer 可能在本组用例期间到期；
+  // 故统一按「本用例图标名 + 未解析」过滤计数，既保持断言强度又完全隔离跨用例真实 timer 串扰。
+  const warningsFor = (spy: { mock: { calls: unknown[][] } }, name: string): string[] =>
+    spy.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('未解析') && m.includes(name))
+
+  it('⑥ library 通道：库已注册的正常渲染实例 → 完整观察窗 0 误报且 <use> 渲染正确', async () => {
+    const { ICON_HINT_GRACE_MS } = await import('../../shared/icon-hint.js')
+    const grace = ICON_HINT_GRACE_MS ?? GRACE
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    registerIconLibrary('hint-int-lib-ready', {
+      resolver: () => '/sprite.svg',
+      spriteSheet: true,
+    })
+    const el = mount({ library: 'hint-int-lib-ready', name: 'hint-int-sprite-a' })
+    await vi.advanceTimersByTimeAsync(grace * 2)
+    expect(warningsFor(spy, 'hint-int-sprite-a')).toEqual([])
+    expect(svg(el)!.querySelector('use')?.getAttribute('href')).toBe('/sprite.svg#hint-int-sprite-a')
+  })
+
+  it('⑥ library 通道：先挂 library 属性、异步注册库后刷新（文档页 demo 时序）→ 0 误报且渲染成功', async () => {
+    const { ICON_HINT_GRACE_MS } = await import('../../shared/icon-hint.js')
+    const grace = ICON_HINT_GRACE_MS ?? GRACE
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const el = mount({ library: 'hint-int-lib-late', name: 'hint-int-sprite-b' })
+    expect(svg(el)!.querySelector('use')).toBeNull()
+
+    await vi.advanceTimersByTimeAsync(120)
+    registerIconLibrary('hint-int-lib-late', {
+      resolver: () => '/demo-sprite.svg',
+      spriteSheet: true,
+    })
+    el.removeAttribute('library')
+    el.setAttribute('library', 'hint-int-lib-late')
+
+    await vi.advanceTimersByTimeAsync(grace * 2)
+    expect(warningsFor(spy, 'hint-int-sprite-b')).toEqual([])
+    expect(svg(el)!.querySelector('use')?.getAttribute('href')).toBe('/demo-sprite.svg#hint-int-sprite-b')
+  })
+
+  it('⑥ iconfont-url 通道：初始带 iconfont-url 的正常渲染实例 → 0 误报且 symbol 内联渲染', async () => {
+    const { ICON_HINT_GRACE_MS } = await import('../../shared/icon-hint.js')
+    const grace = ICON_HINT_GRACE_MS ?? GRACE
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    makeSymbolSprite([['hint-int-if-star', '<path d="M7 8"/>']])
+    const el = mount({ 'iconfont-url': 'data:text/javascript,window.__hintIntIf1=1', name: 'hint-int-if-star' })
+    appendedScripts[0]!.dispatchEvent(new Event('load'))
+
+    await vi.advanceTimersByTimeAsync(grace * 2)
+    expect(warningsFor(spy, 'hint-int-if-star')).toEqual([])
+    expect(svg(el)!.querySelector('path')?.getAttribute('d')).toBe('M7 8')
+  })
+
+  it('⑥ iconfont 异步补挂场景（先只有 name，后设别名与 iconfont-url，文档页 i-star 时序）→ 0 误报且渲染成功', async () => {
+    const { ICON_HINT_GRACE_MS } = await import('../../shared/icon-hint.js')
+    const grace = ICON_HINT_GRACE_MS ?? GRACE
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const el = mount({ name: 'hintif-ist-late' })
+    expect(svg(el)!.querySelector('path')).toBeNull()
+
+    await vi.advanceTimersByTimeAsync(120)
+    registerIconAlias('hintif-', 'hinticon-')
+    makeSymbolSprite([['hinticon-ist-late', '<path d="M11 12"/>']])
+    el.setAttribute('iconfont-url', 'data:text/javascript,window.__hintIntIfLate=1')
+    appendedScripts[0]!.dispatchEvent(new Event('load'))
+
+    await vi.advanceTimersByTimeAsync(grace * 2)
+    expect(warningsFor(spy, 'hintif-ist-late')).toEqual([])
+    expect(svg(el)!.querySelector('path')?.getAttribute('d')).toBe('M11 12')
+  })
+
+  it('⑥ 自定义图标异步晚注册（200ms 后 registerIcon 并刷新）→ 0 误报且内联渲染', async () => {
+    const { ICON_HINT_GRACE_MS } = await import('../../shared/icon-hint.js')
+    const grace = ICON_HINT_GRACE_MS ?? GRACE
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const el = mount({ name: 'hint-int-custom-late-star' })
+
+    await vi.advanceTimersByTimeAsync(200)
+    registerIcon('hint-int-custom-late-star', '<path d="M13 14"/>')
+    el.setAttribute('size', '24')
+
+    await vi.advanceTimersByTimeAsync(grace * 2)
+    expect(warningsFor(spy, 'hint-int-custom-late-star')).toEqual([])
+    expect(svg(el)!.querySelector('path')?.getAttribute('d')).toBe('M13 14')
+  })
+
+  it('⑥ 真缺失图标未被阉掉：无 library/iconfont 且永不注册 → 宽限后恰 warn 一次并含名字', async () => {
+    const { ICON_HINT_GRACE_MS } = await import('../../shared/icon-hint.js')
+    const grace = ICON_HINT_GRACE_MS ?? GRACE
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const name = 'oas-icon-definitely-missing-int-xyz'
+    mount({ name })
+
+    await vi.advanceTimersByTimeAsync(grace - 1)
+    expect(warningsFor(spy, name)).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(warningsFor(spy, name)).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(grace * 2)
+    expect(warningsFor(spy, name)).toHaveLength(1)
+  })
+
+  it('⑥ 错误库名且始终未注册（library 通道真异常）→ 宽限后仍 warn 一次', async () => {
+    const { ICON_HINT_GRACE_MS } = await import('../../shared/icon-hint.js')
+    const grace = ICON_HINT_GRACE_MS ?? GRACE
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mount({ library: 'hint-int-typo-lib-never-reg', name: 'hint-int-typo-icon-xyz' })
+
+    await vi.advanceTimersByTimeAsync(grace)
+    expect(warningsFor(spy, 'hint-int-typo-icon-xyz')).toHaveLength(1)
+  })
+})

@@ -3,6 +3,7 @@ import { setLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { registerIcon } from '@oas-ui/icons/runtime'
+import { ICON_HINT_GRACE_MS } from '../../shared/icon-hint.js'
 import { OASSelect } from './index.js'
 import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../../framework/config-provider/index.js'
@@ -693,17 +694,25 @@ describe('OASSelect Option.icon 数据通道', () => {
     expect(chips.every((chip) => chip.querySelector('button[aria-label]'))).toBe(true)
   })
 
-  it('未知 icon 回退纯文本并仅 devWarn 一次', async () => {
+  it('未知 icon 回退纯文本并在宽限窗口后仅 devWarn 一次', async () => {
+    vi.useFakeTimers()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const el = mount({
-      options: JSON.stringify([{ label: '缺失', value: 'missing', icon: 'select-option-icon-missing-e2e' }]),
-    })
-    open(el)
-    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
-    expect(rootOf(el).querySelector('[role="option"] .option-icon')).toBeNull()
-    expect(warn).toHaveBeenCalledTimes(1)
-    expect(warn.mock.calls[0]![0]).toContain('select-option-icon-missing-e2e')
-    warn.mockRestore()
+    try {
+      const el = mount({
+        options: JSON.stringify([{ label: '缺失', value: 'missing', icon: 'select-option-icon-missing-e2e' }]),
+      })
+      open(el)
+      // icon-hint 宽限窗口内不抢报（避开晚注册误报），窗口结束才告警一次
+      await vi.advanceTimersByTimeAsync(ICON_HINT_GRACE_MS - 1)
+      expect(rootOf(el).querySelector('[role="option"] .option-icon')).toBeNull()
+      expect(warn).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0]![0]).toContain('select-option-icon-missing-e2e')
+    } finally {
+      vi.useRealTimers()
+      warn.mockRestore()
+    }
   })
 })
 
