@@ -1900,3 +1900,53 @@ describe('OASDropdown trigger="click hover" 悬停展开后点击吸收回声', 
     expect(el.hasAttribute('open'), '迟到定时器不得自动重开刚点关的菜单').toBe(false)
   })
 })
+
+// 关闭后指针未离开「宿主 + 面板」联合区域时，面板收起/回插引发的合成 mouseenter
+// 不得把菜单重新弹开（用户按 Esc/选中项关闭后菜单却自己弹回）；指针真正离开后再进恢复正常。
+describe('OASDropdown 悬停关闭后合成 mouseenter 抑制', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('关闭后未离开悬停区的合成 mouseenter 不重开；指针离开联合区后再进正常展开', async () => {
+    const el = mount({ trigger: 'click hover', 'hover-delay': '30', 'hover-hide-delay': '30' })
+    el.dispatchEvent(new MouseEvent('mouseenter'))
+    await sleep(50)
+    expect(el.hasAttribute('open'), '前置：悬停展开').toBe(true)
+    // 关闭（从 wasOpen=true 迁移到关闭分支）
+    el.removeAttribute('open')
+    expect(el.hasAttribute('open'), '前置：已关闭').toBe(false)
+    // 模拟浏览器面板收起/回插引发的合成 mouseenter（指针未离开区域，不派发 mouseleave）
+    el.dispatchEvent(new MouseEvent('mouseenter'))
+    await sleep(80) // 跨过 30ms hover-delay
+    expect(el.hasAttribute('open'), '关闭后未离开悬停区的合成 mouseenter 不得重开菜单').toBe(false)
+    // 指针真正离开联合区（relatedTarget 不在宿主与面板内）→ 再进正常悬停展开
+    el.dispatchEvent(new MouseEvent('mouseleave', { relatedTarget: document.body }))
+    el.dispatchEvent(new MouseEvent('mouseenter'))
+    await sleep(60)
+    expect(el.hasAttribute('open'), '指针离开后再进入应恢复正常悬停展开').toBe(true)
+  })
+
+  it('初始挂载即关闭态不误置抑制：首次悬停正常展开', async () => {
+    const el = mount({ trigger: 'click hover', 'hover-delay': '20' })
+    el.dispatchEvent(new MouseEvent('mouseenter'))
+    await sleep(50)
+    expect(el.hasAttribute('open'), '初始关闭态的首次悬停必须正常展开').toBe(true)
+  })
+
+  it('抑制期间点击触发器立即打开（点击不受悬停抑制影响）', async () => {
+    const el = mount({ trigger: 'click hover', 'hover-delay': '30', 'hover-hide-delay': '30' })
+    const btn = el.querySelector('button') as HTMLElement
+    el.dispatchEvent(new MouseEvent('mouseenter'))
+    await sleep(50)
+    expect(el.hasAttribute('open'), '前置：悬停展开').toBe(true)
+    el.removeAttribute('open') // 进入悬停抑制
+    el.dispatchEvent(new MouseEvent('mouseenter')) // 合成重命中（被抑制）
+    btn.click()
+    expect(el.hasAttribute('open'), '点击触发器应不受悬停抑制影响，立即打开').toBe(true)
+  })
+})

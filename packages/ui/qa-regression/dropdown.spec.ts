@@ -918,3 +918,94 @@ test('dropdown trigger="click hover"：hover 展开后点击保持打开、移�
   // (c) console/pageerror 零告警
   expect(errors, `console/pageerror 告警：${errors.join(' | ')}`).toEqual([])
 })
+
+// ===== trigger="click hover"：关闭后指针未动不得被面板回插的合成 mouseenter 重开 =====
+// 曾现缺陷：悬停打开的菜单经 Esc/选中项关闭后，portal 会话回收把面板插回宿主子树，指针仍停在
+// 原面板坐标处 → 浏览器重命中派发合成 mouseenter 到宿主 → hover-delay 后菜单自己重新弹开。
+// 修复：关闭后抑制合成 mouseenter，直至指针真正离开「宿主 + 面板」联合区域或用户明确点击触发器。
+test('dropdown trigger="click hover"：Esc 关闭后面板回插不得自动重开；指针离开再悬停恢复、键盘 Enter/Escape 不变', async ({
+  page,
+}) => {
+  const errors = await gotoFixture(page, {
+    body:
+      `<oas-dropdown id="dd-hs" trigger="click hover" hover-delay="40" hover-hide-delay="60" placement="bottom-end">` +
+      `<button id="dd-hs-trigger" type="button">触发</button>` +
+      `<oas-dropdown-item value="a">菜单项甲</oas-dropdown-item>` +
+      `<oas-dropdown-item value="b">菜单项乙</oas-dropdown-item>` +
+      `<oas-dropdown-item value="c">菜单项丙</oas-dropdown-item>` +
+      `</oas-dropdown>`,
+    waitFor: ['oas-dropdown'],
+  })
+  // 本 spec 的 beforeEach 统一给 dropdown 打 portal="off"；本用例需验证真实 portal 回插链路，
+  // 在插入后的下一任务改回 portal="on"（避开 MutationObserver 的插入瞬间补丁）
+  await page.evaluate(() => document.querySelector('#dd-hs')?.setAttribute('portal', 'on'))
+  const dd = page.locator('#dd-hs')
+  const trigger = page.locator('#dd-hs-trigger')
+  const isOpen = (): Promise<boolean> => dd.evaluate((e) => e.hasAttribute('open'))
+  const panelHidden = (): Promise<boolean> =>
+    page.evaluate(() => {
+      const el = document.querySelector('#dd-hs')
+      const portal = document.querySelector('.oas-portal-dropdown')
+      const anchor =
+        el?.shadowRoot?.querySelector<HTMLElement>('.menu-anchor') ??
+        portal?.shadowRoot?.querySelector<HTMLElement>('.menu-anchor') ??
+        null
+      return anchor === null || anchor.hasAttribute('hidden') || getComputedStyle(anchor).display === 'none'
+    })
+
+  const box = await trigger.boundingBox()
+  expect(box, '触发按钮应有布局盒').not.toBeNull()
+  const cx = box!.x + box!.width / 2
+  const cy = box!.y + box!.height / 2
+
+  // 1. 真实鼠标悬停触发按钮 → 按 hover-delay 展开
+  await page.mouse.move(cx, cy)
+  await expect.poll(isOpen, { timeout: 3000 }).toBe(true)
+
+  // 2. 鼠标移入弹层面板内（真实 portal 面板），按 Escape 关闭
+  const itemBox = await page.evaluate(() => {
+    const el = document.querySelector('#dd-hs')
+    const portal = document.querySelector('.oas-portal-dropdown')
+    const menu = (portal?.shadowRoot?.querySelector('oas-menu') ?? el?.shadowRoot?.querySelector('oas-menu')) as
+      | (HTMLElement & { shadowRoot: ShadowRoot })
+      | null
+    const item = menu?.shadowRoot?.querySelector<HTMLElement>('[part="item"]') ?? null
+    if (!item) return null
+    const r = item.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  expect(itemBox, '面板内菜单项应可见').not.toBeNull()
+  await page.mouse.move(itemBox!.x, itemBox!.y)
+  await page.keyboard.press('Escape')
+  await expect.poll(isOpen, { timeout: 3000 }).toBe(false)
+  await expect.poll(panelHidden, { timeout: 3000 }).toBe(true)
+
+  // 3. 鼠标保持不动：跨过 hover-delay + 退场动画后间隔采样 3 次，菜单不得被合成 mouseenter 重开
+  const samples: boolean[] = []
+  await page.waitForTimeout(250) // hover-delay 40 + 退场动画 150 余量
+  for (let i = 0; i < 3; i++) {
+    samples.push(await isOpen())
+    await page.waitForTimeout(80)
+  }
+  expect(samples, '关闭后指针未移动，菜单不得自动重新弹开').toEqual([false, false, false])
+
+  // 4. 鼠标移到远处空白 → 再移回触发按钮：恢复正常悬停展开
+  await page.mouse.move(1200, 700)
+  await page.mouse.move(cx, cy)
+  await expect.poll(isOpen, { timeout: 3000 }).toBe(true)
+
+  // 5. 既有流程不破：悬停展开态 Esc 关闭不再弹回；键盘 Enter 打开 / Escape 关闭
+  await page.keyboard.press('Escape')
+  await expect.poll(isOpen, { timeout: 3000 }).toBe(false)
+  await page.waitForTimeout(250)
+  expect(await isOpen(), '悬停展开态 Esc 关闭后指针未动不得弹回').toBe(false)
+  await page.mouse.move(1200, 700)
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(isOpen, { timeout: 3000 }).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect.poll(isOpen, { timeout: 3000 }).toBe(false)
+
+  // 6. console/pageerror 零告警
+  expect(errors, `console/pageerror 告警：${errors.join(' | ')}`).toEqual([])
+})

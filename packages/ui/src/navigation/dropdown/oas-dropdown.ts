@@ -310,6 +310,8 @@ export class OASDropdown extends OASElement {
   private menuLabelledbyWritten: string | null = null
   /** 本次打开是否来自 hover 通道（hover 展开不得移动焦点） */
   private openedByHover = false
+  /** 关闭后抑制合成 mouseenter 重开，直至指针离开悬停区或用户明确点击触发器 */
+  private hoverSuppress = false
   /** 本次打开是否应把焦点移入菜单（click/键盘/focus 触发；程序化 setAttribute 不移焦） */
   private focusOnOpen = false
   /** portal 会话：默认开启——anchor 壳移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
@@ -589,6 +591,7 @@ export class OASDropdown extends OASElement {
   private toggle(): void {
     // 点击已明确表达开合意图：作废尚未触发的悬停待开定时器（防迟到定时器重开/污染打开来源）
     this.clearHoverShow()
+    this.hoverSuppress = false
     // hover 已展开时吸收紧随的 click 切换回声（悬停展开后点击不反手关掉）；纯 click / 纯 hover 零影响
     if (this.hasAttr('open') && this.openedByHover && this.hasTrigger('click')) {
       this.openedByHover = false
@@ -707,6 +710,7 @@ export class OASDropdown extends OASElement {
   private onHoverEnter = (): void => {
     if (this.tapToggleOnCoarse()) return // 触屏降级：coarse 下 hover 展开停用（tap 切换接管）
     if (!this.isHoverTriggerEnabled()) return
+    if (this.hoverSuppress) return
     this.clearHoverHide()
     this.hoverShowTimer = setTimeout(
       () => {
@@ -728,6 +732,7 @@ export class OASDropdown extends OASElement {
     if (this.tapToggleOnCoarse()) return
     // 指针移到浮层面板（shadow 内）或宿主 light DOM 内不关：悬停区域 = 宿主 + 面板
     if (this.hoverTargetInside(e.relatedTarget)) return
+    this.hoverSuppress = false
     this.clearHoverShow()
     this.hoverHideTimer = setTimeout(() => this.setOpen(false), this.hoverDelayMs('hover-hide-delay', HOVER_HIDE_DELAY))
   }
@@ -743,6 +748,7 @@ export class OASDropdown extends OASElement {
     // 触屏降级：tap 合成的 mouseleave 不得关掉刚 tap 展开的菜单
     if (this.tapToggleOnCoarse()) return
     if (this.hoverTargetInside(e.relatedTarget)) return
+    this.hoverSuppress = false
     this.hoverHideTimer = setTimeout(() => this.setOpen(false), this.hoverDelayMs('hover-hide-delay', HOVER_HIDE_DELAY))
   }
 
@@ -949,6 +955,7 @@ export class OASDropdown extends OASElement {
     this.prevOpen = open
     this.openFromHost = false
     if (open) {
+      this.hoverSuppress = false
       // 含 leading 克隆节点的项无法 JSON 序列化：走 menu 的 items property 对象通道；纯数据仍走 JSON attribute
       if (this.itemsList.some((i) => i.leading && i.leading.length > 0)) {
         ;(this.menuEl as OASMenu).items = this.itemsList
@@ -979,6 +986,8 @@ export class OASDropdown extends OASElement {
       this.openedByHover = false
       this.focusOnOpen = false
       if (this.wasOpen) {
+        // 真实由开到关：抑制面板收起引发的合成 mouseenter 重开
+        this.hoverSuppress = true
         this.playClose()
       } else {
         this.anchorEl.hidden = true
