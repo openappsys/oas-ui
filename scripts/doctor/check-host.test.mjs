@@ -242,6 +242,18 @@ test('误用 dist 内部路径：FAIL internal-dist-import', () => {
       assert.equal(json.errors, 0)
     },
   )
+  // 官方全量新包 dist/cdn.all.js 同待遇：不误报内部 dist 路径、不误报场景族标签未注册
+  withFixture(
+    {
+      'index.html':
+        '<link rel="stylesheet" href="https://unpkg.com/@oas-ui/theme@2/index.css" />\n<script src="https://unpkg.com/@oas-ui/ui@2/dist/cdn.all.js"></script>\n<oas-button>hi</oas-button><oas-price value="99"></oas-price>',
+    },
+    (root) => {
+      const { status, json } = run(root, ['--json'])
+      assert.equal(status, 0, `dist/cdn.all.js 官方全量入口不应报错：${JSON.stringify(json.findings)}`)
+      assert.equal(json.errors, 0)
+    },
+  )
 })
 
 test('硬编码色值：WARN hardcoded-color 且退出码仍为 0', () => {

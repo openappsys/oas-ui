@@ -465,7 +465,7 @@ export function checkHost(target) {
         fullImportRefs.push({ ...loc, value: ref.value })
         continue
       }
-      if (sub === 'dist/cdn.js') {
+      if (sub === 'dist/cdn.js' || sub === 'dist/cdn.all.js') {
         fullImportRefs.push({ ...loc, value: ref.value })
         continue
       }

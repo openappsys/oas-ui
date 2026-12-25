@@ -4,14 +4,17 @@ import { stripStyleComments, foldStyleComments } from './scripts/strip-css-comme
 
 /**
  * CDN IIFE bundle 构建（多入口，按需打包族）：
- * - 无 OAS_CDN_ENTRY：全量入口 src/index.ts → dist/cdn.js（副作用注册全部组件，向后兼容原单入口）
+ * - 无 OAS_CDN_ENTRY：全量入口 src/index.ts 一次构建双产物 → dist/cdn.js + dist/cdn.all.js
+ *   （两者同入口、同 IIFE 格式、同 minify 与同 sourcemap 口径，组件注册全集语义等价；
+ *   cdn.all.js 为 v2.7.3 起新增的固定全量入口，cdn.js 本期语义不变）
  * - OAS_CDN_ENTRY=<族名>：族入口 src/families/<族>.ts → dist/cdn/<族>.js（基座内联 + 该族组件）
  *   （逐族单独构建——IIFE 不支持多入口共享 chunk；@oas-ui/core/i18n/icons 全内联，零外部依赖）
  * - 与主构建（preserveModules ESM）互不干扰：单独配置文件 + emptyOutDir:false
  * - 浏览器直连 unpkg 可用，普通 <script> 标签即可（IIFE 自执行注册，无需 type=module）
  *
- * 构建驱动：packages/ui/package.json `build` 内两段——`vite build --config vite.cdn.config.ts` 产全量
- * cdn.js（无 OAS_CDN_ENTRY），`build:cdn`（node scripts/build-cdn.mjs）循环 11 族产 dist/cdn/<族>.js。
+ * 构建驱动：packages/ui/package.json `build` 内两段——`vite build --config vite.cdn.config.ts`
+ * （无 OAS_CDN_ENTRY）一次产全量双产物 cdn.js + cdn.all.js，`build:cdn`
+ * （node scripts/build-cdn.mjs）循环 11 族（带 OAS_CDN_ENTRY）产 dist/cdn/<族>.js。
  */
 
 const FAMILIES = [
@@ -119,9 +122,22 @@ export default defineConfig(() => {
       lib: {
         entry,
         name: 'OASUI',
-        formats: ['iife'] as 'iife'[],
-        fileName: () => fileName,
+        // 全量双产物走下方 rolldownOptions.output 数组（lib.formats 在 output 为数组时会被 Vite 忽略并告警，
+        // 故仅族包单输出保留 lib.formats/fileName 原路径）；两处 output 的 format/name/minify/sourcemap 与 lib 默认解析一致。
+        ...(isFamily ? { formats: ['iife'] as 'iife'[], fileName: () => fileName } : {}),
       },
+      // 全量一次构建同时产出 cdn.js（既有全量语义不变）与 cdn.all.js（固定全量 11 族）；
+      // 族包模式不带 rolldownOptions.output，仍只产 dist/cdn/<族>.js。
+      ...(isFamily
+        ? {}
+        : {
+            rolldownOptions: {
+              output: [
+                { format: 'iife' as const, name: 'OASUI', entryFileNames: 'cdn.js' },
+                { format: 'iife' as const, name: 'OASUI', entryFileNames: 'cdn.all.js' },
+              ],
+            },
+          }),
       // IIFE 单入口本身不产 chunk；Vite 8 已默认 codeSplitting:false，
       // 旧的 output.inlineDynamicImports 会被忽略并告警，故不再显式设置。
       outDir: 'dist',

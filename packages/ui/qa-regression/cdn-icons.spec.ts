@@ -47,3 +47,50 @@ test('CDN 全量包（cdn.js）注册内置图标集', async ({ page }) => {
 test('CDN 族包（cdn/basic.js）注册内置图标集', async ({ page }) => {
   await assertBuiltInRenders(page, 'packages/ui/dist/cdn/basic.js')
 })
+
+test('CDN 固定全量包（cdn.all.js）可加载且注册全量（11 族跨族抽样）', async ({ page }) => {
+  // CDN 双形态：cdn.all.js 固定为全量 11 族单文件（v2.7.3 起与 cdn.js 同全量语义；v2.8.0 起 cdn.js 切通用集后仍全量）。
+  // 轻量回归锁（不重复全量逐一探针）：零错误加载 + OASUI.setLocale 在 + 11 族各 1 代表标签注册 + 真渲染。
+  const sampleTags = [
+    'oas-button', // basic
+    'oas-grid', // layout
+    'oas-input', // form
+    'oas-alert', // feedback
+    'oas-share-sheet', // overlay
+    'oas-tabs', // navigation
+    'oas-table', // data
+    'oas-bubble', // conversation
+    'oas-price', // commerce
+    'oas-titlebar', // workbench
+    'oas-config-provider', // framework
+  ]
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.setContent(`<!doctype html><html><body style="margin:0">
+    <oas-button id="btn" type="primary">全量</oas-button>
+  </body></html>`)
+  await page.addScriptTag({ path: join(process.cwd(), 'packages/ui/dist/cdn.all.js') })
+
+  const r = await page.evaluate((tags) => {
+    const w = window as unknown as { OASUI?: { setLocale?: unknown } }
+    return {
+      missing: tags.filter((tag) => typeof customElements.get(tag) !== 'function'),
+      setLocaleType: typeof w.OASUI?.setLocale,
+    }
+  }, sampleTags)
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const btn = document.querySelector('#btn') as HTMLElement & { shadowRoot: ShadowRoot | null }
+        // oas-button 文案在 light DOM 经 <slot> 分发（shadowRoot.textContent 不含 slot 文本），
+        // 渲染完成判据 = shadow 内原生 <button> 已挂载 + 宿主可分发文本就位。
+        return (btn.shadowRoot?.querySelector('button') ?? null) !== null && (btn.textContent ?? '').includes('全量')
+      }),
+    )
+    .toBe(true)
+
+  expect(errors, `cdn.all.js 不应有页面错误：${errors.join('; ')}`).toEqual([])
+  expect(r.missing, `cdn.all.js 11 族抽样标签均应注册（缺失：${r.missing.join(', ')}）`).toEqual([])
+  expect(r.setLocaleType).toBe('function')
+})

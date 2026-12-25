@@ -320,6 +320,29 @@ function updateBaselineBlocked(coverageProblems) {
 }
 
 /**
+ * CDN 全量单文件（cdn.js + cdn.all.js）产物与预算接线判定（纯函数，--self-test 覆盖）：
+ * 两份全量 IIFE 产物均须「产物在盘 + 预算档在册 + ceiling 天花板制 + headroomWarn 余量预警 + 正数 limit」。
+ * 任一项缺失都报违规（fail closed）——防「产物漏构建 → 体积读数回落 0 → 预算 0 ≤ limit 假绿」
+ * 或「新增档漏接 headroomWarn 余量预警」。cdn.js 既有档同样受本检查保护，不回退。
+ */
+function fullCdnBudgetViolations(budgets, artifacts) {
+  const out = []
+  for (const file of ['cdn.js', 'cdn.all.js']) {
+    const label = `dist/${file}`
+    const entry = budgets.find((b) => b.name === `${label} gzip`)
+    if (!artifacts[file]) out.push({ file, reason: 'no-artifact' })
+    if (!entry) {
+      out.push({ file, reason: 'no-budget' })
+      continue
+    }
+    if (entry.kind !== 'ceiling') out.push({ file, reason: 'not-ceiling' })
+    if (entry.headroomWarn !== true) out.push({ file, reason: 'no-headroom-warn' })
+    if (!(entry.limit > 0)) out.push({ file, reason: 'invalid-limit' })
+  }
+  return out
+}
+
+/**
  * cdn.js 贴线余量预警阈值（字节）：dist/cdn.js gzip 距档上限的余量（limit − actual）
  * 小于此值时，perf:size 输出醒目 WARN（预警不是失败，不触发预算 FAIL）。
  * 依据：一次性进基础链的能力批典型 2~6 KB（单组件本体 + i18n 文案 + 共享设施分摊），
@@ -559,6 +582,51 @@ function runSelfTest() {
         5 * 1024,
       )
     }
+    // CDN 全量双文件预算接线（cdn.js + cdn.all.js 产物与预算档双侧齐备、ceiling + headroomWarn 才放行）
+    {
+      const L = 925 * 1024
+      const OK_B = [
+        { name: 'dist/cdn.js gzip', kind: 'ceiling', headroomWarn: true, limit: L },
+        { name: 'dist/cdn.all.js gzip', kind: 'ceiling', headroomWarn: true, limit: L },
+      ]
+      const BOTH_FILES = { 'cdn.js': true, 'cdn.all.js': true }
+      const codes = (v) =>
+        v
+          .map((x) => `${x.file}:${x.reason}`)
+          .sort()
+          .join(',')
+      check('全量双文件预算：两档齐备且接线完整放行', fullCdnBudgetViolations(OK_B, BOTH_FILES).length, 0)
+      check(
+        '全量双文件预算：cdn.all.js 产物缺失报 no-artifact（防 0 字节假绿）',
+        codes(fullCdnBudgetViolations(OK_B, { 'cdn.js': true, 'cdn.all.js': false })),
+        'cdn.all.js:no-artifact',
+      )
+      check(
+        '全量双文件预算：cdn.all.js 缺档报 no-budget',
+        codes(fullCdnBudgetViolations([OK_B[0]], BOTH_FILES)),
+        'cdn.all.js:no-budget',
+      )
+      check(
+        '全量双文件预算：cdn.all.js 误用 absolute 制式报 not-ceiling',
+        codes(fullCdnBudgetViolations([OK_B[0], { ...OK_B[1], kind: 'absolute' }], BOTH_FILES)),
+        'cdn.all.js:not-ceiling',
+      )
+      check(
+        '全量双文件预算：cdn.all.js 漏接 headroomWarn 报 no-headroom-warn',
+        codes(fullCdnBudgetViolations([OK_B[0], { ...OK_B[1], headroomWarn: false }], BOTH_FILES)),
+        'cdn.all.js:no-headroom-warn',
+      )
+      check(
+        '全量双文件预算：cdn.js 档漏接 headroomWarn 同样拦截（既有档不回退）',
+        codes(fullCdnBudgetViolations([{ ...OK_B[0], headroomWarn: undefined }, OK_B[1]], BOTH_FILES)),
+        'cdn.js:no-headroom-warn',
+      )
+      check(
+        '全量双文件预算：limit 非正数报 invalid-limit',
+        codes(fullCdnBudgetViolations([OK_B[0], { ...OK_B[1], limit: 0 }], BOTH_FILES)),
+        'cdn.all.js:invalid-limit',
+      )
+    }
   }
 
   const failed = results.filter((r) => !r.ok)
@@ -643,6 +711,19 @@ const cdn = {
   gzipBytes: gzip(cdnBuf),
   brotliBytes: brotli(cdnBuf),
 }
+
+// dist/cdn.all.js 单文件全量 IIFE bundle（与 cdn.js 同入口同管线；独立计量 + 独立预算档）。
+// 缺失时读数置 0 但不放行——由 3.0b 的 fullCdnBudgetViolations 报 no-artifact 置 fail，预算行跳过（不假绿）。
+const CDN_ALL_PATH = join(UI_DIST, 'cdn.all.js')
+const cdnAllBuf = existsSync(CDN_ALL_PATH) ? readFileSync(CDN_ALL_PATH) : null
+const cdnAll = cdnAllBuf
+  ? {
+      files: 1,
+      rawBytes: cdnAllBuf.length,
+      gzipBytes: gzip(cdnAllBuf),
+      brotliBytes: brotli(cdnAllBuf),
+    }
+  : { files: 0, rawBytes: 0, gzipBytes: 0, brotliBytes: 0 }
 
 // dist/cdn/<family>.js CDN 族包 bundle（自包含 IIFE，逐族单文件计量）。
 // 收集清单 = dist/cdn 实际产物（新族包自动纳入计量）；预算覆盖由
@@ -765,6 +846,7 @@ const packageRows = [
   ['@oas-ui/ui (浏览器可加载 JS)', `${uiJs.files} 文件`, fmtKB(uiJs.rawBytes), fmtKB(uiJs.gzipBytes)],
   ['@oas-ui/ui (全量入口链)', `${fullEntry.files} 文件`, fmtKB(fullEntry.rawBytes), fmtKB(fullEntry.gzipBytes)],
   ['@oas-ui/ui (dist/cdn.js)', '1 文件', fmtKB(cdn.rawBytes), fmtKB(cdn.gzipBytes)],
+  ['@oas-ui/ui (dist/cdn.all.js)', cdnAll.files ? '1 文件' : '缺失', fmtKB(cdnAll.rawBytes), fmtKB(cdnAll.gzipBytes)],
   ['@oas-ui/theme (index.css)', '1 文件', fmtKB(theme.rawBytes), fmtKB(theme.gzipBytes)],
   ['@oas-ui/core', `${core.files} 文件`, fmtKB(core.rawBytes), fmtKB(core.gzipBytes)],
   ['@oas-ui/i18n', `${i18n.files} 文件`, fmtKB(i18n.rawBytes), fmtKB(i18n.gzipBytes)],
@@ -912,6 +994,18 @@ const BUDGETS = [
     limit: 925 * 1024, // 925 KB 天花板（2026-12-17 top-layer 后端试点批：实测 880.63 KB 顶穿前档 880 KB，归因后微调 925 KB）
     basis:
       '天花板制：v2.6.9 批（26 新组件 + schema-form V1a/V1b 全家）实测 775.4 KB 触前档 770 KB（schema-form 链 23.5KB + matrix/rank + commerce 10 件/time-select/drag 等累计增量真实；表达式轨已分离独立预算档——实测 2.9KB / 档 3.4KB）；交易链路 3 组件批（cart/order-card/product-card）+19.0KB 实测触 800 档，微调 810 KB（2026-11-24）；大数组虚拟化 + 上传体验批（form-list/array-table 虚拟滚动内核 + image-picker compress/EXIF 管线 + cropper 触控板缩放 + number-keyboard 长按连删）+9.3KB 实测 811.9 触 810 档，归因后微调 820 KB（2026-11-25）；电商扩容（oas-filter + oas-goods-list 两组件本体与复核修复 + commerce 增强子批交互收口叠加）+8.3KB 实测 820.2 触 820 档，归因后微调 830 KB（2026-11-25）；同日电商扩容二波（search-bar / logistics / order-list / member-card 轻量四件本体与 i18n 文案，union 基座共享不重计）实测 825.4 KB，仍在 830 KB 天花板内（90% 预警线已越过，随下批增长再评估重定档）。前档 800 KB 定档于 2026-11-23；再前档 770 KB 定档于 2026-10-08（665.4 KB 实测），再前档 730 KB（2026-10-07 / 628.7 KB 实测）；2026-12-01 重定档 840 KB：该批（table 插件机制 12 成员 Host API + oas-cell-context 九键协议 / address 1~10 级 + regionPath 双 key / form 内置 phone·email 规则 / input credit-card 预设 + 6 品牌图标 / card 语义 type）实测 831.7 KB 越 830 档——归因：本批 src 净增约 3.5k 行（data 1.9k / form 1.2k / commerce 0.3k）且 i18n 16 语言新增键，属真实能力增量而非重复代码；按「触档 → 归因 → 微调」节奏上调至 840 KB（约 1% 余量）；2026-12-04 无障碍收口批（table caption 表题通道 + 行重排单指针按钮组 + 列宽双击自适应，另含滚动锚行补偿与目标尺寸修正）实测 842.5 KB 越 840 档——归因：三通道均为新增交互能力（caption 独立同步通道与重入守卫、行按钮组与键盘同契约、列宽采样自适应）而非重复代码，属真实能力增量；按同节奏上调至 850 KB（约 0.9% 余量）；2026-12-15 浮层 portal 默认化与连带修复批后实测 858.96 KB 顶穿前档 850 KB（本批前已 847.6 KB 贴线，更早未发布批次累积）——归因：本批为真实能力增量与缺陷修复——浮层 portal 默认化（21+ 组件接入共享 overlay-portal：transform/filter/contain 捕获逃逸防护、主题变量转发、插槽桥接、焦点保全，共享设施多组件复用只计一次）+ sidebar 抽屉/flyout + tabs-manager + color-picker（会话/渐变拖动/WebKit Esc/IME）+ table 行高测量死锁修复，均非重复代码；按实测留约 2.4% 余量重定档 880 KB，预算门禁恢复贴线约束（90% 预警线随实测处于预警区，WARN 照实亮黄，沿先例口径如实记入）；2026-12-17 嵌入布局收口与 top-layer 试点批后实测 880.63 KB（901768 B）顶穿前档 880 KB——归因：浮层 Fullscreen 适配与 retarget、模态背景 inert（扁平树 slot 路径与模态内浮层不动点豁免）、全库 getViewportRect 可视带定位统一、modal/drawer/upload 默认 portal 与原生 top-layer 后端试点（dialog showModal / popover manual + surface 兼容）、sheet-max-height 统一解析，均为真实能力增量与缺陷修复而非重复代码，共享设施多组件复用只计一次；按实测留约 5.0% 余量重定档 925 KB，预算门禁恢复贴线约束（90% 预警线随实测处于预警区，WARN 照实亮黄，沿先例口径如实记入）；2026-12-24 i18n data 域切片收口批复核（review 修复批重测更正）：data 族组件入口全部改引各自域切片——聚合片仅 @oas-ui/i18n 根入口与测试消费，CDN 族包/全量链经组件入口域切片自注册（families/data.ts 全量 import 图已不含聚合片）；bypass 重建 dist/cdn.js 后实测 942758 B = 920.7 KB（前记 918.4 KB 系 9:31 旧产物、证据过期），较重建前记录 940470 B 净 +2288 B——归因：同树 inset 批 inset.js 纯函数模块随全量入口进 bundle（源 gzip 1176 B），余约 1.1 KB 为域切片迁移的模块结构差（11 域切片文件替代聚合 spread 进 bundle，单文件词典全局共享、域拆分本身近零成本，键集零变化）；仍在 925 KB 天花板内（余量约 4.3 KB，预警区 WARN 照实亮黄），limit 不动；2026-12-25 sidenav 批（新组件 oas-sidenav：Light-DOM 增强型站点导航链接树，进全量入口 + navigation 族包）后实测 945830 B = 923.7 KB（较改前基线 942758 B 净 +3072 B ≈ +2.7 KB，A/B 剥离法实测：临时摘除 sidenav 两条 import 重建同口径产物 943109 B，边际 +2721 B）——归因：组件本体 4 文件（index / oas-sidenav / render / sidenav-style，ESM 链逐文件 gzip 求和 4.4 KB，bundle 内 gzip 字典共享后边际 +2.7 KB），无 i18n 新键、chevron 复用内置图标路径；sidebar portal 宿主守卫修复（同日已入库批次，+351 B 含在改前基线与 A/B 基线两读数内）；余量收窄至 1.3 KB 触发贴线 WARN（非失败，沿先例口径如实记入），limit 不动；2026-12-25 内置图标主题三件套批（@oas-ui/icons 新增原创 sun/moon/monitor 三枚 SVG，内置集 54→57，全量 registry 内置于 cdn.js）：同环境 A/B 剥离法实测（vite build write:false 内存构建，以插件在内存中摘除 registry.ts 三键与三 import 得 A、不落地改源码；B 与 dist/cdn.js 逐字节一致）——不含三件套 A = 946693 B（924.50 KB），含三件套 B = 946909 B（924.72 KB），三件套边际增量 +216 B gzip（≈ +0.21 KB）/ +599 B brotli / +816 B raw（775 B 纯 SVG 源字符串 + registry 键与 import 接线；因 fill="none" stroke="currentColor" stroke-width="1.5" 等样板与既有 54 枚共享 bundle 压缩字典，压缩后边际远小于源字符数）——属真实内置图标能力增量而非重复代码。注：A 较 sidenav 首批基线记录 945830 B 高 +863 B，为基线录制后已入库的 sidenav tree-lines 批（971c7b157，非本批）带入的增量，不归入本批归因；B 仍在 925 KB 天花板内（余量 291 B ≈ 0.28 KB，贴线 WARN 照实亮黄、exit 0 非失败，收口若刷基线须以实态复测值为准），limit 不动',
+  },
+  {
+    // CDN 双形态批一：dist/cdn.all.js = 全量 11 族单文件（与 cdn.js 同入口 src/index.ts、同 IIFE 构建管线），
+    // v2.7.3 起先行可用；v2.8.0 起 cdn.js 切通用集后，全量单文件体积由本档独立看守。
+    // 与 cdn.js 现有档互不替代：本批 cdn.js 档与 limit 一律不动，本档独立设 925 KB ceiling + headroomWarn 余量预警。
+    name: 'dist/cdn.all.js gzip',
+    kind: 'ceiling',
+    headroomWarn: true,
+    get: () => cdnAll.gzipBytes,
+    limit: 925 * 1024, // 925 KB 天花板（与 cdn.js 档同口径 ceiling 上限；cdn.js 档 limit 不变）
+    basis:
+      '天花板制（925 KB 同档口径）：与 cdn.js 语义等价，数值微差来自尾部 sourceMappingURL 注释行长度；2026-12-25 CDN 双形态批一首档（点式命名 cdn.all.js 为用户拍板定稿）——v2.7.3 起 cdn.all.js 与 cdn.js 同入口（src/index.ts）同管线（IIFE / minify / sourcemap 口径一致）双产物构建，真实浏览器探针验证 customElements.get 注册全集 256/256 双向差集均为 0、OASUI 导出键一致；构建实测去尾部 sourceMappingURL 行后两份 JS 逐字节一致，gzip 差仅 +4 B（注释行中 map 文件名 cdn.all.js.map 比 cdn.js.map 多 4 字符的压缩差；绝对字节随全仓源码变化浮动，以每次实测为准），属同义产物而非独立实现，故直接对齐 cdn.js 现行 925 KB 天花板与 headroomWarn 8 KB 余量预警口径（贴线 WARN 照实亮黄非失败，沿先例口径如实记入）；v2.8.0 cdn.js 切通用集后本档继续独立看守全量单文件体积，上限调整须按「触档 → 归因 → 微调」另行评审，不随 cdn.js 档联动放宽',
   },
   {
     name: '@oas-ui/ui 全量入口链 gzip',
@@ -1677,6 +1771,32 @@ const cdnCoverageProblems = []
   }
 }
 
+// ---------- 3.0b CDN 全量单文件产物与预算覆盖（cdn.js + cdn.all.js 双侧 fail closed） ----------
+{
+  const fullCdnViolations = fullCdnBudgetViolations(BUDGETS, {
+    'cdn.js': existsSync(join(UI_DIST, 'cdn.js')),
+    'cdn.all.js': existsSync(CDN_ALL_PATH),
+  })
+  const fullCdnReasonText = {
+    'no-artifact': (f) =>
+      `产物 dist/${f} 不存在：请先运行 CDN 构建（vite build --config vite.cdn.config.ts）生成双产物`,
+    'no-budget': (f) => `BUDGETS 缺少 dist/${f} gzip 预算档：全量产物必须有独立预算看守`,
+    'not-ceiling': (f) => `dist/${f} gzip 预算档 kind 必须为 ceiling（天花板制）`,
+    'no-headroom-warn': (f) => `dist/${f} gzip 预算档必须开启 headroomWarn 余量预警`,
+    'invalid-limit': (f) => `dist/${f} gzip 预算档 limit 必须为正数`,
+  }
+  for (const v of fullCdnViolations) {
+    fail = true
+    cdnCoverageProblems.push(`${v.reason}:${v.file}`)
+    console.error(`FAIL [CDN 全量预算覆盖] ${fullCdnReasonText[v.reason](v.file)}`)
+  }
+  if (!fullCdnViolations.length) {
+    console.log(
+      'PASS [CDN 全量预算覆盖] dist/cdn.js 与 dist/cdn.all.js 产物均在盘，且均有 ceiling 预算档 + headroomWarn 余量预警',
+    )
+  }
+}
+
 console.log('\n=== 体积预算断言（全量类=天花板制；单组件链/theme=绝对值制；90% 预警线） ===')
 const WARN_RATIO = 0.9
 const budgetResults = []
@@ -1689,6 +1809,20 @@ for (const b of BUDGETS) {
       name: b.name,
       kind: b.kind,
       familyId: b.familyId,
+      actualBytes: null,
+      limitBytes: b.limit,
+      pass: false,
+      warn: false,
+      basis: b.basis,
+      skipped: true,
+    })
+    continue
+  }
+  if (b.name === 'dist/cdn.all.js gzip' && !cdnAllBuf) {
+    console.log(`SKIP ${b.name.padEnd(42)} 产物缺失（结构性覆盖违规已单独报红，预算行不计）`)
+    budgetResults.push({
+      name: b.name,
+      kind: b.kind,
       actualBytes: null,
       limitBytes: b.limit,
       pass: false,
@@ -1892,6 +2026,7 @@ if (process.argv.includes('--update-baseline')) {
           browserJs: uiJs,
           fullEntry,
           cdn,
+          cdnAll,
         },
         '@oas-ui/theme': { indexCss: theme },
         '@oas-ui/core': core,
