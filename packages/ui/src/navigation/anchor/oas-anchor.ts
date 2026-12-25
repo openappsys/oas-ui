@@ -87,8 +87,8 @@ nav.horizontal .anchor-children {
   background: var(--oas-color-bg-hover);
 }
 [part='link']:focus-visible {
-  outline: var(--oas-focus-ring);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--oas-focus-ring);
 }
 [part='link'][aria-current='true'] {
   /* 文字安全档：primary 原色压 tint/白底 3.97-4.15 不足 4.5（axe 比值法） */
@@ -168,7 +168,7 @@ nav.size-large [part='link'] {
 }
 @media (forced-colors: active) {
   /* 强制色下 box-shadow 被 UA 弃用：焦点环回退系统色实线 outline（WCAG 2.4.7）。
-     注：基规则里的 outline 值为阴影语法（无效），此处在强制色下给出可见兜底 */
+     注：基规则里的焦点环是 box-shadow；强制色下它被 UA 丢弃，故此处给出实线 outline 兜底 */
   [part='link']:focus-visible {
     outline: 1px solid CanvasText;
     outline-offset: 2px;

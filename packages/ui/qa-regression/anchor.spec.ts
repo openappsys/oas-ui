@@ -1,7 +1,7 @@
 // 复核回归：anchor——历史缺陷固化断言（移动端触摸目标）。
 
 import { test, expect, type Page } from '@playwright/test'
-import { up, isSpecConsoleNoise } from './helpers'
+import { up, isSpecConsoleNoise, gotoFixture } from './helpers'
 
 test('anchor 移动端：coarse 下链接行最小高度 ≥44px（--oas-touch-target-min）', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
@@ -566,5 +566,473 @@ test('anchor 容器 scroll-behavior smooth：容器内平滑到位、高亮稳�
     expect(errors).toEqual([])
   } finally {
     await cleanupFixture(page)
+  }
+})
+
+// ===== 文档页滚动 demo 可滚性护栏 =====
+// 历次缺陷：多个 demo 滚动容器内容高度不足（scrollHeight === clientHeight），滚动监听与点击定位演示
+// 形同虚设——点击「第二章」位移为 0，target-offset 虚线对齐 / block=center / animation=false 无法演示，
+// 手动滚动也触发不了高亮切换。以下用例锁定文档页 demo 容器的可滚余量与真实点击落点；断言一律用
+// 语义差值（实测几何 vs 配置偏移 / 实测 scroll-margin-top），不写死本机像素绝对位置。
+
+/** 按 scroll-container 选择器定位 demo 锚点：返回 active 属性与 aria-current 链接 href */
+async function demoAnchorState(
+  page: Page,
+  containerSel: string,
+): Promise<{ active: string | null; current: string | null }> {
+  return page.evaluate((sel) => {
+    const a = [...document.querySelectorAll('oas-anchor')].find((el) => el.getAttribute('scroll-container') === sel)
+    if (!a) return { active: null, current: null }
+    const cur = [...a.shadowRoot!.querySelectorAll('[part="link"]')].find(
+      (l) => l.getAttribute('aria-current') === 'true',
+    )
+    return { active: a.getAttribute('active'), current: cur?.getAttribute('href') ?? null }
+  }, containerSel)
+}
+
+/** 真实鼠标点击 demo 锚点项：先把锚点滚进视口，再取 shadow 内链接中心坐标派发真实鼠标事件 */
+async function clickDemoLink(page: Page, containerSel: string, href: string): Promise<void> {
+  await page.evaluate(
+    ({ sel, h }) => {
+      const a = [...document.querySelectorAll('oas-anchor')].find((el) => el.getAttribute('scroll-container') === sel)
+      const link = a?.shadowRoot?.querySelector<HTMLElement>(`[part="link"][href="${h}"]`)
+      if (!link) throw new Error(`demo link missing: ${sel} ${h}`)
+      link.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+    },
+    { sel: containerSel, h: href },
+  )
+  const pt = await page.evaluate(
+    ({ sel, h }) => {
+      const a = [...document.querySelectorAll('oas-anchor')].find((el) => el.getAttribute('scroll-container') === sel)!
+      const r = a.shadowRoot!.querySelector(`[part="link"][href="${h}"]`)!.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    },
+    { sel: containerSel, h: href },
+  )
+  await page.mouse.click(pt.x, pt.y)
+}
+
+/** demo 目标几何：相对容器顶的落点、居中偏差、滚动位置与底部余量 */
+async function demoGeometry(page: Page, containerSel: string, targetSel: string) {
+  return page.evaluate(
+    ({ c, t }) => {
+      const sc = document.querySelector(c)!
+      const el = document.querySelector(t)!
+      const cr = sc.getBoundingClientRect()
+      const er = el.getBoundingClientRect()
+      return {
+        scrollTop: sc.scrollTop,
+        maxScroll: sc.scrollHeight - sc.clientHeight,
+        relTop: er.top - cr.top,
+        centerDiff: er.top - cr.top + er.height / 2 - cr.height / 2,
+      }
+    },
+    { c: containerSel, t: targetSel },
+  )
+}
+
+/** start 落点语义期望：显式 target-offset 时即其值；否则取 max(offset, 目标 computed scroll-margin-top) */
+async function expectedStartRel(page: Page, containerSel: string, targetSel: string): Promise<number> {
+  return page.evaluate(
+    ({ c, t }) => {
+      const a = [...document.querySelectorAll('oas-anchor')].find((el) => el.getAttribute('scroll-container') === c)!
+      const offset = Number(a.getAttribute('offset') ?? 0) || 0
+      const margin = parseFloat(getComputedStyle(document.querySelector(t)!).scrollMarginTop) || 0
+      return Math.max(offset, margin)
+    },
+    { c: containerSel, t: targetSel },
+  )
+}
+
+/** 等容器 scrollTop 连续 3 次采样不变（平滑滚动真正落稳，避免在末段几像素内提前断言） */
+async function waitScrollQuiet(page: Page, containerSel: string): Promise<void> {
+  await page.waitForFunction(
+    (sel) => {
+      const sc = document.querySelector(sel)
+      if (!sc) return false
+      const w = window as unknown as { __oasAnchorQuiet?: Map<string, { y: number; n: number }> }
+      const store = (w.__oasAnchorQuiet ??= new Map())
+      const st = store.get(sel) ?? { y: Number.NaN, n: 0 }
+      if (Math.abs(sc.scrollTop - st.y) < 0.5) st.n++
+      else {
+        st.y = sc.scrollTop
+        st.n = 0
+      }
+      store.set(sel, st)
+      return st.n >= 3
+    },
+    containerSel,
+    { polling: 50, timeout: 10_000 },
+  )
+}
+
+test('anchor 文档页滚动 demo：全部 scroll-container 容器均具备真实可滚余量', async ({ page }) => {
+  await page.goto('/components/anchor.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-anchor')
+  const containers = await page.evaluate(() => {
+    const selectors = [
+      ...new Set(
+        [...document.querySelectorAll('oas-anchor')]
+          .map((a) => a.getAttribute('scroll-container'))
+          .filter((s): s is string => !!s),
+      ),
+    ]
+    return selectors.map((sel) => {
+      const el = document.querySelector(sel)
+      return { sel, exists: !!el, maxScroll: el ? el.scrollHeight - el.clientHeight : 0 }
+    })
+  })
+  expect(containers.length, '应收集到全部 demo 滚动容器选择器（防选择器失效空集假绿）').toBeGreaterThanOrEqual(12)
+  const notScrollable = containers.filter((c) => !c.exists || c.maxScroll <= 0)
+  expect(
+    notScrollable,
+    `以下 demo 容器不可滚（不存在或 scrollHeight <= clientHeight）：${JSON.stringify(notScrollable)}`,
+  ).toEqual([])
+})
+
+test('anchor 文档页落点 demo：真实点击非首项后滚动位移、落点几何与高亮符合契约', async ({ page }) => {
+  const errors = watchErrors(page)
+  let base = ''
+  try {
+    await page.goto('/components/anchor.html', { waitUntil: 'domcontentloaded' })
+    await up(page, 'oas-anchor')
+    base = await page.evaluate(() => location.pathname + location.search)
+
+    // 1) target-offset=80（显式配置覆盖 scroll-margin-top）：目标顶落在容器顶下方 80px
+    await clickDemoLink(page, '#anchor-sc-5', '#anchor-sec-l2')
+    await expect
+      .poll(
+        async () => {
+          const g = await demoGeometry(page, '#anchor-sc-5', '#anchor-sec-l2')
+          return Math.abs(g.relTop - 80)
+        },
+        { timeout: 10_000, intervals: [50] },
+      )
+      .toBeLessThanOrEqual(4)
+    await waitScrollQuiet(page, '#anchor-sc-5')
+    const g5 = await demoGeometry(page, '#anchor-sc-5', '#anchor-sec-l2')
+    expect(Math.abs(g5.relTop - 80), 'target-offset=80 落点最终几何（±4px）').toBeLessThanOrEqual(4)
+    expect(g5.scrollTop, '点击后应有明显滚动位移（非 0 位移假绿）').toBeGreaterThan(50)
+    expect(g5.maxScroll - g5.scrollTop, '目标未被容器底部 clamp（需保留余量）').toBeGreaterThan(40)
+    await expect
+      .poll(() => demoAnchorState(page, '#anchor-sc-5'), { timeout: 5_000, intervals: [50] })
+      .toEqual({ active: '#anchor-sec-l2', current: '#anchor-sec-l2' })
+    // 落稳 3 帧：位置与高亮不回跳
+    const stable5 = await page.evaluate(async () => {
+      const sc = document.getElementById('anchor-sc-5')!
+      const a = [...document.querySelectorAll('oas-anchor')].find(
+        (el) => el.getAttribute('scroll-container') === '#anchor-sc-5',
+      )!
+      const top0 = sc.scrollTop
+      for (let i = 0; i < 3; i++) await new Promise<void>((r) => requestAnimationFrame(() => r()))
+      const cur = [...a.shadowRoot!.querySelectorAll('[part="link"]')].find(
+        (l) => l.getAttribute('aria-current') === 'true',
+      )
+      return { delta: Math.abs(sc.scrollTop - top0), current: cur?.getAttribute('href') ?? null }
+    })
+    expect(stable5.delta).toBeLessThanOrEqual(1)
+    expect(stable5.current).toBe('#anchor-sec-l2')
+
+    // 2) block=center：目标垂直居中于容器（中心偏差 ≤ 4px）
+    await clickDemoLink(page, '#anchor-sc-6', '#anchor-sec-m2')
+    await expect
+      .poll(
+        async () => {
+          const g = await demoGeometry(page, '#anchor-sc-6', '#anchor-sec-m2')
+          return Math.abs(g.centerDiff)
+        },
+        { timeout: 10_000, intervals: [50] },
+      )
+      .toBeLessThanOrEqual(4)
+    await waitScrollQuiet(page, '#anchor-sc-6')
+    const g6 = await demoGeometry(page, '#anchor-sc-6', '#anchor-sec-m2')
+    expect(Math.abs(g6.centerDiff), 'block=center 居中偏差最终几何（±4px）').toBeLessThanOrEqual(4)
+    expect(g6.scrollTop).toBeGreaterThan(50)
+    expect(g6.maxScroll - g6.scrollTop).toBeGreaterThan(40)
+    await expect
+      .poll(() => demoAnchorState(page, '#anchor-sc-6'), { timeout: 5_000, intervals: [50] })
+      .toEqual({ active: '#anchor-sec-m2', current: '#anchor-sec-m2' })
+
+    // 3) animation=false：点击后极短帧内立即到位（无平滑慢爬）
+    const expectRel7 = await expectedStartRel(page, '#anchor-sc-7', '#anchor-sec-i2')
+    await clickDemoLink(page, '#anchor-sc-7', '#anchor-sec-i2')
+    const g7 = await demoGeometry(page, '#anchor-sc-7', '#anchor-sec-i2')
+    expect(Math.abs(g7.relTop - expectRel7), 'animation=false 点击后应立即落在 start 落点（±4px）').toBeLessThanOrEqual(
+      4,
+    )
+    expect(g7.scrollTop, 'animation=false 应有明显滚动位移').toBeGreaterThan(50)
+    expect(g7.maxScroll - g7.scrollTop).toBeGreaterThan(40)
+    await expect
+      .poll(() => demoAnchorState(page, '#anchor-sc-7'), { timeout: 5_000, intervals: [50] })
+      .toEqual({ active: '#anchor-sec-i2', current: '#anchor-sec-i2' })
+
+    // 4) 基础多章节：点击第 3 项落位并高亮，再点回第 1 项回顶并恢复高亮
+    const expectRel1 = await expectedStartRel(page, '#anchor-sc-1', '#anchor-sec-3')
+    await clickDemoLink(page, '#anchor-sc-1', '#anchor-sec-3')
+    await expect
+      .poll(
+        async () => {
+          const g = await demoGeometry(page, '#anchor-sc-1', '#anchor-sec-3')
+          return Math.abs(g.relTop - expectRel1)
+        },
+        { timeout: 10_000, intervals: [50] },
+      )
+      .toBeLessThanOrEqual(4)
+    await waitScrollQuiet(page, '#anchor-sc-1')
+    const g1 = await demoGeometry(page, '#anchor-sc-1', '#anchor-sec-3')
+    expect(Math.abs(g1.relTop - expectRel1), 'start 落点最终几何（±4px）').toBeLessThanOrEqual(4)
+    expect(g1.scrollTop).toBeGreaterThan(50)
+    expect(g1.maxScroll - g1.scrollTop).toBeGreaterThan(40)
+    await expect
+      .poll(() => demoAnchorState(page, '#anchor-sc-1'), { timeout: 5_000, intervals: [50] })
+      .toEqual({ active: '#anchor-sec-3', current: '#anchor-sec-3' })
+    await clickDemoLink(page, '#anchor-sc-1', '#anchor-sec-1')
+    await expect
+      .poll(async () => (await demoGeometry(page, '#anchor-sc-1', '#anchor-sec-1')).scrollTop, {
+        timeout: 10_000,
+        intervals: [50],
+      })
+      .toBeLessThanOrEqual(1)
+    await waitScrollQuiet(page, '#anchor-sc-1')
+    await expect
+      .poll(() => demoAnchorState(page, '#anchor-sc-1'), { timeout: 5_000, intervals: [50] })
+      .toEqual({ active: '#anchor-sec-1', current: '#anchor-sec-1' })
+
+    // 5) 子元素声明式通道：点击第 2 项落位并高亮
+    const expectRelChild = await expectedStartRel(page, '#anchor-sc-child', '#anchor-child-2')
+    await clickDemoLink(page, '#anchor-sc-child', '#anchor-child-2')
+    await expect
+      .poll(
+        async () => {
+          const g = await demoGeometry(page, '#anchor-sc-child', '#anchor-child-2')
+          return Math.abs(g.relTop - expectRelChild)
+        },
+        { timeout: 10_000, intervals: [50] },
+      )
+      .toBeLessThanOrEqual(4)
+    await waitScrollQuiet(page, '#anchor-sc-child')
+    const gc = await demoGeometry(page, '#anchor-sc-child', '#anchor-child-2')
+    expect(Math.abs(gc.relTop - expectRelChild), '子元素通道 start 落点最终几何（±4px）').toBeLessThanOrEqual(4)
+    expect(gc.scrollTop).toBeGreaterThan(50)
+    expect(gc.maxScroll - gc.scrollTop).toBeGreaterThan(40)
+    await expect
+      .poll(() => demoAnchorState(page, '#anchor-sc-child'), { timeout: 5_000, intervals: [50] })
+      .toEqual({ active: '#anchor-child-2', current: '#anchor-child-2' })
+    expect(errors).toEqual([])
+  } finally {
+    await page.evaluate((b) => history.replaceState(null, '', b), base).catch(() => {})
+  }
+})
+
+test('anchor 文档页受控与手动滚动 demo：受控 active 可控，真实滚动恢复 spy 并按 offset/bounds 切换', async ({
+  page,
+}) => {
+  const errors = watchErrors(page)
+  let base = ''
+  try {
+    await page.goto('/components/anchor.html', { waitUntil: 'domcontentloaded' })
+    await up(page, 'oas-anchor')
+    base = await page.evaluate(() => location.pathname + location.search)
+
+    /** 真实鼠标点击带指定文案的 oas-button（先滚进视口再取宿主中心坐标） */
+    const clickButton = async (text: string): Promise<void> => {
+      const pt = await page.evaluate((t) => {
+        const btn = [...document.querySelectorAll('oas-button')].find((el) => (el.textContent ?? '').trim() === t)!
+        btn.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+        const r = btn.getBoundingClientRect()
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      }, text)
+      await page.mouse.click(pt.x, pt.y)
+    }
+    const ctrlState = () =>
+      page.evaluate(() => {
+        const a = document.getElementById('anchor-ctrl')!
+        const cur = [...a.shadowRoot!.querySelectorAll('[part="link"]')].find(
+          (l) => l.getAttribute('aria-current') === 'true',
+        )
+        return { active: a.getAttribute('active'), current: cur?.getAttribute('href') ?? null }
+      })
+
+    // 受控 #anchor-ctrl：外部按钮设置 / 清除 active
+    await clickButton('高亮第二章')
+    await expect.poll(ctrlState, { timeout: 5_000, intervals: [50] }).toEqual({
+      active: '#anchor-sec-c2',
+      current: '#anchor-sec-c2',
+    })
+    await clickButton('清除高亮')
+    await expect.poll(ctrlState, { timeout: 5_000, intervals: [50] }).toEqual({ active: null, current: null })
+
+    // 手动滚动容器使第二章顶越过检测线（offset 0 + bounds 5）→ scroll spy 恢复接管高亮
+    const ctrlScroll = await page.evaluate(() => {
+      const sc = document.getElementById('anchor-sc-ctrl')!
+      const el = document.querySelector('#anchor-sec-c2')!
+      const contentTop = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop
+      sc.scrollTop = contentTop + 15
+      return { scrollTop: sc.scrollTop, maxScroll: sc.scrollHeight - sc.clientHeight }
+    })
+    expect(ctrlScroll.scrollTop, '受控 demo 容器应能真实滚到第二章检测线以上').toBeGreaterThan(50)
+    expect(ctrlScroll.scrollTop).toBeLessThanOrEqual(ctrlScroll.maxScroll)
+    await expect.poll(ctrlState, { timeout: 5_000, intervals: [50] }).toEqual({
+      active: '#anchor-sec-c2',
+      current: '#anchor-sec-c2',
+    })
+
+    // #anchor-sc-2（offset=80）：检测线 = offset + 默认 bounds 5 = 85
+    const line2 = await page.evaluate(() => {
+      const a = [...document.querySelectorAll('oas-anchor')].find(
+        (el) => el.getAttribute('scroll-container') === '#anchor-sc-2',
+      )!
+      return (Number(a.getAttribute('offset') ?? 0) || 0) + (Number(a.getAttribute('bounds') ?? 5) || 5)
+    })
+    expect(line2, 'offset=80 demo 检测线应为 85（offset + 默认 bounds）').toBe(85)
+    const scrollSc2To = (relTop: number) =>
+      page.evaluate((rel) => {
+        const sc = document.getElementById('anchor-sc-2')!
+        const el = document.querySelector('#anchor-sec-5')!
+        const contentTop = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop
+        sc.scrollTop = contentTop - rel
+        return { scrollTop: sc.scrollTop, maxScroll: sc.scrollHeight - sc.clientHeight }
+      }, relTop)
+    const inside2 = await scrollSc2To(line2 - 10)
+    expect(inside2.scrollTop).toBeGreaterThan(50)
+    expect(inside2.scrollTop).toBeLessThanOrEqual(inside2.maxScroll)
+    await expect
+      .poll(() => demoAnchorState(page, '#anchor-sc-2'), { timeout: 5_000, intervals: [50] })
+      .toEqual({ active: '#anchor-sec-5', current: '#anchor-sec-5' })
+    const outside2 = await scrollSc2To(line2 + 10)
+    expect(outside2.scrollTop).toBeLessThanOrEqual(outside2.maxScroll)
+    await expect
+      .poll(() => demoAnchorState(page, '#anchor-sc-2'), { timeout: 5_000, intervals: [50] })
+      .toEqual({ active: '#anchor-sec-4', current: '#anchor-sec-4' })
+
+    // #anchor-sc-3（bounds=40，offset 缺省 0）：检测线 = 0 + 40 = 40
+    const line3 = await page.evaluate(() => {
+      const a = [...document.querySelectorAll('oas-anchor')].find(
+        (el) => el.getAttribute('scroll-container') === '#anchor-sc-3',
+      )!
+      return (Number(a.getAttribute('offset') ?? 0) || 0) + (Number(a.getAttribute('bounds') ?? 5) || 5)
+    })
+    expect(line3, 'bounds=40 demo 检测线应为 40（缺省 offset 0 + bounds）').toBe(40)
+    const scrollSc3To = (relTop: number) =>
+      page.evaluate((rel) => {
+        const sc = document.getElementById('anchor-sc-3')!
+        const el = document.querySelector('#anchor-sec-b2')!
+        const contentTop = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop
+        sc.scrollTop = contentTop - rel
+        return { scrollTop: sc.scrollTop, maxScroll: sc.scrollHeight - sc.clientHeight }
+      }, relTop)
+    const inside3 = await scrollSc3To(line3 - 10)
+    expect(inside3.scrollTop).toBeGreaterThan(50)
+    expect(inside3.scrollTop).toBeLessThanOrEqual(inside3.maxScroll)
+    await expect
+      .poll(() => demoAnchorState(page, '#anchor-sc-3'), { timeout: 5_000, intervals: [50] })
+      .toEqual({ active: '#anchor-sec-b2', current: '#anchor-sec-b2' })
+    const outside3 = await scrollSc3To(line3 + 10)
+    expect(outside3.scrollTop).toBeLessThanOrEqual(outside3.maxScroll)
+    await expect
+      .poll(() => demoAnchorState(page, '#anchor-sc-3'), { timeout: 5_000, intervals: [50] })
+      .toEqual({ active: '#anchor-sec-b1', current: '#anchor-sec-b1' })
+    expect(errors).toEqual([])
+  } finally {
+    await page.evaluate((b) => history.replaceState(null, '', b), base).catch(() => {})
+  }
+})
+
+// —— 缺陷回归：常规模式键盘聚焦时 focus-visible 焦点环不可见 ——
+// 根因：--oas-focus-ring 是 box-shadow 阴影值（0 0 0 2px …），写进 outline 会被浏览器当非法声明
+// 整条丢弃 → 常规模式聚焦 outlineStyle 为 none 且无阴影，看不到焦点环。修复：焦点环走 box-shadow，
+// 强制色下回退系统色实线 outline（WCAG 2.4.7）。断言用真键盘 Tab 建立键盘输入模态后读计算样式。
+test('anchor 键盘聚焦：focus-visible 焦点环可见（box-shadow 环），强制色下回退实线 outline', async ({
+  page,
+  browserName,
+}) => {
+  const errors = watchErrors(page)
+  const shotsDir = process.env.ANCHOR_FOCUS_SHOTS
+  try {
+    await gotoFixture(page, {
+      body: `<div style="padding:24px;width:220px"><oas-anchor items='[{"href":"#s1","title":"第一章"},{"href":"#s2","title":"第二章"}]'></oas-anchor></div>`,
+      waitFor: ['oas-anchor'],
+    })
+    await up(page, 'oas-anchor')
+    // 先点非交互空白处再按 Tab：建立键盘输入模态，确保焦点以 :focus-visible 方式出现
+    await page.mouse.click(4, 4)
+    let focused = false
+    for (let i = 0; i < 6 && !focused; i++) {
+      await page.keyboard.press('Tab')
+      focused = await page.evaluate(() => {
+        const host = document.querySelector('oas-anchor')
+        const link = host?.shadowRoot?.activeElement as HTMLElement | null
+        return !!link && link.getAttribute('part') === 'link'
+      })
+    }
+    expect(focused, 'Tab 应能把键盘焦点落到锚点链接上（shadow 内 [part=link]）').toBe(true)
+
+    const readFocus = () =>
+      page.evaluate(() => {
+        const host = document.querySelector('oas-anchor')!
+        const root = host.shadowRoot!
+        const link = root.activeElement as HTMLElement | null
+        if (!link) return null
+        const cs = getComputedStyle(link)
+        const css = (window as unknown as { __oasShadowStyleText: (r: ShadowRoot) => string }).__oasShadowStyleText(
+          root,
+        )
+        const r = link.getBoundingClientRect()
+        return {
+          focusVisible: link.matches(':focus-visible'),
+          boxShadow: cs.boxShadow,
+          outlineStyle: cs.outlineStyle,
+          outlineWidth: cs.outlineWidth,
+          borderRadius: cs.borderRadius,
+          css,
+          rect: { x: r.left, y: r.top, width: r.width, height: r.height },
+        }
+      })
+
+    const light = (await readFocus())!
+    expect(light.focusVisible, '真实 Tab 聚焦应命中 :focus-visible（防非键盘模态误判）').toBe(true)
+    // 样式表口径：焦点环走 box-shadow 环，不再把阴影值塞给 outline
+    expect(light.css).toContain('box-shadow: var(--oas-focus-ring)')
+    expect(light.css).not.toMatch(/outline:\s*var\(--oas-focus-ring\)/)
+    expect(light.css, '强制色下保留系统色实线 outline 兜底').toContain('outline: 1px solid CanvasText')
+    // 计算样式口径：常规模式聚焦时确有可见阴影环（非 none、非透明空阴影，含 2px 扩散）
+    expect(light.boxShadow, '聚焦链接计算样式应有 box-shadow 焦点环').not.toBe('none')
+    expect(light.boxShadow).not.toMatch(/transparent|rgba\(0, 0, 0, 0\)/)
+    expect(light.boxShadow).toMatch(/0(?:px)?\s+0(?:px)?\s+0(?:px)?\s+2px/)
+    expect(parseFloat(light.borderRadius), '链接有圆角（阴影环跟随圆角贴合）').toBeGreaterThan(0)
+    if (shotsDir) {
+      // 截图聚焦链接周边（含 2px 焦点环与圆角）
+      const { x, y, width, height } = light.rect
+      await page.screenshot({
+        path: `${shotsDir}/anchor-focus-light-${browserName}.png`,
+        clip: { x: Math.max(0, x - 12), y: Math.max(0, y - 12), width: width + 24, height: height + 24 },
+      })
+    }
+
+    // 暗色主题：token 换暗色变体后焦点环仍可见
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
+    const dark = (await readFocus())!
+    expect(dark.focusVisible).toBe(true)
+    expect(dark.boxShadow, '暗色下聚焦同样有 box-shadow 焦点环').not.toBe('none')
+    expect(dark.boxShadow).not.toMatch(/transparent|rgba\(0, 0, 0, 0\)/)
+    if (shotsDir) {
+      const { x, y, width, height } = dark.rect
+      await page.screenshot({
+        path: `${shotsDir}/anchor-focus-dark-${browserName}.png`,
+        clip: { x: Math.max(0, x - 12), y: Math.max(0, y - 12), width: width + 24, height: height + 24 },
+      })
+    }
+
+    // 强制色模式：box-shadow 被 UA 弃用，回退系统色实线 outline（仅 Chromium 支持 emulateMedia 模拟）
+    if (browserName === 'chromium') {
+      await page.emulateMedia({ forcedColors: 'active' })
+      const forced = (await readFocus())!
+      expect(forced.outlineStyle, '强制色下焦点环回退实线 outline').toBe('solid')
+      expect(parseFloat(forced.outlineWidth), '强制色下 outline 宽度非 0').toBeGreaterThan(0)
+      expect(forced.boxShadow, '强制色下阴影被 UA 弃用').toBe('none')
+    }
+    expect(errors).toEqual([])
+  } finally {
+    if (browserName === 'chromium') await page.emulateMedia({ forcedColors: null }).catch(() => {})
   }
 })

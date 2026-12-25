@@ -1506,3 +1506,34 @@ describe('OASAnchor 墨水条 hidden 容器尺寸守卫/自愈', () => {
     expect(ink.style.height).toBe('2px')
   })
 })
+
+// ===== focus-visible 焦点环 =====
+// 缺陷背景：--oas-focus-ring 是 box-shadow 阴影值（0 0 0 2px …），写进 outline 是非法声明，
+// 浏览器整条丢弃 → 常规模式下键盘聚焦时没有任何可见焦点环。修复：焦点环走 box-shadow，
+// 强制色模式（UA 弃用 box-shadow）回退系统色实线 outline 兜底（WCAG 2.4.7）。
+describe('OASAnchor focus-visible 焦点环', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('focus-visible 焦点环走 box-shadow 环（outline: var(--oas-focus-ring) 是非法声明会被 UA 丢弃）', () => {
+    const el = mount()
+    const css = readShadowStyleText(el.shadowRoot!)
+    const start = css.indexOf("[part='link']:focus-visible {")
+    expect(start, '应有 [part=link]:focus-visible 规则').toBeGreaterThanOrEqual(0)
+    const block = css.slice(start)
+    const rule = block.slice(0, block.indexOf('}'))
+    expect(rule, '焦点环用 box-shadow 环').toContain('box-shadow: var(--oas-focus-ring)')
+    expect(rule, '关闭 outline 占位').toContain('outline: none')
+    expect(css, '不得再把 box-shadow 值当 outline 用').not.toMatch(/outline:\s*var\(--oas-focus-ring\)/)
+    // 强制色兜底：box-shadow 被 UA 弃用 → 系统色实线 outline
+    const forced = css.slice(css.indexOf('@media (forced-colors: active)'))
+    expect(forced).toContain("[part='link']:focus-visible")
+    expect(forced).toContain('outline: 1px solid CanvasText')
+    expect(forced).toContain('box-shadow: none')
+  })
+})

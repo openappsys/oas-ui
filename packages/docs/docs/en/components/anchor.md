@@ -15,11 +15,11 @@ Tracks the current section on scroll and highlights it automatically; clicking a
     <oas-anchor style="width: 128px; flex-shrink: 0" scroll-container="#anchor-sc-1" items='[{"href":"#anchor-sec-1","title":"Chapter 1"},{"href":"#anchor-sec-2","title":"Chapter 2"},{"href":"#anchor-sec-3","title":"Chapter 3"}]'></oas-anchor>
     <div id="anchor-sc-1" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-sec-1" style="margin-top: 0">Chapter 1</h4>
-      <p style="color: var(--oas-color-text-secondary)">Section 1 content: demonstrates scroll spy and highlight tracking.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">Section 1 content: demonstrates scroll spy and highlight tracking.</p>
       <h4 id="anchor-sec-2">Chapter 2</h4>
-      <p style="color: var(--oas-color-text-secondary)">When scrolled into view, the anchor highlights the current section.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">When scrolled into view, the anchor highlights the current section.</p>
       <h4 id="anchor-sec-3">Chapter 3</h4>
-      <p style="color: var(--oas-color-text-secondary)">Click an anchor to smooth-scroll to the corresponding section.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">Click an anchor to smooth-scroll to the corresponding section.</p>
     </div>
   </div>
 </DemoBlock>
@@ -33,9 +33,9 @@ Tracks the current section on scroll and highlights it automatically; clicking a
     <oas-anchor style="width: 128px; flex-shrink: 0" offset="80" scroll-container="#anchor-sc-2" items='[{"href":"#anchor-sec-4","title":"Chapter 1"},{"href":"#anchor-sec-5","title":"Chapter 2"}]'></oas-anchor>
     <div id="anchor-sc-2" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-sec-4" style="margin-top: 0">Chapter 1</h4>
-      <p style="color: var(--oas-color-text-secondary)">offset controls the offset of the top highlight detection zone.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">offset controls the offset of the top highlight detection zone.</p>
       <h4 id="anchor-sec-5">Chapter 2</h4>
-      <p style="color: var(--oas-color-text-secondary)">The highlight switches earlier when a section top crosses the offset line.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">The highlight switches earlier when a section top crosses the offset line.</p>
     </div>
   </div>
 </DemoBlock>
@@ -45,9 +45,9 @@ Tracks the current section on scroll and highlights it automatically; clicking a
     <oas-anchor style="width: 128px; flex-shrink: 0" bounds="40" scroll-container="#anchor-sc-3" items='[{"href":"#anchor-sec-b1","title":"Chapter 1"},{"href":"#anchor-sec-b2","title":"Chapter 2"}]'></oas-anchor>
     <div id="anchor-sc-3" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-sec-b1" style="margin-top: 0">Chapter 1</h4>
-      <p style="color: var(--oas-color-text-secondary)">A larger bounds triggers the highlight switch earlier.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">A larger bounds triggers the highlight switch earlier.</p>
       <h4 id="anchor-sec-b2">Chapter 2</h4>
-      <p style="color: var(--oas-color-text-secondary)">Default is 5px; set to 40px here so the switch point difference is visible.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">Default is 5px; set to 40px here so the switch point difference is visible.</p>
     </div>
   </div>
 </DemoBlock>
@@ -61,9 +61,9 @@ Tracks the current section on scroll and highlights it automatically; clicking a
     <oas-anchor style="width: 128px; flex-shrink: 0" onoas-click="anchorClickLog(event)" onoas-change="anchorLog(event)" scroll-container="#anchor-sc-4" items='[{"href":"#anchor-sec-6","title":"Chapter 1"},{"href":"#anchor-sec-7","title":"Chapter 2"}]'></oas-anchor>
     <div id="anchor-sc-4" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-sec-6" style="margin-top: 0">Chapter 1</h4>
-      <p style="color: var(--oas-color-text-secondary)">Click a left anchor: only oas-click fires. Scroll this container to switch highlights: only oas-change fires.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">Click a left anchor: only oas-click fires. Scroll this container to switch highlights: only oas-change fires.</p>
       <h4 id="anchor-sec-7">Chapter 2</h4>
-      <p style="color: var(--oas-color-text-secondary)">oas-click carries the full item (href/title etc.).</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">oas-click carries the full item (href/title etc.).</p>
     </div>
   </div>
   <oas-tag id="anchor-result" type="info" style="margin-top: 8px">Nothing clicked</oas-tag>
@@ -85,11 +85,11 @@ Tracks the current section on scroll and highlights it automatically; clicking a
     <oas-anchor id="anchor-ctrl" style="width: 128px; flex-shrink: 0" scroll-container="#anchor-sc-ctrl" items='[{"href":"#anchor-sec-c1","title":"Chapter 1"},{"href":"#anchor-sec-c2","title":"Chapter 2"},{"href":"#anchor-sec-c3","title":"Chapter 3"}]'></oas-anchor>
     <div id="anchor-sc-ctrl" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-sec-c1" style="margin-top: 0">Chapter 1</h4>
-      <p style="color: var(--oas-color-text-secondary)">Click a left button to set <code>active</code>; the anchor highlights the corresponding item immediately.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">Click a left button to set <code>active</code>; the anchor highlights the corresponding item immediately.</p>
       <h4 id="anchor-sec-c2">Chapter 2</h4>
-      <p style="color: var(--oas-color-text-secondary)">When scrolling this container, the scroll spy takes over highlighting.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">When scrolling this container, the scroll spy takes over highlighting.</p>
       <h4 id="anchor-sec-c3">Chapter 3</h4>
-      <p style="color: var(--oas-color-text-secondary)">"Clear highlight" removes <code>active</code>, restoring the no-highlight state.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">"Clear highlight" removes <code>active</code>, restoring the no-highlight state.</p>
     </div>
   </div>
 </DemoBlock>
@@ -106,9 +106,9 @@ Tracks the current section on scroll and highlights it automatically; clicking a
     </div>
     <div id="anchor-sc-5" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-sec-l1" style="margin-top: 0">Chapter 1</h4>
-      <p style="color: var(--oas-color-text-secondary)">The dashed line marks the 80px landing line: after a click Chapter 1 aligns to it.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 200px">The dashed line marks the 80px landing line: after a click Chapter 1 aligns to it.</p>
       <h4 id="anchor-sec-l2">Chapter 2</h4>
-      <p style="color: var(--oas-color-text-secondary)"><code>duration=500</code> smooth-scrolls over about 500ms.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 200px"><code>duration=500</code> smooth-scrolls over about 500ms.</p>
     </div>
   </div>
 </DemoBlock>
@@ -118,9 +118,9 @@ Tracks the current section on scroll and highlights it automatically; clicking a
     <oas-anchor style="width: 128px; flex-shrink: 0" block="center" scroll-container="#anchor-sc-6" items='[{"href":"#anchor-sec-m1","title":"Chapter 1"},{"href":"#anchor-sec-m2","title":"Chapter 2"}]'></oas-anchor>
     <div id="anchor-sc-6" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-sec-m1" style="margin-top: 0">Chapter 1</h4>
-      <p style="color: var(--oas-color-text-secondary)">block="center": the target section is vertically centered in the container.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 200px">block="center": the target section is vertically centered in the container.</p>
       <h4 id="anchor-sec-m2">Chapter 2</h4>
-      <p style="color: var(--oas-color-text-secondary)">Click me to see the centered landing.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 200px">Click me to see the centered landing.</p>
     </div>
   </div>
 </DemoBlock>
@@ -145,9 +145,9 @@ Tracks the current section on scroll and highlights it automatically; clicking a
     <oas-anchor style="width: 128px; flex-shrink: 0" animation="false" scroll-container="#anchor-sc-7" items='[{"href":"#anchor-sec-i1","title":"Chapter 1"},{"href":"#anchor-sec-i2","title":"Chapter 2"}]'></oas-anchor>
     <div id="anchor-sc-7" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-sec-i1" style="margin-top: 0">Chapter 1</h4>
-      <p style="color: var(--oas-color-text-secondary)">animation="false": clicking jumps to the target instantly, no smooth transition.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 280px">animation="false": clicking jumps to the target instantly, no smooth transition.</p>
       <h4 id="anchor-sec-i2">Chapter 2</h4>
-      <p style="color: var(--oas-color-text-secondary)">Equivalent to duration="0".</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 280px">Equivalent to duration="0".</p>
     </div>
   </div>
 </DemoBlock>
@@ -185,11 +185,11 @@ Tracks the current section on scroll and highlights it automatically; clicking a
     <oas-anchor direction="horizontal" scroll-container="#anchor-sc-9" style="width: 200px; flex-shrink: 0" items='[{"href":"#anchor-sec-h1","title":"Chapter 1"},{"href":"#anchor-sec-h2","title":"Chapter 2"},{"href":"#anchor-sec-h3","title":"Chapter 3"}]'></oas-anchor>
     <div id="anchor-sc-9" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-sec-h1" style="margin-top: 0">Chapter 1</h4>
-      <p style="color: var(--oas-color-text-secondary)">In horizontal mode the items are laid out in a row and the ink bar slides horizontally.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">In horizontal mode the items are laid out in a row and the ink bar slides horizontally.</p>
       <h4 id="anchor-sec-h2">Chapter 2</h4>
-      <p style="color: var(--oas-color-text-secondary)">Scroll the container to observe highlight switching.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">Scroll the container to observe highlight switching.</p>
       <h4 id="anchor-sec-h3">Chapter 3</h4>
-      <p style="color: var(--oas-color-text-secondary)">Clicking an anchor still lands on the section.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">Clicking an anchor still lands on the section.</p>
     </div>
   </div>
 </DemoBlock>
@@ -254,9 +254,9 @@ Clicking an anchor updates the URL hash by default (`history.pushState`); `repla
     <oas-anchor style="width: 128px; flex-shrink: 0" hash="false" scroll-container="#anchor-sc-10" items='[{"href":"#anchor-sec-his1","title":"Chapter 1"},{"href":"#anchor-sec-his2","title":"Chapter 2"}]'></oas-anchor>
     <div id="anchor-sc-10" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-sec-his1" style="margin-top: 0">Chapter 1</h4>
-      <p style="color: var(--oas-color-text-secondary)">Three anchors watch the same container: default pushState, replace via replaceState, and hash=false writes nothing.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">Three anchors watch the same container: default pushState, replace via replaceState, and hash=false writes nothing.</p>
       <h4 id="anchor-sec-his2">Chapter 2</h4>
-      <p style="color: var(--oas-color-text-secondary)">Click the first column's anchors to watch the URL hash change.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">Click the first column's anchors to watch the URL hash change.</p>
     </div>
   </div>
   <oas-tag id="anchor-history-result" type="info" style="margin-top: 8px">Nothing clicked</oas-tag>
@@ -271,11 +271,11 @@ Clicking an anchor updates the URL hash by default (`history.pushState`); `repla
     <oas-anchor style="width: 128px; flex-shrink: 0" get-current-anchor="anchorForceThird" onoas-change="anchorLogCustom(event)" scroll-container="#anchor-sc-11" items='[{"href":"#anchor-sec-g1","title":"Chapter 1"},{"href":"#anchor-sec-g2","title":"Chapter 2"},{"href":"#anchor-sec-g3","title":"Chapter 3"}]'></oas-anchor>
     <div id="anchor-sc-11" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-sec-g1" style="margin-top: 0">Chapter 1</h4>
-      <p style="color: var(--oas-color-text-secondary)">No matter where you scroll, the custom strategy forces Chapter 3 to be highlighted.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">No matter where you scroll, the custom strategy forces Chapter 3 to be highlighted.</p>
       <h4 id="anchor-sec-g2">Chapter 2</h4>
-      <p style="color: var(--oas-color-text-secondary)">The event detail.href also comes from the custom strategy.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">The event detail.href also comes from the custom strategy.</p>
       <h4 id="anchor-sec-g3">Chapter 3</h4>
-      <p style="color: var(--oas-color-text-secondary)">The actually highlighted item.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">The actually highlighted item.</p>
     </div>
   </div>
   <oas-tag id="anchor-custom-result" type="info" style="margin-top: 8px">Not scrolled yet</oas-tag>
@@ -301,9 +301,9 @@ Besides the `items` JSON, you can write items declaratively with `<oas-anchor-it
     </oas-anchor>
     <div id="anchor-sc-child" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <oas-anchor-target id="anchor-child-1"><h4 style="margin-top: 0">Chapter 1</h4></oas-anchor-target>
-      <p style="color: var(--oas-color-text-secondary)">Write anchor items declaratively with oas-anchor-item; scroll highlighting behaves the same as the items channel.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">Write anchor items declaratively with oas-anchor-item; scroll highlighting behaves the same as the items channel.</p>
       <oas-anchor-target id="anchor-child-2"><h4 style="margin-top: var(--oas-space-4)">Chapter 2</h4></oas-anchor-target>
-      <p style="color: var(--oas-color-text-secondary)">Clicking an anchor scrolls smoothly to the target section.</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 240px">Clicking an anchor scrolls smoothly to the target section.</p>
     </div>
   </div>
 </DemoBlock>
