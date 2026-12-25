@@ -105,13 +105,15 @@ describe('主题切换三件套（sun/moon/monitor，对应 config-provider them
     expect(iconNames.length).toBe(57)
   })
 
-  it('三枚 path 为合法 SVG 片段（图形元素 + currentColor + 1.5 单描边 + fill none）', () => {
+  it('三枚 path 为合法 SVG 片段（图形元素 + currentColor；sun/monitor 1.5 单描边 fill none，moon 实心 fill）', () => {
     for (const name of THEME_TRIO) {
       const content = iconRegistry[name]
       expect(content).toMatch(/<(path|circle|rect)/)
       expect(content).toContain('currentColor')
-      expect(content).toContain('stroke-width="1.5"')
-      expect(content).toContain('fill="none"')
+      if (name !== 'moon') {
+        expect(content).toContain('stroke-width="1.5"')
+        expect(content).toContain('fill="none"')
+      }
       for (const m of content.matchAll(/d="([^"]+)"/g)) {
         expect(m[1]!.length, `${name} 的 d 不应为空`).toBeGreaterThan(5)
         expect(m[1]).toMatch(/[MLAZHVCSQ]/)
@@ -143,13 +145,13 @@ describe('主题切换三件套（sun/moon/monitor，对应 config-provider them
     expect(iconRegistry['sun']).toBe(sunPath)
   })
 
-  it('moon（暗色态）= 外弧 + 内弧内凹月牙（双弧单 path 闭合，单描边无实心，内弧向左内凹非外凸圆环）', () => {
+  it('moon（暗色态）= 双弧单 path 实心月牙（stroke→fill，path 几何不变）', () => {
     const d = /d="([^"]+)"/.exec(moonPath)![1]!
     expect(d.match(/A/g)!.length, '应恰为外弧 + 内弧两段弧').toBe(2)
     // 外弧 0 1 0（大弧经左缘 x=2.1），内弧 0 0 1（向左内凹至中线 x≈6.0，双弧夹出月牙而非外凸透镜/圆环）
     expect(d).toBe('M11.6 2.4 A6.4 6.4 0 1 0 11.6 13.6 A5.6 5.6 0 0 1 11.6 2.4 Z')
     expect(d.trim().endsWith('Z')).toBe(true)
-    expect(moonPath).not.toContain('fill="currentColor"')
+    expect(moonPath).toContain('fill="currentColor"')
     expect(iconRegistry['moon']).toBe(moonPath)
   })
 
