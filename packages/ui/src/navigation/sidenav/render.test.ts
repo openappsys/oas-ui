@@ -375,7 +375,7 @@ describe('样式常量与注入', () => {
 
   it('子列表无竖向导轨线：.oas-sidenav-sublist 只做逻辑起点缩进（margin-block 为 0），无 border/padding-inline-start', () => {
     const body = ruleBodyOf('oas-sidenav .oas-sidenav-sublist')
-    expect(body, 'sublist 独立规则块存在').toBeTruthy()
+    expect(typeof body, 'sublist 独立规则块存在').toBe('string')
     expect(body).not.toContain('border-inline-start')
     expect(body).not.toContain('padding-inline-start')
     expect(body).not.toContain('border-left')
@@ -394,27 +394,27 @@ describe('样式常量与注入', () => {
 
   it('分组呼吸间距：顶层 .oas-sidenav-list 用 section-gap（10px），子列表兄弟项仍用 item-gap（2px）', () => {
     const listBody = ruleBodyOf('oas-sidenav .oas-sidenav-list')
-    expect(listBody).toBeTruthy()
+    expect(typeof listBody).toBe('string')
     expect(listBody).toContain('gap: var(--oas-sidenav-section-gap, 10px)')
     expect(listBody).not.toContain('item-gap')
   })
 
   it('链接行盒模型：border-box + pad-inline 默认 10px + min-height 默认 32px；组按钮同样 border-box', () => {
     const linkBody = ruleBodyOf('oas-sidenav .oas-sidenav-link')
-    expect(linkBody).toBeTruthy()
+    expect(typeof linkBody).toBe('string')
     expect(linkBody).toContain('box-sizing: border-box')
     expect(linkBody).toContain('min-height: var(--oas-sidenav-link-min-height, 32px)')
     expect(linkBody).toContain(
       'padding: var(--oas-sidenav-link-pad-block, 5px) var(--oas-sidenav-link-pad-inline, 10px)',
     )
     const btnBody = ruleBodyOf('oas-sidenav .oas-sidenav-group-btn')
-    expect(btnBody).toBeTruthy()
+    expect(typeof btnBody).toBe('string')
     expect(btnBody).toContain('box-sizing: border-box')
   })
 
   it('当前页指示条在胶囊内左侧：所有层级链接通用 ::before，3×14px、inset-inline-start 3px', () => {
     const body = ruleBodyOf("oas-sidenav a.oas-sidenav-link[aria-current='page']::before")
-    expect(body, '指示条 ::before 规则块存在（不限定 sublist 层级）').toBeTruthy()
+    expect(typeof body, '指示条 ::before 规则块存在（不限定 sublist 层级）').toBe('string')
     expect(body).toContain("content: ''")
     expect(body).toContain('position: absolute')
     expect(body).toContain('inset-inline-start: var(--oas-sidenav-indicator-inset, 3px)')
@@ -432,7 +432,7 @@ describe('样式常量与注入', () => {
 
   it('tree-lines 属性规则：属性选择器驱动的分组竖向连接线（颜色/padding 走公开变量）', () => {
     const body = ruleBodyOf('oas-sidenav[tree-lines] .oas-sidenav-sublist')
-    expect(body, 'tree-lines 子列表规则块存在').toBeTruthy()
+    expect(typeof body, 'tree-lines 子列表规则块存在').toBe('string')
     expect(body).toContain('border-inline-start: 1px solid var(--oas-sidenav-guide-color, var(--oas-color-border))')
     expect(body).toContain('padding-inline-start: var(--oas-sidenav-guide-pad, 8px)')
     // 默认（无 tree-lines）规则不带连接线

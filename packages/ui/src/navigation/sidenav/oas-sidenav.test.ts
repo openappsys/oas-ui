@@ -70,7 +70,7 @@ describe('OASSidenav（Light-DOM 增强型）', () => {
       const beforeNav = el.querySelector('nav.oas-sidenav-nav')
       const beforeLink = el.querySelector('a.oas-sidenav-link')
       const beforeBtn = el.querySelector('button.oas-sidenav-group-btn')
-      expect(beforeNav, '预置 SSR 子树存在').not.toBeNull()
+      expect(beforeNav).toBeInstanceOf(HTMLElement)
       document.body.appendChild(el) // connectedCallback 在 appendChild 时同步执行（升级完成点）
       expect(el.querySelector('nav.oas-sidenav-nav')).toBe(beforeNav)
       expect(el.querySelector('a.oas-sidenav-link')).toBe(beforeLink)
