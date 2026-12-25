@@ -175,25 +175,30 @@ test('icon 内置主题三件套（sun/moon/monitor）：渲染 SVG 且图形几
       }),
       // 图标墙由 iconNames 动态生成：三枚新名应出现在墙内
       wallNames: [...document.querySelectorAll('#icon-wall .icon-name')].map((n) => n.textContent),
-      // moon 几何回归：沿真实 path 采样 y=8 中线交点，验证内弧向内凹成月牙（非外凸圆环）
+      // moon 几何回归：月牙斜置 40°，对称轴由 y=8 绕 (8,8) 旋至方向 u=(cos40°, sin40°)；
+      // 沿该倾斜对称轴（点 = (8,8) + t·u）采样 getPointAtLength 求交点投影 t，验证内弧内凹且斜置姿态正确
       moonCrossings: (() => {
         const moonIcon = trio.find((el) => el.getAttribute('name') === 'moon')!
         const path = moonIcon.shadowRoot!.querySelector('path') as SVGPathElement
         const len = path.getTotalLength()
-        const pts = Array.from({ length: 801 }, (_, i) => {
+        const rad = (40 * Math.PI) / 180
+        const ux = Math.cos(rad)
+        const uy = Math.sin(rad)
+        const ts: number[] = []
+        let prevT = 0
+        let prevS = 0
+        for (let i = 0; i <= 800; i++) {
           const p = path.getPointAtLength((len * i) / 800)
-          return [p.x, p.y] as const
-        })
-        const xs: number[] = []
-        for (let i = 1; i < pts.length; i++) {
-          const [x0, y0] = pts[i - 1]!
-          const [x1, y1] = pts[i]!
-          // 半开区间符号判定避免采样点恰落在 y=8 顶点时相邻两段重复计数
-          if (((y0 - 8 < 0 && y1 - 8 >= 0) || (y0 - 8 > 0 && y1 - 8 <= 0)) && y0 !== y1) {
-            xs.push(x0 + ((x1 - x0) * (8 - y0)) / (y1 - y0))
+          const t = (p.x - 8) * ux + (p.y - 8) * uy
+          const s = -(p.x - 8) * uy + (p.y - 8) * ux
+          // 半开区间符号判定避免采样点恰落在倾斜轴上时相邻两段重复计数
+          if (i > 0 && ((prevS < 0 && s >= 0) || (prevS > 0 && s <= 0)) && prevS !== s) {
+            ts.push(prevT + ((t - prevT) * -prevS) / (s - prevS))
           }
+          prevT = t
+          prevS = s
         }
-        return xs
+        return ts.sort((a, b) => a - b)
       })(),
     }
   })
@@ -201,7 +206,7 @@ test('icon 内置主题三件套（sun/moon/monitor）：渲染 SVG 且图形几
     expect(item.name).toMatch(/^(sun|moon|monitor)$/)
     expect(item.dOrCx).toMatch(/\S/)
     expect(item.hasStroke, `${item.name} 应走 currentColor 描边`).toBe(true)
-    // getBBox 返回 16×16 viewBox 用户坐标（不含描边）：sun 13.2×13.2、moon 9.5×12.8、monitor 12×11.3，
+    // getBBox 返回 16×16 viewBox 用户坐标（不含描边）：sun 13.2×13.2、moon 斜置后约 12.4×12.7、monitor 12×11.3，
     // 既非空渲染/缩成一点，也不顶满整个画布
     expect(item.geoW).toBeGreaterThan(9)
     expect(item.geoW).toBeLessThan(15)
@@ -209,9 +214,15 @@ test('icon 内置主题三件套（sun/moon/monitor）：渲染 SVG 且图形几
     expect(item.geoH).toBeLessThan(15)
   }
   expect(r.items.map((i) => i.name)).toEqual(['sun', 'moon', 'monitor'])
-  // 月牙 y=8 中线恰两个交点：外缘 x≈2.1、内凹缘 x≈6.0，厚度 ≈3.9（圆环/透镜内缘在 x≈14+，厚度 >11，必失败）
+  // 月牙沿 40° 倾斜对称轴恰两个交点：外缘 t≈-5.90、内凹缘 t≈-2.00，沿轴厚度 ≈3.9（与未斜置 y=8 中线同值，旋转保距）；
+  // 圆环（过心 4 交点或直径厚度 12.8）、外凸透镜（厚度 >13）及未斜置/错角度（外/内缘投影偏离）均必红
   expect(r.moonCrossings.length).toBe(2)
-  const moonThickness = r.moonCrossings[1]! - r.moonCrossings[0]!
+  const [tOuter, tInner] = r.moonCrossings
+  expect(tOuter!).toBeGreaterThan(-5.94)
+  expect(tOuter!).toBeLessThan(-5.86)
+  expect(tInner!).toBeGreaterThan(-2.04)
+  expect(tInner!).toBeLessThan(-1.96)
+  const moonThickness = tInner! - tOuter!
   expect(moonThickness).toBeGreaterThan(3)
   expect(moonThickness).toBeLessThan(4.5)
   for (const name of ['sun', 'moon', 'monitor']) {

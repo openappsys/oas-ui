@@ -145,11 +145,12 @@ describe('主题切换三件套（sun/moon/monitor，对应 config-provider them
     expect(iconRegistry['sun']).toBe(sunPath)
   })
 
-  it('moon（暗色态）= 双弧单 path 实心月牙（stroke→fill，path 几何不变）', () => {
+  it('moon（暗色态）= 双弧单 path 实心月牙（40° 斜置，角朝右上，fill 渲染）', () => {
     const d = /d="([^"]+)"/.exec(moonPath)![1]!
     expect(d.match(/A/g)!.length, '应恰为外弧 + 内弧两段弧').toBe(2)
-    // 外弧 0 1 0（大弧经左缘 x=2.1），内弧 0 0 1（向左内凹至中线 x≈6.0，双弧夹出月牙而非外凸透镜/圆环）
-    expect(d).toBe('M11.6 2.4 A6.4 6.4 0 1 0 11.6 13.6 A5.6 5.6 0 0 1 11.6 2.4 Z')
+    // 外弧 A6.4 6.4 0 1 0 与内弧 A5.6 5.6 0 0 1 半径/flags 不变（旋转保向）：
+    // 绕 (8,8) 斜置 40° 后角端点 (11.6,2.4)/(11.6,13.6) → (14.36,6.02)/(7.16,14.60)，角连线相对竖直向右上倾 40°
+    expect(d).toBe('M14.36 6.02 A6.4 6.4 0 1 0 7.16 14.60 A5.6 5.6 0 0 1 14.36 6.02 Z')
     expect(d.trim().endsWith('Z')).toBe(true)
     expect(moonPath).toContain('fill="currentColor"')
     expect(iconRegistry['moon']).toBe(moonPath)
