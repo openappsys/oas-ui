@@ -1646,7 +1646,7 @@
   "oas-dropdown": {
     "attrs": {
       "arrow": "Whether to show the arrow pointing at the trigger (`arrow=\"false\"` hides it; the skeleton is kept)",
-      "arrow-point-at-center": "Pin the arrow to the panel center (by default the arrow follows the trigger's projection, so it still points at the trigger even after viewport-avoidance shifting)",
+      "arrow-point-at-center": "The arrow always tracks the trigger center projection with panel-edge safe clamping (it keeps following the trigger after viewport-avoidance shifts or `-start`/`-end` suffix alignment); kept for compatibility, behaving identically whether set or not",
       "auto-adjust-overflow": "Auto-flip/avoid when there is not enough viewport space (`auto-adjust-overflow=\"false\"` disables it; the panel may overflow the viewport)",
       "items": "Menu items JSON",
       "open": "Controlled display (boolean attribute; expands when present)",

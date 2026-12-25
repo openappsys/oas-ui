@@ -183,8 +183,9 @@ const STYLE = `
 /* 箭头：12px 菱形旋转 45°，底色与菜单面板同色；按 data-placement 基向落在面板对应边上，尖端指向触发元素。
    旋转后原 border-top/right/bottom/left 依次对应菱形右上/右下/左下/左上边，
    取「汇于尖端」的两条外露边带边框色，与 oas-menu 的 1px 描边无缝衔接。
-   十字轴默认居中（var(--arrow-x/y) 兜底 calc(50% - 箭头尺寸/2)，默认 6px）；point-at-center=false 时由 JS
-   写内联偏移，面板被视口避让偏移时箭头仍指向触发元素。
+   交叉轴默认对准触发器中心投影：由 JS 按投影计算内联 --arrow-x/y（含面板安全边距夹取，
+   视口避让偏移后仍指向触发器）；与面板居中重合时不写内联值，回落 var(--arrow-x/y) 的
+   calc(50% - 箭头尺寸/2) 居中兜底。
    12 向 placement 使 data-placement 带 -start/-end 后缀，落边规则用属性前缀匹配（^=）。 */
 .arrow {
   position: absolute;
@@ -1139,15 +1140,14 @@ export class OASDropdown extends OASElement {
   }
 
   /**
-   * 箭头定位：arrow-point-at-center=true 时箭头精确指向锚点中心（投影到面板边 + 边缘夹取，箭头尖端不越出面板圆角）；
-   * 面板被视口避让偏移后箭头仍指向触发元素。默认（无该属性）箭头保持面板居中（CSS calc）。
-   * 12 向 placement 下按基向判断主轴（data-placement 前缀匹配）。
+   * 箭头定位：箭头始终对准触发器（anchor）中心在面板交叉轴上的投影，并按面板安全边距（ARROW_PAD）夹取；
+   * 面板被视口避让偏移或 -start/-end 对齐后仍指向触发器。计算偏移与 CSS 居中兜底重合时不写内联样式。
+   * arrow-point-at-center 为兼容保留属性（设与不设行为一致）。12 向 placement 按 data-placement 基向判断交叉轴。
    */
   private positionArrow(): void {
     if (!this.arrowEl || !this.anchorEl || !this.anchor) return
     const show = this.getAttr('arrow', 'true') !== 'false'
-    // 默认箭头面板居中；arrow-point-at-center 时箭头精确指向锚点中心（与 tooltip/popover 及 pointAtCenter 语义一致）
-    if (!show || !this.hasAttr('arrow-point-at-center')) {
+    if (!show) {
       this.arrowEl.style.removeProperty('--arrow-x')
       this.arrowEl.style.removeProperty('--arrow-y')
       return
@@ -1156,17 +1156,29 @@ export class OASDropdown extends OASElement {
     const panelRect = this.anchorEl.getBoundingClientRect()
     const placement = this.anchorEl.getAttribute('data-placement') ?? ''
     const clamp = (v: number, max: number): number => Math.max(ARROW_PAD, Math.min(v, max))
-    // 箭头宽高走 token（与 CSS 同一真源）：宿主改形状时 clamp 边界同步跟随
+    // 箭头宽高走 token（与 CSS 同一真源）：宿主改形状时居中判断与 clamp 边界同步跟随
     const arrowW = cssVarPx(this, '--oas-dropdown-arrow-width', 12)
     const arrowH = cssVarPx(this, '--oas-dropdown-arrow-height', 12)
     if (placement.startsWith('top') || placement.startsWith('bottom')) {
       const center = anchorRect.left + anchorRect.width / 2
       const x = clamp(center - panelRect.left - arrowW / 2, panelRect.width - ARROW_PAD - arrowW)
+      const cssCenterOffset = panelRect.width / 2 - arrowW / 2
+      if (Math.abs(x - cssCenterOffset) <= 0.5) {
+        this.arrowEl.style.removeProperty('--arrow-x')
+        this.arrowEl.style.removeProperty('--arrow-y')
+        return
+      }
       this.arrowEl.style.setProperty('--arrow-x', `${x}px`)
       this.arrowEl.style.removeProperty('--arrow-y')
     } else {
       const center = anchorRect.top + anchorRect.height / 2
       const y = clamp(center - panelRect.top - arrowH / 2, panelRect.height - ARROW_PAD - arrowH)
+      const cssCenterOffset = panelRect.height / 2 - arrowH / 2
+      if (Math.abs(y - cssCenterOffset) <= 0.5) {
+        this.arrowEl.style.removeProperty('--arrow-x')
+        this.arrowEl.style.removeProperty('--arrow-y')
+        return
+      }
       this.arrowEl.style.setProperty('--arrow-y', `${y}px`)
       this.arrowEl.style.removeProperty('--arrow-x')
     }

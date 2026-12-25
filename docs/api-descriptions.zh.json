@@ -1595,7 +1595,7 @@
   "oas-dropdown": {
     "attrs": {
       "arrow": "是否显示指向触发元素的箭头（`arrow=\"false\"` 隐藏，骨架保留）",
-      "arrow-point-at-center": "箭头固定指向面板中心（默认按触发元素投影定位，面板被视口避让偏移时箭头仍指向触发元素）",
+      "arrow-point-at-center": "箭头始终对准触发器中心投影并做面板边缘安全夹取（视口避让偏移或 `-start`/`-end` 后缀对齐后仍跟随触发器）；本属性为兼容保留，设与不设行为一致",
       "auto-adjust-overflow": "视口空间不足时自动翻转/避让（`auto-adjust-overflow=\"false\"` 关闭，面板可越出视口）",
       "items": "菜单项 JSON",
       "open": "受控显示（布尔属性，存在即展开）",

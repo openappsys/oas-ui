@@ -218,8 +218,9 @@ describe('OASDropdown split 下拉按钮', () => {
 })
 
 // —— P2 补缺：箭头——
-// 面板带指向触发元素的箭头（默认显示）：`arrow="false"` 隐藏；`arrow-point-at-center`
-// 固定指向面板中心（默认按触发元素投影定位）；`auto-adjust-overflow="false"` 关闭视口翻转。
+// 面板带指向触发元素的箭头（默认显示）：`arrow="false"` 隐藏；箭头默认恒对准触发器中心投影
+// 并按面板安全边距夹取（`arrow-point-at-center` 为兼容保留属性，设与不设行为一致）；
+// `auto-adjust-overflow="false"` 关闭视口翻转。
 
 describe('OASDropdown 箭头（arrow）', () => {
   beforeEach(() => {
@@ -264,6 +265,37 @@ describe('OASDropdown 箭头（arrow）', () => {
     setViewport(1280, 800)
     el.setAttribute('open', '')
     return el
+  }
+
+  type RectInit = { left: number; top: number; width: number; height: number }
+
+  /**
+   * 按给定触发器/面板矩形与视口挂载并打开；面板桩矩形必须与 position() 实算 style.left/top
+   * 完全一致（computePosition 落点），防止桩几何与组件真实定位脱节
+   */
+  function mountArrowAt(
+    attrs: Record<string, string>,
+    anchorRect: RectInit,
+    panelRect: RectInit,
+    beforeOpen?: (el: OASDropdown) => void,
+  ): OASDropdown {
+    setViewport(1280, 800)
+    const el = mount(attrs)
+    stubRect(el.querySelector('button')!, anchorRect)
+    stubRect(anchorEl(el), panelRect)
+    beforeOpen?.(el)
+    el.setAttribute('open', '')
+    expect(anchorEl(el).style.left).toBe(`${panelRect.left}px`)
+    expect(anchorEl(el).style.top).toBe(`${panelRect.top}px`)
+    return el
+  }
+
+  function arrowX(el: OASDropdown): string {
+    return arrowOf(el).style.getPropertyValue('--arrow-x')
+  }
+
+  function arrowY(el: OASDropdown): string {
+    return arrowOf(el).style.getPropertyValue('--arrow-y')
   }
 
   it('箭头元素存在：part=arrow + data-popper-arrow + aria-hidden，不破坏菜单渲染', async () => {
@@ -319,21 +351,214 @@ describe('OASDropdown 箭头（arrow）', () => {
     expect(arrowOf(shown).hasAttribute('hidden')).toBe(false)
   })
 
-  it('point-at-center（默认 false）：箭头沿面板边指向触发元素中心（锚点中心投影 + 边距夹取）', () => {
-    const el = mountOpen({ placement: 'bottom' })
-    const arrow = arrowOf(el)
-    // 锚点中心 x = 400 + 40 = 440；面板 left=350 → 投影 90 - 箭头半宽 4 = 86 → --arrow-x: 86px
-    expect(arrow.style.getPropertyValue('--arrow-x')).toBe('')
-    expect(arrow.style.getPropertyValue('--arrow-y')).toBe('')
+  it('默认（不设 arrow-point-at-center）bottom-end 窄触发器 + 宽面板：箭头跟随触发器中心投影而非面板居中', () => {
+    // 触发器 [400, 448] 中心 424；bottom-end 面板右缘对齐 448、宽 200 → left=248、面板中心 348
+    const el = mountArrowAt(
+      { placement: 'bottom-end' },
+      { left: 400, top: 300, width: 48, height: 32 },
+      { left: 248, top: 340, width: 200, height: 100 },
+    )
+    expect(anchorEl(el).getAttribute('data-placement')).toBe('bottom-end')
+    // --arrow-x = 424 - 248 - 6 = 170；CSS 居中偏移为 200/2 - 6 = 94
+    expect(arrowX(el)).toBe('170px')
+    expect(arrowY(el)).toBe('')
+    const offset = Number.parseFloat(arrowX(el))
+    const arrowCenterX = 248 + offset + 12 / 2
+    expect(Math.abs(arrowCenterX - 424)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(offset - 94)).toBeGreaterThan(10)
   })
 
-  it('arrow-point-at-center=true：不写内联偏移，箭头居中（CSS calc 兜底走 token 分量）', () => {
-    const el = mountOpen({ placement: 'bottom', 'arrow-point-at-center': '' })
-    const arrow = arrowOf(el)
-    expect(arrow.style.getPropertyValue('--arrow-x')).toBe('84px')
-    expect(arrow.style.getPropertyValue('--arrow-y')).toBe('')
+  it('默认居中 bottom 未被视口夹取（锚点中心与面板中心重合）：不写内联偏移，走 CSS 居中兜底', () => {
+    // 触发器 [400, 480] 中心 440，面板 [340, 540] 中心同为 440 → 计算偏移 94 与 CSS calc(50% - 6px) 一致
+    const el = mountArrowAt(
+      { placement: 'bottom' },
+      { left: 400, top: 300, width: 80, height: 32 },
+      { left: 340, top: 340, width: 200, height: 100 },
+    )
+    expect(anchorEl(el).getAttribute('data-placement')).toBe('bottom')
+    expect(arrowX(el)).toBe('')
+    expect(arrowY(el)).toBe('')
     const styleText = readShadowStyleText(el.shadowRoot!)
     expect(styleText).toContain('left: var(--arrow-x, calc(50% - var(--oas-dropdown-arrow-width, 12px) / 2))')
+
+    // 先处于非居中偏移态，再回到中心重合态：旧内联偏移必须被清掉（DOM 干净守卫）
+    // bottom-end 实算 left = 400 + 80 - 200 = 280（桩同步为 280），x = 440 - 280 - 6 = 154
+    stubRect(anchorEl(el), { left: 280, top: 340, width: 200, height: 100 })
+    el.setAttribute('placement', 'bottom-end')
+    expect(anchorEl(el).style.left).toBe('280px')
+    expect(anchorEl(el).style.top).toBe('340px')
+    expect(arrowX(el)).toBe('154px')
+    stubRect(anchorEl(el), { left: 340, top: 340, width: 200, height: 100 })
+    el.setAttribute('placement', 'bottom')
+    expect(anchorEl(el).style.left).toBe('340px')
+    expect(arrowX(el)).toBe('')
+    expect(arrowY(el)).toBe('')
+  })
+
+  it('默认居中 bottom 被视口右缘挤偏：箭头内联偏移跟住触发器中心（不随面板停在偏移后的中心）', () => {
+    // 触发器 [1192, 1240] 中心 1216；bottom 面板宽 200 理想 left=1116 超视口 → 被夹取到 1280-200-4=1076（面板中心 1176）
+    const el = mountArrowAt(
+      { placement: 'bottom' },
+      { left: 1192, top: 300, width: 48, height: 32 },
+      { left: 1076, top: 340, width: 200, height: 100 },
+    )
+    expect(anchorEl(el).getAttribute('data-placement')).toBe('bottom')
+    expect(anchorEl(el).style.left).toBe('1076px')
+    // x = clamp(1216 - 1076 - 6, 180) = 134（CSS 居中为 94，差 40 > 0.5 必须写内联）
+    expect(arrowX(el)).toBe('134px')
+    const arrowCenterX = 1076 + Number.parseFloat(arrowX(el)) + 6
+    expect(Math.abs(arrowCenterX - 1216)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(arrowCenterX - 1176)).toBeGreaterThan(10)
+  })
+
+  it('面板边缘安全夹取边界：投影超出窄面板时偏移夹在 [ARROW_PAD, panelWidth - ARROW_PAD - arrowW] 内', () => {
+    // 面板宽 120、arrowW=12 → 合法区间 [8, 100]，CSS 居中为 54。
+    // 左夹取：触发器 [0, 16] 中心 8，面板理想 left = 8-60 = -52 被视口左缘夹到 4（面板中心 64）→ x = clamp(8-4-6, 100) = 8
+    const leftEl = mountArrowAt(
+      { placement: 'bottom' },
+      { left: 0, top: 300, width: 16, height: 32 },
+      { left: 4, top: 340, width: 120, height: 100 },
+    )
+    expect(anchorEl(leftEl).getAttribute('data-placement')).toBe('bottom')
+    expect(arrowX(leftEl)).toBe('8px')
+    expect(Number.parseFloat(arrowX(leftEl))).toBeGreaterThanOrEqual(8)
+    expect(Number.parseFloat(arrowX(leftEl))).toBeLessThanOrEqual(100)
+    expect(Math.abs(Number.parseFloat(arrowX(leftEl)) - 54)).toBeGreaterThan(10)
+    document.body.innerHTML = ''
+
+    // 右夹取：触发器 [1264, 1280] 中心 1272，面板理想 left = 1272-60 = 1212 被视口右缘夹到 1280-120-4 = 1156 → x = clamp(110, 100) = 100
+    const rightEl = mountArrowAt(
+      { placement: 'bottom' },
+      { left: 1264, top: 300, width: 16, height: 32 },
+      { left: 1156, top: 340, width: 120, height: 100 },
+    )
+    expect(anchorEl(rightEl).getAttribute('data-placement')).toBe('bottom')
+    expect(arrowX(rightEl)).toBe('100px')
+    expect(Number.parseFloat(arrowX(rightEl))).toBeGreaterThanOrEqual(8)
+    expect(Number.parseFloat(arrowX(rightEl))).toBeLessThanOrEqual(100)
+    expect(Math.abs(Number.parseFloat(arrowX(rightEl)) - 54)).toBeGreaterThan(10)
+  })
+
+  it('极窄面板（panelWidth < 2*ARROW_PAD + arrowW）夹取上界小于下界时偏移仍收敛为确定性有限值、不产生 NaN', () => {
+    // 面板宽 20 → 上界 max = 20 - 8 - 12 = 0 < 下界 8；触发器中心 8 使理想面板 left = 8-10 = -2 被视口左缘夹到 4
+    // x = Math.max(8, Math.min(8-4-6, 0)) = Math.max(8, -2) = 8（CSS 居中为 4，差 4 > 0.5 写内联）；
+    // 该超窄几何下菱形外角会略越出面板右缘，此处锁定的是偏移值确定性而非外角不出界。
+    const el = mountArrowAt(
+      { placement: 'bottom' },
+      { left: 0, top: 300, width: 16, height: 32 },
+      { left: 4, top: 340, width: 20, height: 100 },
+    )
+    expect(anchorEl(el).getAttribute('data-placement')).toBe('bottom')
+    expect(arrowX(el)).toBe('8px')
+    expect(arrowX(el).includes('NaN')).toBe(false)
+    expect(Number.isFinite(Number.parseFloat(arrowX(el)))).toBe(true)
+    expect(arrowY(el)).toBe('')
+  })
+
+  it('箭头尺寸与夹取边界读取 --oas-dropdown-arrow-width token（不读旋转后 getBoundingClientRect）', () => {
+    // 右夹取几何：触发器中心 1272，面板宽 120 被夹到 left=1156；arrowW=20 在首次 positionArrow 即生效
+    const el = mountArrowAt(
+      { placement: 'bottom' },
+      { left: 1264, top: 300, width: 16, height: 32 },
+      { left: 1156, top: 340, width: 120, height: 100 },
+      (node) => node.style.setProperty('--oas-dropdown-arrow-width', '20px'),
+    )
+    // arrowW=20 → max = 120 - 8 - 20 = 92，x = clamp(1272 - 1156 - 10 = 106, 92) = 92（默认 12px 时为 100）
+    expect(anchorEl(el).style.left).toBe('1156px')
+    expect(arrowX(el)).toBe('92px')
+    expect(arrowY(el)).toBe('')
+  })
+
+  it('arrow-point-at-center 有/无在同一非居中几何下产生完全相同的偏移（兼容保留属性）', () => {
+    const el = mountArrowAt(
+      { placement: 'bottom-end' },
+      { left: 400, top: 300, width: 48, height: 32 },
+      { left: 248, top: 340, width: 200, height: 100 },
+    )
+    const withoutAttr = arrowX(el)
+    expect(withoutAttr).toBe('170px')
+    el.setAttribute('arrow-point-at-center', '')
+    expect(arrowX(el)).toBe(withoutAttr)
+    el.setAttribute('arrow-point-at-center', 'true')
+    expect(arrowX(el)).toBe(withoutAttr)
+    el.removeAttribute('arrow-point-at-center')
+    expect(arrowX(el)).toBe(withoutAttr)
+  })
+
+  it('arrow="false" 隐藏箭头并清空已写入的 --arrow-x / --arrow-y；重新开启后恢复', () => {
+    const el = mountArrowAt(
+      { placement: 'bottom-end' },
+      { left: 400, top: 300, width: 48, height: 32 },
+      { left: 248, top: 340, width: 200, height: 100 },
+    )
+    expect(arrowX(el)).toBe('170px')
+    el.setAttribute('arrow', 'false')
+    expect(arrowOf(el).hasAttribute('hidden')).toBe(true)
+    expect(arrowX(el)).toBe('')
+    expect(arrowY(el)).toBe('')
+
+    el.setAttribute('arrow', 'true')
+    expect(arrowOf(el).hasAttribute('hidden')).toBe(false)
+    expect(arrowX(el)).toBe('170px')
+
+    // 竖直轴（left 基向 --arrow-y）在 arrow="false" 时同样清空
+    // left-start 实算 left = 400 - 160 - 8 = 232、top = 300（触发器中心 Y=316 → y = 316-300-6 = 10）
+    stubRect(anchorEl(el), { left: 232, top: 300, width: 160, height: 200 })
+    el.setAttribute('placement', 'left-start')
+    expect(anchorEl(el).style.left).toBe('232px')
+    expect(anchorEl(el).style.top).toBe('300px')
+    expect(arrowY(el)).toBe('10px')
+    expect(arrowX(el)).toBe('')
+    el.setAttribute('arrow', 'false')
+    expect(arrowOf(el).hasAttribute('hidden')).toBe(true)
+    expect(arrowX(el)).toBe('')
+    expect(arrowY(el)).toBe('')
+  })
+
+  it('主轴切换清理另一轴内联偏移：left-start 写 --arrow-y → bottom-end 写 --arrow-x 且 --arrow-y 清空', () => {
+    // 触发器中心 (624, 316)：left-start 面板 [432, 592]×[300, 500] → y = 316 - 300 - 6 = 10（CSS 居中 y=94）
+    const el = mountArrowAt(
+      { placement: 'left-start' },
+      { left: 600, top: 300, width: 48, height: 32 },
+      { left: 432, top: 300, width: 160, height: 200 },
+    )
+    expect(anchorEl(el).getAttribute('data-placement')).toBe('left-start')
+    expect(arrowY(el)).toBe('10px')
+    expect(arrowX(el)).toBe('')
+
+    // 切 bottom-end：面板右缘贴触发器右缘 648、宽 160 → left=488，x = 624 - 488 - 6 = 130
+    stubRect(anchorEl(el), { left: 488, top: 340, width: 160, height: 100 })
+    el.setAttribute('placement', 'bottom-end')
+    expect(anchorEl(el).style.left).toBe('488px')
+    expect(anchorEl(el).style.top).toBe('340px')
+    expect(anchorEl(el).getAttribute('data-placement')).toBe('bottom-end')
+    expect(arrowX(el)).toBe('130px')
+    expect(arrowY(el)).toBe('')
+  })
+
+  it('12 向按基向选交叉轴：top-start 用 --arrow-x 指水平中心，left-end 用 --arrow-y 指垂直中心', () => {
+    // top-start：基向 top → 水平交叉轴；触发器中心 X=524、面板 left=500 → x = 524-500-6 = 18
+    const topEl = mountArrowAt(
+      { placement: 'top-start' },
+      { left: 500, top: 400, width: 48, height: 32 },
+      { left: 500, top: 292, width: 200, height: 100 },
+    )
+    expect(anchorEl(topEl).getAttribute('data-placement')).toBe('top-start')
+    expect(arrowX(topEl)).toBe('18px')
+    expect(arrowY(topEl)).toBe('')
+    expect(Math.abs(500 + Number.parseFloat(arrowX(topEl)) + 6 - 524)).toBeLessThanOrEqual(0.5)
+    document.body.innerHTML = ''
+
+    // left-end：基向 left → 竖直交叉轴；面板 top = 432 - 200 = 232，触发器中心 Y=416 → y = 416-232-6 = 178
+    const leftEl = mountArrowAt(
+      { placement: 'left-end' },
+      { left: 600, top: 400, width: 48, height: 32 },
+      { left: 472, top: 232, width: 120, height: 200 },
+    )
+    expect(anchorEl(leftEl).getAttribute('data-placement')).toBe('left-end')
+    expect(arrowY(leftEl)).toBe('178px')
+    expect(arrowX(leftEl)).toBe('')
+    expect(Math.abs(232 + Number.parseFloat(arrowY(leftEl)) + 6 - 416)).toBeLessThanOrEqual(0.5)
   })
 
   it('auto-adjust-overflow=false：视口不足不翻转（placement 严格保持请求值，可越出视口）', () => {
@@ -558,12 +783,12 @@ describe('OASDropdown 12 向 placement', () => {
     expect(anchorEl(el).style.top).toBe('740px') // 732 + 8
   })
 
-  it('12 向 placement 箭头仍按基向落边（data-placement 前缀匹配 + arrow-point-at-center 投影）', async () => {
-    const el = mountOpen({ placement: 'bottom-start', 'arrow-point-at-center': '' })
+  it('12 向 placement 箭头仍按基向落边（data-placement 前缀匹配 + 默认锚点中心投影）', async () => {
+    const el = mountOpen({ placement: 'bottom-start' })
     const arrow = el.shadowRoot!.querySelector<HTMLElement>('[data-popper-arrow]')!
     expect(window.getComputedStyle(arrow).getPropertyValue('top')).toBe('calc(12px / -2)')
     // happy-dom 的 stub 矩形不随 style.left 更新：把面板矩形同步为对齐落位（left=400）后
-    // 重新定位（滚动触发），验证 12 向对齐下箭头投影仍指向锚点中心：440 - 400 - 4 = 36
+    // 重新定位（滚动触发），验证 12 向对齐下箭头投影仍指向锚点中心：440 - 400 - 6 = 34（arrowW/2 = 6）
     stubRect(anchorEl(el), { left: 400, top: 340, width: 200, height: 100 })
     window.dispatchEvent(new Event('scroll'))
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))

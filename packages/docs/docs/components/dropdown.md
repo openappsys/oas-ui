@@ -130,7 +130,7 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
 
 ## 箭头
 
-菜单面板带指向触发元素的箭头。`arrow` 属性控制显隐（默认显示，`arrow="false"` 隐藏）；`arrow-point-at-center` 让箭头固定指向面板中心（默认按触发元素投影定位，面板被视口避让偏移时箭头仍指向触发元素）；`auto-adjust-overflow` 控制视口空间不足时是否自动翻转（默认开启）。
+菜单面板带指向触发元素的箭头。箭头默认始终对准触发器中心在面板边上的投影，并按面板安全边距做边缘夹取——即使 `placement` 采用 `-start`/`-end` 后缀对齐或面板被视口避让偏移后，箭头仍跟随触发器中心。`arrow` 属性控制显隐（默认显示，`arrow="false"` 隐藏）；`arrow-point-at-center` 为兼容保留属性（默认即上述跟随行为，设与不设效果一致）；`auto-adjust-overflow` 控制视口空间不足时是否自动翻转/避让（默认开启，`auto-adjust-overflow="false"` 关闭）。
 
 <DemoBlock title="带箭头">
   <oas-dropdown id="dd-arrow" placement="bottom" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
@@ -149,13 +149,16 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
   </oas-space>
 </DemoBlock>
 
-<DemoBlock title="箭头指向中心与关闭翻转">
+<DemoBlock title="箭头跟随与关闭翻转">
   <oas-space size="small">
-    <oas-dropdown arrow-point-at-center items='[{"label":"编辑","value":"edit","kind":"action"}]'>
-      <oas-button>arrow-point-at-center</oas-button>
+    <oas-dropdown placement="bottom-end" items='[{"label":"编辑当前项目的基础配置","value":"edit","kind":"action"},{"label":"复制完整配置到其他工作区","value":"copy","kind":"action"}]'>
+      <oas-button>示例</oas-button>
     </oas-dropdown>
     <oas-dropdown auto-adjust-overflow="false" items='[{"label":"编辑","value":"edit","kind":"action"}]'>
       <oas-button>auto-adjust-overflow="false"</oas-button>
+    </oas-dropdown>
+    <oas-dropdown arrow-point-at-center placement="bottom-end" items='[{"label":"编辑当前项目的基础配置","value":"edit2","kind":"action"},{"label":"复制完整配置到其他工作区","value":"copy2","kind":"action"}]'>
+      <oas-button>arrow-point-at-center（兼容）</oas-button>
     </oas-dropdown>
   </oas-space>
 </DemoBlock>
@@ -520,7 +523,7 @@ onMounted(() => {
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | `arrow` | 是否显示指向触发元素的箭头（`arrow="false"` 隐藏，骨架保留） | `string` | `true` |
-| `arrow-point-at-center` | 箭头固定指向面板中心（默认按触发元素投影定位，面板被视口避让偏移时箭头仍指向触发元素） | `boolean` | — |
+| `arrow-point-at-center` | 箭头始终对准触发器中心投影并做面板边缘安全夹取（视口避让偏移或 `-start`/`-end` 后缀对齐后仍跟随触发器）；本属性为兼容保留，设与不设行为一致 | — | — |
 | `auto-adjust-overflow` | 视口空间不足时自动翻转/避让（`auto-adjust-overflow="false"` 关闭，面板可越出视口） | `string` | `true` |
 | `close-on-scroll` | 页面滚动时关闭浮层（默认重定位跟随；true 时滚动即关） | `boolean` | — |
 | `disabled` | 整体禁用：不响应任何触发 | `boolean` | — |

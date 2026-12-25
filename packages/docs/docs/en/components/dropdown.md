@@ -130,7 +130,7 @@ Touch devices (`pointer: coarse`, e.g. phones and tablets) have no stable hover 
 
 ## Arrow
 
-The menu panel shows an arrow pointing at the trigger element . The `arrow` attribute toggles it (shown by default; `arrow="false"` hides it). `arrow-point-at-center` pins the arrow to the panel center (by default the arrow follows the trigger's projection, so it still points at the trigger even after viewport-avoidance shifting). `auto-adjust-overflow` controls whether the placement auto-flips when there is not enough viewport space (enabled by default).
+The menu panel shows an arrow pointing at the trigger element. By default the arrow always tracks the trigger's center projection on the panel edge with safe-margin clamping — it keeps following the trigger's center even with `-start`/`-end` alignment suffixes or after viewport-avoidance shifting. The `arrow` attribute toggles it (shown by default; `arrow="false"` hides it). `arrow-point-at-center` is kept for compatibility (this tracking behavior is already the default, so setting it makes no difference). `auto-adjust-overflow` controls whether the placement auto-flips/avoids when there is not enough viewport space (enabled by default; `auto-adjust-overflow="false"` disables it).
 
 <DemoBlock title="With arrow">
   <oas-dropdown id="dd-arrow" placement="bottom" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
@@ -149,13 +149,16 @@ The menu panel shows an arrow pointing at the trigger element . The `arrow` attr
   </oas-space>
 </DemoBlock>
 
-<DemoBlock title="Arrow at center & no overflow adjust">
+<DemoBlock title="Arrow tracking and overflow flip">
   <oas-space size="small">
-    <oas-dropdown arrow-point-at-center items='[{"label":"Edit","value":"edit","kind":"action"}]'>
-      <oas-button>arrow-point-at-center</oas-button>
+    <oas-dropdown placement="bottom-end" items='[{"label":"Edit current project configuration","value":"edit","kind":"action"},{"label":"Copy full settings to workspace","value":"copy","kind":"action"}]'>
+      <oas-button>Menu</oas-button>
     </oas-dropdown>
     <oas-dropdown auto-adjust-overflow="false" items='[{"label":"Edit","value":"edit","kind":"action"}]'>
       <oas-button>auto-adjust-overflow="false"</oas-button>
+    </oas-dropdown>
+    <oas-dropdown arrow-point-at-center placement="bottom-end" items='[{"label":"Edit current project configuration","value":"edit2","kind":"action"},{"label":"Copy full settings to workspace","value":"copy2","kind":"action"}]'>
+      <oas-button>arrow-point-at-center (compat)</oas-button>
     </oas-dropdown>
   </oas-space>
 </DemoBlock>
@@ -521,7 +524,7 @@ onMounted(() => {
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
 | `arrow` | Whether to show the arrow pointing at the trigger (`arrow="false"` hides it; the skeleton is kept) | `string` | `true` |
-| `arrow-point-at-center` | Pin the arrow to the panel center (by default the arrow follows the trigger's projection, so it still points at the trigger even after viewport-avoidance shifting) | `boolean` | — |
+| `arrow-point-at-center` | The arrow always tracks the trigger center projection with panel-edge safe clamping (it keeps following the trigger after viewport-avoidance shifts or `-start`/`-end` suffix alignment); kept for compatibility, behaving identically whether set or not | — | — |
 | `auto-adjust-overflow` | Auto-flip/avoid when there is not enough viewport space (`auto-adjust-overflow="false"` disables it; the panel may overflow the viewport) | `string` | `true` |
 | `close-on-scroll` | Close the popover on page scroll (default repositions to follow; true closes on scroll) | `boolean` | — |
 | `disabled` | Disable entirely: no trigger response | `boolean` | — |

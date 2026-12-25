@@ -25,6 +25,15 @@
 
 ---
 
+## 未发布：oas-dropdown 箭头默认跟随触发器中心投影
+
+- 目标：`oas-dropdown` 箭头（`arrow` 默认显示）在 `-start`/`-end` 后缀对齐或面板被视口避让偏移时仍准确指向触发器。此前默认把箭头放在面板正中，窄触发器配宽菜单右对齐时面板中心落在触发器投影区间之外，箭头指向空白；同时文档与 API 描述把 `arrow-point-at-center` 的含义写反（写成「固定指向面板中心、默认按触发器投影」，与实现相反），导致使用者与业务模板误判默认行为。
+- 形态：默认（只要 `arrow !== 'false'`）即把箭头对准触发器中心在面板交叉轴上的投影，并按面板安全边距（`ARROW_PAD`）夹取；与面板居中重合（差值 ≤0.5px）时不写内联 `--arrow-x`/`--arrow-y`、走 CSS 居中兜底；写一轴时清另一轴，避免主轴切换后残留；`arrow="false"` 隐藏箭头并清空内联偏移。`arrow-point-at-center` 作为公开属性保留（不移除、不报错），行为与默认一致，文档明确标注「兼容保留，设与不设行为一致」。中英文组件文档「箭头」小节正文改写为真实行为，demo 改为 `bottom-end` 短按钮宽菜单默认跟随示例 + `auto-adjust-overflow="false"` + 兼容属性演示。
+- 边界与不做项：不删除 `arrow-point-at-center`（遵守非 major 不移除公开属性的废弃政策，也不走墓碑流程）；不改 `oas-tooltip` 的箭头口径（其另有 `arrow-position` 的 `center`/`side`/`merge` 三态语义，若需调整另行立项）；不改 `ARROW_PAD` 安全边距常量值；不为让扫描器推断类型而加无运行时意义的 `hasAttr` 假调用（`api-manifest` 按扫描器原生规则保留 `name` 与 `observed`，CEM 类型仍输出 `boolean`）；不改动其它浮层组件既有定位行为。
+- 验收：组件单测覆盖默认 `bottom-end` 投影、居中零内联守卫、视口挤偏跟随、左右夹取边界、token 宽高、属性等价、`arrow` 开关清理、主轴切换清理、各基向交叉轴归属与极窄面板确定性，且桩矩形与组件实算 `style.left`/`style.top` 硬断言一致；新增 `qa-regression/dropdown-arrow.spec.ts` 三引擎真实浏览器几何回归（`bottom-end` 浅/暗、右缘 shift 后 `bottom`、普通居中 `bottom`、`arrow="false"`、RTL `bottom-start`）全过；中英文 `dropdown.md` 与 `api-descriptions` 文案准确且表格经 `api:gen` 生成；`api:check` 中 `oas-dropdown` 零漂移；浅/暗截图人工核对箭头指向与排版；`build`、`typecheck`、`format:check`、`qa:audit:check`、`docs:check`、`llms:check`、`stats:check`、`perf:size` 通过，`CHANGELOG` 落 `[未发布]`（版本号由用户定）。
+
+---
+
 ## 未发布：oas-map 数据地图（choropleth）
 
 - 目标：为统计看板与报表场景补齐数据可视化的地理维度——分区着色地图（choropleth）。与 oas-chart 同族的自研纯 SVG 渲染、零第三方依赖；区划 GeoJSON 与数值序列全部宿主注入（组合组件准入三门槛：数据契约外置——边界数据/业务数值均不内置；模式可裁剪——钻取编排、投影选项、标注层均为独立子路径按需；品类成熟稳定——分区着色是 BI/报表稳定形态）。

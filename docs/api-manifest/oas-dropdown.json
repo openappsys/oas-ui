@@ -38,7 +38,6 @@
     },
     {
       "name": "arrow-point-at-center",
-      "type": "boolean",
       "observed": true
     },
     {
