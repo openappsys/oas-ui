@@ -28,11 +28,11 @@
 | `DEP-REMOVED-0003` | `@oas-ui/icons` | export | `iconRegistry / iconNames (root entry)` | `@oas-ui/icons/registry` | removed | 未定 |
 | `DEP-REMOVED-0004` | `@oas-ui/theme` | css-var | `--oas-glass-refraction` | — | removed | 未定 |
 | `DEP-EXPORT-0001` | `@oas-ui/ui` | package-export | `@oas-ui/ui/data/table/core` | `@oas-ui/ui/data/table` | removed | 2.6.5 |
-| `DEP-EXPORT-0002` | `@oas-ui/ui` | package-export | `@oas-ui/ui/dist/cdn/<族>.js 隐式附带 theme-editor（任意族包加载即注册）` | `@oas-ui/ui/framework/theme-editor` | announced | 2.7.5 |
+| `DEP-EXPORT-0002` | `@oas-ui/ui` | package-export | `@oas-ui/ui/dist/cdn/<族>.js 隐式附带 theme-editor（任意族包加载即注册）` | `@oas-ui/ui/framework/theme-editor` | removed | 2.7.3 |
 | `DEP-EXPORT-0003` | `@oas-ui/ui` | package-export | `@oas-ui/ui/dist/cdn.js 含全部 11 族（含 commerce/workbench/conversation 场景族）` | `@oas-ui/ui/dist/cdn.all.js（全量，v2.7.3 起可用）；通用场景 v2.8.0 起直接用 cdn.js` | announced | 2.8.0 |
 
 **经批准的非 major 提升例外**（单点豁免，removeIn 须为同 major 且严格高于当前版本的合法 x.y.z）：
 
 - `DEP-EXPORT-0001`（@oas-ui/ui/data/table/core，removeIn 2.6.5）：默认入口的等价别名（非独立 API 面，re-export 同一构造器），v2.6.4 已随默认入口语义切换预告 v2.6.5 移除；经用户批准提前一个 minor 移除，属单点例外，不构成任何先例（批准：用户（2026-10-28，发布前明确批准））
-- `DEP-EXPORT-0002`（@oas-ui/ui/dist/cdn/<族>.js 隐式附带 theme-editor（任意族包加载即注册），removeIn 2.7.5）：CDN 族包隐式附带 theme-editor 属未文档化的副作用耦合（非公共 API）；2.7.3 公告、2.7.4 完整警告期、2.7.5 移除，迁移窗 2 个 patch（批准：用户（2026-12-24 会话口头批准））
+- `DEP-EXPORT-0002`（@oas-ui/ui/dist/cdn/<族>.js 隐式附带 theme-editor（任意族包加载即注册），removeIn 2.7.3）：旧隐式附带行为已随 theme-editor 降按需批（e8c8a4181）在源码与族包产物中移除，随 v2.7.3 发布生效；此前误记为 announced / 2.7.5 预告，现按实装事实改为 removed / 2.7.3（批准：用户（2026-12-24 会话批准版本窗口，2026-12-25 指令纠正台账状态））
 - `DEP-EXPORT-0003`（@oas-ui/ui/dist/cdn.js 含全部 11 族（含 commerce/workbench/conversation 场景族），removeIn 2.8.0）：cdn.js 语义翻转（全量→通用）为产品级默认值调整：cdn.all.js 在 2.7.3 先行可用给出完整迁移窗（2.7.3 发布→2.8.0 的整个周期），DEP 预告同期发布；用户为版本决策者，权衡破坏面（npm @2/^2 引用、下游 oas-ui-templates）后裁决在 minor 2.8.0 执行（批准：用户（2026-12-25 会话拍板：选 B'——cdn.js 语义翻转排期 v2.8.0，用户明确知悉 minor 破坏面并批准））

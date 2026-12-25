@@ -284,11 +284,11 @@
       "legacy": "@oas-ui/ui/dist/cdn/<族>.js 隐式附带 theme-editor（任意族包加载即注册）",
       "canonical": "@oas-ui/ui/framework/theme-editor",
       "kind": "behavior",
-      "state": "announced",
-      "removeIn": "2.7.5",
+      "state": "removed",
+      "removeIn": "2.7.3",
       "minorException": {
-        "approvedBy": "用户（2026-12-24 会话口头批准）",
-        "reason": "CDN 族包隐式附带 theme-editor 属未文档化的副作用耦合（非公共 API）；2.7.3 公告、2.7.4 完整警告期、2.7.5 移除，迁移窗 2 个 patch"
+        "approvedBy": "用户（2026-12-24 会话批准版本窗口，2026-12-25 指令纠正台账状态）",
+        "reason": "旧隐式附带行为已随 theme-editor 降按需批（e8c8a4181）在源码与族包产物中移除，随 v2.7.3 发布生效；此前误记为 announced / 2.7.5 预告，现按实装事实改为 removed / 2.7.3"
       },
       "warning": "none",
       "migration": "CDN 消费方需要主题编辑器时显式加载 dist/cdn/framework.js；ESM 消费方按需 import '@oas-ui/ui/framework/theme-editor' 子路径（其余组件 API 面不变）"
