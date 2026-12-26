@@ -2193,3 +2193,30 @@ describe('OASMenubar resolveRtl 方向门控与短路', () => {
     }
   })
 })
+
+describe('T62：menubar 浮层 ul.submenu 磨砂玻璃变量消费', () => {
+  it('.submenu 规则消费 --oas-glass-blur / --oas-glass-ring（含 -webkit- 前缀与 dropdown 同款口径）', () => {
+    const el = new OASMenubar()
+    document.body.appendChild(el)
+    const css = readShadowStyleText(el.shadowRoot!)
+    const m = /^\.submenu\s*\{([^}]*)\}/m.exec(css)
+    const block = m?.[1] ?? ''
+    expect(block).toContain('-webkit-backdrop-filter: var(--oas-glass-blur, none)')
+    expect(block).toContain('backdrop-filter: var(--oas-glass-blur, none)')
+    expect(block).toContain('outline: 1px solid var(--oas-glass-ring, transparent)')
+    expect(block).toContain('outline-offset: -1px')
+    el.remove()
+  })
+
+  it('未引 glass.css 时子菜单 computed backdrop-filter 回落 none（默认外观零影响）', () => {
+    const el = new OASMenubar()
+    el.setAttribute('portal', 'off')
+    el.setAttribute('items', ITEMS)
+    document.body.appendChild(el)
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('.bar [part="top-item"]')!
+    btn.click()
+    const sub = el.shadowRoot!.querySelector<HTMLElement>('ul.submenu.open')
+    expect(sub?.classList.contains('open'), '子菜单应处于打开态').toBe(true)
+    expect(sub ? getComputedStyle(sub).backdropFilter : 'missing', '子菜单 backdrop-filter 回落').toBe('none')
+  })
+})

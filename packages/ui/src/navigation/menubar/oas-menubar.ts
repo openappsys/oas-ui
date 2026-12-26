@@ -172,6 +172,11 @@ const STYLE = `
   border: 1px solid var(--oas-color-border);
   border-radius: var(--oas-radius-md);
   box-shadow: var(--oas-shadow-md);
+  /* 磨砂玻璃接线（浮层 surface）：变量缺省回落 none / transparent 零影响（与 dropdown 同口径） */
+  -webkit-backdrop-filter: var(--oas-glass-blur, none);
+  backdrop-filter: var(--oas-glass-blur, none);
+  outline: 1px solid var(--oas-glass-ring, transparent);
+  outline-offset: -1px;
   z-index: calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000));
 }
 .submenu.open {

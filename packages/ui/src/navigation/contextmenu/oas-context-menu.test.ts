@@ -444,7 +444,7 @@ describe('OASContextMenu 子元素声明式通道', () => {
     await Promise.resolve()
     const menuEl = el.shadowRoot!.querySelector('oas-menu') as HTMLElement
     const itemsAttr = menuEl.getAttribute('items')
-    expect(itemsAttr).not.toBeNull()
+    expect(typeof itemsAttr).toBe('string')
     expect(JSON.parse(itemsAttr!)).toEqual([
       { label: '保存', value: 'save', disabled: true, icon: 'check' },
       {

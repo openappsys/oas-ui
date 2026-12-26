@@ -27,6 +27,8 @@ import { OASMentions } from '../form/mentions/index.js'
 import { OASTour } from '../navigation/tour/index.js'
 import { OASAppBar } from '../navigation/app-bar/index.js'
 import { OASBottomNavigation } from '../navigation/bottom-navigation/index.js'
+import { OASNavigationMenu } from '../navigation/navigation-menu/index.js'
+import { OASMenubar } from '../navigation/menubar/index.js'
 
 /**
  * 磨砂玻璃 L1：浮层 surface 统一接线共享测试。
@@ -36,7 +38,7 @@ import { OASBottomNavigation } from '../navigation/bottom-navigation/index.js'
  * 天然无效：blur 回落 none、ring 回落 transparent——不引 glass.css 时零影响）。
  */
 
-/** 25 个浮层 surface 组件：[显示名, 工厂] */
+/** 27 个浮层 surface 组件：[显示名, 工厂] */
 const SURFACES: Array<[string, () => { new (): HTMLElement }]> = [
   ['modal', () => OASModal],
   ['drawer', () => OASDrawer],
@@ -46,6 +48,8 @@ const SURFACES: Array<[string, () => { new (): HTMLElement }]> = [
   ['hover-card', () => OASHoverCard],
   ['dropdown', () => OASDropdown],
   ['context-menu', () => OASContextMenu],
+  ['navigation-menu', () => OASNavigationMenu],
+  ['menubar', () => OASMenubar],
   ['message', () => OASMessage],
   ['notification', () => OASNotification],
   ['toast', () => OASToast],
@@ -83,7 +87,7 @@ describe('磨砂玻璃 L1：浮层 surface 接线', () => {
     document.body.innerHTML = ''
   })
 
-  it('25 个 surface 组件均消费 --oas-glass-blur / --oas-glass-ring（漏接即红）', () => {
+  it('27 个 surface 组件均消费 --oas-glass-blur / --oas-glass-ring（漏接即红）', () => {
     for (const [name, Ctor] of SURFACES) {
       const el = mount(Ctor())
       const css = styleText(el)
@@ -94,6 +98,32 @@ describe('磨砂玻璃 L1：浮层 surface 接线', () => {
       expect(css, `[${name}] 缺玻璃环 outline 消费`).toContain('outline: 1px solid var(--oas-glass-ring, transparent)')
       expect(css, `[${name}] 缺 outline-offset`).toContain('outline-offset: -1px')
       el.remove()
+    }
+  })
+
+  it('navigation-menu（.viewport / .sub-panel / .overflow-panel）与 menubar（ul.submenu）各浮层规则块逐一消费玻璃变量', () => {
+    const nm = mount(OASNavigationMenu)
+    const mb = mount(OASMenubar)
+    try {
+      const nmCss = styleText(nm)
+      const mbCss = styleText(mb)
+      const blocks: Array<[string, string]> = [
+        ['navigation-menu .viewport', /^\.viewport\s*\{([^}]*)\}/m.exec(nmCss)?.[1] ?? ''],
+        ['navigation-menu .sub-panel', /^\.sub-panel\s*\{([^}]*)\}/m.exec(nmCss)?.[1] ?? ''],
+        ['navigation-menu .overflow-panel', /^\.overflow-panel\s*\{([^}]*)\}/m.exec(nmCss)?.[1] ?? ''],
+        ['menubar ul.submenu', /^\.submenu\s*\{([^}]*)\}/m.exec(mbCss)?.[1] ?? ''],
+      ]
+      for (const [label, block] of blocks) {
+        expect(block, `[${label}] -webkit-backdrop-filter`).toContain(
+          '-webkit-backdrop-filter: var(--oas-glass-blur, none)',
+        )
+        expect(block, `[${label}] backdrop-filter`).toContain('backdrop-filter: var(--oas-glass-blur, none)')
+        expect(block, `[${label}] outline`).toContain('outline: 1px solid var(--oas-glass-ring, transparent)')
+        expect(block, `[${label}] outline-offset`).toContain('outline-offset: -1px')
+      }
+    } finally {
+      nm.remove()
+      mb.remove()
     }
   })
 

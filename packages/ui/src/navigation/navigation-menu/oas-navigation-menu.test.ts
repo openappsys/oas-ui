@@ -2275,3 +2275,221 @@ describe('面板 portal 挂载', () => {
     }
   })
 })
+
+const CJK_ICON_ITEMS = JSON.stringify([
+  {
+    label: '产品',
+    value: 'products',
+    children: [
+      { label: '产品方案', value: 'a', icon: 'star' },
+      { label: '解决方案', value: 'b', icon: 'user' },
+      { label: '开发文档', value: 'c', icon: 'menu' },
+      { label: '客户案例', value: 'd', icon: 'star' },
+    ],
+  },
+])
+
+describe('T62/T63：navigation-menu 玻璃模糊消费与视口自然宽测量解钉', () => {
+  it('T62：.viewport、.sub-panel 与 .overflow-panel 规则均消费 --oas-glass-blur / --oas-glass-ring', () => {
+    const el = mount()
+    const css = readShadowStyleText(el.shadowRoot!)
+    const patterns: Array<[string, RegExp]> = [
+      ['viewport', /^\.viewport\s*\{([^}]*)\}/m],
+      ['sub-panel', /^\.sub-panel\s*\{([^}]*)\}/m],
+      ['overflow-panel', /^\.overflow-panel\s*\{([^}]*)\}/m],
+    ]
+    for (const [sel, re] of patterns) {
+      const m = re.exec(css)
+      const block = m?.[1] ?? ''
+      expect(block, `.${sel} -webkit-backdrop-filter`).toContain('-webkit-backdrop-filter: var(--oas-glass-blur, none)')
+      expect(block, `.${sel} backdrop-filter`).toContain('backdrop-filter: var(--oas-glass-blur, none)')
+      expect(block, `.${sel} outline ring`).toContain('outline: 1px solid var(--oas-glass-ring, transparent)')
+      expect(block, `.${sel} outline-offset`).toContain('outline-offset: -1px')
+    }
+  })
+
+  it('T63：CSS min-width: 200px 与 width: var(--vp-w, auto) 设计不改（只改测量方法）', () => {
+    const el = mount()
+    const css = readShadowStyleText(el.shadowRoot!)
+    const block = /^\.viewport\s*\{([^}]*)\}/m.exec(css)?.[1] ?? ''
+    expect(block).toContain('min-width: 200px')
+    expect(block).toContain('width: var(--vp-w, auto)')
+  })
+
+  for (const portal of ['off', 'on']) {
+    it(`T63（portal=${portal}）：量宽前临时复位 --vp-w=auto 解除旧钉死，读到自然宽 244px 后写回且不碰内联 width/min-width`, () => {
+      Object.defineProperty(window, 'innerWidth', { value: 1600, configurable: true })
+      Object.defineProperty(window, 'innerHeight', { value: 1000, configurable: true })
+      const el = mount({ portal, 'delay-duration': '0', items: CJK_ICON_ITEMS })
+      const refs = el as unknown as { viewportEl: HTMLElement; panelEl: HTMLElement }
+      const vp = refs.viewportEl
+      const p = refs.panelEl
+      Object.defineProperty(p, 'scrollWidth', {
+        configurable: true,
+        get: () => (vp.style.getPropertyValue('--vp-w') === 'auto' ? 244 : 200),
+      })
+      Object.defineProperty(p, 'scrollHeight', { value: 96, configurable: true })
+      vp.style.setProperty('--vp-w', '200px')
+      topItems(el)[0]!.click()
+      expect(vp.style.getPropertyValue('--vp-w')).toBe('244px')
+      expect(vp.style.getPropertyValue('width'), '不设置 inline width（避免 description max-content 撑超宽）').toBe('')
+      expect(vp.style.getPropertyValue('min-width'), '不覆盖 inline min-width').toBe('')
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    })
+
+    it(`T63（portal=${portal}）：窄包含块 scrollWidth 锁死 200 时按 icon+gap+label 单行固有宽下限抬到 244px，标题内联样式零残留`, () => {
+      Object.defineProperty(window, 'innerWidth', { value: 1600, configurable: true })
+      Object.defineProperty(window, 'innerHeight', { value: 1000, configurable: true })
+      const el = mount({ portal, 'delay-duration': '0', items: CJK_ICON_ITEMS })
+      topItems(el)[0]!.click()
+      const refs = el as unknown as { viewportEl: HTMLElement; panelEl: HTMLElement }
+      const vp = refs.viewportEl
+      const p = refs.panelEl
+      Object.defineProperty(p, 'scrollWidth', { value: 200, configurable: true })
+      Object.defineProperty(p, 'scrollHeight', { value: 96, configurable: true })
+      p.style.setProperty('padding-left', '8px')
+      p.style.setProperty('padding-right', '8px')
+      const g = p.querySelector<HTMLElement>('.grid')!
+      g.style.setProperty('column-gap', '4px')
+      g.style.setProperty('--nav-columns', '2')
+      for (const link of p.querySelectorAll<HTMLElement>('.card-link')) {
+        link.style.setProperty('padding-left', '12px')
+        link.style.setProperty('padding-right', '12px')
+        link.style.setProperty('column-gap', '8px')
+      }
+      // happy-dom 无真实布局：stub 标题固有单行墨迹宽 64px（4 个汉字）与 icon 宽 16px
+      const stubRect = (el: HTMLElement, width: number) =>
+        Object.defineProperty(el, 'getBoundingClientRect', {
+          configurable: true,
+          value: () =>
+            ({ x: 0, y: 0, top: 0, left: 0, bottom: 0, right: width, width, height: 21, toJSON() {} }) as DOMRect,
+        })
+      const titles = [...p.querySelectorAll<HTMLElement>('.card-title')]
+      const icons = [...p.querySelectorAll<HTMLElement>('.icon')]
+      expect(titles.length).toBe(4)
+      expect(icons.length).toBe(4)
+      for (const t of titles) stubRect(t, 64)
+      for (const ic of icons) stubRect(ic, 16)
+      // 预置非空内联值也应原样恢复而非清空
+      titles[0]!.style.setProperty('width', '80px')
+      ;(el as unknown as { syncViewportSize(): boolean }).syncViewportSize()
+      // 单列 = 64(title) + 16(icon) + 8(gap) + 24(link pad) = 112；2 列 + 4 gap + 16 panel pad = 244
+      expect(vp.style.getPropertyValue('--vp-w')).toBe('244px')
+      expect(titles[0]!.style.getPropertyValue('width'), '原有内联 width 恢复').toBe('80px')
+      expect(titles[1]!.style.getPropertyValue('width'), '临时内联 width 已移除').toBe('')
+      for (const t of titles) expect(t.style.getPropertyValue('white-space'), '临时 nowrap 已移除').toBe('')
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    })
+  }
+
+  it('T63：短标签固有单行宽下限 < 200 时不抬升（保持 min-width 200px 默认观感零回归）', () => {
+    const el = mount({ portal: 'off', 'delay-duration': '0', items: CJK_ICON_ITEMS })
+    topItems(el)[0]!.click()
+    const refs = el as unknown as { viewportEl: HTMLElement; panelEl: HTMLElement }
+    const vp = refs.viewportEl
+    const p = refs.panelEl
+    Object.defineProperty(p, 'scrollWidth', { value: 200, configurable: true })
+    Object.defineProperty(p, 'scrollHeight', { value: 96, configurable: true })
+    p.style.setProperty('padding-left', '8px')
+    p.style.setProperty('padding-right', '8px')
+    const g = p.querySelector<HTMLElement>('.grid')!
+    g.style.setProperty('column-gap', '4px')
+    g.style.setProperty('--nav-columns', '2')
+    for (const link of p.querySelectorAll<HTMLElement>('.card-link')) {
+      link.style.setProperty('padding-left', '12px')
+      link.style.setProperty('padding-right', '12px')
+      link.style.setProperty('column-gap', '8px')
+    }
+    // 两字短标签 32px → 下限 = 2*(32+16+8+24) + 4 + 16 = 180 < 200
+    for (const t of p.querySelectorAll<HTMLElement>('.card-title')) {
+      Object.defineProperty(t, 'getBoundingClientRect', {
+        configurable: true,
+        value: () =>
+          ({ x: 0, y: 0, top: 0, left: 0, bottom: 0, right: 32, width: 32, height: 21, toJSON() {} }) as DOMRect,
+      })
+    }
+    for (const ic of p.querySelectorAll<HTMLElement>('.icon')) {
+      Object.defineProperty(ic, 'getBoundingClientRect', {
+        configurable: true,
+        value: () =>
+          ({ x: 0, y: 0, top: 0, left: 0, bottom: 0, right: 16, width: 16, height: 16, toJSON() {} }) as DOMRect,
+      })
+    }
+    ;(el as unknown as { syncViewportSize(): boolean }).syncViewportSize()
+    expect(vp.style.getPropertyValue('--vp-w')).toBe('200px')
+  })
+
+  it('T63/T62 回归：--vp-h 在目标 --vp-w 写入后量取（与最终宽度折行高度一致，防营销位溢出）', () => {
+    const el = mount({ portal: 'off', 'delay-duration': '0' })
+    topItems(el)[0]!.click()
+    const refs = el as unknown as { viewportEl: HTMLElement; panelEl: HTMLElement }
+    const vp = refs.viewportEl
+    const p = refs.panelEl
+    Object.defineProperty(p, 'scrollWidth', { value: 244, configurable: true })
+    Object.defineProperty(p, 'scrollHeight', {
+      configurable: true,
+      get: () => (vp.style.getPropertyValue('--vp-w') === '244px' ? 96 : 120),
+    })
+    ;(el as unknown as { syncViewportSize(): boolean }).syncViewportSize()
+    expect(vp.style.getPropertyValue('--vp-w')).toBe('244px')
+    expect(vp.style.getPropertyValue('--vp-h'), '--vp-h 读的是 244px 宽度下的高度而非旧宽度高度').toBe('96px')
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+  })
+
+  it('T63：测量结果 0 尺寸不可用时恢复原 --vp-w 且不改动内联 width/min-width', () => {
+    const el = mount({ portal: 'off', 'delay-duration': '0' })
+    topItems(el)[0]!.click()
+    const refs = el as unknown as { viewportEl: HTMLElement; panelEl: HTMLElement }
+    const vp = refs.viewportEl
+    const p = refs.panelEl
+    vp.style.setProperty('--vp-w', '260px')
+    vp.style.setProperty('width', '999px')
+    vp.style.setProperty('min-width', '111px')
+    Object.defineProperty(p, 'scrollWidth', { value: 0, configurable: true })
+    Object.defineProperty(p, 'scrollHeight', { value: 0, configurable: true })
+    ;(el as unknown as { syncViewportSize(): boolean }).syncViewportSize()
+    expect(vp.style.getPropertyValue('--vp-w')).toBe('260px')
+    expect(vp.style.getPropertyValue('width')).toBe('999px')
+    expect(vp.style.getPropertyValue('min-width')).toBe('111px')
+  })
+
+  for (const [label, prevVpW, failAt] of [
+    ['量宽阶段抛错且原值为 px：恢复原 px', '260px', 'width'],
+    ['量宽阶段抛错且原值为空：移除临时 auto 不残留', '', 'width'],
+    ['量高阶段（目标宽已临时写入后）抛错：仍恢复原 px', '260px', 'height'],
+    ['量高阶段（目标宽已临时写入后）抛错：原值为空仍移除', '', 'height'],
+  ] as Array<[string, string, 'width' | 'height']>) {
+    it(`T63 try/finally 兜底：${label}`, () => {
+      const el = mount({ portal: 'off', 'delay-duration': '0' })
+      topItems(el)[0]!.click()
+      const refs = el as unknown as { viewportEl: HTMLElement; panelEl: HTMLElement }
+      const vp = refs.viewportEl
+      const p = refs.panelEl
+      if (prevVpW) vp.style.setProperty('--vp-w', prevVpW)
+      else vp.style.removeProperty('--vp-w')
+      vp.style.setProperty('--vp-h', '120px')
+      if (failAt === 'width') {
+        Object.defineProperty(p, 'scrollWidth', {
+          configurable: true,
+          get: () => {
+            throw new Error('measure boom width')
+          },
+        })
+      } else {
+        Object.defineProperty(p, 'scrollWidth', { value: 300, configurable: true })
+        Object.defineProperty(p, 'scrollHeight', {
+          configurable: true,
+          get: () => {
+            throw new Error('measure boom height')
+          },
+        })
+      }
+      expect(() => (el as unknown as { syncViewportSize(): boolean }).syncViewportSize()).toThrow(
+        failAt === 'width' ? 'measure boom width' : 'measure boom height',
+      )
+      expect(vp.style.getPropertyValue('--vp-w'), '异常后 --vp-w 不残留 auto/中间目标宽，恢复原值').toBe(prevVpW)
+      expect(vp.style.getPropertyValue('--vp-h'), '异常后 --vp-h 不被半成品值覆盖').toBe('120px')
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    })
+  }
+})

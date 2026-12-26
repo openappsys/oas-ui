@@ -144,6 +144,11 @@ const STYLE = `
   border: 1px solid var(--oas-color-border);
   border-radius: var(--oas-radius-md);
   box-shadow: var(--oas-shadow-md);
+  /* 磨砂玻璃接线（容器级 surface）：变量缺省回落 none / transparent 零影响（与 dropdown 同口径） */
+  -webkit-backdrop-filter: var(--oas-glass-blur, none);
+  backdrop-filter: var(--oas-glass-blur, none);
+  outline: 1px solid var(--oas-glass-ring, transparent);
+  outline-offset: -1px;
   z-index: calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000));
   opacity: 0;
   visibility: hidden;
@@ -461,6 +466,11 @@ const STYLE = `
   background: var(--oas-color-bg);
   overflow: auto;
   box-sizing: border-box;
+  /* 磨砂玻璃接线：覆盖式二级面板有独立背景且盖住内层主面板内容，blur 需由本层承接（否则透出未模糊的主面板） */
+  -webkit-backdrop-filter: var(--oas-glass-blur, none);
+  backdrop-filter: var(--oas-glass-blur, none);
+  outline: 1px solid var(--oas-glass-ring, transparent);
+  outline-offset: -1px;
   /* 内容宽度下限 = 内容最小宽度：--vp-w 由 sub.scrollWidth 测得，而内容横向溢出内容盒时
      该值只含书写起点侧内边距（不含尾侧），子面板会比内容所需窄一个 padding，末列贴住右缘。
      与 .panel 同因同解：用 min-content 兜底，让内容盒永远容得下内容（右内边距与左对称）。
@@ -653,6 +663,11 @@ const STYLE = `
   border: 1px solid var(--oas-color-border);
   border-radius: var(--oas-radius-md);
   box-shadow: var(--oas-shadow-md);
+  /* 磨砂玻璃接线（「···」收纳浮层 surface，portal 搬移共用本 STYLE）：缺省回落 none / transparent 零影响 */
+  -webkit-backdrop-filter: var(--oas-glass-blur, none);
+  backdrop-filter: var(--oas-glass-blur, none);
+  outline: 1px solid var(--oas-glass-ring, transparent);
+  outline-offset: -1px;
   display: flex;
   flex-direction: column;
   gap: var(--oas-space-1);
@@ -1024,18 +1039,51 @@ export class OASNavigationMenu extends OASElement {
     // 二级面板打开时以其内容为准（覆盖主面板）；否则主面板 + 营销位
     const subOpen = !!sub && !!this.openSub && !sub.hidden
     const target = subOpen ? (sub as HTMLElement) : p
-    const w = target.scrollWidth
-    let h = target.scrollHeight
-    if (!subOpen && footer && !footer.hidden) {
-      const fh = footer.offsetHeight
-      if (fh > 0) {
-        const mt = parseFloat(getComputedStyle(footer).marginTop) || 0
-        h += fh + mt + 1 // +1 分隔线上边框（viewport 为 content-box，height 即内容高）
+    // 自然宽测量：
+    // ① 量宽前临时把 --vp-w 复位 auto（解除上一轮钉死的 px 值经 width:var(--vp-w) 约束 scrollWidth），
+    //    读完立即按结果写回——同一同步任务内完成，不触发中间帧绘制。
+    // ② 标题单行固有宽下限兜底：原位（portal off）包含块是窄导航栏，CSS shrink-to-fit 上限被压到栏宽，
+    //    CJK min-content 仅 1 字宽会在 min-width 200px 处折行，scrollWidth 恒回 200px 自我锁死；
+    //    按 icon+gap+label 固有单行宽推算下限抬升 --vp-w（短标签下限 < 200 时仍取 scrollWidth，零外观回归），
+    //    不直接对整个面板设 width:max-content（避免长 description 把面板撑到超宽触发原位回折出屏）。
+    // CSS .viewport 的 min-width: 200px 与 max-width 设计不动（短标签仍享 200px 下限、窄屏仍按视口裁剪）。
+    const prevVpW = vp.style.getPropertyValue('--vp-w')
+    let w = 0
+    let h = 0
+    let settled = false
+    vp.style.setProperty('--vp-w', 'auto')
+    try {
+      const scrollW = target.scrollWidth
+      const labelFloorW = subOpen ? 0 : this.measureCardTitleFloorWidth()
+      w = Math.max(Number.isFinite(scrollW) ? scrollW : 0, labelFloorW)
+      if (Number.isFinite(w) && w > 0) {
+        // 先写目标宽再量高：--vp-h 与最终 --vp-w 下的折行布局严格一致（避免按宽盒量高、窄宽渲染导致营销位溢出）
+        vp.style.setProperty('--vp-w', `${Math.ceil(w)}px`)
+      } else if (prevVpW) {
+        vp.style.setProperty('--vp-w', prevVpW)
+      } else {
+        vp.style.removeProperty('--vp-w')
+      }
+      let measuredH = target.scrollHeight
+      if (!subOpen && footer && !footer.hidden) {
+        const fh = footer.offsetHeight
+        if (fh > 0) {
+          const mt = parseFloat(getComputedStyle(footer).marginTop) || 0
+          measuredH += fh + mt + 1 // +1 分隔线上边框（viewport 为 content-box，height 即内容高）
+        }
+      }
+      h = measuredH
+      settled = true
+    } finally {
+      // 异常兜底：无论测量在量宽还是量高阶段抛错，都把 --vp-w 还原到临时解钉前的原值（原 px 或移除），
+      // 绝不残留临时 'auto' 或中间目标宽；--vp-h 在 try 正常结束后才写出，异常时保持原值不被半成品覆盖
+      if (!settled) {
+        if (prevVpW) vp.style.setProperty('--vp-w', prevVpW)
+        else vp.style.removeProperty('--vp-w')
       }
     }
     const wUsable = Number.isFinite(w) && w > 0
     const hUsable = Number.isFinite(h) && h > 0
-    if (wUsable) vp.style.setProperty('--vp-w', `${w}px`)
     if (hUsable) vp.style.setProperty('--vp-h', `${h}px`)
     // portal 态：尺寸目标变化（内容/营销位/二级面板）后 fixed 坐标随之重算（left 依赖面板宽）
     if (this.portalSession) this.positionPortalPanel()
@@ -1043,6 +1091,64 @@ export class OASNavigationMenu extends OASElement {
     const usable = wUsable && hUsable
     if (!usable) this.ensureViewportMeasurer()
     return usable
+  }
+
+  /**
+   * 卡片标题单行固有宽折算成的视口内容盒宽度（--vp-w）下限（icon + gap + label + 卡片内边距，按列数/列间距/面板内边距合成）：
+   * 仅统计标题（label），不含 description（描述本应在列内自然换行）；标题临时 inline max-content + nowrap
+   * 批量写→批量读→finally 恢复，整批只触发一次同步重排且不留内联样式残留。未布局（rect 宽 0）返回 0。
+   */
+  private measureCardTitleFloorWidth(): number {
+    const p = this.panelEl
+    if (!p) return 0
+    const links = [...p.querySelectorAll<HTMLElement>('.card-link')]
+    if (links.length === 0) return 0
+    const entries = links.map((link) => {
+      const title = link.querySelector<HTMLElement>('.card-title')
+      return {
+        link,
+        title,
+        icon: link.querySelector<HTMLElement>('.icon'),
+        prevW: title?.style.getPropertyValue('width') ?? '',
+        prevWs: title?.style.getPropertyValue('white-space') ?? '',
+      }
+    })
+    for (const { title } of entries) {
+      if (!title) continue
+      title.style.setProperty('width', 'max-content')
+      title.style.setProperty('white-space', 'nowrap')
+    }
+    let maxCardW = 0
+    try {
+      for (const { link, title, icon } of entries) {
+        if (!title) continue
+        const titleW = Math.ceil(title.getBoundingClientRect().width)
+        if (titleW <= 0) continue
+        const iconW = icon ? icon.getBoundingClientRect().width : 0
+        const lcs = getComputedStyle(link)
+        const padX = (Number.parseFloat(lcs.paddingLeft) || 0) + (Number.parseFloat(lcs.paddingRight) || 0)
+        const colGap = Number.parseFloat(lcs.columnGap) || Number.parseFloat(lcs.gap) || 0
+        const iconGap = iconW > 0 ? colGap : 0
+        maxCardW = Math.max(maxCardW, titleW + iconW + iconGap + padX)
+      }
+    } finally {
+      for (const { title, prevW, prevWs } of entries) {
+        if (!title) continue
+        if (prevW) title.style.setProperty('width', prevW)
+        else title.style.removeProperty('width')
+        if (prevWs) title.style.setProperty('white-space', prevWs)
+        else title.style.removeProperty('white-space')
+      }
+    }
+    if (maxCardW <= 0) return 0
+    const grid = p.querySelector<HTMLElement>('.grid')
+    const pCs = getComputedStyle(p)
+    const pPadX = (Number.parseFloat(pCs.paddingLeft) || 0) + (Number.parseFloat(pCs.paddingRight) || 0)
+    const gCs = grid ? getComputedStyle(grid) : null
+    const gridGap = gCs ? Number.parseFloat(gCs.columnGap) || Number.parseFloat(gCs.gap) || 0 : 0
+    const parsedCols = grid ? Number.parseInt(grid.style.getPropertyValue('--nav-columns'), 10) : NaN
+    const cols = Number.isFinite(parsedCols) && parsedCols >= 1 ? parsedCols : this.columnCount()
+    return Math.ceil(cols * maxCardW + Math.max(0, cols - 1) * gridGap + pPadX)
   }
 
   private parseItems(): NavItem[] {
