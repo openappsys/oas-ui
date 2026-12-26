@@ -109,7 +109,9 @@ hover/active 为 `color-mix()` 派生值（随 primary 联动，light 掺黑压�
 
 按钮最小宽 `56px`（防过窄，xs 档放宽至 `44px`）；输入控件同一尺寸必须同高（`--oas-control-height-{xs,sm,md,lg,xl}`）。space 间距档位对应：xs=`4px`、small=`8px`、medium=`12px`、large=`24px`、xl=`32px`。
 
-**词表互认**：五档 `size` 的全称（`xs/small/medium/large/xl`）为规范词表，缩写（`xs/sm/md/lg/xl`）为全库通用别名——任何组件两者等价接受（`shared/size` 的 `aliasSize` 归一，别名不触发 dev 告警），组件内部规范化输出不变。三档 `size`（`small/medium/large`）同理接受 `sm/md/lg` 别名。
+**触控目标（coarse pointer）**：触屏（`pointer: coarse`）下可交互目标最小命中区 **44px**——`--oas-touch-target-min`（`@oas-ui/theme` 默认 44px，宿主可覆盖）：按钮/可点签等直接在组件 coarse 媒体查询内抬 `min-height`（只抬命中区，padding/字号/圆角不动）；浮层选项行（`.option`/`.node`/`.item`/`.tab`）经 `shared/touch-target`（`TOUCH_TARGET_CSS` 一处定义、各浮层组件注入）。规则全部收在媒体查询内，fine pointer（桌面）零影响。
+
+**词表互认**：五档 `size` 的全称（`xs/small/medium/large/xl`）为规范词表，缩写（`xs/sm/md/lg/xl`）为全库通用别名——任何组件两者等价接受（`shared/size` 的 `normalizeSize` / `normalizeSizeStrict` 归一：别名映射 + 档位校验 + `isValid` 标记，合法别名不触发 dev 告警），组件内部规范化输出恒为全称。三档 `size`（`small/medium/large`）同理接受 `sm/md/lg` 别名。
 
 ### 2.2 命名与 DOM 约定
 
@@ -148,13 +150,13 @@ hover/active 为 `color-mix()` 派生值（随 primary 联动，light 掺黑压�
 
 **为什么不做大**：
 
-- **内置集已改为 opt-in（2026-10-08）**：组件链默认只含**自身所需的精确图标 path**，不再背全量 47 图标；全量集经 `@oas-ui/icons/register` 注册（全量入口 `@oas-ui/ui` 自动注册——开箱即用不变），按需引入使用**内置图名**时需显式 `import '@oas-ui/icons/register'` 一次。全量集（数据）约 **10.2 KB gzip（≈0.22 KB gzip/图标）**，但**不再摊到每个组件链**（收益：button 链 34.1→25.0、table 101.6→93.2 KB）；
+- **内置集已改为 opt-in（2026-10-08）**：组件链默认只含**自身所需的精确图标 path**，不再背全量 57 图标；全量集经 `@oas-ui/icons/register` 注册（全量入口 `@oas-ui/ui` 自动注册——开箱即用不变），按需引入使用**内置图名**时需显式 `import '@oas-ui/icons/register'` 一次。全量集（数据）约 **10 KB 量级 gzip（2026-10-08 实测 10.2 KB / 时为 47 枚 ≈0.22 KB 每枚；现集 57 枚，后续扩容按批次计入）**，但**不再摊到每个组件链**（收益：button 链 34.1→25.0、table 101.6→93.2 KB）；
 - **原创约束**：图标须原创手绘，每个新增都是设计 + 评审成本；
 - 通用图标库是独立赛道（体量数千），组件库内置集不与其竞争。
 
 **组件内图标策略**：组件 chrome 图标统一从 `@oas-ui/icons` 取内置（`@oas-ui/ui` 已依赖该包），避免各组件自行复制 path 造成漂移；仅组件专属语义美术（如 tree 的 folder/file、color-picker 的 eyedropper）允许本地常量，且应评估是否升级为内置。
 
-**2026-09 覆盖核对结论**（全量扫描组件源码 + 文档 demo 对内置 47 的差集，见需求档案）：
+**2026-09 覆盖核对结论**（全量扫描组件源码 + 文档 demo 对当时内置 47 枚（现集 57 枚）的差集，见需求档案）：
 
 - 组件源码 49 个内联 svg 块中 **23 个与内置完全相同**（close / chevron-down / star / menu / arrow-up 等被各自手绘复制）→ 按上策略统一改用内置；
 - **26 个组件独有**中，`plus` / `minus` / `check` / `close` / `edit` / `external-link` / `filter` 等**已有同名内置**（手绘副本），其余为通用缺口（`folder` / `folder-open` / `file` / `camera` / `eyedropper` / `move-up` / `move-down` 等）→ 按判据 1/2 补入内置；
@@ -227,7 +229,7 @@ hover/active 为 `color-mix()` 派生值（随 primary 联动，light 掺黑压�
 ## 3. 交互与无障碍基线
 
 - 键盘可达：Tab 进、方向键/Enter/Space 操作、Esc 关闭浮层（焦点返回触发元素）
-- 焦点环：`focus-visible` 样式（1px ring + 偏移），不得移除 outline 而不给替代
+- 焦点环：`focus-visible` 可见焦点指示走 `box-shadow: var(--oas-focus-ring)`（theme 默认 `0 0 0 2px color-mix(in srgb, var(--oas-color-primary) 30%, transparent)` 的 **2px shadow 环**，暗色高对比变体加粗），forced-colors 下 box-shadow 被 UA 弃用、回退系统色实线 outline（`1px solid CanvasText` + 偏移，WCAG 2.4.7）——不得移除焦点指示而不给替代
 - ARIA：动态状态同步（`aria-expanded` `aria-checked` `aria-selected` `aria-busy`）；错误消息 `aria-describedby` 关联
 - 单选切换组（`oas-toggle-group` / `oas-scope-bar` / `oas-toolbar-toggle`）：采用「按压」`aria-pressed` 的 toggle-button 模式（WAI-ARIA APG Toolbar 惯例）——容器 `role="group"` + 组名 + roving tabindex，**不用** `radiogroup`（组件属 toggle 族，非表单单选）
 - 表单原生优先：能用 `<input>/<select>/<button>` 不用 div 模拟；自定义控件补 `role` 与键盘
