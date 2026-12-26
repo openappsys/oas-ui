@@ -6,7 +6,15 @@
  * renderSidenavStyleTag / expandedKeysForValue，证明 SSR 构建期（oas-docs 等纯 Node
  * 场景直接 import `@oas-ui/ui/navigation/sidenav/render`）零 DOM 依赖可用。
  */
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
+// 本文件多处断言依赖内置图标名（menu / external-link 等）：渲染内核已改为按需兜底（不再代注册
+// 全量图标集），测试按契约「按需使用内置名自行注册一次」显式声明自己的图标依赖
+import '@oas-ui/icons/register'
+import { lookupIcon, registerIcon } from '@oas-ui/icons/runtime'
 import {
   SIDENAV_STYLE,
   collectGroupKeys,
@@ -477,5 +485,110 @@ describe('样式常量与注入', () => {
     }
     // 基础面板样式不得默认收拢（无 JS 时面板可见）
     expect(SIDENAV_STYLE).not.toMatch(/^oas-sidenav \.oas-sidenav-panel \{\s*display: none/m)
+  })
+})
+
+describe('按需图标兜底（渲染内核不再代注册全量图标集）', () => {
+  /** sidenav 渲染内核编译产物与 icons 运行时产物路径（子进程直接 import 真实 dist，不走 vitest alias） */
+  const RENDER_DIST = resolve(import.meta.dirname, '../../../dist/navigation/sidenav/render.js')
+  const ICONS_DIST = resolve(import.meta.dirname, '../../../../icons/dist')
+  const RUNTIME_JS = resolve(ICONS_DIST, 'runtime.js')
+  const REGISTRY_JS = resolve(ICONS_DIST, 'registry.js')
+
+  /** 独立 Node 子进程：globalThis 与 vitest 进程完全隔离，同进程其它测试 import 过全量 register 也不影响结果 */
+  function runIsolated(script: string): ReturnType<typeof spawnSync> {
+    return spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      encoding: 'utf8',
+      timeout: 30000,
+      env: {
+        ...process.env,
+        OAS_ICONS_RUNTIME: pathToFileURL(RUNTIME_JS).href,
+        OAS_ICONS_REGISTRY: pathToFileURL(REGISTRY_JS).href,
+        OAS_UI_RENDER: pathToFileURL(RENDER_DIST).href,
+      },
+    })
+  }
+
+  it('源码守卫：渲染内核不再 import icons/register 全量注册，改为单图标按需兜底', () => {
+    const src = readFileSync(new URL('./render.ts', import.meta.url), 'utf8')
+    expect(src).not.toContain('@oas-ui/icons/register')
+    expect(src).toContain("from '@oas-ui/icons/icons/chevron-down'")
+    expect(src).toContain("registerIcon('chevron-down', chevronDownPath)")
+  })
+
+  it('分组 chevron 内部含 svg 与 path（展开箭头必须始终存在）', () => {
+    const html = renderSidenavHtml({
+      items: [{ label: 'G', children: [{ label: 'x', href: '/x' }] }],
+      idPrefix: 'n',
+    })
+    const m = html.match(/<span class="oas-sidenav-chevron" aria-hidden="true">([\s\S]*?)<\/span>/)
+    expect(m).not.toBeNull()
+    expect(m![1]).toContain('<svg viewBox="0 0 16 16" width="14"')
+    expect(m![1]).toContain('<path')
+  })
+
+  it(
+    '独立 Node 子进程（隔离 globalThis）：import 渲染产物后 chevron 兜底生效，' +
+      '且全量图标集未被灌入（仅存在于 registry 的键查表仍为 undefined）',
+    () => {
+      // dist 缺失时 fail loud（防假绿）：先构建 icons 与 ui
+      for (const f of [RUNTIME_JS, REGISTRY_JS, RENDER_DIST]) {
+        expect(existsSync(f), `缺少构建产物 ${f}（先 build @oas-ui/icons 与 @oas-ui/ui）`).toBe(true)
+      }
+      const r = runIsolated(`
+const { lookupIcon } = await import(process.env.OAS_ICONS_RUNTIME)
+if (lookupIcon('chevron-down') !== undefined) throw new Error('初始态：chevron-down 不应已注册')
+const { iconRegistry } = await import(process.env.OAS_ICONS_REGISTRY)
+const probe = Object.keys(iconRegistry).find((k) => k !== 'chevron-down')
+if (!probe) throw new Error('iconRegistry 为空')
+if (lookupIcon(probe) !== undefined) throw new Error('初始态：全量键 ' + probe + ' 不应已注册')
+const { renderSidenavHtml } = await import(process.env.OAS_UI_RENDER)
+const html = renderSidenavHtml({ items: [{ label: 'G', children: [{ label: 'x', href: '/x' }] }], idPrefix: 'probe' })
+if (!html.includes('oas-sidenav-chevron')) throw new Error('chevron 槽位缺失')
+if (!html.includes('<svg') || !html.includes('<path')) throw new Error('chevron svg/path 缺失')
+if (lookupIcon('chevron-down') === undefined) throw new Error('兜底注册未生效')
+if (lookupIcon(probe) !== undefined) throw new Error('全量图标集被灌入：' + probe)
+console.log('OAS_ICON_PROBE_OK probe=' + probe)
+`)
+      expect(r.status, `子进程失败：${r.stderr}`).toBe(0)
+      expect(r.stdout).toContain('OAS_ICON_PROBE_OK')
+    },
+  )
+
+  it('独立 Node 子进程：宿主先注册自定义 chevron-down 时兜底不覆盖（渲染宿主自定义路径）', () => {
+    for (const f of [RUNTIME_JS, RENDER_DIST]) {
+      expect(existsSync(f), `缺少构建产物 ${f}（先 build @oas-ui/icons 与 @oas-ui/ui）`).toBe(true)
+    }
+    const r = runIsolated(`
+const { registerIcon } = await import(process.env.OAS_ICONS_RUNTIME)
+registerIcon('chevron-down', '<path d="M0 0 HOST_CUSTOM"/>')
+const { renderSidenavHtml } = await import(process.env.OAS_UI_RENDER)
+const html = renderSidenavHtml({ items: [{ label: 'G', children: [{ label: 'x', href: '/x' }] }], idPrefix: 'probe' })
+if (!html.includes('<path d="M0 0 HOST_CUSTOM"/>')) throw new Error('宿主自定义 chevron 被兜底覆盖')
+if (html.includes('stroke-width="1.5"')) throw new Error('不应出现内置箭头路径特征（宿主自定义被覆盖）')
+console.log('OAS_ICON_PROBE_CUSTOM_OK')
+`)
+    expect(r.status, `子进程失败：${r.stderr}`).toBe(0)
+    expect(r.stdout).toContain('OAS_ICON_PROBE_CUSTOM_OK')
+  })
+
+  it('registerIcon 自定义图标后传 item.icon 正常渲染对应 path（单一注册点契约）', () => {
+    registerIcon('custom-sidenav-test-icon', '<path d="M1 1 L5 5"/>')
+    const html = renderSidenavHtml({
+      items: [{ label: 'x', icon: 'custom-sidenav-test-icon', href: '/x' }],
+      idPrefix: 'n',
+    })
+    expect(html).toContain('<span class="oas-sidenav-link-icon" aria-hidden="true">')
+    expect(html).toContain('<path d="M1 1 L5 5"/>')
+    expect(lookupIcon('custom-sidenav-test-icon')).toBe('<path d="M1 1 L5 5"/>')
+  })
+
+  it('未注册图标名：不渲染槽位且不报错（item.icon 按运行时查表，查无即不占位）', () => {
+    const html = renderSidenavHtml({
+      items: [{ label: 'x', icon: 'definitely-unregistered-icon-xyz', href: '/x' }],
+      idPrefix: 'n',
+    })
+    expect(html).not.toContain('oas-sidenav-link-icon')
+    expect(html).toContain('<a class="oas-sidenav-link" href="/x"')
   })
 })

@@ -17,12 +17,16 @@
  *   展开集合增量同步。
  */
 import { escapeAttr } from '@oas-ui/core/escape'
-// 内置图标集注册（纯 Node 也可执行）：保证 `lookupIcon('chevron-down')` 与条目 icon 名可查
-import '@oas-ui/icons/register'
-import { lookupIcon } from '@oas-ui/icons/runtime'
+import { chevronDownPath } from '@oas-ui/icons/icons/chevron-down'
+import { lookupIcon, registerIcon } from '@oas-ui/icons/runtime'
 import { safeUrl } from '../../shared/safe-url.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { SIDENAV_STYLE } from './sidenav-style.js'
+
+// 按需内置箭头兜底：仅当运行时未提供 chevron-down 时注册单个内置图标（不覆盖宿主已有自定义图标，
+// 也不再经 icons/register 拖入整套图标集——条目 item.icon 仍按运行时查表，未注册则不渲染图标位）。
+// 纯 Map 写入、无 DOM，Node SSR 安全；宿主此后 registerIcon 同名仍可覆盖（Map.set 同 key 覆盖）。
+if (lookupIcon('chevron-down') === undefined) registerIcon('chevron-down', chevronDownPath)
 
 // 样式常量从本模块 re-export（消费方契约不变）：renderSidenavStyleTag / 组件 ensureStyle 共用
 export { SIDENAV_STYLE }
