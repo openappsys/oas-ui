@@ -12,6 +12,7 @@ import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/over
 import { computePosition, getViewportRect } from '../../overlay/floating/index.js'
 import { resolveDirection, isRtl } from '../../shared/direction.js'
 import { TOUCH_TARGET_CSS } from '../../shared/touch-target.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 import { isVirtualListCarrying } from '../../shared/virtual-list.js'
 // 共享树内核：flatten/字段归一 + 勾选级联 + 懒加载状态机 + 模板克隆（与 oas-tree 同一实现）
 import {
@@ -55,7 +56,7 @@ function normalizeIdValue(v: unknown): string {
   return ''
 }
 
-const VALID_SIZES = ['small', 'medium', 'large'] as const
+const VALID_SIZES = THREE_SIZES
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 
 /** property 通道归一后的值对：label 仅在 label-in-value 对象形态下携带（树外值回显用） */
@@ -1163,8 +1164,8 @@ export class OASTreeSelect extends OASFormElement {
   // ---------- 宿主状态映射（size / status） ----------
 
   private syncHostState(): void {
-    const size = this.getAttr('size', 'medium')
-    if (VALID_SIZES.includes(size as (typeof VALID_SIZES)[number]) && size !== 'medium') {
+    const size = normalizeSize(this.getAttr('size', 'medium'), VALID_SIZES, 'medium')
+    if (size !== 'medium') {
       this.setAttribute('data-size', size)
     } else {
       this.removeAttribute('data-size')

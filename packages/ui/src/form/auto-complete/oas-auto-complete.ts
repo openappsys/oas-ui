@@ -10,6 +10,7 @@ import '../../data/virtual-list/index.js'
 import type { OASVirtualList } from '../../data/virtual-list/index.js'
 import { isVirtualListCarrying } from '../../shared/virtual-list.js'
 import { normalizeChoice } from '../../shared/choice.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 interface Option {
   label: string
@@ -19,7 +20,7 @@ interface Option {
   group?: string
 }
 
-const VALID_SIZES = ['small', 'medium', 'large'] as const
+const VALID_SIZES = THREE_SIZES
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 /** variant 形态（对齐 input 三值变体：默认 outlined 走基础样式） */
 const VALID_VARIANTS = ['outlined', 'filled', 'borderless'] as const
@@ -533,7 +534,7 @@ export class OASAutoComplete extends OASFormElement {
     // disabled 就近读取全局禁用注入（组件显式 disabled > 豁免 > provider 注入）
     const disabled = this.injectDisabled()
     // 尺寸/校验态镜像（size 就近读取 config-provider 注入，与全局密度联动）
-    const size = normalizeChoice(this.injectValue('size', 'medium'), 'medium', VALID_SIZES)
+    const size = normalizeSize(this.injectValue('size', 'medium'), VALID_SIZES, 'medium')
     this.setAttribute('data-size', size)
     // variant 形态镜像（对齐 input 三值变体：outlined/filled/borderless）
     const variant = normalizeChoice(this.getAttr('variant', ''), 'outlined', VALID_VARIANTS)

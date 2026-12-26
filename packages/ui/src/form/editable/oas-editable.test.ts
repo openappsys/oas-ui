@@ -830,3 +830,20 @@ describe('OASEditable 属性-方法撞名回归', () => {
     expect(el.getAttribute('value'), '默认 submit-on-blur=true：blur 提交').toBe('c')
   })
 })
+
+describe('size 别名等价（editable）', () => {
+  it('sm/md/lg 与全称映射相同 data-size', () => {
+    for (const [alias, full] of [
+      ['sm', 'small'],
+      ['md', 'medium'],
+      ['lg', 'large'],
+    ] as const) {
+      const a = mount({ size: alias })
+      const b = mount({ size: full })
+      expect(a.getAttribute('data-size')).toBe(b.getAttribute('data-size'))
+      expect(a.getAttribute('data-size')).toBe(full)
+      a.remove()
+      b.remove()
+    }
+  })
+})

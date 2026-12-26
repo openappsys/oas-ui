@@ -272,3 +272,23 @@ describe('OASScopeBar', () => {
     expect(buttons(el)[0]!.textContent).toBe('X')
   })
 })
+
+describe('size 别名等价（scope-bar）', () => {
+  it('sm/lg 映射档位类，非法自身值回落父 toolbar 缩写档', () => {
+    const el = mount(ITEMS, { size: 'sm' })
+    expect(el.classList.contains('oas-sb-small')).toBe(true)
+    el.setAttribute('size', 'lg')
+    expect(el.classList.contains('oas-sb-large')).toBe(true)
+    el.remove()
+
+    const tb = new OASToolbar()
+    tb.setAttribute('size', 'sm')
+    document.body.appendChild(tb)
+    const sb = new OASScopeBar()
+    sb.setAttribute('items', ITEMS)
+    sb.setAttribute('size', 'huge')
+    tb.appendChild(sb)
+    expect(sb.classList.contains('oas-sb-small')).toBe(true)
+    tb.remove()
+  })
+})

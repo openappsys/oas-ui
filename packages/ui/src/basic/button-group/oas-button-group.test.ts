@@ -366,3 +366,16 @@ describe('OASButtonGroup 扩展：spread 均分 / variant·round 透传', () => 
     expect(css).not.toMatch(/margin-left:\s*-1px/)
   })
 })
+
+describe('size 别名等价（button-group 透传子按钮）', () => {
+  it('组 size="sm" 子按钮渲染 small 档位 class（与 size="small" 一致）', () => {
+    const a = mountGroup({ size: 'sm' })
+    const b = mountGroup({ size: 'small' })
+    const btnA = a.querySelector('oas-button')!.shadowRoot!.querySelector('button, a')!
+    const btnB = b.querySelector('oas-button')!.shadowRoot!.querySelector('button, a')!
+    expect(btnA.className).toBe(btnB.className)
+    expect(btnA.classList.contains('small')).toBe(true)
+    a.remove()
+    b.remove()
+  })
+})

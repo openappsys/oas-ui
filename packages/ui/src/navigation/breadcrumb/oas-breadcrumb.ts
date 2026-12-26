@@ -2,6 +2,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { lookupIcon } from '@oas-ui/icons/runtime'
 import { getViewportRect } from '../../overlay/floating/index.js'
 import { isRtl } from '../../shared/direction.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 import { safeUrl } from '../../shared/safe-url.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
@@ -710,7 +711,7 @@ export class OASBreadcrumb extends OASElement {
   }
 
   private syncSize(nav: HTMLElement): void {
-    const size = this.getAttr('size', 'medium')
+    const size = normalizeSize(this.getAttr('size', 'medium'), THREE_SIZES, 'medium')
     nav.classList.toggle('size-small', size === 'small')
     nav.classList.toggle('size-large', size === 'large')
   }

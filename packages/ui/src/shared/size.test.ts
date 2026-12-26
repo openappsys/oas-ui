@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeSize, normalizeSizeStrict, ALL_SIZES, THREE_SIZES, type OasSize } from './size.js'
+import { normalizeSize, normalizeSizeStrict, normalizeShortSize, ALL_SIZES, THREE_SIZES, type OasSize } from './size.js'
 
 describe('shared/size normalizeSize：别名映射 + 档位校验 + 非法回落', () => {
   it('别名 sm/md/lg 自动映射全称，不告警语义（isValid=true）', () => {
@@ -40,5 +40,42 @@ describe('shared/size normalizeSize：别名映射 + 档位校验 + 非法回落
       const v = normalizeSize(s, THREE_SIZES, 'medium')
       expect(THREE_SIZES).toContain(v)
     }
+  })
+})
+
+describe('normalizeSize fallback 自定义回落词表（组级空串 / 混合词表原值）', () => {
+  it('fallback 为空串：合法别名归全称，非法/空/越界值回落空串', () => {
+    expect(normalizeSize('sm', THREE_SIZES, '')).toBe('small')
+    expect(normalizeSize('md', THREE_SIZES, '')).toBe('medium')
+    expect(normalizeSize('lg', THREE_SIZES, '')).toBe('large')
+    expect(normalizeSize('huge', THREE_SIZES, '')).toBe('')
+    expect(normalizeSize('', THREE_SIZES, '')).toBe('')
+    expect(normalizeSize('xs', THREE_SIZES, '')).toBe('')
+  })
+
+  it('fallback 为任意字符串（如尺寸原值）：合法档位归全称，非档位原值原样返回', () => {
+    expect(normalizeSize('sm', THREE_SIZES, '512px')).toBe('small')
+    expect(normalizeSize('lg', THREE_SIZES, '40%')).toBe('large')
+    expect(normalizeSize('512px', THREE_SIZES, '512px')).toBe('512px')
+    expect(normalizeSize('40%', THREE_SIZES, '40%')).toBe('40%')
+  })
+
+  it('fallback 为 T 成员时返回类型仍收窄到 allowed 档位集', () => {
+    const v: (typeof THREE_SIZES)[number] = normalizeSize('sm', THREE_SIZES, 'medium')
+    expect(v).toBe('small')
+  })
+})
+
+describe('normalizeShortSize：内部缩写词表归一', () => {
+  it('sm/md/lg 与 small/medium/large 互认输出缩写键，其余回落 fallback', () => {
+    expect(normalizeShortSize('sm', 'md')).toBe('sm')
+    expect(normalizeShortSize('small', 'md')).toBe('sm')
+    expect(normalizeShortSize('md', 'lg')).toBe('md')
+    expect(normalizeShortSize('medium', 'lg')).toBe('md')
+    expect(normalizeShortSize('lg', 'md')).toBe('lg')
+    expect(normalizeShortSize('large', 'md')).toBe('lg')
+    expect(normalizeShortSize('full', 'full')).toBe('full')
+    expect(normalizeShortSize('huge', 'md')).toBe('md')
+    expect(normalizeShortSize('', '')).toBe('')
   })
 })

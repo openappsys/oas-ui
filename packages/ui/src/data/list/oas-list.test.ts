@@ -2105,3 +2105,43 @@ describe('OASList prefers-reduced-motion 降级', () => {
     expect(joined).toMatch(/animation:\s*none/)
   })
 })
+
+describe('size 别名等价（list / list-item 反向词表互认）', () => {
+  const normCss = (s: string): string => s.replace(/\s+/g, ' ').trim()
+  const ruleBodyOf = (rawCss: string, target: string): string => {
+    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const sels = (m[1] ?? '').split(',').map(normCss)
+      if (sels.includes(normCss(target))) return normCss(m[2] ?? '')
+    }
+    return ''
+  }
+
+  it('oas-list 接受 small/large 全称并保持内部 data-size sm/lg 词表', () => {
+    const el = new OASList()
+    el.innerHTML = '<oas-list-item title="条目"></oas-list-item>'
+    el.setAttribute('size', 'small')
+    document.body.appendChild(el)
+    expect(el.shadowRoot!.querySelector('[part="list"]')!.getAttribute('data-size')).toBe('sm')
+    expect(el.querySelector('oas-list-item')!.getAttribute('data-size')).toBe('sm')
+    el.setAttribute('size', 'large')
+    expect(el.shadowRoot!.querySelector('[part="list"]')!.getAttribute('data-size')).toBe('lg')
+    el.remove()
+  })
+
+  it('oas-list-item 独立使用 size="small"/"large" 与 sm/lg 选择器同规则体', () => {
+    const el = new OASListItem()
+    el.setAttribute('size', 'small')
+    document.body.appendChild(el)
+    const css = readShadowStyleText(el.shadowRoot!)
+    for (const suffix of ['', ' .lead-image', ' .avatar-img', ' .title']) {
+      const sRule = ruleBodyOf(css, ":host([size='sm'])" + suffix)
+      expect(sRule, 'sm' + suffix).not.toBe('')
+      expect(ruleBodyOf(css, ":host([size='small'])" + suffix)).toBe(sRule)
+      const lRule = ruleBodyOf(css, ":host([size='lg'])" + suffix)
+      expect(lRule, 'lg' + suffix).not.toBe('')
+      expect(ruleBodyOf(css, ":host([size='large'])" + suffix)).toBe(lRule)
+    }
+    el.remove()
+  })
+})

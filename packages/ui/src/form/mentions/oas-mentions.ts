@@ -6,6 +6,7 @@ import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-di
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
 import { normalizeChoice } from '../../shared/choice.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 export interface Option {
   label: string
@@ -16,7 +17,7 @@ export interface Option {
   [key: string]: unknown
 }
 
-const VALID_SIZES = ['small', 'medium', 'large'] as const
+const VALID_SIZES = THREE_SIZES
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 const VALID_VARIANTS = ['outlined', 'filled', 'borderless'] as const
 const VALID_TYPES = ['textarea', 'input'] as const
@@ -536,7 +537,7 @@ export class OASMentions extends OASFormElement {
     const t = this.ta
     if (!t) return
     // 尺寸/形态/校验态镜像（size 就近读取 config-provider 注入，与全局密度联动）
-    const size = normalizeChoice(this.injectValue('size', 'medium'), 'medium', VALID_SIZES)
+    const size = normalizeSize(this.injectValue('size', 'medium'), VALID_SIZES, 'medium')
     this.setAttribute('data-size', size)
     const variant = normalizeChoice(this.getAttr('variant', 'outlined'), 'outlined', VALID_VARIANTS)
     this.setAttribute('data-variant', variant)

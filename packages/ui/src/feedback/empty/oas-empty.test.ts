@@ -357,3 +357,33 @@ describe('OASEmpty', () => {
     })
   })
 })
+
+describe('size 别名等价（empty 视觉档位与媒体尺寸）', () => {
+  const normCss = (s: string): string => s.replace(/\s+/g, ' ').trim()
+  const ruleBodyOf = (rawCss: string, target: string): string => {
+    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const sels = (m[1] ?? '').split(',').map(normCss)
+      if (sels.includes(normCss(target))) return normCss(m[2] ?? '')
+    }
+    return ''
+  }
+
+  it('small/sm、large/lg CSS 规则体一致，媒体尺寸一致且不写宿主 data-size', () => {
+    const s = new OASEmpty()
+    s.setAttribute('size', 'sm')
+    document.body.appendChild(s)
+    expect(s.shadowRoot!.querySelector<HTMLElement>('.image')!.style.width).toBe('72px')
+    expect(s.hasAttribute('data-size')).toBe(false)
+    s.setAttribute('size', 'lg')
+    expect(s.shadowRoot!.querySelector<HTMLElement>('.image')!.style.width).toBe('120px')
+    const css = readShadowStyleText(s.shadowRoot!)
+    const sFull = ruleBodyOf(css, ":host([size='small'])")
+    expect(sFull).not.toBe('')
+    expect(ruleBodyOf(css, ":host([size='sm'])")).toBe(sFull)
+    const lFull = ruleBodyOf(css, ":host([size='large'])")
+    expect(lFull).not.toBe('')
+    expect(ruleBodyOf(css, ":host([size='lg'])")).toBe(lFull)
+    s.remove()
+  })
+})

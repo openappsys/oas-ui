@@ -3,9 +3,10 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { isRtl } from '../../shared/direction.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
 import { normalizeChoice } from '../../shared/choice.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 /** size 尺寸档（对齐 oas-input：small/medium/large，控高走 --oas-control-height-* token） */
-const VALID_SIZES = ['small', 'medium', 'large'] as const
+const VALID_SIZES = THREE_SIZES
 /** status 校验态：success / warning / error */
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 
@@ -674,7 +675,7 @@ export class OASDynamicTags extends OASElement {
     else inputEl.removeAttribute('maxlength')
 
     // 宿主态镜像：size（就近读取注入，与全局密度联动）/ status / readonly
-    const size = normalizeChoice(this.injectValue('size', 'medium'), 'medium', VALID_SIZES)
+    const size = normalizeSize(this.injectValue('size', 'medium'), VALID_SIZES, 'medium')
     this.setAttribute('data-size', size)
     const status = normalizeChoice(this.getAttr('status', ''), '', VALID_STATUSES)
     if (status) this.setAttribute('data-status', status)

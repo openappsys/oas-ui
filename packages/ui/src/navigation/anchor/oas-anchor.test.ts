@@ -1537,3 +1537,17 @@ describe('OASAnchor focus-visible 焦点环', () => {
     expect(forced).toContain('box-shadow: none')
   })
 })
+
+describe('size 别名等价（anchor）', () => {
+  it('sm/md/lg 切换相同档位 class', () => {
+    const el = mount({ size: 'sm' })
+    const nav = el.shadowRoot!.querySelector('nav')!
+    expect(nav.classList.contains('size-small')).toBe(true)
+    el.setAttribute('size', 'lg')
+    expect(nav.classList.contains('size-large')).toBe(true)
+    expect(nav.classList.contains('size-small')).toBe(false)
+    el.setAttribute('size', 'md')
+    expect([nav.classList.contains('size-small'), nav.classList.contains('size-large')]).toEqual([false, false])
+    el.remove()
+  })
+})

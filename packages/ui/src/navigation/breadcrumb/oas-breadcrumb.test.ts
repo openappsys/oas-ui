@@ -1337,3 +1337,20 @@ describe('OASBreadcrumb RTL 方向指示符镜像', () => {
     expect(heartSep.querySelector('svg')!.hasAttribute('data-directional'), '中性图标不带镜像标记').toBe(false)
   })
 })
+
+describe('size 别名等价（breadcrumb）', () => {
+  it('sm/md/lg 切换相同档位 class', () => {
+    const el = new OASBreadcrumb()
+    el.setAttribute('items', '[{"label":"首页","href":"/"}]')
+    el.setAttribute('size', 'sm')
+    document.body.appendChild(el)
+    const nav = el.shadowRoot!.querySelector('nav')!
+    expect(nav.classList.contains('size-small')).toBe(true)
+    el.setAttribute('size', 'lg')
+    expect(nav.classList.contains('size-large')).toBe(true)
+    expect(nav.classList.contains('size-small')).toBe(false)
+    el.setAttribute('size', 'md')
+    expect([nav.classList.contains('size-small'), nav.classList.contains('size-large')]).toEqual([false, false])
+    el.remove()
+  })
+})

@@ -376,8 +376,8 @@ describe('OASCard', () => {
     it('size="small"：正文/标题区紧凑 padding 与标题字号（CSS 契约）', () => {
       const el = mount({ size: 'small' })
       const css = readShadowStyleText(el.shadowRoot!)
-      expect(css).toMatch(/:host\(\[size="small"\]\)\s*\.body\s*\{[^}]*padding:\s*var\(--oas-space-3\)/)
-      expect(css).toMatch(/:host\(\[size="small"\]\)\s*\.title\s*\{[^}]*font-size:\s*var\(--oas-font-size-md\)/)
+      expect(css).toMatch(/:host\(\[size="small"\]\)\s*\.body[^{]*\{[^}]*padding:\s*var\(--oas-space-3\)/)
+      expect(css).toMatch(/:host\(\[size="small"\]\)\s*\.title[^{]*\{[^}]*font-size:\s*var\(--oas-font-size-md\)/)
     })
   })
 
@@ -1167,5 +1167,28 @@ describe('OASCard', () => {
       expect(link.tagName.toLowerCase(), '拦截协议应退化为容器').toBe('div')
       expect(el.shadowRoot!.querySelectorAll('a[href]').length, '不得残留带 href 的锚点').toBe(0)
     })
+  })
+})
+
+describe('size 别名等价（card 紧凑档 CSS）', () => {
+  const normCss = (s: string): string => s.replace(/\s+/g, ' ').trim()
+  const ruleBodyOf = (rawCss: string, target: string): string => {
+    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const sels = (m[1] ?? '').split(',').map(normCss)
+      if (sels.includes(normCss(target))) return normCss(m[2] ?? '')
+    }
+    return ''
+  }
+
+  it('size="sm" 与 size="small" 五个分区规则体一致', () => {
+    const el = mount({ size: 'sm' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    for (const partName of ['header', 'title', 'body', 'actions', 'footer']) {
+      const fullBody = ruleBodyOf(css, ':host([size="small"]) .' + partName)
+      expect(fullBody, partName + ' full rule').not.toBe('')
+      expect(ruleBodyOf(css, ':host([size="sm"]) .' + partName), partName + ' alias rule').toBe(fullBody)
+    }
+    el.remove()
   })
 })

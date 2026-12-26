@@ -917,3 +917,28 @@ describe('OASTag 触控目标（coarse pointer 抬升）', () => {
     expect(css).toMatch(/\.tag\s*\{[^}]*height: var\(--oas-control-height-sm\)/)
   })
 })
+
+describe('size 别名等价（tag 头像尺寸变量与主类）', () => {
+  const normCss = (s: string): string => s.replace(/\s+/g, ' ').trim()
+  const ruleBodyOf = (rawCss: string, target: string): string => {
+    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const sels = (m[1] ?? '').split(',').map(normCss)
+      if (sels.includes(normCss(target))) return normCss(m[2] ?? '')
+    }
+    return ''
+  }
+
+  it('头像变量 CSS 规则体对 sm/small、lg/large 等价，主类档位一致', () => {
+    const el = mount({ size: 'sm' })
+    expect(root(el).className).toContain('small')
+    const css = readShadowStyleText(el.shadowRoot!)
+    const sFull = ruleBodyOf(css, ":host([size='small'])")
+    expect(sFull).toContain('--oas-tag-avatar-size')
+    expect(ruleBodyOf(css, ":host([size='sm'])")).toBe(sFull)
+    const lFull = ruleBodyOf(css, ":host([size='large'])")
+    expect(lFull).not.toBe('')
+    expect(ruleBodyOf(css, ":host([size='lg'])")).toBe(lFull)
+    el.remove()
+  })
+})

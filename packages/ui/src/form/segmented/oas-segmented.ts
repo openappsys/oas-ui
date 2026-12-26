@@ -4,6 +4,7 @@ import { lookupIcon } from '@oas-ui/icons/runtime'
 import { isRtl } from '../../shared/direction.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
 import { normalizeChoice } from '../../shared/choice.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 import { syncCrossRootAccessibleName } from '../../shared/aria-named.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 
@@ -16,7 +17,7 @@ export interface SegmentedOption {
 }
 
 /** size 尺寸档（对齐 select/input：small/medium/large，控高走 --oas-control-height-* token） */
-const VALID_SIZES = ['small', 'medium', 'large'] as const
+const VALID_SIZES = THREE_SIZES
 
 /** 枚举归一化：合法值原样返回，空/非法值静默回落默认（非法值不告警，保持输出干净） */
 
@@ -273,7 +274,7 @@ export class OASSegmented extends OASElement {
     const group = this.shadow.querySelector('.group')
     if (!group) return
     // 宿主态镜像：size（就近读取注入）/ direction / readonly
-    const size = normalizeChoice(this.injectValue('size', 'medium'), 'medium', VALID_SIZES)
+    const size = normalizeSize(this.injectValue('size', 'medium'), VALID_SIZES, 'medium')
     this.setAttribute('data-size', size)
     const direction = normalizeChoice(this.getAttr('direction', 'horizontal'), 'horizontal', ['horizontal', 'vertical'])
     this.setAttribute('data-direction', direction)

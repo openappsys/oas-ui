@@ -2,10 +2,11 @@ import { OASFormElement } from '@oas-ui/core/form-element'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
 import { normalizeChoice } from '../../shared/choice.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 import { syncCrossRootAccessibleName } from '../../shared/aria-named.js'
 
 /** size 尺寸档（对齐全局三档：勾选框 14/16/18px + 字号联动） */
-const VALID_SIZES = ['small', 'medium', 'large'] as const
+const VALID_SIZES = THREE_SIZES
 /** status 校验态：success / warning / error（error 联动 aria-invalid） */
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 /** variant 形态：default 常规 / card 卡片（整块可点 + 选中描边） */
@@ -553,12 +554,12 @@ export class OASCheckbox extends OASFormElement {
   /** 尺寸档解析链：单项显式 > 组下发 > 表级下发（oas-form[size]）> provider 注入 > medium（非法值静默回落 medium） */
   private resolveSize(): string {
     const own = this.getAttribute('size')
-    if (own != null && own !== '') return normalizeChoice(own, 'medium', VALID_SIZES)
+    if (own) return normalizeSize(own, VALID_SIZES, 'medium')
     const group = this.getAttribute('data-group-size')
-    if (group != null && group !== '') return normalizeChoice(group, 'medium', VALID_SIZES)
+    if (group) return normalizeSize(group, VALID_SIZES, 'medium')
     const fromForm = this.getAttribute('data-form-size')
-    if (fromForm != null && fromForm !== '') return normalizeChoice(fromForm, 'medium', VALID_SIZES)
-    return normalizeChoice(this.injectValue('size', 'medium'), 'medium', VALID_SIZES)
+    if (fromForm) return normalizeSize(fromForm, VALID_SIZES, 'medium')
+    return normalizeSize(this.injectValue('size', 'medium'), VALID_SIZES, 'medium')
   }
 
   /**

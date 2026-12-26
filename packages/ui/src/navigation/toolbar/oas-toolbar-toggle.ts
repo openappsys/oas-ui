@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { isRtl } from '../../shared/direction.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 export interface ToolbarToggleItem {
   label: string
@@ -290,11 +291,10 @@ export class OASToolbarToggle extends OASElement {
 
   /** 尺寸：自身 size 属性 > 最近 oas-toolbar 的 size > medium（类标记，不反射回 attribute 防递归） */
   private effectiveSize(): string {
-    const own = this.getAttr('size', '')
-    if (own === 'small' || own === 'medium' || own === 'large') return own
-    const tb = this.closest('oas-toolbar')
-    const tbSize = tb?.getAttribute('size') ?? ''
-    return tbSize === 'small' || tbSize === 'large' ? tbSize : 'medium'
+    const own = normalizeSize(this.getAttr('size', ''), THREE_SIZES, '')
+    if (own) return own
+    const tbRaw = this.closest('oas-toolbar')?.getAttribute('size') ?? ''
+    return normalizeSize(tbRaw, THREE_SIZES, 'medium')
   }
 
   private syncSize(): void {

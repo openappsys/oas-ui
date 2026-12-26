@@ -8,8 +8,11 @@ const CAMERA_SVG =
 /** size 枚举别名 → px（对齐 ui-spec §2.1 尺寸梯度；数字用法优先保留） */
 const SIZE_ALIASES: Record<string, number> = {
   small: 24,
+  sm: 24,
   medium: 32,
+  md: 32,
   large: 40,
+  lg: 40,
 }
 
 /** 预设色板名（映射 --oas-preset-* token，color 属性支持按名引用；非法名按普通色值处理） */

@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { isImeKeyEvent } from '@oas-ui/core/ime'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 const STYLE = `
 :host {
@@ -161,13 +162,9 @@ export class OASToolbarInput extends OASElement {
     const tabIndex = this.getAttribute('tabindex')
     input.tabIndex = tabIndex === '-1' ? -1 : 0
     // 尺寸：自身 size 属性 > 最近 oas-toolbar 的 size > medium（类标记，不反射 attribute 防递归）
-    const own = this.getAttr('size', '')
-    const size =
-      own === 'small' || own === 'large'
-        ? own
-        : tb?.getAttribute('size') === 'small' || tb?.getAttribute('size') === 'large'
-          ? tb.getAttribute('size')!
-          : 'medium'
+    const own = normalizeSize(this.getAttr('size', ''), THREE_SIZES, '')
+    const tbSize = normalizeSize(tb?.getAttribute('size') ?? '', THREE_SIZES, 'medium')
+    const size = own === 'small' || own === 'large' ? own : tbSize === 'small' || tbSize === 'large' ? tbSize : 'medium'
     this.classList.toggle('oas-ti-small', size === 'small')
     this.classList.toggle('oas-ti-large', size === 'large')
   }

@@ -1979,3 +1979,17 @@ describe('Esc capture 补听（T81：WebKit/Safari 点击 trigger 不移动焦�
     expect(document.activeElement, '焦点不抢回 trigger').toBe(other)
   })
 })
+
+describe('size 别名等价（cascader）', () => {
+  it('sm/md/lg 归一为全称 data-size，非法值回落 medium', () => {
+    const sm = mount({ size: 'sm' })
+    expect(sm.getAttribute('data-size')).toBe('small')
+    sm.setAttribute('size', 'md')
+    expect(sm.getAttribute('data-size')).toBe('medium')
+    sm.setAttribute('size', 'lg')
+    expect(sm.getAttribute('data-size')).toBe('large')
+    sm.setAttribute('size', 'huge')
+    expect(sm.getAttribute('data-size')).toBe('medium')
+    sm.remove()
+  })
+})

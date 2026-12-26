@@ -5051,3 +5051,11 @@ describe('OASPopover 默认 portal（缺省 portal="on"）', () => {
     expect(el.hasAttribute('open'), '焦点离开宿主与面板后关闭').toBe(false)
   })
 })
+
+describe('size 别名等价（popover 面板档位）', () => {
+  it('sm/md/lg 在 resolveResponsive 之后归一为全称 data-size', () => {
+    expect(panelOf(mount({ open: '', size: 'sm' })).getAttribute('data-size')).toBe('small')
+    expect(panelOf(mount({ open: '', size: 'md' })).getAttribute('data-size')).toBe('medium')
+    expect(panelOf(mount({ open: '', size: 'lg' })).getAttribute('data-size')).toBe('large')
+  })
+})

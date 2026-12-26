@@ -302,10 +302,12 @@ const STYLE = `
 :host([size='xs']) {
   --oas-tag-avatar-size: 12px;
 }
-:host([size='small']) {
+:host([size='small']),
+:host([size='sm']) {
   --oas-tag-avatar-size: calc(var(--oas-control-height-xs) - 4px);
 }
-:host([size='large']) {
+:host([size='large']),
+:host([size='lg']) {
   --oas-tag-avatar-size: calc(var(--oas-control-height-md) - 4px);
 }
 :host([size='xl']) {

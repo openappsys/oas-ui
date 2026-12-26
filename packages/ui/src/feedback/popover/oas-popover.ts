@@ -7,6 +7,7 @@ import { closePath } from '@oas-ui/icons/icons/close'
 import { computePosition, getViewportRect, type Placement, type ViewportRect } from '../../overlay/floating/index.js'
 import { registeredPopoverCapabilities, onPopoverCapabilityRegistered } from './oas-popover-capability.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { coordinateOverlayHostZ, mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
@@ -2297,7 +2298,7 @@ export class OASPopover extends OASElement {
    *  P23 断点简写（"small md:large"）按当前视口宽度取生效值 */
   private syncSize(): void {
     const raw = this.resolveResponsive(this.getAttr('size', 'medium')).trim()
-    const s = raw === 'small' || raw === 'large' ? raw : 'medium'
+    const s = normalizeSize(raw, THREE_SIZES, 'medium')
     this.panel?.setAttribute('data-size', s)
   }
 

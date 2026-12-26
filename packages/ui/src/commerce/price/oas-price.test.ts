@@ -130,3 +130,18 @@ describe('oas-price', () => {
     expect(css).not.toContain('var(--oas-price-down-color, var(--oas-color-success))')
   })
 })
+
+describe('size 别名等价（price 反向词表互认）', () => {
+  it('small/large/medium 全称接受并映射内部 sm/lg/md data-size', () => {
+    const el = mount({ size: 'small' })
+    const rootEl = el.shadowRoot!.querySelector('.root')!
+    expect(rootEl.getAttribute('data-size')).toBe('sm')
+    el.setAttribute('size', 'large')
+    expect(rootEl.getAttribute('data-size')).toBe('lg')
+    el.setAttribute('size', 'medium')
+    expect(rootEl.getAttribute('data-size')).toBe('md')
+    el.setAttribute('size', 'lg')
+    expect(rootEl.getAttribute('data-size')).toBe('lg')
+    el.remove()
+  })
+})

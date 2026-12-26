@@ -1497,3 +1497,28 @@ describe('OASInputNumber 聚焦中切 locale：失焦不静默改值', () => {
     expect(input(el).value, '提交后按当前生效 locale 回显').toBe('2.5')
   })
 })
+
+describe('size 别名等价（input-number 控高与字号变量）', () => {
+  const normCss = (s: string): string => s.replace(/\s+/g, ' ').trim()
+  const ruleBodyOf = (rawCss: string, target: string): string => {
+    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const sels = (m[1] ?? '').split(',').map(normCss)
+      if (sels.includes(normCss(target))) return normCss(m[2] ?? '')
+    }
+    return ''
+  }
+
+  it('small 与 sm、large 与 lg 规则体一致且含控高变量，md/medium 走默认档', () => {
+    const el = mount({ size: 'small' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    const smallRule = ruleBodyOf(css, ":host([size='sm'])")
+    expect(smallRule).toContain('--oas-input-number-height')
+    expect(ruleBodyOf(css, ":host([size='small'])")).toBe(smallRule)
+    const lgRule = ruleBodyOf(css, ":host([size='lg'])")
+    expect(lgRule).not.toBe('')
+    expect(ruleBodyOf(css, ":host([size='large'])")).toBe(lgRule)
+    expect(ruleBodyOf(css, ':host')).toContain('--oas-control-height-md')
+    el.remove()
+  })
+})

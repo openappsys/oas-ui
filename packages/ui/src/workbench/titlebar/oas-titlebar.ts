@@ -15,7 +15,8 @@ const warnedSizes = new Set<string>()
 
 /** 非法 size 归一化：回落 compact 并在 dev 下 console.warn 一次（同值去重，对齐库内惯例） */
 function normalizeSize(raw: string): TitlebarSize {
-  if ((VALID_SIZES as readonly string[]).includes(raw)) return raw as TitlebarSize
+  const mapped = raw === 'lg' ? 'large' : raw
+  if ((VALID_SIZES as readonly string[]).includes(mapped)) return mapped as TitlebarSize
   if (!warnedSizes.has(raw)) {
     warnedSizes.add(raw)
     devWarn(`[oas-titlebar] 非法 size "${raw}"，已回落 compact；合法值：compact/large`)

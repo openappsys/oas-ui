@@ -1298,3 +1298,30 @@ describe('OASCheckboxGroup 数量限制拦截信号方向', () => {
     expect(blocked).toEqual([{ value: 'c', limit: 'max', max: 2 }])
   })
 })
+
+describe('size 别名等价（checkbox / checkbox-group）', () => {
+  it('单项 size 接受 sm/md/lg', () => {
+    const el = mountCheckbox({ size: 'sm' })
+    expect(el.getAttribute('data-size')).toBe('small')
+    el.setAttribute('size', 'lg')
+    expect(el.getAttribute('data-size')).toBe('large')
+    el.setAttribute('size', 'md')
+    expect(el.getAttribute('data-size')).toBe('medium')
+    el.remove()
+  })
+
+  it('组 size 接受 sm/lg 别名下发全称，缺省不下发', () => {
+    const g = new OASCheckboxGroup()
+    g.setAttribute('size', 'sm')
+    const c = new OASCheckbox()
+    g.appendChild(c)
+    document.body.appendChild(g)
+    expect(c.getAttribute('data-group-size')).toBe('small')
+    expect(c.getAttribute('data-size')).toBe('small')
+    g.setAttribute('size', 'lg')
+    expect(c.getAttribute('data-group-size')).toBe('large')
+    g.removeAttribute('size')
+    expect(c.hasAttribute('data-group-size')).toBe(false)
+    g.remove()
+  })
+})

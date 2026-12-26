@@ -479,3 +479,12 @@ describe('OASAvatarGroup visualViewport offset（可视带推移）', () => {
     expect(vv.listenerCount(), '断连必须退订').toBe(0)
   })
 })
+
+describe('size 别名等价（avatar-group 透传）', () => {
+  it('组 size 缩写原样下发子 oas-avatar（由子组件归一为同一 px）', () => {
+    const g = mount(2)
+    g.setAttribute('size', 'lg')
+    expect(g.querySelector('oas-avatar')!.getAttribute('size')).toBe('lg')
+    g.remove()
+  })
+})

@@ -38,22 +38,28 @@ const STYLE = `
   cursor: pointer;
 }
 /* size 档：宽度变量 + 内边距/字号档位 */
-:host([size='small']) {
+:host([size='small']),
+:host([size='sm']) {
   --oas-notification-width: 280px;
 }
-:host([size='small']) .box {
+:host([size='small']) .box,
+:host([size='sm']) .box {
   padding: var(--oas-space-3);
 }
-:host([size='small']) .title {
+:host([size='small']) .title,
+:host([size='sm']) .title {
   font-size: var(--oas-font-size-sm);
 }
-:host([size='large']) {
+:host([size='large']),
+:host([size='lg']) {
   --oas-notification-width: 380px;
 }
-:host([size='large']) .box {
+:host([size='large']) .box,
+:host([size='lg']) .box {
   padding: var(--oas-space-5);
 }
-:host([size='large']) .title {
+:host([size='large']) .title,
+:host([size='lg']) .title {
   font-size: var(--oas-font-size-lg);
 }
 .title-row {

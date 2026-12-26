@@ -1061,3 +1061,30 @@ describe('notification prefers-reduced-motion 降级', () => {
     expect(joined).toMatch(/animation:\s*none/)
   })
 })
+
+describe('size 别名等价（notification 宽度与内边距 CSS）', () => {
+  const normCss = (s: string): string => s.replace(/\s+/g, ' ').trim()
+  const ruleBodyOf = (rawCss: string, target: string): string => {
+    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const sels = (m[1] ?? '').split(',').map(normCss)
+      if (sels.includes(normCss(target))) return normCss(m[2] ?? '')
+    }
+    return ''
+  }
+
+  it('small/sm、large/lg 各档位 CSS 规则体一致', () => {
+    const el = document.createElement('oas-notification')
+    document.body.appendChild(el)
+    const css = readShadowStyleText(el.shadowRoot!)
+    for (const suffix of ['', ' .box', ' .title']) {
+      const sFull = ruleBodyOf(css, ":host([size='small'])" + suffix)
+      expect(sFull, 'small' + suffix).not.toBe('')
+      expect(ruleBodyOf(css, ":host([size='sm'])" + suffix)).toBe(sFull)
+      const lFull = ruleBodyOf(css, ":host([size='large'])" + suffix)
+      expect(lFull, 'large' + suffix).not.toBe('')
+      expect(ruleBodyOf(css, ":host([size='lg'])" + suffix)).toBe(lFull)
+    }
+    el.remove()
+  })
+})

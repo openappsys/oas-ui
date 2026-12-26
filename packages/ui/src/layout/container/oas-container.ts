@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { normalizeShortSize } from '../../shared/size.js'
 
 /**
  * size → `--oas-container-*` 宽度 token 映射。
@@ -98,7 +99,8 @@ export class OASContainer extends OASElement {
       this.style.removeProperty('--oas-container-max')
     } else {
       const size = this.getAttr('size', 'lg').toLowerCase()
-      const normalized = SIZE_TOKENS[size] ? size : 'lg'
+      const mapped = normalizeShortSize(size, size)
+      const normalized = SIZE_TOKENS[mapped] ? mapped : 'lg'
       this.dataset.size = normalized
       this.style.setProperty('--oas-container-max', SIZE_TOKENS[normalized] ?? SIZE_TOKENS.lg!)
     }

@@ -562,3 +562,20 @@ describe('OASChipsInput disabled / readonly / size', () => {
     expect(events).toEqual(['focus', 'blur'])
   })
 })
+
+describe('size 别名等价（chips-input）', () => {
+  it('sm/md/lg 与全称映射相同 data-size', () => {
+    for (const [alias, full] of [
+      ['sm', 'small'],
+      ['md', 'medium'],
+      ['lg', 'large'],
+    ] as const) {
+      const a = mount({ size: alias })
+      const b = mount({ size: full })
+      expect(a.getAttribute('data-size')).toBe(b.getAttribute('data-size'))
+      expect(a.getAttribute('data-size')).toBe(full)
+      a.remove()
+      b.remove()
+    }
+  })
+})

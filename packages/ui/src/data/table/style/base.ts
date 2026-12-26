@@ -18,13 +18,15 @@ export const BASE_STYLE = `
   display: none;
 }
 /* 紧凑档：padding 降一档、字号 sm */
-:host([size='small']) {
+:host([size='small']),
+:host([size='sm']) {
   font-size: var(--oas-table-font-size, var(--oas-font-size-sm));
   --_cell-py: var(--oas-table-cell-padding-block, var(--oas-space-2));
   --_cell-px: var(--oas-table-cell-padding-inline, var(--oas-space-3));
 }
 /* 宽松档：padding 升一档、字号 lg */
-:host([size='large']) {
+:host([size='large']),
+:host([size='lg']) {
   font-size: var(--oas-table-font-size, var(--oas-font-size-lg));
   --_cell-py: var(--oas-table-cell-padding-block, var(--oas-space-4));
   --_cell-px: var(--oas-table-cell-padding-inline, var(--oas-space-5));

@@ -1057,3 +1057,30 @@ describe('OASRadioGroup 表单集成', () => {
     expect(m.hasAttribute('checked'), '非基线子项未选中').toBe(false)
   })
 })
+
+describe('size 别名等价（radio / radio-group）', () => {
+  it('单项 size 接受 sm/md/lg', () => {
+    const el = mountRadio({ size: 'sm' })
+    expect(el.getAttribute('data-size')).toBe('small')
+    el.setAttribute('size', 'lg')
+    expect(el.getAttribute('data-size')).toBe('large')
+    el.setAttribute('size', 'md')
+    expect(el.getAttribute('data-size')).toBe('medium')
+    el.remove()
+  })
+
+  it('组 size 接受 sm/lg 别名下发全称，缺省不下发', () => {
+    const g = new OASRadioGroup()
+    g.setAttribute('size', 'sm')
+    const r = new OASRadio()
+    g.appendChild(r)
+    document.body.appendChild(g)
+    expect(r.getAttribute('data-group-size')).toBe('small')
+    expect(r.getAttribute('data-size')).toBe('small')
+    g.setAttribute('size', 'lg')
+    expect(r.getAttribute('data-group-size')).toBe('large')
+    g.removeAttribute('size')
+    expect(r.hasAttribute('data-group-size')).toBe(false)
+    g.remove()
+  })
+})

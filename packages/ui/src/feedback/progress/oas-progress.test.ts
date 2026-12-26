@@ -693,3 +693,19 @@ describe('OASProgress prefers-reduced-motion 降级', () => {
     expect(joined).toMatch(/animation:\s*none/)
   })
 })
+
+describe('size 别名等价（progress line 档与 circle 直径正交）', () => {
+  it('line 形态 sm/lg/md 等价 small/large/medium 高度 token', () => {
+    const s = mount({ percent: '40', size: 'sm' })
+    expect(s.style.getPropertyValue('--oas-progress-height')).toBe('var(--oas-space-1)')
+    const l = mount({ percent: '40', size: 'lg' })
+    expect(l.style.getPropertyValue('--oas-progress-height')).toBe('var(--oas-space-3)')
+    const m = mount({ percent: '40', size: 'md' })
+    expect(m.style.getPropertyValue('--oas-progress-height')).toBe('var(--oas-space-2)')
+  })
+
+  it('circle 形态 size 为像素直径语义，不注入 line 高度变量', () => {
+    const c = mount({ type: 'circle', size: 'sm', percent: '40' })
+    expect(c.style.getPropertyValue('--oas-progress-height')).toBe('')
+  })
+})

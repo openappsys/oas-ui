@@ -98,19 +98,24 @@ const STYLE = `
   box-shadow: var(--oas-focus-ring);
 }
 /* 紧凑尺寸：size="small" 收紧内边距、标题小一号（medium 为默认档位，无需覆盖规则） */
-:host([size="small"]) .header {
+:host([size="small"]) .header,
+:host([size="sm"]) .header {
   padding: var(--oas-space-3) var(--oas-space-4);
 }
-:host([size="small"]) .title {
+:host([size="small"]) .title,
+:host([size="sm"]) .title {
   font-size: var(--oas-font-size-md);
 }
-:host([size="small"]) .body {
+:host([size="small"]) .body,
+:host([size="sm"]) .body {
   padding: var(--oas-space-3) var(--oas-space-4);
 }
-:host([size="small"]) .actions {
+:host([size="small"]) .actions,
+:host([size="sm"]) .actions {
   padding: var(--oas-space-2) var(--oas-space-4);
 }
-:host([size="small"]) .footer {
+:host([size="small"]) .footer,
+:host([size="sm"]) .footer {
   padding: var(--oas-space-2) var(--oas-space-4);
 }
 /* 密度档：density="compact" 独立于 size——同时收紧卡片内各分区的内边距与间距

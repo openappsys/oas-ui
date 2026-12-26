@@ -3,9 +3,10 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { onMeasurable, type MeasureDisposer } from '../../shared/measure-when-visible.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
 import { normalizeChoice } from '../../shared/choice.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 /** size 尺寸档（对齐 oas-input：small/medium/large，控高走 --oas-control-height-* token） */
-const VALID_SIZES = ['small', 'medium', 'large'] as const
+const VALID_SIZES = THREE_SIZES
 /** status 校验态：success / warning / error */
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 /** 触发方式：text 点文本进编辑 / icon 尾部铅笔按钮进编辑（防误触）/ dblclick 双击进编辑（单击选中文本不误触，Enter/Space 聚焦时进编辑为键盘逃生） */
@@ -570,7 +571,7 @@ export class OASEditable extends OASElement {
     const disabled = this.hasAttr('disabled')
     const readonly = this.hasAttr('readonly')
 
-    const size = normalizeChoice(this.injectValue('size', 'medium'), 'medium', VALID_SIZES)
+    const size = normalizeSize(this.injectValue('size', 'medium'), VALID_SIZES, 'medium')
     this.setAttribute('data-size', size)
     const status = normalizeChoice(this.getAttr('status', ''), '', VALID_STATUSES)
     if (status) this.setAttribute('data-status', status)

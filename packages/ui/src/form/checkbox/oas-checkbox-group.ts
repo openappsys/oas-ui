@@ -3,9 +3,10 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import './oas-checkbox.js'
 import type { OASCheckbox } from './oas-checkbox.js'
 import { normalizeChoice } from '../../shared/choice.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 /** size/status 归一化白名单（与单项侧一致，非法值不下发） */
-const VALID_SIZES = ['small', 'medium', 'large'] as const
+const VALID_SIZES = THREE_SIZES
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 
 /** 组 options 数据通道的选项模型（与子元素声明式通道等价收敛） */
@@ -260,7 +261,7 @@ export class OASCheckboxGroup extends OASElement {
     const values = this.parseValue()
     const groupDisabled = this.hasAttr('disabled')
     const groupReadonly = this.hasAttr('readonly')
-    const groupSize = normalizeChoice(this.getAttr('size', ''), '', VALID_SIZES)
+    const groupSize = normalizeSize(this.getAttr('size', ''), VALID_SIZES, '')
     const groupStatus = normalizeChoice(this.getAttr('status', ''), '', VALID_STATUSES)
     this.items = this.collectItems()
     for (const cb of this.items) {

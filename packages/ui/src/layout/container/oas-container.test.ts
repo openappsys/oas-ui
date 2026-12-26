@@ -122,3 +122,19 @@ describe('OASContainer（定宽容器）', () => {
     expect(styleText).toContain('margin-inline: calc(50% - 50vw)')
   })
 })
+
+describe('size 别名等价（container 反向词表互认）', () => {
+  it('全称 small/medium/large 与缩写 sm/md/lg 映射同一内部键与限宽 token', () => {
+    const sFull = mount({ size: 'small' })
+    const sShort = mount({ size: 'sm' })
+    expect(sFull.getAttribute('data-size')).toBe('sm')
+    expect(sShort.getAttribute('data-size')).toBe('sm')
+    expect(sFull.style.getPropertyValue('--oas-container-max')).toBe('var(--oas-container-sm)')
+    const mFull = mount({ size: 'medium' })
+    expect(mFull.getAttribute('data-size')).toBe('md')
+    expect(mFull.style.getPropertyValue('--oas-container-max')).toBe('var(--oas-container-md)')
+    const lFull = mount({ size: 'large' })
+    expect(lFull.getAttribute('data-size')).toBe('lg')
+    for (const el of [sFull, sShort, mFull, lFull]) el.remove()
+  })
+})

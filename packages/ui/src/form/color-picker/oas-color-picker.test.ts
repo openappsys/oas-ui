@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASColorPicker } from './index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 
 /** 与实现同步的默认值（值属性缺失时内部色板的起始色） */
 const DEFAULT_VALUE = '#0066ff'
@@ -936,4 +937,28 @@ describe('OASColorPicker RTL 交叉轴对齐（书写方向感知）', () => {
       expect(panelEl(el).style.left, 'RTL end 左缘对齐触发器左缘').toBe('100px')
     })
   }
+})
+
+describe('size 别名等价（color-picker 触发器 CSS）', () => {
+  const normCss = (s: string): string => s.replace(/\s+/g, ' ').trim()
+  const ruleBodyOf = (rawCss: string, target: string): string => {
+    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const sels = (m[1] ?? '').split(',').map(normCss)
+      if (sels.includes(normCss(target))) return normCss(m[2] ?? '')
+    }
+    return ''
+  }
+
+  it('small/sm、large/lg 触发器 CSS 规则体一致', () => {
+    const el = mount({ size: 'sm' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    const sFull = ruleBodyOf(css, ":host([size='small']) .trigger")
+    expect(sFull).toContain('--oas-control-height-sm')
+    expect(ruleBodyOf(css, ":host([size='sm']) .trigger")).toBe(sFull)
+    const lFull = ruleBodyOf(css, ":host([size='large']) .trigger")
+    expect(lFull).not.toBe('')
+    expect(ruleBodyOf(css, ":host([size='lg']) .trigger")).toBe(lFull)
+    el.remove()
+  })
 })

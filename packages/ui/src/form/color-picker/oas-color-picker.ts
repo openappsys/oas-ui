@@ -130,11 +130,13 @@ const STYLE = `
 :host([inline]) .trigger {
   display: none;
 }
-:host([size='large']) .trigger {
+:host([size='large']) .trigger,
+:host([size='lg']) .trigger {
   min-height: var(--oas-control-height-lg);
   font-size: var(--oas-font-size-lg);
 }
-:host([size='small']) .trigger {
+:host([size='small']) .trigger,
+:host([size='sm']) .trigger {
   min-height: var(--oas-control-height-sm);
   font-size: var(--oas-font-size-sm);
 }

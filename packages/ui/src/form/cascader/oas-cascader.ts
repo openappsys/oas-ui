@@ -2,6 +2,7 @@ import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { resolveDirection, isRtl } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 // 注册 oas-bottom-sheet（移动端底部抽屉承载件，需裸 import 保住注册副作用）
 import '../../feedback/bottom-sheet/index.js'
 import type { OASBottomSheet } from '../../feedback/bottom-sheet/index.js'
@@ -37,7 +38,7 @@ export type CascaderFilterFn = (query: string, path: CascaderOption[]) => boolea
 /** 多选值策略：all=全部勾选节点；parentFirst=父级代表子级；onlyLeaf=只保留叶子 */
 type ValueMode = 'all' | 'parentFirst' | 'onlyLeaf'
 
-const VALID_SIZES = ['small', 'medium', 'large'] as const
+const VALID_SIZES = THREE_SIZES
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 const VALID_VALUE_MODES = ['all', 'parentFirst', 'onlyLeaf'] as const
 /** 悬停展开延时：跨行扫过时避免误展开（近似悬停安全区） */
@@ -2131,7 +2132,7 @@ export class OASCascader extends OASElement {
 
   private mirrorSizeStatus(): void {
     // size 就近读取 config-provider 注入（与全局密度联动），status 仅自身属性
-    const size = pickValid(this.injectValue('size', 'medium'), 'medium', VALID_SIZES)
+    const size = normalizeSize(this.injectValue('size', 'medium'), VALID_SIZES, 'medium')
     this.setAttribute('data-size', size)
     const status = pickValid(this.getAttr('status', ''), '', VALID_STATUSES)
     if (status) this.setAttribute('data-status', status)

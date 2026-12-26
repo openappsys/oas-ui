@@ -47,13 +47,13 @@ onMounted(async () => {
   window.message = message
   window.destroyAllConfirm = destroyAllConfirm
   window.openConfirm = () =>
-    confirm({ title: '确认操作', content: '该操作无法撤销，是否继续？' }).then(() =>
-      message.success('已确认'),
-    )
+    confirm({ title: '确认操作', content: '该操作无法撤销，是否继续？' })
+      .then(() => message.success('已确认'))
+      .catch(() => {})
   window.openCustomConfirm = () =>
-    confirm({ title: '删除文件', content: '删除后不可恢复', okText: '狠心删除', cancelText: '再想想' }).then(
-      () => message.success('已删除'),
-    )
+    confirm({ title: '删除文件', content: '删除后不可恢复', okText: '狠心删除', cancelText: '再想想' })
+      .then(() => message.success('已删除'))
+      .catch(() => {})
   window.openCancelable = () =>
     confirm({ title: '删除数据', content: '删除后不可恢复' }).catch(() => message.info('已取消操作'))
   window.openMany = () => {

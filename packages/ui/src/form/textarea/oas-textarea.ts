@@ -1,4 +1,5 @@
 import { OASFormElement } from '@oas-ui/core/form-element'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 const STYLE = `
 :host {
@@ -407,12 +408,9 @@ export class OASTextarea extends OASFormElement {
   /** 尺寸档解析链：单项显式 size > 表级下发（oas-form[size]）> medium（非法值静默回落 medium） */
   private normalizedSize(): string {
     const own = this.getAttribute('size')
-    if (own != null && own !== '') {
-      return own === 'small' || own === 'large' ? own : 'medium'
-    }
+    if (own) return normalizeSize(own, THREE_SIZES, 'medium')
     const fromForm = this.getAttribute('data-form-size')
-    if (fromForm === 'small' || fromForm === 'large' || fromForm === 'medium') return fromForm
-    return 'medium'
+    return fromForm ? normalizeSize(fromForm, THREE_SIZES, 'medium') : 'medium'
   }
 
   private normalizedVariant(): string {

@@ -1018,3 +1018,57 @@ describe('OASToolbar visualViewport 可视带', () => {
     expect(panel.classList.contains('flip-up')).toBe(false)
   })
 })
+
+describe('size 别名等价（toolbar 族）', () => {
+  const normCss = (s: string): string => s.replace(/\s+/g, ' ').trim()
+  const ruleBodyOf = (rawCss: string, target: string): string => {
+    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const sels = (m[1] ?? '').split(',').map(normCss)
+      if (sels.includes(normCss(target))) return normCss(m[2] ?? '')
+    }
+    return ''
+  }
+
+  it('oas-toolbar：sm/md/lg 归一写 --oas-toolbar-size 且 CSS 档位规则等价', () => {
+    const tb = mount()
+    tb.setAttribute('size', 'sm')
+    expect(tb.style.getPropertyValue('--oas-toolbar-size')).toBe('small')
+    tb.setAttribute('size', 'md')
+    expect(tb.style.getPropertyValue('--oas-toolbar-size')).toBe('medium')
+    tb.setAttribute('size', 'lg')
+    expect(tb.style.getPropertyValue('--oas-toolbar-size')).toBe('large')
+    const css = readShadowStyleText(tb.shadowRoot!).replace(/\s+/g, ' ')
+    const smallGap = ruleBodyOf(readShadowStyleText(tb.shadowRoot!), ":host([size='small'])")
+    expect(smallGap).not.toBe('')
+    expect(ruleBodyOf(readShadowStyleText(tb.shadowRoot!), ":host([size='sm'])")).toBe(smallGap)
+    const smallBtn = ruleBodyOf(readShadowStyleText(tb.shadowRoot!), ":host([size='small']) ::slotted(button)")
+    expect(ruleBodyOf(readShadowStyleText(tb.shadowRoot!), ":host([size='sm']) ::slotted(button)")).toBe(smallBtn)
+    const largeBtn = ruleBodyOf(readShadowStyleText(tb.shadowRoot!), ":host([size='large']) ::slotted(button)")
+    expect(ruleBodyOf(readShadowStyleText(tb.shadowRoot!), ":host([size='lg']) ::slotted(button)")).toBe(largeBtn)
+    expect(css).toContain('::slotted(button)')
+    tb.remove()
+  })
+
+  it('oas-toolbar-input：自身 sm/lg 生效，非法自身值回落父 toolbar 缩写档', () => {
+    const tb = mount()
+    tb.setAttribute('size', 'lg')
+    const ti = new OASToolbarInput()
+    ti.setAttribute('size', 'sm')
+    tb.appendChild(ti)
+    expect(ti.classList.contains('oas-ti-small')).toBe(true)
+    ti.setAttribute('size', 'huge')
+    expect(ti.classList.contains('oas-ti-large')).toBe(true)
+    expect(ti.classList.contains('oas-ti-small')).toBe(false)
+    tb.remove()
+  })
+
+  it('oas-toolbar-toggle：sm/md/lg 映射相同档位类', () => {
+    const el = mountWidget(OASToolbarToggle, 'oas-toolbar-toggle', 'size="sm"', TOGGLE_ITEMS)
+    expect(el.classList.contains('oas-tt-small')).toBe(true)
+    el.setAttribute('size', 'lg')
+    expect(el.classList.contains('oas-tt-large')).toBe(true)
+    expect(el.classList.contains('oas-tt-small')).toBe(false)
+    el.remove()
+  })
+})

@@ -23,6 +23,7 @@ import { cloneSlotContent } from '../../shared/slot-template.js'
 import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import { normalizeChoice } from '../../shared/choice.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 /**
  * 下拉列表 id：combobox 的 `aria-controls` 目标（展开态必填，axe aria-required-attr）。
@@ -53,7 +54,7 @@ export interface Option {
 }
 
 /** size 尺寸档（对齐 oas-input：small/medium/large，控高走 --oas-control-height-* token） */
-const VALID_SIZES = ['small', 'medium', 'large'] as const
+const VALID_SIZES = THREE_SIZES
 /** variant 形态（对齐 oas-input 三值枚举 + chip 第 4 值：属性面板紧凑胶囊编辑形态） */
 const VALID_VARIANTS = ['outlined', 'filled', 'borderless', 'chip'] as const
 /** status 校验态：success / warning / error（error 联动 aria-invalid） */
@@ -2277,7 +2278,7 @@ export class OASSelect extends OASFormElement {
    * 所有权标志保证清理时只移除 status 设置的，不动宿主自设的 aria-invalid。
    */
   private syncSizeStatus(): void {
-    const size = normalizeChoice(this.injectValue('size', 'medium'), 'medium', VALID_SIZES)
+    const size = normalizeSize(this.injectValue('size', 'medium'), VALID_SIZES, 'medium')
     this.setAttribute('data-size', size)
     // variant 形态镜像（非法值静默回落 outlined，对齐 oas-input）
     const variant = normalizeChoice(this.getAttr('variant', ''), 'outlined', VALID_VARIANTS)

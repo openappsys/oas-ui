@@ -2301,3 +2301,17 @@ describe('Esc capture 补听（T81：WebKit/Safari 点击 trigger 不移动焦�
     expect(document.activeElement, '焦点不抢回 trigger').toBe(other)
   })
 })
+
+describe('size 别名等价（tree-select）', () => {
+  it('sm/md/lg 与 small/medium/large 映射相同宿主档位', () => {
+    const sm = mount({ size: 'sm' })
+    expect(sm.getAttribute('data-size')).toBe('small')
+    const lg = mount({ size: 'lg' })
+    expect(lg.getAttribute('data-size')).toBe('large')
+    const md = mount({ size: 'md' })
+    expect(md.hasAttribute('data-size')).toBe(false)
+    sm.remove()
+    lg.remove()
+    md.remove()
+  })
+})

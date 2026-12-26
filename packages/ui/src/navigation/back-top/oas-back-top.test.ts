@@ -917,3 +917,17 @@ describe('OASBackTop', () => {
     })
   })
 })
+
+describe('size 别名等价（back-top）', () => {
+  it('sm/md/lg 归一写入宿主 data-size 全称档位', () => {
+    const el = new OASBackTop()
+    el.setAttribute('size', 'sm')
+    document.body.appendChild(el)
+    expect(el.getAttribute('data-size')).toBe('small')
+    el.setAttribute('size', 'lg')
+    expect(el.getAttribute('data-size')).toBe('large')
+    el.setAttribute('size', 'md')
+    expect(el.getAttribute('data-size')).toBe('medium')
+    el.remove()
+  })
+})

@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { normalizeShortSize } from '../../shared/size.js'
 import type { ReactiveController } from '@oas-ui/core/oas-element'
 import { closestLogicalOverlay, isWithinLogicalSubtree } from '@oas-ui/core/config-context'
 import { checkCirclePath } from '@oas-ui/icons/icons/check-circle'
@@ -1695,11 +1696,12 @@ export class OASModal extends OASElement {
 
   // ===== P19 尺寸预设 + fullscreen-breakpoint 断点 =====
 
-  /** 尺寸解析：显式 width 优先于 size 预设（sm/lg）；非法 size 回退空串（CSS 主题默认） */
+  /** 尺寸解析：显式 width 优先于 size 预设（sm/lg，等价接受 small/large）；非法 size 回退空串（CSS 主题默认） */
   private resolveDimension(): string {
     const explicit = this.getAttr('width')
     if (explicit) return explicit
-    return OASModal.SIZE_PRESETS[this.getAttr('size') as ModalSizePreset] ?? ''
+    const sizeKey = normalizeShortSize(this.getAttr('size'), '')
+    return sizeKey === 'sm' || sizeKey === 'lg' ? OASModal.SIZE_PRESETS[sizeKey] : ''
   }
 
   /** fullscreen-breakpoint 命中：视口宽度低于阈值（px 数值）自动全屏 */

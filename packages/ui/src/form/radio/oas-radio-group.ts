@@ -5,9 +5,10 @@ import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 import './oas-radio.js'
 import type { OASRadio } from './oas-radio.js'
 import { normalizeChoice } from '../../shared/choice.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 /** size/status 归一化白名单（与单项侧一致，非法值不下发） */
-const VALID_SIZES = ['small', 'medium', 'large'] as const
+const VALID_SIZES = THREE_SIZES
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 
 /** 组 options 数据通道的选项模型（与子元素声明式通道等价收敛） */
@@ -260,7 +261,7 @@ export class OASRadioGroup extends OASFormElement {
     const groupReadonly = this.hasAttr('readonly')
     // 组级尺寸：自身 size > 表级下发（data-form-size，injectValue 通道）> provider 注入 > 缺省
     // （options 通道子项渲染在组 shadow 内，form 的 querySelectorAll 穿不透——必须组自身消费）
-    const groupSize = normalizeChoice(this.injectValue('size', ''), '', VALID_SIZES)
+    const groupSize = normalizeSize(this.injectValue('size', ''), VALID_SIZES, '')
     const groupStatus = normalizeChoice(this.getAttr('status', ''), '', VALID_STATUSES)
     this.items = this.collectItems()
     // 组托管标记清理：移出组的子项摘除标记（否则独立使用时仍被 getFormValue 判为托管而拒绝提交）

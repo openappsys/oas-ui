@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 const STYLE = `
 :host {
@@ -170,7 +171,7 @@ export class OASDescriptions extends OASElement {
 
     // size 三档：small/large 下发字号变量，medium（缺省）不限制字号跟随外层；
     // bordered 时同步下发单元格内边距，非边框模式移除（保持零内边距，间距归网格 gap）
-    const size = SIZE_MAP[this.getAttr('size', 'medium')] ?? SIZE_MAP.medium!
+    const size = SIZE_MAP[normalizeSize(this.getAttr('size', 'medium'), THREE_SIZES, 'medium')] ?? SIZE_MAP.medium!
     if (size.font !== '') this.style.setProperty('--oas-desc-font-size', size.font)
     else this.style.removeProperty('--oas-desc-font-size')
     if (bordered) {

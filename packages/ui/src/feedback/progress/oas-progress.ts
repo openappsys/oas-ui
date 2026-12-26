@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { lookupIcon } from '@oas-ui/icons/runtime'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 /** 预设色板名（映射 --oas-preset-* token，color/track-color 属性支持按名引用；非法名按普通色值处理） */
 export type ProgressPresetColor =
@@ -614,7 +615,7 @@ export class OASProgress extends OASElement {
       return
     }
     const sw = Number(this.getAttr('stroke-width', ''))
-    const size = this.getAttr('size', '')
+    const size = normalizeSize(this.getAttr('size', ''), THREE_SIZES, '')
     let height = ''
     if (this.getAttr('stroke-width', '') !== '' && !Number.isNaN(sw) && sw > 0) {
       height = `${sw}px`

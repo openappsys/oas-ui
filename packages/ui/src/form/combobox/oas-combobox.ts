@@ -12,6 +12,7 @@ import { resolveDirection } from '../../shared/direction.js'
 import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import { normalizeChoice } from '../../shared/choice.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 import { isVirtualListCarrying } from '../../shared/virtual-list.js'
 
 interface Option {
@@ -22,7 +23,7 @@ interface Option {
   group?: string
 }
 
-const VALID_SIZES = ['small', 'medium', 'large'] as const
+const VALID_SIZES = THREE_SIZES
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 
 /** 枚举归一化：合法值原样返回，空/非法值静默回落默认 */
@@ -727,7 +728,7 @@ export class OASCombobox extends OASFormElement {
     if (!this.valueDirty) this.initialValue = values.length === 0 ? null : this.getAttr('value', '')
 
     // 尺寸/校验态镜像（size 就近读取 config-provider 注入，与全局密度联动）
-    const size = normalizeChoice(this.injectValue('size', 'medium'), 'medium', VALID_SIZES)
+    const size = normalizeSize(this.injectValue('size', 'medium'), VALID_SIZES, 'medium')
     this.setAttribute('data-size', size)
     const status = normalizeChoice(this.getAttr('status', ''), '', VALID_STATUSES)
     if (status) this.setAttribute('data-status', status)

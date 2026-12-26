@@ -2775,3 +2775,20 @@ describe('Esc capture 补听（T81：WebKit/Safari 点击 trigger 不移动焦�
     expect(document.activeElement, '焦点不抢回 trigger').toBe(other)
   })
 })
+
+describe('size 别名等价（date-picker）', () => {
+  it('sm/md/lg 与全称映射相同 data-size', () => {
+    for (const [alias, full] of [
+      ['sm', 'small'],
+      ['md', 'medium'],
+      ['lg', 'large'],
+    ] as const) {
+      const a = mount({ size: alias })
+      const b = mount({ size: full })
+      expect(a.getAttribute('data-size')).toBe(b.getAttribute('data-size'))
+      expect(a.getAttribute('data-size')).toBe(full)
+      a.remove()
+      b.remove()
+    }
+  })
+})

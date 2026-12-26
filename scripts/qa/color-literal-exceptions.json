@@ -28,7 +28,7 @@
     },
     {
       "file": "packages/ui/src/data/avatar/oas-avatar.ts",
-      "line": 50,
+      "line": 53,
       "reason": "on-color 对比度计算的明暗基色（WCAG 相对亮度算法基准），语义固定非样式文本"
     },
     {

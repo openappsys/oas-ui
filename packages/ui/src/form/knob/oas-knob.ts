@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { normalizeShortSize } from '../../shared/size.js'
 import { isRtl } from '../../shared/direction.js'
 
 /** 旋钮尺寸档位 */
@@ -838,9 +839,6 @@ export class OASKnob extends OASElement {
 
   /** size 三档归一：接受 sm/md/lg 与 small/medium/large 两套词表（config-provider 注入同构），非法回落 md */
   private normalizeSize(): KnobSize {
-    const raw = this.injectValue('size', 'medium').toLowerCase()
-    if (raw === 'sm' || raw === 'small') return 'sm'
-    if (raw === 'lg' || raw === 'large') return 'lg'
-    return 'md'
+    return normalizeShortSize(this.injectValue('size', 'medium').toLowerCase(), 'md')
   }
 }

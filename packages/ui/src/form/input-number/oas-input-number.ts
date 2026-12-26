@@ -159,11 +159,13 @@ const STYLE = `
 :host([hidden]) {
   display: none;
 }
-:host([size='sm']) {
+:host([size='sm']),
+:host([size='small']) {
   --oas-input-number-height: var(--oas-control-height-sm);
   --oas-input-number-font: var(--oas-font-size-sm);
 }
-:host([size='lg']) {
+:host([size='lg']),
+:host([size='large']) {
   --oas-input-number-height: var(--oas-control-height-lg);
   --oas-input-number-font: var(--oas-font-size-lg);
 }

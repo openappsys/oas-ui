@@ -1,5 +1,6 @@
 ﻿import { OASElement } from '@oas-ui/core/oas-element'
 import { OASFormElement } from '@oas-ui/core/form-element'
+import { normalizeShortSize } from '../../shared/size.js'
 import { isRtl } from '../../shared/direction.js'
 import { beginScrub, scrubValueAt, roundToPrecision, type ScrubAnchor, SCRUB_PX_PER_STEP } from '../../shared/scrub.js'
 import { cloneSlotContent, slotContentSignature } from '../../shared/slot-template.js'
@@ -1536,10 +1537,7 @@ export class OASSlider extends OASFormElement {
 
   /** size 三档归一：接受 sm/md/lg 与 small/medium/large 两套词表（config-provider 注入同构），非法回落 md */
   private normalizeSize(): 'sm' | 'md' | 'lg' {
-    const raw = this.injectValue('size', 'medium').toLowerCase()
-    if (raw === 'sm' || raw === 'small') return 'sm'
-    if (raw === 'lg' || raw === 'large') return 'lg'
-    return 'md'
+    return normalizeShortSize(this.injectValue('size', 'medium').toLowerCase(), 'md')
   }
 
   /** thumb 两形态归一：pointer=细指针轨（薄条）、round=粗圆推子（默认），非法/缺省回落 round */

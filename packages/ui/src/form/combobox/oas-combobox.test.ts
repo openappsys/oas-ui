@@ -1781,3 +1781,20 @@ describe('OASCombobox 视口跟随（window scroll capture + resize）', () => {
     expect(dd.style.top, '重连后滚动仍跟随（不脱锚）').toBe('134px')
   })
 })
+
+describe('size 别名等价（combobox）', () => {
+  it('sm/md/lg 与全称映射相同 data-size', () => {
+    for (const [alias, full] of [
+      ['sm', 'small'],
+      ['md', 'medium'],
+      ['lg', 'large'],
+    ] as const) {
+      const a = mount({ size: alias })
+      const b = mount({ size: full })
+      expect(a.getAttribute('data-size')).toBe(b.getAttribute('data-size'))
+      expect(a.getAttribute('data-size')).toBe(full)
+      a.remove()
+      b.remove()
+    }
+  })
+})

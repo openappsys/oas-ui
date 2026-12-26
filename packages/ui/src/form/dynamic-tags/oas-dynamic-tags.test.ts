@@ -923,3 +923,20 @@ describe('OASDynamicTags 属性-方法撞名回归', () => {
     expect(el.modelValue, '默认 add-on-paste=true：逗号拆分新增').toEqual(['draft', 'a', 'b'])
   })
 })
+
+describe('size 别名等价（dynamic-tags）', () => {
+  it('sm/md/lg 与全称映射相同 data-size', () => {
+    for (const [alias, full] of [
+      ['sm', 'small'],
+      ['md', 'medium'],
+      ['lg', 'large'],
+    ] as const) {
+      const a = mount({ size: alias })
+      const b = mount({ size: full })
+      expect(a.getAttribute('data-size')).toBe(b.getAttribute('data-size'))
+      expect(a.getAttribute('data-size')).toBe(full)
+      a.remove()
+      b.remove()
+    }
+  })
+})

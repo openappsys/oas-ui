@@ -4679,3 +4679,33 @@ describe('OASTable RTL 展开钮镜像', () => {
     })
   })
 })
+
+describe('size 别名等价（table 密度档位 CSS）', () => {
+  const normCss = (s: string): string => s.replace(/\s+/g, ' ').trim()
+  const ruleBodyOf = (rawCss: string, target: string): string => {
+    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const sels = (m[1] ?? '').split(',').map(normCss)
+      if (sels.includes(normCss(target))) return normCss(m[2] ?? '')
+    }
+    return ''
+  }
+
+  it('small/sm、large/lg CSS 规则体一致且别名不告警', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const el = mount({ size: 'sm' })
+      expect(warn).not.toHaveBeenCalled()
+      const css = readShadowStyleText(el.shadowRoot!)
+      const sFull = ruleBodyOf(css, ":host([size='small'])")
+      expect(sFull).toContain('--_cell-py')
+      expect(ruleBodyOf(css, ":host([size='sm'])")).toBe(sFull)
+      const lFull = ruleBodyOf(css, ":host([size='large'])")
+      expect(lFull).not.toBe('')
+      expect(ruleBodyOf(css, ":host([size='lg'])")).toBe(lFull)
+      el.remove()
+    } finally {
+      warn.mockRestore()
+    }
+  })
+})

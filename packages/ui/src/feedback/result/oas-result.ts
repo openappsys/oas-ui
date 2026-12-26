@@ -46,11 +46,13 @@ const STYLE = `
 :host([hidden]) {
   display: none;
 }
-:host([size='small']) {
+:host([size='small']),
+:host([size='sm']) {
   --oas-result-title-size: var(--oas-font-size-lg);
   --oas-result-desc-size: var(--oas-font-size-sm);
 }
-:host([size='large']) {
+:host([size='large']),
+:host([size='lg']) {
   --oas-result-title-size: calc(var(--oas-font-size-xl) * 1.2);
   --oas-result-desc-size: var(--oas-font-size-lg);
 }
@@ -213,7 +215,7 @@ export class OASResult extends OASElement {
   }
 
   protected override update(): void {
-    // size 非法值单次告警（CSS 用原始属性选择器命中档位；非法值自然回落默认）
+    // size 非法值单次告警（CSS 按宿主 size 属性全称/别名命中档位；非法值自然回落默认）
     const sizeRaw = this.getAttr('size', 'medium')
     if (!normalizeSizeStrict(sizeRaw, THREE_SIZES, 'medium').isValid) warnInvalidSize(sizeRaw)
 

@@ -4582,3 +4582,21 @@ describe('OASModal 全屏切换与 resize 竞争（fullscreenElement 先翻转�
     })
   })
 })
+
+describe('size 别名等价（modal 尺寸预设）', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+    for (const h of document.querySelectorAll('.oas-portal-modal')) h.remove()
+  })
+
+  it('size="small"/"large" 分别等价预设 sm/lg（width 显式仍优先）', async () => {
+    const a = mount({ visible: '', size: 'small' })
+    const b = mount({ visible: '', size: 'large' })
+    await Promise.resolve()
+    expect((rootOf(a).querySelector('.dialog') as HTMLElement).style.width).toBe('400px')
+    expect((rootOf(b).querySelector('.dialog') as HTMLElement).style.width).toBe('720px')
+    const c = mount({ visible: '', size: 'small', width: '640px' })
+    await Promise.resolve()
+    expect((rootOf(c).querySelector('.dialog') as HTMLElement).style.width).toBe('640px')
+  })
+})

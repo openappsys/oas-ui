@@ -564,3 +564,30 @@ describe('OASAlert', () => {
     })
   })
 })
+
+describe('size 别名等价（alert 视觉档位 CSS）', () => {
+  const normCss = (s: string): string => s.replace(/\s+/g, ' ').trim()
+  const ruleBodyOf = (rawCss: string, target: string): string => {
+    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const sels = (m[1] ?? '').split(',').map(normCss)
+      if (sels.includes(normCss(target))) return normCss(m[2] ?? '')
+    }
+    return ''
+  }
+
+  it('small/sm 与 large/lg 选择器命中同一规则体', () => {
+    const el = mount({ size: 'sm' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    const sFull = ruleBodyOf(css, ":host([size='small']) .box")
+    const sAlias = ruleBodyOf(css, ":host([size='sm']) .box")
+    expect(sFull).not.toBe('')
+    expect(sAlias).toBe(sFull)
+    expect(sFull).toContain('--alert-icon-size')
+    const lFull = ruleBodyOf(css, ":host([size='large']) .box")
+    const lAlias = ruleBodyOf(css, ":host([size='lg']) .box")
+    expect(lFull).not.toBe('')
+    expect(lAlias).toBe(lFull)
+    el.remove()
+  })
+})

@@ -4,6 +4,7 @@ import { lookupIcon } from '@oas-ui/icons/runtime'
 import { eyePath } from '@oas-ui/icons/icons/eye'
 import { isRtl } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import { normalizeSizeStrict, THREE_SIZES } from '../../shared/size.js'
 import {
   cardDisplayMax,
   countDigitsBefore,
@@ -19,7 +20,7 @@ import {
 /** addon 槽内「自包含控件」tag 白名单：自带底色/描边/圆角，不应被放进文本托盘的灰底与内边距里 */
 const ADDON_CONTROL_TAGS = new Set(['OAS-BUTTON', 'OAS-BUTTON-GROUP', 'OAS-COMPACT'])
 
-const VALID_SIZES = ['small', 'medium', 'large'] as const
+const VALID_SIZES = THREE_SIZES
 const VALID_VARIANTS = ['outlined', 'filled', 'borderless'] as const
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 const VALID_CLEAR_ON = ['always', 'hover', 'focus'] as const
@@ -1423,7 +1424,9 @@ export class OASInput extends OASFormElement {
     this.toggleAttribute('data-disabled', disabled)
 
     // 尺寸/形态/校验态镜像（size 就近读取 config-provider 注入，与全局密度联动）
-    const size = normalizeChoice('size', this.injectValue('size', 'medium'), 'medium', VALID_SIZES)
+    const sizeRaw = this.injectValue('size', 'medium')
+    const { value: size, isValid: sizeValid } = normalizeSizeStrict(sizeRaw, VALID_SIZES, 'medium')
+    if (sizeRaw && !sizeValid) warnOnce('size', sizeRaw, 'medium', VALID_SIZES)
     this.setAttribute('data-size', size)
     const variant = normalizeChoice('variant', this.getAttr('variant', ''), 'outlined', VALID_VARIANTS)
     this.setAttribute('data-variant', variant)

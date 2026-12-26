@@ -47,13 +47,13 @@ onMounted(async () => {
   window.message = message
   window.destroyAllConfirm = destroyAllConfirm
   window.openConfirm = () =>
-    confirm({ title: 'Confirm action', content: 'This action cannot be undone. Continue?' }).then(() =>
-      message.success('Confirmed'),
-    )
+    confirm({ title: 'Confirm action', content: 'This action cannot be undone. Continue?' })
+      .then(() => message.success('Confirmed'))
+      .catch(() => {})
   window.openCustomConfirm = () =>
-    confirm({ title: 'Delete file', content: 'Cannot be restored after deletion', okText: 'Delete anyway', cancelText: 'Let me reconsider' }).then(
-      () => message.success('Deleted'),
-    )
+    confirm({ title: 'Delete file', content: 'Cannot be restored after deletion', okText: 'Delete anyway', cancelText: 'Let me reconsider' })
+      .then(() => message.success('Deleted'))
+      .catch(() => {})
   window.openCancelable = () =>
     confirm({ title: 'Delete data', content: 'Cannot be restored after deletion' }).catch(() => message.info('Operation cancelled'))
   window.openMany = () => {

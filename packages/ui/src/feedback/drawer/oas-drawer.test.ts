@@ -3090,3 +3090,33 @@ describe('OASDrawer 全屏切换与 resize 竞争（fullscreenElement 先翻转�
     })
   })
 })
+
+describe('size 别名等价（drawer 预设尺寸与长度原值）', () => {
+  it('sm/md/lg 归一到预设宽度，非档位数值/百分比/长度原值原样走长度解析', async () => {
+    const pairs = [
+      ['sm', 'small', '256px'],
+      ['md', 'medium', '378px'],
+      ['lg', 'large', '736px'],
+    ] as const
+    for (const [alias, full, px] of pairs) {
+      const a = mount({ visible: '', size: alias })
+      await Promise.resolve()
+      expect(panel(a).style.width).toBe(px)
+      a.setAttribute('size', full)
+      expect(panel(a).style.width).toBe(px)
+      a.remove()
+    }
+    const num = mount({ visible: '', size: 'sm' })
+    num.setAttribute('size', '512')
+    expect(panel(num).style.width).toBe('512px')
+    num.setAttribute('size', '40%')
+    expect(panel(num).style.width).toBe('40%')
+    num.remove()
+  })
+
+  it('纵向 placement 下 size="sm" 映射高度 256px', () => {
+    const el = mount({ visible: '', placement: 'top', size: 'sm' })
+    expect(panel(el).style.height).toBe('256px')
+    el.remove()
+  })
+})

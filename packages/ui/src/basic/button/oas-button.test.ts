@@ -1163,3 +1163,19 @@ describe('OASButton 属性-方法撞名回归', () => {
     expect(clicks).toBe(1)
   })
 })
+
+describe('size 别名等价（button 档位 class）', () => {
+  it('sm/md/lg 与 small/medium/large 产出完全相同的内部按钮 class', () => {
+    for (const [alias, full] of [
+      ['sm', 'small'],
+      ['md', 'medium'],
+      ['lg', 'large'],
+    ] as const) {
+      const a = mount({ size: alias })
+      const b = mount({ size: full })
+      expect(shadowBtn(a).className).toBe(shadowBtn(b).className)
+      a.remove()
+      b.remove()
+    }
+  })
+})

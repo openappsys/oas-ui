@@ -2085,3 +2085,24 @@ describe('OASInput formatter 预设 credit-card（纯表现层卡号格式化）
     expect(input(el).value).toBe('4242')
   })
 })
+
+describe('size 别名等价（input）', () => {
+  it('sm/md/lg 归一 data-size 且不告警，非法值仍告警并回落 medium', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const el = mount({ size: 'sm' })
+      expect(el.getAttribute('data-size')).toBe('small')
+      el.setAttribute('size', 'md')
+      expect(el.getAttribute('data-size')).toBe('medium')
+      el.setAttribute('size', 'lg')
+      expect(el.getAttribute('data-size')).toBe('large')
+      expect(warn).not.toHaveBeenCalled()
+      el.setAttribute('size', 'huge-size-input-alias-check')
+      expect(el.getAttribute('data-size')).toBe('medium')
+      expect(warn).toHaveBeenCalledTimes(1)
+      el.remove()
+    } finally {
+      warn.mockRestore()
+    }
+  })
+})

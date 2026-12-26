@@ -378,3 +378,18 @@ describe('OASDescriptionsItem', () => {
     expect(el.shadowRoot!.querySelector<HTMLElement>('.label-text')).toBeNull()
   })
 })
+
+describe('size 别名等价（descriptions）', () => {
+  it('sm/lg 缩写命中与全称相同的字号与内边距变量', () => {
+    const el = mount({ size: 'sm', bordered: '' })
+    expect(el.style.getPropertyValue('--oas-desc-font-size')).toBe('var(--oas-font-size-sm)')
+    expect(el.style.getPropertyValue('--oas-desc-cell-py')).toBe('var(--oas-space-1_5)')
+    el.setAttribute('size', 'lg')
+    expect(el.style.getPropertyValue('--oas-desc-font-size')).toBe('var(--oas-font-size-lg)')
+    expect(el.style.getPropertyValue('--oas-desc-cell-py')).toBe('var(--oas-space-3)')
+    el.setAttribute('size', 'md')
+    expect(el.style.getPropertyValue('--oas-desc-font-size')).toBe('')
+    expect(el.style.getPropertyValue('--oas-desc-cell-py')).toBe('var(--oas-space-2)')
+    el.remove()
+  })
+})

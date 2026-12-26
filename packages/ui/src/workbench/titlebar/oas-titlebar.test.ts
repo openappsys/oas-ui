@@ -368,3 +368,25 @@ describe('OASTitlebar RTL 与 token', () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
   })
 })
+
+describe('size 别名等价（titlebar lg ≡ large）', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('size="lg" 与 size="large" 同档位且不告警，非法值仍回落 compact 告警', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const a = mount({ attrs: { size: 'lg' } })
+      const b = mount({ attrs: { size: 'large' } })
+      expect(a.getAttribute('data-size')).toBe('large')
+      expect(a.getAttribute('data-size')).toBe(b.getAttribute('data-size'))
+      expect(warn).not.toHaveBeenCalled()
+      const c = mount({ attrs: { size: 'bogus-titlebar-size' } })
+      expect(c.getAttribute('data-size')).toBe('compact')
+      expect(warn).toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+})

@@ -89,7 +89,7 @@
       "max-line": "正文最大行数：超出用 CSS line-clamp 截断并显示展开/收起按钮；缺省不折叠",
       "prominent": "大图标：图标尺寸放大一档（与 icon 联动）",
       "border": "侧边色条：空格分隔多值 top/end/bottom/start（逻辑方向，RTL 自适应），对应侧渲染 type 色强调条",
-      "size": "尺寸档：small/medium/large（默认 medium），字号与内边距随之缩放",
+      "size": "尺寸档：small/medium/large（默认 medium），字号与内边距随之缩放；`sm`/`md`/`lg` 为等价别名",
       "title": "标题文案（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot=\"title\""
     },
     "events": {
@@ -122,7 +122,7 @@
       "hash": "点击是否更新 URL hash（默认 true；`false` 关闭）",
       "replace": "历史控制：用 `history.replaceState` 替换历史而非 pushState",
       "duration": "平滑滚动时长（ms，默认 300；`0` 立即定位）",
-      "size": "尺寸档位：`small` / `medium` / `large`",
+      "size": "尺寸档位：`small` / `medium` / `large`；`sm`/`md`/`lg` 为等价别名",
       "variant": "样式变体：`default`（轨道+墨水条）/ `underline`（滑动下划线）/ `lineless`（无轴线）/ `block`（块状背景）",
       "internal-scrollable": "锚点栏自身内部滚动（max-height + overflow-y: auto）",
       "animation": "平滑滚动开关（默认 true；`false` 立即定位）",
@@ -233,7 +233,7 @@
       "options": "选项，JSON 数组 `[{ label, value, disabled?, group? }]`（group 为分组标题）",
       "placeholder": "占位提示",
       "readonly": "只读（可聚焦可复制不可输入，聚焦与键盘不展开建议）",
-      "size": "尺寸档位：small / medium / large（默认 medium，就近跟随 config-provider 注入）",
+      "size": "尺寸档位：small / medium / large（默认 medium，就近跟随 config-provider 注入）；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态：success / warning / error（error 同步 aria-invalid，可被 oas-form-item 校验驱动）",
       "trigger-on-focus": "聚焦即展示建议（datalist 心智；默认关闭，维持「输入优先」现状）",
       "value": "预设值",
@@ -270,7 +270,7 @@
       "badge-color": "徽标颜色：`primary`/`success`/`warning`/`danger`",
       "badge-dot": "小圆点徽标变体（不显示文本）",
       "badge-placement": "徽标位置：`top-right`（默认）/`bottom-right`",
-      "size": "尺寸：数字 px 或枚举别名 `small`(24) / `medium`(32) / `large`(40)",
+      "size": "尺寸：数字 px 或枚举档 `small`(24) / `medium`(32) / `large`(40)，等价缩写 `sm`/`md`/`lg` 对应 24/32/40px",
       "src": "图片地址，存在时渲染图片头像",
       "shape": "形状：`circle`（默认圆形）/ `square`（直角）/ `round`（圆角）",
       "color": "文字头像背景色：语义色 / 预设名 / 任意色值（文字对比色自动选取）",
@@ -292,7 +292,7 @@
   "oas-avatar-group": {
     "attrs": {
       "max": "最大展示头像数，超出显示 `+N` 计数圆点",
-      "size": "统一头像尺寸（px），计数圆点同步适配",
+      "size": "统一头像尺寸（px 或 `small`/`medium`/`large` 及等价缩写 `sm`/`md`/`lg`），透传子头像",
       "spacing": "成员间距（px，可为负 = 叠放；覆盖 `--oas-avatar-group-overlap` 变量）",
       "portal": "折叠弹层挂载：默认 on——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。变量/主题经设施转发"
     },
@@ -315,7 +315,7 @@
       "right": "距视口右侧距离",
       "shape": "按钮形状：`circle`（默认圆形）/ `square`（方角）",
       "show-progress": "滚动进度环：按钮边缘显示当前滚动进度（SVG 圆环，按 `target` 容器滚动范围计算）",
-      "size": "尺寸档位：`small`（32px）/ `medium`（默认 40px）/ `large`（48px）",
+      "size": "尺寸档位：`small`（32px）/ `medium`（默认 40px）/ `large`（48px）；`sm`/`md`/`lg` 为等价别名",
       "target": "滚动目标容器：CSS 选择器；设置后监听该容器滚动并滚动回其顶部/底部；缺省时自动探测最近的滚动祖先容器（结果缓存，断开重连不清），无则监听 window",
       "theme": "主题变体：`light`（默认浅色）/ `primary`（主色填充）/ `dark`（深色底，dark 主题下自动反色保持对比）",
       "tooltip": "悬停提示文本：hover / 键盘聚焦时显示气泡提示",
@@ -375,7 +375,7 @@
       "ribbon-size": "diagonal 斜带尺寸档位：`small`（默认，30px 带宽 / xs 字号）/ `medium`（33px / sm 字号，钉点 35px）/ `large`（36px / md 字号，钉点 45px，宽幅大字场景）；`sm`/`md`/`lg` 为等价别名；档位只改 `--oas-badge-diagonal-*` 的 fallback 默认值，宿主自定义属性优先级更高；仅 `ribbon-form=\"diagonal\"` 生效，非法值静默回落 `small`",
       "rolled": "端部卷边：布尔修饰，给卡片内侧端做卷边效果（内侧端大圆角 + 渐暗渐变模拟卷起圆柱，外端顶卡片边线不再探出；纯 CSS）；可叠加 `fold` / `flag` / `rounded` / `zigzag` / `arrow`（`banner` 保留自身双端折角、不叠卷边；`diagonal` / `triangle` / `bookmark` / `side` / `seal` 静默忽略）",
       "showZero": "value=0 时是否显示",
-      "size": "尺寸档位：small（小档，数字徽标高约 13px、dot 6px）/ medium（默认，约 16px）/ large（大档，约 20px、dot 10px）；非法值静默回落 medium",
+      "size": "尺寸档位：small（小档，数字徽标高约 13px、dot 6px）/ medium（默认，约 16px）/ large（大档，约 20px、dot 10px）；非法值静默回落 medium；`sm`/`md`/`lg` 为等价别名",
       "status": "状态点形态：`success` / `processing` / `default` / `error` / `warning`，渲染「状态点 + `text` 文字」的行内独立元素，与 ribbon / dot / count 模式互斥（设置时优先渲染）；`processing` 圆点带脉冲动画（`prefers-reduced-motion` 下停用）",
       "text": "缎带或状态点文字；`slot=\"ribbon\"` 有内容时以插槽为准",
       "value": "数字",
@@ -514,7 +514,7 @@
       "max-item-width": "全局单项最大宽度（px）：超出省略号截断 + `title` 悬停提示；项级 `maxWidth` 可覆盖",
       "max-items": "折叠模式下最多可见的项数（含 `…`），非法值回退 `4`",
       "separator": "分隔符（支持图标名，如 `chevron-right`）",
-      "size": "尺寸档位：`small`/`medium`（默认）/`large`",
+      "size": "尺寸档位：`small`/`medium`（默认）/`large`；`sm`/`md`/`lg` 为等价别名",
       "variant": "样式变体：`underline`（链接与当前项常驻下划线）",
       "portal": "下拉挂载：默认 `on`——折叠「…」与项级下拉菜单打开时挂入 body 级宿主（或所在全屏容器），逃逸 `overflow: hidden` 卡片与 `transform` 祖先裁剪/捕获；`off` 回退组件 shadow 内局部 `absolute` 定位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位",
       "append-to": "显式挂载容器：`body` 或 CSS 选择器。设置后下拉菜单挂入目标容器的独立 shadow（优先于 `portal` 开关）；选择器未命中时回退原位"
@@ -599,7 +599,7 @@
       "plain": "朴素形态：语义色 12% 浅底 + 文字走语义色 -text 档，边框 transparent（无可见描边），等价 `variant=\"filled\"`",
       "rel": "链接模式（href）透传 `rel` 属性（`target=\"_blank\"` 时配 `noopener` 安全）",
       "round": "胶囊圆角（`--oas-radius-full` / `999px`）",
-      "size": "尺寸：`xs` / `small` / `medium`（默认）/ `large` / `xl`；非法值回落 `medium` 并告警",
+      "size": "尺寸：`xs` / `small` / `medium`（默认）/ `large` / `xl`；非法值回落 `medium` 并告警；`sm`/`md`/`lg` 为等价别名",
       "target": "链接打开方式（`_blank` / `_self` 等），配合 `href`",
       "type": "类型",
       "variant": "形态（与 `type` 正交）：`solid`（默认实底）/ `outlined`（描边）/ `dashed`（虚线描边）/ `filled`（浅底）/ `text`（纯文字）/ `link`（链接样式）",
@@ -685,7 +685,7 @@
       "aria-label": "组容器可访问名称（默认走 i18n「按钮组」）",
       "disabled": "禁用整个组",
       "multiple": "多选模式",
-      "size": "透传给子按钮的尺寸",
+      "size": "透传给子按钮的尺寸（子按钮等价接受 small/medium/large 与 sm/md/lg）",
       "type": "透传给子按钮的类型",
       "value": "选中值（单选为单值，多选用逗号分隔）",
       "vertical": "纵向堆叠，圆角合并方向改为上下",
@@ -747,7 +747,7 @@
       "hoverable": "是否开启悬浮阴影（阴影 + 上浮提升 + 指针）",
       "title": "卡片标题（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot=\"title\"",
       "loading": "加载态：内容区切骨架占位（aria-busy 同步）",
-      "size": "尺寸档位：`small`（紧凑 padding、标题降档）/ `medium`（默认）",
+      "size": "尺寸档位：`small`（紧凑 padding、标题降档）/ `medium`（默认）；`sm`/`md`/`lg` 为等价别名",
       "density": "密度档位：`default`（默认）/ `compact`（内边距与分区间距同时收紧，比 `size=\"small\"` 更紧，适合信息密集型场景；与 `size` 正交，可叠加）",
       "variant": "形态：`outlined`（默认，带描边）/ `borderless`（无边框嵌入形态）",
       "type": "语义状态：`success` / `warning` / `danger` / `info`——语义色 6% 混底 + 语义色描边（随 light/dark/high-contrast 主题自动换值）；与 `variant`/`density`/`orientation`/`selectable` 正交可叠加，选中态（`selectable` + `selected`）的 primary 描边优先；非法值按缺席处理（neutral）；缺省为中性卡。语义不由颜色单独承载，请配合标题/图标/文案表达；副文案自动取 `--oas-color-text-secondary-strong`（6% 混底属弱化背景，弱化文字需安全档）",
@@ -823,7 +823,7 @@
       "clearable": "可清空（派发 oas-clear）",
       "separator": "路径分隔符（默认 ` / `）",
       "expand-trigger": "子级展开触发方式：`click`（默认）/ `hover`（120ms 延时防误触）",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态：`error` / `warning` / `success`；error 联动 aria-invalid",
       "open": "受控展开状态（唯一状态源）；移动形态（触屏/窄视口 <768px）下展开态由 oas-bottom-sheet 底部抽屉承载（下滑/遮罩/Esc 收起），PC 为浮层下拉",
       "max-tag-count": "多选标签按数量折叠 +N（带 title 列隐藏项）",
@@ -886,7 +886,7 @@
       "disabled": "禁用",
       "indeterminate": "半选状态（仅视觉，点击仍按两态切换；aria-checked 同步 mixed）",
       "value": "选项标识",
-      "size": "尺寸档：`small`（14px）/ `medium`（默认 16px）/ `large`（18px），勾选框与字号联动；组级设置统一下发子项，单项显式优先",
+      "size": "尺寸档：`small`（14px）/ `medium`（默认 16px）/ `large`（18px），勾选框与字号联动；组级设置统一下发子项，单项显式优先；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态：`error` / `warning` / `success`（勾选框着色；error 联动宿主 aria-invalid）",
       "readonly": "只读：可聚焦可进 Tab 序、值照常提交，但点击（含 Space）不切换（与 disabled 表单语义分立）",
       "variant": "形态：`default`（默认）/ `card`（卡片：整块可点、选中描边着色、hover 反馈）",
@@ -921,7 +921,7 @@
       "direction": "布局方向：`vertical`（默认纵向）/ `horizontal`（横向排布自动换行）",
       "max": "选中数量上限：达上限后未选项置灰拦截并派发 oas-exceed-limit，已选项仍可取消",
       "min": "选中数量下限：达下限后已选项拦截取消，未选项不受影响",
-      "size": "尺寸档（下发子项）：`small` / `medium`（默认）/ `large`",
+      "size": "尺寸档（下发子项）：`small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态（下发子项）：`error` / `warning` / `success`",
       "readonly": "只读（下发子项）：可聚焦不切换",
       "loading": "加载态（异步选项加载中）：选项区显示 spinner + 文案，`aria-busy` 同步到组容器；向后兼容增量"
@@ -948,7 +948,7 @@
       "placeholder": "输入框占位符（缺省走 i18n 文案）",
       "disabled": "禁用",
       "readonly": "只读（chip 仅展示，不可增删改）",
-      "size": "尺寸档位 small / medium / large",
+      "size": "尺寸档位 small / medium / large；`sm`/`md`/`lg` 为等价别名",
       "name": "表单字段名（oas-form 收集的字段键；组件非 form-associated，不进原生 FormData 提交）"
     },
     "events": {
@@ -974,7 +974,7 @@
       "inline": "行内代码模式：渲染为等宽浅底小框，适合正文内嵌代码片段",
       "word-wrap": "长代码换行显示，不横向滚动",
       "trim": "去首尾空白（默认 true，`trim=\"false\"` 保留）",
-      "size": "行内字号档：`xs` / `small` / `medium`（默认）/ `large`；非法值回落 `medium` 并告警",
+      "size": "行内字号档：`xs` / `small` / `medium`（默认）/ `large`；非法值回落 `medium` 并告警；`sm`/`md`/`lg` 为等价别名",
       "variant": "行内形态：`subtle`（默认浅底）/ `outline`（描边）/ `plain`（纯文字）/ `solid`（实底）；非法值回落 `subtle` 并告警",
       "color": "行内文字色：支持 11 个预设名（`magenta` / `red` / `volcano` / `orange` / `gold` / `lime` / `green` / `cyan` / `blue` / `geekblue` / `purple`，映射 `--oas-preset-*-text` token）或任意 CSS 色值",
       "highlight-lines": "行高亮：`\"1,3-5\"` 范围语法指定高亮行（1-based）",
@@ -1081,7 +1081,7 @@
       "readonly": "只读：触发器不展开面板，编辑提交全部拦截",
       "show-alpha": "启用透明度通道：面板显示 alpha 滑杆，半透明色的触发器/预设块棋盘格底，value 输出带 alpha",
       "show-text": "触发器显示色值文本（默认 true；`\"false\"` 只显示色块）",
-      "size": "触发器尺寸：`small` / `medium`（默认）/ `large`",
+      "size": "触发器尺寸：`small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "uppercase": "输出色值大写（hex 字母 A–F）",
       "value-on-clear": "清除时的回落值：设置后点「清除」写回该值而非清空 `value`",
       "recent": "最近使用色条：提交颜色入栈（去重、上限 8、最新在前），面板底部可点选",
@@ -1110,7 +1110,7 @@
       "options": "选项，JSON 数组 `[{ label, value, disabled?, group? }]`（group 为分组标题，与 oas-select 同一契约）",
       "placeholder": "占位提示",
       "readonly": "只读（可聚焦可复制不可改值，聚焦与键盘不展开下拉）",
-      "size": "尺寸档位：small / medium / large（默认 medium，就近跟随 config-provider 注入）",
+      "size": "尺寸档位：small / medium / large（默认 medium，就近跟随 config-provider 注入）；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态：success / warning / error（error 同步 aria-invalid，可被 oas-form-item 校验驱动）",
       "value": "当前值（受控，选中项 `option.value`；`multiple` 时为 JSON 数组字符串）",
       "virtual": "虚拟滚动（复用 oas-virtual-list 仅渲染可视窗口；带 group 的选项自动回退全量渲染）",
@@ -1236,7 +1236,7 @@
   "oas-config-provider": {
     "attrs": {
       "locale": "包裹子树的内置文案语言（需已注册），就近优先于全局 `setLocale()`",
-      "size": "包裹组件的默认尺寸，组件自身未显式设置时生效",
+      "size": "包裹组件的默认尺寸，组件自身未显式设置时生效（`sm`/`md`/`lg` 缩写由子组件归一）",
       "theme": "包裹子树的请求主题，实际生效值写入 `data-theme`；`system` 跟随 `prefers-color-scheme`，缺失/空值继承外层，显式主题名优先于系统与存储",
       "theme-storage-key": "可选 localStorage 键，保存/恢复 `{\"theme\":\"light\"|\"dark\"|\"system\"}` 显式偏好；仅 system 首次连接/换键时恢复，无键不读写，坏值与异常安全降级",
       "config": "组件级默认配置 JSON（如 `{\"oas-button\":{\"variant\":\"outlined\"}}`）；组件经就近读取 `[tag][key]`，自身显式属性优先；顶层键 `disabledExempt`（tag 数组）整类豁免全局禁用；非法 JSON 忽略 + dev 告警",
@@ -1254,7 +1254,7 @@
       "center": "是否居中（`center=\"false\"` 关闭）",
       "fluid": "布尔，完全不挂 max-width（纯流体 100%）；与 `size` 正交，存在时 size 限宽失效",
       "padding": "内边距 token/值（作用于 `padding-inline`）",
-      "size": "定宽档位，映射 `--oas-container-*` token"
+      "size": "定宽档位：xs / sm（small）/ md（medium）/ lg（large）/ xl / full（默认 lg），映射 `--oas-container-*` token"
     },
     "events": {},
     "slots": {
@@ -1424,7 +1424,7 @@
       "ranges": "范围快捷区间预设（JSON [{ label, start, end }]，默认无；仅范围类型生效）：按钮渲染进快捷栏（shortcuts-position 控制横排/左侧栏），点击应用整个区间、派发 oas-change 并关闭；非法 JSON 整体忽略，缺 label 或 start/end 不可解析的项逐项丢弃并 devWarn 一次；起止倒置自动交换；端点命中 min/max/disabled-date 的预设置灰不可点（内置默认预设同口径）；在场时覆盖 shortcuts property 与内置预设",
       "shortcuts-position": "快捷预设位置：`bottom`（默认，顶部横排）/ `left`（左侧纵栏）",
       "show-week-number": "显示 ISO 周号列（`type=week` 自带）",
-      "size": "尺寸档：`small` / `medium` / `large`（就近读取 config-provider 注入）",
+      "size": "尺寸档：`small` / `medium` / `large`（就近读取 config-provider 注入）；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态：`success` / `warning` / `error`（`error` 联动 `aria-invalid`）",
       "type": "类型：`date` / `daterange` / `month` / `monthrange` / `year` / `yearrange` / `datetime` / `datetimerange` / `week` / `quarter`",
       "unlink-panels": "范围双月各自独立翻页（默认联动）",
@@ -1465,7 +1465,7 @@
       "layout": "布局方向：`horizontal`（默认，label 与内容同行）/ `vertical`（label 在上内容在下）",
       "bordered": "边框表格形态：网格线成表 + label 格淡底色",
       "colon": "label 后显示冒号（默认 false）",
-      "size": "尺寸档位：`small` / `medium`（默认）/ `large`（padding 与字号联动）",
+      "size": "尺寸档位：`small` / `medium`（默认）/ `large`（padding 与字号联动）；`sm`/`md`/`lg` 为等价别名",
       "items": "数据驱动渲染 JSON（label/content/span 字段；声明式子元素始终优先）"
     },
     "events": {},
@@ -1529,7 +1529,7 @@
       "variant": "线型：solid / dashed / dotted / double / double-dashed（双虚线）/ double-dotted（双点线）；显式设置优先于 dashed 布尔（兼容写法）。线型仅水平布局生效",
       "inset": "缩进：水平线起点侧内缩（默认 5%，走 `--oas-divider-title-inset` 变量），与文字缩进对齐",
       "middle": "对称缩进：水平线两侧等宽内缩（默认 16.67%，走 `--oas-divider-middle-inset` 变量）",
-      "size": "间距档位：`small` / `medium`（默认）/ `large`；仅水平布局生效",
+      "size": "间距档位：`small` / `medium`（默认）/ `large`；仅水平布局生效；`sm`/`md`/`lg` 为等价别名",
       "strong": "分隔文字加重（font-weight 600）",
       "color": "颜色：支持 11 个预设名（映射 `--oas-preset-*` token）或任意 CSS 色值",
       "text-orientation": "垂直分割线的文字方向：horizontal（默认横排）/ vertical（竖排，跟随竖线方向从上到下）；仅 vertical 分割线有意义"
@@ -1544,7 +1544,7 @@
       "no-footer": "隐藏底部操作按钮",
       "no-mask-close": "禁用点击遮罩关闭",
       "placement": "滑出方向：left/right/top/bottom 为物理方向（RTL 不翻转，横向管宽、纵向管高）；start/end 为逻辑方向（start 行首侧：LTR 左 / RTL 右，end 行尾侧：LTR 右 / RTL 左）",
-      "size": "预设尺寸档位或具体值：`small`（256px）/ `medium`（378px）/ `large`（736px），或直接写如 `512px`、`40%`",
+      "size": "预设尺寸档位或具体值：`small`（256px）/ `medium`（378px）/ `large`（736px）（缩写 `sm`/`md`/`lg` 等价），或直接写如 `512px`、`40%`",
       "title": "标题文案（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot=\"title\"",
       "label": "可访问名（转发为面板 aria-label）：有可见标题文本时 aria-labelledby 优先、label 作兜底；`no-header` / 标题为空时由它承担名称（否则读屏只播报「对话框」）",
       "visible": "是否显示",
@@ -1673,7 +1673,7 @@
       "key-placeholder": "pair 形态键占位文本",
       "value-placeholder": "pair 形态值占位文本",
       "sortable": "行排序（上移/下移按钮，值交换+焦点不丢；键盘可达）",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态：`error` / `warning` / `success`（透传给行内输入框）",
       "readonly": "只读（行不可编辑、增删/排序按钮禁用，值可复制）"
     },
@@ -1704,7 +1704,7 @@
       "save-on-blur": "失焦保存残留文本为标签（**默认 true，行为变更**：旧版失焦静默丢弃；要旧行为显式 `\"false\"`）",
       "sortable": "标签排序：拖拽 + 键盘 Alt+←/→ 相邻交换",
       "max-tag-count": "超量折叠：超出收进 `+N`（title 悬浮列隐藏标签）",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态：`error` / `warning` / `success`",
       "readonly": "只读（输入框/移除按钮隐藏，标签仅展示）",
       "clearable": "清空按钮（一键清全部标签）",
@@ -1763,7 +1763,7 @@
       "default-editing": "挂载即编辑（仅首次消费）",
       "readonly": "只读（可聚焦可读不可编辑，aria-readonly）",
       "status": "校验态：`error` / `warning` / `success`",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "multiline": "多行编辑（textarea；Enter 换行、Ctrl/⌘+Enter 提交、自适应高）",
       "trigger": "触发方式：`text`（默认点文本）/ `icon`（铅笔按钮触发，防误触）/ `dblclick`（双击编辑，单击不触发，Enter/空格聚焦时进编辑为键盘逃生）",
       "allow-empty": "允许提交空值（默认非破坏不变；空值还原旧值）"
@@ -1810,7 +1810,7 @@
       "image-size": "插画尺寸（px）",
       "title": "标题（显示于描述上方；渲染进可见标题区后从宿主移除——原生 title 吸收约定；富内容用 title 插槽）",
       "icon": "图标名（复用 oas-icon 图标集）：图标型媒体（图标 + 圆形浅底指示器），与插画形态互斥",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`：联动媒体尺寸与字号，与 `image-size` 正交",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`：联动媒体尺寸与字号，与 `image-size` 正交；`sm`/`md`/`lg` 为等价别名",
       "align": "布局对齐：`center`（默认，纵向居中）/ `start` / `end`（横向图左文右 / 图右文左）",
       "variant": "容器变体：`outlined`（描边）/ `filled`（底色），缺省无容器"
     },
@@ -1933,7 +1933,7 @@
       "scroll-to-first-error": "校验失败后聚焦首个错误字段并平滑滚动进视口（prefers-reduced-motion 时瞬跳）",
       "validate-trigger": "字段级即时校验触发时机：`input`（默认，边输入边校验）/ `blur` / `change`；规则 `validateTrigger` 可逐字段覆盖；提交始终全量校验",
       "initial-values": "表单初始值 JSON（property `initialValues` 优先）：挂载后写入对应字段；`reset()` 回到初始值",
-      "size": "表级尺寸档：经 data-form-size 通道下发表内全部字段（字段自身显式 size 优先，form-associated 字段动态跟随）",
+      "size": "表级尺寸档：small/medium/large（等价缩写 sm/md/lg），经 data-form-size 通道下发表内全部字段（字段自身显式 size 优先，form-associated 字段动态跟随）",
       "colon": "表内所有 form-item 标签渲染冒号（CSS ::after，不进 DOM 文本）",
       "validate-messages": "按规则类型覆盖 locale 默认校验文案（property/JSON 双通道，支持 ${min}/${max}/${value} 插值，default 兜底）"
     },
@@ -2364,7 +2364,7 @@
       "suffix-icon": "后置图标名",
       "type": "原生 input 类型",
       "value": "值（受控）",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`：高度与字号联动",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`：高度与字号联动；`sm`/`md`/`lg` 为等价别名",
       "variant": "形态：`outlined`（默认描边）/ `filled`（填充底色）/ `borderless`（无框）",
       "status": "校验态：`error` / `warning` / `success`；error 同步内层 aria-invalid",
       "count-position": "字数计数位置：`outside`（默认，框外）/ `inside`（输入区内右侧）",
@@ -2485,7 +2485,7 @@
       "controls-position": "按钮布局：`right`（默认，右侧横排 [-] [+] 两个 24×24 钮，满足 WCAG 2.5.8）/ `both`（两侧 −/+ 大按钮，满足 2.5.8）/ `right-stacked`（右侧上下箭头旧视觉，不满足 2.5.8——兼容选项，文档声明）",
       "format": "Intl 风格声明式格式：`percent`（0.15→15%）/ `currency:USD` / `unit:GB`，跟随生效 locale（自身 `locale` > `config-provider` > 全局）",
       "grouping": "千分位分组显示（解析时自动剥离分组符）",
-      "size": "尺寸档位 `sm` / `md`（默认）/ `lg`：控高与字号联动",
+      "size": "尺寸档位：`sm` / `md`（默认）/ `lg`（全称 `small` / `medium` / `large` 等价）：控高与字号联动",
       "readonly": "只读：可聚焦可复制可提交，按钮禁用 + aria-readonly，键盘/滚轮不改值",
       "status": "校验态：`error` / `warning` / `success` 边框语义色",
       "placeholder": "占位文本（参与 aria-label 回退链）",
@@ -2670,7 +2670,7 @@
     "attrs": {
       "keys": "空格分隔的按键序列，如 `\"ctrl shift k\"`",
       "variant": "形态：`raised`（默认，立体键帽）/ `outline`（描边）/ `subtle`（浅底）/ `plain`（纯文字）；非法值回落 `raised` 并告警",
-      "size": "尺寸档位：`small` / `medium`（默认）/ `large`；非法值回落 `medium` 并告警",
+      "size": "尺寸档位：`small` / `medium`（默认）/ `large`；非法值回落 `medium` 并告警；`sm`/`md`/`lg` 为等价别名",
       "color": "自定义颜色：支持 11 个预设名（映射 `--oas-preset-*-text` 达标 token）或任意 CSS 色值，键帽底色染浅 + 描边跟随"
     },
     "events": {},
@@ -2734,7 +2734,7 @@
       "disabled": "禁用态（纯视觉：灰化但不拦截事件，关联控件自管 disabled）",
       "colon": "文字后补冒号（`:`）",
       "color": "文字色：支持 11 个预设名（映射 `--oas-preset-*-text` 达标 token）或任意 CSS 色值",
-      "size": "label 文字字号档：`small`/`medium`（默认）/`large`",
+      "size": "label 文字字号档：`small`/`medium`（默认）/`large`；`sm`/`md`/`lg` 为等价别名",
       "weight": "label 文字字重：`regular`（默认）/`semibold` 半粗强调"
     },
     "events": {},
@@ -2767,7 +2767,7 @@
       "icon-position": "图标位置：`start`（默认，文字前）/ `end`（文字后）；仅 `external` 图标时缺省 `end`",
       "external": "外部链接：自动补 `target=\"_blank\"`、`rel=\"noopener noreferrer\"` 与外链图标",
       "download": "链接透传 `download` 属性（原生 `<a download>` 文件下载）",
-      "size": "字号档：`small`/`medium`（默认）/`large`",
+      "size": "字号档：`small`/`medium`（默认）/`large`；`sm`/`md`/`lg` 为等价别名",
       "loading": "加载态：转圈图标替换前置图标 + 禁点击（点击后异步跳转/提交场景）"
     },
     "events": {
@@ -2788,7 +2788,7 @@
       "loading": "加载态，显示骨架占位",
       "max-height": "列表体最大高度（px 或 CSS 长度），设置后列表体成为滚动容器（配合 oas-reach-bottom 滚动加载；分组组头在此容器内吸顶）",
       "row-height": "虚拟滚动行高（px，默认 64，要求数据行定高）",
-      "size": "行密度：sm / md（默认）/ lg",
+      "size": "行密度：sm / md（默认）/ lg（等价接受全称 small / medium / large）",
       "split": "是否显示条目分隔线",
       "stripe": "斑马纹：视觉偶数行铺浅色底",
       "hoverable": "不可点行的 hover 底色反馈（选中行排除）",
@@ -2824,7 +2824,7 @@
       "description": "描述文本快捷通道（slot=\"description\" 优先，可放富内容）",
       "selected": "选中行高亮（视觉态，选中态由宿主维护）",
       "disabled": "禁用条目：不可聚焦、不响应点击/键盘激活（aria-disabled 同步）；重排的墙（键盘 Alt+↑/↓ 与 sortable 拖拽同口径）——自身不可移动、不作为交换/落点目标",
-      "size": "行密度：sm / md（默认）/ lg（oas-list 下发的 data-size 优先于本属性之外的默认）",
+      "size": "行密度：sm / md（默认）/ lg（等价接受全称 small / medium / large；oas-list 下发的 data-size 优先于本属性之外的默认）",
       "title": "条目标题（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot=\"title\"",
       "href": "整行链接：行内渲染覆盖整行的 `<a>`（可访问名称取行标题），点击任意空白处即导航；链接行不再派发 oas-click（与 clickable 语义分离）",
       "target": "链接打开方式（配合 href）；设置后自动补 rel=\"noopener noreferrer\"，显式 rel 不覆盖",
@@ -2994,7 +2994,7 @@
       "min-rows": "最小行数（autosize 下生效）",
       "max-rows": "最大行数（autosize 下生效；`\"0\"` 不封顶）",
       "placement": "建议面板方向：`auto`（默认）/ `top` / `bottom`",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态：`error` / `warning` / `success`",
       "variant": "形态：`outlined`（默认）/ `filled` / `borderless`",
       "type": "形态：textarea（默认）/ input（单行锁高，Enter 不换行）",
@@ -3255,7 +3255,7 @@
       "no-scroll-lock": "打开时不锁定 body 滚动（默认锁定时带滚动条宽度补偿，防布局跳动）",
       "position": "垂直定位：`top` 贴视口顶缘；缺省距顶 100px；与 `centered` 同设时 `top` 规则后置生效",
       "role": "对话框 ARIA 角色（默认 `dialog`；语义变体确认场景可设 `alertdialog`）",
-      "size": "尺寸预设：`sm`（400px）/ `lg`（720px）；`width` 显式值优先；非法值回落主题默认 520px",
+      "size": "尺寸预设：`sm`（400px）/ `lg`（720px），`small`/`large` 分别等价 `sm`/`lg`；`width` 显式值优先；非法值回落主题默认 520px",
       "transition": "开合动画预设：`zoom`（默认，淡入 + 缩放，缩放原点跟随打开前的点击位置）/ `fade`（仅透明度）/ `none`（无过渡即时显隐）",
       "trigger": "声明式触发元素 id：点击该元素设置 `visible` 打开弹窗（不动受控模型）；元素不存在时静默，后续 update 重试",
       "z-index": "显式层级基准（叠加在 `--oas-z-index-base` 之上，对话框比遮罩高 1；缺省走 `--oas-z-modal` 档位）",
@@ -3428,7 +3428,7 @@
       "title": "标题文案（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot=\"title\"",
       "type": "通知类型：`info`/`success`/`warning`/`error`",
       "closable": "是否显示关闭按钮（默认 true；false 隐藏关闭钮）",
-      "size": "尺寸档（配套 --oas-notification-width 变量）",
+      "size": "尺寸档：small / medium（默认）/ large（等价缩写 sm/md/lg），配套 `--oas-notification-width` 变量",
       "pause-on-hover": "悬停暂停计时与进度条（默认开，mouseenter/leave 通道）；移出恢复剩余时长"
     },
     "events": {
@@ -3677,7 +3677,7 @@
       "otp": "OTP 语义：内层格 autocomplete=\"one-time-code\"（拉起系统短信验证码自动填充）",
       "separator": "分隔符内容（配合 separator-after）",
       "separator-after": "在第 N 格后插入分隔符（1 起始索引，逗号分隔多个，如 `3,7`；缺省每相邻格之间）",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "placeholder": "空格占位符",
       "variant": "形态：`outlined`（默认）/ `filled` / `underlined`",
       "attached": "连体形态：格间无间距共享边框，仅端点圆角",
@@ -3775,7 +3775,7 @@
       "trap-focus": "焦点陷阱独立开关（与 modal 遮罩解耦，表单浮层 Tab 不逃逸）",
       "close-on-outside": "点击外部关闭（默认 true）",
       "close-on-escape": "Esc 关闭（默认 true）",
-      "size": "尺寸档",
+      "size": "尺寸档：small / medium（默认）/ large（等价缩写 sm/md/lg，支持断点简写）",
       "available-height": "内容最大可用高度约束（视口剩余空间）",
       "scrollable": "面板内容超限滚动",
       "close-on-scroll": "滚动时关闭",
@@ -3810,7 +3810,7 @@
       "currency": "ISO 4217 币种代码，默认 `CNY`；非法代码回落默认",
       "locale": "`Intl.NumberFormat` locale；缺省取文档 `<html lang>`，再退回 `zh-CN`",
       "precision": "小数位（0–20 整数，默认 2；非法值回退默认）",
-      "size": "字号档：`sm` / `md`（默认）/ `lg`",
+      "size": "字号档：`sm` / `md`（默认）/ `lg`（等价接受全称 `small` / `medium` / `large`）",
       "trend": "趋势方向：`up` / `down`；非法值不渲染趋势",
       "trend-value": "涨跌幅文本（纯数值自动补正负号与 `%`，其余原样渲染）"
     },
@@ -3822,7 +3822,7 @@
       "no-text": "隐藏右侧/圆心百分比文本",
       "percent": "进度百分比（0–100，自动夹取）",
       "show-text": "是否显示百分比文本",
-      "size": "尺寸：line=高度档 `small`(4px) / `medium`(8px，默认) / `large`(12px)；circle/dashboard=直径 px（默认 48）",
+      "size": "尺寸：line=高度档 `small`(4px) / `medium`(8px，默认) / `large`(12px)（别名 `sm`/`md`/`lg` 等价）；circle/dashboard=直径 px（默认 48）",
       "status": "状态色；`error` 红色、`success` 绿色，未设置且进度满 100 时显示成功绿",
       "stroke-width": "线宽 px：circle/dashboard 圆环粗细（默认 6）；line 轨道高度（优先于 size 档位）",
       "type": "形态：`line`（默认）/ `circle` / `dashboard`（仪表盘：底部开口 270° 弧）",
@@ -3931,7 +3931,7 @@
       "progress": "进度区显隐（`progress=\"false\"` 隐藏）",
       "progress-variant": "进度形态：`both`（默认，文本+进度条）/ `text` / `bar`；非法值回落 `both`",
       "shortcuts": "键盘快捷导航（opt-in，存在且非 `\"false\"` 时开启）：`Alt+←/→` 在组件内任何位置切上/下一步（吞掉默认行为防浏览器历史导航）；裸 `←/→` 仅在焦点不在输入/可编辑控件时生效（不劫持光标）",
-      "size": "尺寸档位：`xs`/`small`/`medium`/`large`/`xl`（标题字号密度；非法值回落 medium + 告警一次（同值去重））",
+      "size": "尺寸档位：`xs`/`small`/`medium`/`large`/`xl`（标题字号密度；非法值回落 medium + 告警一次（同值去重））；`sm`/`md`/`lg` 为等价别名",
       "skip-text": "「跳过本步」按钮文案（覆盖 locale 缺省）",
       "steps": "步骤数据 JSON `[{ key?, title, description?, optional?, hidden? }]`；非法/空回落 `[]`",
       "validation": "单步校验门控（默认开，`validation=\"false\"` 纯导航；`submit()` 不受此开关影响、始终重校）",
@@ -3968,7 +3968,7 @@
       "disabled": "禁用",
       "name": "原生分组名（跨 Shadow DOM 同名互斥；组内自动分配唯一 name）",
       "value": "选项标识",
-      "size": "尺寸档：`small`（14px）/ `medium`（默认 16px）/ `large`（18px），圆点与字号联动；组级设置统向下发子项，单项显式优先",
+      "size": "尺寸档：`small`（14px）/ `medium`（默认 16px）/ `large`（18px），圆点与字号联动；组级设置统向下发子项，单项显式优先；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态：`error` / `warning` / `success`（圆点着色；error 联动宿主 aria-invalid）",
       "readonly": "只读：可聚焦可进 Tab 序、值照常提交，但点击（含 Space）与方向键均不切换",
       "variant": "形态：`default`（默认）/ `card`（卡片：整块可点、选中描边着色、hover 反馈）",
@@ -3996,7 +3996,7 @@
       "disabled": "禁用整组（下发子项，不覆盖子项自身显式 disabled）",
       "options": "数据通道：JSON `[{ label, value, disabled?, description? }]`，显式设置时数据驱动优先于子元素声明式",
       "direction": "布局方向：`vertical`（默认纵向）/ `horizontal`（横向排布自动换行）",
-      "size": "尺寸档（下发子项）：`small` / `medium`（默认）/ `large`",
+      "size": "尺寸档（下发子项）：`small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态（下发子项）：`error` / `warning` / `success`；单项显式 status 优先",
       "readonly": "只读（下发子项）：可聚焦、方向键不切换",
       "required": "组级必选校验（form-associated valueMissing，reset 恢复基线）",
@@ -4023,7 +4023,7 @@
       "max": "星星数量",
       "value": "当前分值（受控）",
       "readonly": "只读（独立于 disabled：不可交互、正常显示、仍随表单提交）",
-      "size": "尺寸档位 `small` / `medium`（默认 20px）/ `large`（28px）",
+      "size": "尺寸档位 `small` / `medium`（默认 20px）/ `large`（28px）；`sm`/`md`/`lg` 为等价别名",
       "color": "选中色（预设名或任意 CSS 色值）",
       "void-color": "未选中色",
       "colors": "分段阈值色 JSON 数组（按 max 均分分段，如 `[\"#f5222d\",\"#faad14\",\"#52c41a\"]` 三段）",
@@ -4104,7 +4104,7 @@
       "description": "描述文案",
       "status": "状态：`success` / `error` / `warning` / `info` / `403` / `404` / `500`（HTTP 错误页三态含专属图标）；非法值回落 success 并告警",
       "title": "标题文案（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot=\"title\"",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`：联动图标直径与字号"
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`：联动图标直径与字号；`sm`/`md`/`lg` 为等价别名"
     },
     "events": {},
     "slots": {
@@ -4214,7 +4214,7 @@
       "items": "选项 JSON（property 赋值单向反射 attribute）",
       "label": "无障碍组名（`role=\"group\"` 的 `aria-label`，按语言由宿主传入）",
       "multiple": "多选模式（每个药丸独立切换）",
-      "size": "尺寸档位（small/medium/large），缺省跟随最近 oas-toolbar 的 size",
+      "size": "尺寸档位（small/medium/large），缺省跟随最近 oas-toolbar 的 size；`sm`/`md`/`lg` 为等价别名",
       "value": "当前值：单选为字符串；多选为 JSON 数组字符串"
     },
     "events": {
@@ -4247,7 +4247,7 @@
       "disabled": "禁用整个分段控件（自身显式禁用，或经 config-provider 全局禁用注入继承）",
       "options": "`[{ label, value, disabled? }]` JSON 字符串",
       "value": "选中值（缺省选第一项，受控属性）",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "block": "铺满父容器（各项等宽均分）",
       "direction": "排列方向：`horizontal`（默认）/ `vertical`（联动 aria-orientation 与轴向键）",
       "name": "内层原生 radio 组名（未设自动生成唯一名，多实例互不干扰）；仅用于组内互斥与键盘语义——组件非 form-associated，shadow 内 radio 不被外层 form 收集提交",
@@ -4278,7 +4278,7 @@
       "searchable": "可搜索（打开下拉后输入过滤）",
       "value": "当前值（多选为 JSON 数组）",
       "virtual": "大数据量虚拟滚动：只渲染可视窗口，滚动流畅（复用 oas-virtual-list）；带 `group` 的选项自动回退全量渲染",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`：控高/字号/标签高联动",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`：控高/字号/标签高联动；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态：`error` / `warning` / `success`；error 联动宿主 aria-invalid",
       "open": "受控展开：属性在场=展开、移除=收起；宿主手势只派 oas-open-change 通知（组件不强制写回）",
       "max-count": "多选上限：达上限未选项禁用置灰并派 oas-exceed-limit，已选项仍可取消；单选行为不变",
@@ -4670,7 +4670,7 @@
       "justify": "主轴分布：`start` / `center` / `end` / `space-between` / `space-around` / `space-evenly`（缺省不设）",
       "reverse": "反向排列：水平 → `row-reverse`、垂直 → `column-reverse`",
       "separator": "子项间分隔符字符串（次要文字色）；`slot=\"separator\"` 自定义分隔优先于字符串",
-      "size": "间距：`xs`（4px）/ `small`（8px）/ `medium`（12px，默认）/ `large`（24px）/ `xl`（32px），或数字像素；逗号分隔两值（如 `8,16`）分别控制横向/纵向间距；支持断点简写（如 `small md:large`，断点表同 `direction`）；非法值回落 `medium` 并告警",
+      "size": "间距：`xs`（4px）/ `small`（8px）/ `medium`（12px，默认）/ `large`（24px）/ `xl`（32px），或数字像素；逗号分隔两值（如 `8,16`）分别控制横向/纵向间距；支持断点简写（如 `small md:large`，断点表同 `direction`）；独立档位值等价接受 `sm`/`md`/`lg`；非法值回落 `medium` 并告警",
       "wrap": "是否换行"
     },
     "events": {},
@@ -4698,7 +4698,7 @@
   },
   "oas-spin": {
     "attrs": {
-      "size": "指示器尺寸：`xs` / `small` / `medium`（默认）/ `large` / `xl`；旧缩写 `sm`/`md`/`lg` 保留兼容",
+      "size": "指示器尺寸：`xs` / `small` / `medium`（默认）/ `large` / `xl`；`sm`/`md`/`lg` 为等价别名",
       "spinning": "是否加载中；设置后包裹内容并叠加遮罩",
       "delay": "防闪烁延迟（ms）：spinning 置位后延迟渲染，delay 内结束则完全不出现",
       "tip": "加载文案（独立态显示于指示器下方，包裹态显示于遮罩中央）；富内容用 slot=\"tip\"",
@@ -4828,7 +4828,7 @@
       "current": "当前步骤索引（0 起，双向：点击跳步写回、外部设置即时同步 aria-selected 与面板显隐）；非法值回落 0，越界夹取",
       "direction": "方向：`horizontal`（默认，横向排列）/ `vertical`（纵向排列，指示器左/标题右）",
       "linear": "线性模式：仅允许跳转 `index <= current` 的步骤（未来步 `aria-disabled` + 视觉弱化，点击/键盘静默）",
-      "size": "尺寸档位：`xs`/`small`/`medium`/`large`/`xl`（标题字号密度；非法值回落 medium + dev 告警，同值去重）",
+      "size": "尺寸档位：`xs`/`small`/`medium`/`large`/`xl`（标题字号密度；非法值回落 medium + dev 告警，同值去重）；`sm`/`md`/`lg` 为等价别名",
       "steps": "步骤数据 JSON `[{ title, description?, icon?, disabled?, status? }]`（语义对齐 oas-steps 的 StepItem 减去面板无关项）；非法/空回落 `[]`"
     },
     "events": {
@@ -4905,7 +4905,7 @@
   "oas-swatch": {
     "attrs": {
       "color": "填充色（CSS 色值或 11 预设名，颜色统一协议）",
-      "size": "边长档位：`xs` / `small` / `medium`（默认）/ `large` / `xl`",
+      "size": "边长档位：`xs` / `small` / `medium`（默认）/ `large` / `xl`；`sm`/`md`/`lg` 为等价别名",
       "shape": "形状：`square` / `rounded`（默认）/ `circle`",
       "nothing": "无色/透明指示（棋盘格底，不依赖 color）",
       "mixed": "混色指示（多色拼贴，多值合并场景）",
@@ -4967,7 +4967,7 @@
       "color": "开启态自定义主色，覆盖 `--oas-color-primary`（CSS 颜色值）",
       "disabled": "禁用",
       "loading": "加载态，阻止切换",
-      "size": "尺寸：`xs` / `small` / `medium`（默认）/ `large` / `xl`；非法值回落 `medium` 并告警",
+      "size": "尺寸：`xs` / `small` / `medium`（默认）/ `large` / `xl`；非法值回落 `medium` 并告警；`sm`/`md`/`lg` 为等价别名",
       "unchecked-text": "关闭时显示的文案；medium/large/xl 在轨道内，xs/small 在轨道外侧",
       "label": "标签文本（label 通道，点击标签切换；slot 同名插槽可传富内容）",
       "label-position": "标签位置：`end`（默认，右侧）/ `start`（左侧）",
@@ -5040,7 +5040,7 @@
       "sticky-rows": "吸顶行数（数字 N）：前 N 行吸顶于表头下方（配合滚动容器与固定列共存）",
       "stripe": "斑马纹：奇数/偶数行交替浅底色",
       "summary": "合计配置 `[{ key, type: 'sum'|'avg'|'count', label? }]`，JSON 字符串",
-      "size": "密度档位：`small` / `medium`（默认）/ `large`——只改单元格 padding 与字号默认值（全走 CSS 变量，可用 `--oas-table-cell-padding-block` / `--oas-table-cell-padding-inline` / `--oas-table-font-size` 覆盖，优先级高于档位）；非法值回落 `medium` 并告警；与 `row-height` 正交",
+      "size": "密度档位：`small` / `medium`（默认）/ `large`——只改单元格 padding 与字号默认值（全走 CSS 变量，可用 `--oas-table-cell-padding-block` / `--oas-table-cell-padding-inline` / `--oas-table-font-size` 覆盖，优先级高于档位）；非法值回落 `medium` 并告警；与 `row-height` 正交；`sm`/`md`/`lg` 为等价别名",
       "column-keys": "受控列显隐与顺序（key 数组或逗号串）：在场时按有效叶序重组表头与数据列（多级表头同祖先链叶子并组）",
       "current": "当前页码（内置分页，受控）",
       "filter-values": "受控列过滤值（JSON 对象：列 key → 选中值标量）",
@@ -5206,7 +5206,7 @@
       "closable": "每个标签显示关闭 ×，点击派发 `oas-close`（组件不自动删除）",
       "tab-position": "标签栏位置：`top`（默认）/ `left` / `right` / `bottom`",
       "type": "样式变体：`line`（下划线，默认）/ `card`（卡片式）",
-      "size": "标签档位：`xs/small/medium/large/xl`（默认 medium），字号/内边距随档位；非法值回落 medium 并告警",
+      "size": "标签档位：`xs/small/medium/large/xl`（默认 medium），字号/内边距随档位；非法值回落 medium 并告警；`sm`/`md`/`lg` 为等价别名",
       "centered": "标签栏整体居中（横向时）",
       "justified": "标签均分占满标签栏宽度",
       "without-scroll-controls": "关闭溢出时的左右/上下滚动箭头（默认溢出自动显示箭头）",
@@ -5262,7 +5262,7 @@
       "multiline": "多行：内容允许换行（高度自适应 + 上下 padding 补偿）；与 `max-width` 同设时换行而非省略",
       "processing": "状态点脉冲动画（隐含 `dot`）；`prefers-reduced-motion` 下停用",
       "round": "圆角",
-      "size": "尺寸：`xs` / `small` / `medium`（默认）/ `large` / `xl`；非法值回落 `medium` 并告警",
+      "size": "尺寸：`xs` / `small` / `medium`（默认）/ `large` / `xl`；非法值回落 `medium` 并告警；`sm`/`md`/`lg` 为等价别名",
       "strong": "文字加粗（font-weight 600）",
       "target": "链接打开方式（`_blank` / `_self` 等），配合 `href`",
       "type": "类型",
@@ -5383,7 +5383,7 @@
       "align": "文本对齐：`start`/`center`/`end`/`justify`",
       "weight": "字重：`regular`/`medium`/`semibold`/`bold`（与 strong 布尔兼容）",
       "numeric": "数字等宽（font-variant-numeric: tabular-nums），表格/统计数字列对齐",
-      "size": "三档字号映射 font-size token（medium 缺省回落继承字号）"
+      "size": "三档字号映射 font-size token（medium 缺省回落继承字号）；`sm`/`md`/`lg` 为等价别名"
     },
     "events": {
       "oas-copy": "复制成功，`detail: { text }`",
@@ -5409,7 +5409,7 @@
       "maxlength": "最大长度（透传原生；配 show-count 显示计数）",
       "show-count": "显示字数计数（框外右下 n/max；超限变红；aria-live 播报）",
       "status": "校验态：`error` / `warning` / `success`；error 同步内层 aria-invalid",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "variant": "形态：`outlined`（默认）/ `filled` / `borderless`",
       "clearable": "显示清除按钮（一键清空，派发 oas-clear + oas-input）",
       "label": "无障碍名（aria-label 通道，缺省回落 placeholder → locale）",
@@ -5463,7 +5463,7 @@
       "placeholder": "占位提示",
       "placement": "浮层位置，12 向（默认 `bottom-start`），`fixed` + 碰撞翻转 + 视口夹取（与 date-picker 同契约）",
       "readonly": "只读：面板可展开浏览，点选/此刻/预设/清除/手输均不提交",
-      "size": "尺寸档：`small` / `medium` / `large`（就近读取 config-provider 注入）",
+      "size": "尺寸档：`small` / `medium` / `large`（就近读取 config-provider 注入）；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态：`success` / `warning` / `error`（`error` 联动 `aria-invalid`）",
       "step": "步进：JSON 三元组 `{\"h\":2,\"m\":5,\"s\":1}` 分别控制时/分/秒列；单数字等价于分钟步进",
       "use12-hours": "12 小时制：显示与列走 12 小时制（附上午/下午列，文案随 locale）；value 恒为 24 小时制",
@@ -5495,7 +5495,7 @@
       "direction": "轴方向：vertical（默认）/ horizontal（横向排布）",
       "mode": "内容相对轴的位置：left（默认，轴在左）/ right（轴在右）/ alternate（轴居中、内容左右交替，首项在左）；横向时映射为轴下/轴上/上下交替",
       "reverse": "视觉倒序（DOM 顺序不变），常与 pending 组合表达「最新在上」",
-      "size": "五档尺寸：圆点直径 6/8/10/12/16px + 字号 token（连接线随动，medium 跟随外层）"
+      "size": "五档尺寸：圆点直径 6/8/10/12/16px + 字号 token（连接线随动，medium 跟随外层）；`sm`/`md`/`lg` 为等价别名"
     },
     "events": {},
     "slots": {
@@ -5555,7 +5555,7 @@
   },
   "oas-titlebar": {
     "attrs": {
-      "size": "高度档：compact（默认，34px）/ large（68px，控件保持紧凑）；非法值回落 compact 并告警一次（同值去重）",
+      "size": "高度档：compact（默认，34px）/ large（68px，控件保持紧凑；`lg` 等价 `large`）；非法值回落 compact 并告警一次（同值去重）",
       "drag": "整栏设为窗口拖动区（写 -webkit-app-region: drag + data-tauri-drag-region，Electron/Tauri 宿主生效；纯 Web 下无害空操作）；枚举式自动 no-drag 常用交互子件，未枚举的宿主子件用 [data-no-drag] 显式退出",
       "title": "居中标题文本（slot=\"title\" 有内容时覆盖）。原生全局属性同名——渲染进标题区后即从宿主吸收移除（防原生 tooltip 重复干扰），渲染由组件内缓存驱动；清空/重设请显式写 title 属性",
       "subtitle": "副标题 / 文档状态（已编辑时间等）",
@@ -5610,7 +5610,7 @@
       "disabled": "禁用",
       "pressed": "是否按下（受控）",
       "value": "值（随事件回传）",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "icon": "图标（oas-icon 图标名）；无文本时纯图标等宽正方形",
       "icon-toggled": "按下态图标（oas-icon 图标名）：按下时切换渲染该图标，抬起回落 icon（仅设 icon-toggled 时未按下无图标）；纯图标可访问名兜底随生效图标切换",
       "color": "选中色：预设名（--oas-preset-* token）或任意 CSS 色值（自动算文字色）",
@@ -5634,7 +5634,7 @@
       "items": "选项 JSON（property 赋值单向反射 attribute）",
       "multiple": "多选模式（checkbox 语义）",
       "value": "当前值：单选为字符串；多选为 JSON 数组字符串",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "color": "选中色：预设名或任意 CSS 色值（自动算文字色）",
       "status": "校验态：`error` / `warning` / `success`（未选项边框色 + 选中项整块着色）",
       "vertical": "纵向排列（联动 aria-orientation 与轴向键）",
@@ -5689,7 +5689,7 @@
       "focusable-when-disabled": "禁用时子项保持可聚焦（`aria-disabled` + 点击拦截，适合挂 tooltip 解释禁用原因）",
       "loop": "方向键循环导航开关：缺省开启；`false` 时在首尾停止",
       "orientation": "布局方向：`horizontal`（默认）/ `vertical`（纵向，方向键随向导航、分隔符自动变横线）",
-      "size": "尺寸档位：`small` / `medium`（默认）/ `large`"
+      "size": "尺寸档位：`small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名"
     },
     "events": {},
     "slots": {
@@ -5702,7 +5702,7 @@
     "attrs": {
       "disabled": "禁用",
       "placeholder": "占位提示",
-      "size": "尺寸档位（small/medium/large），缺省跟随最近 oas-toolbar",
+      "size": "尺寸档位（small/medium/large），缺省跟随最近 oas-toolbar；`sm`/`md`/`lg` 为等价别名",
       "value": "预设值（受控入口；事件不带写回，宿主可监听更新）"
     },
     "events": {
@@ -5721,7 +5721,7 @@
       "disabled": "整组禁用",
       "items": "选项 JSON（property 赋值单向反射 attribute）",
       "multiple": "多选模式（每项独立切换）",
-      "size": "尺寸档位（small/medium/large），缺省跟随最近 oas-toolbar",
+      "size": "尺寸档位（small/medium/large），缺省跟随最近 oas-toolbar；`sm`/`md`/`lg` 为等价别名",
       "value": "当前值：单选为字符串；多选为 JSON 数组字符串"
     },
     "events": {
@@ -5988,7 +5988,7 @@
       "reserve-keyword": "选中节点后保留搜索关键词（默认清空）",
       "lazy": "懒加载（配 `el.load` 函数 property，节点含 isLeaf 标记）",
       "clearable": "可清空（派发 oas-clear）",
-      "size": "尺寸档位 `small` / `medium`（默认）/ `large`",
+      "size": "尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名",
       "status": "校验态：`error` / `warning` / `success`",
       "field-names": "字段别名 JSON（如 `{\"label\":\"name\",\"value\":\"id\",\"children\":\"subs\"}`；原始 option 不拷贝映射，node-render 拿到宿主原对象）",
       "max-tag-count": "多选标签按数量折叠 +N（带 title 列隐藏项）",
@@ -6154,7 +6154,7 @@
       "layout": "透传给内层 oas-form 的布局（`grid` 时字段按 `layout.span` 占列）。",
       "label-align": "透传给内层 oas-form 的标签对齐（top / left / right）。",
       "label-width": "透传给内层 oas-form 的标签宽度。",
-      "size": "透传给内层 oas-form 的尺寸档位。",
+      "size": "透传给内层 oas-form 的尺寸档位（支持 `small`/`medium`/`large` 与等价别名 `sm`/`md`/`lg`）。",
       "disabled": "整表禁用（经内核表单链路下发到字段与数组增删按钮）。",
       "validate-trigger": "透传给内层 oas-form 的字段校验触发时机（input / change / blur）。",
       "values": "受控值（V1b）：property（对象）与 attribute（JSON 字符串）双通道。挂载时作为基线，之后按叶子路径 diff 写（不重建 DOM、不打断焦点）；值树在恰为已渲染字段名的节点整值下发（数组值字段如 `array of enum` → `oas-checkbox-group` 直接写 `[\"a\",\"b\"]`，对象数组容器键照常下钻到行字段）；宿主写不派发 `oas-values-change`（防回环）；与 `initialValues` 同时提供时本属性优先。"

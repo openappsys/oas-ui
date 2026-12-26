@@ -8,6 +8,7 @@ import { getFullscreenElement, resolveDefaultPortalTarget } from '../../shared/o
 import { registerOverlayLayer, resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
 import { isRtl } from '../../shared/direction.js'
 import { getViewportRect, type ViewportRect } from '../../overlay/floating/index.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 /**
  * 滑出方向（横向管宽、纵向管高）：
@@ -864,7 +865,7 @@ export class OASDrawer extends OASElement {
     if (explicit) return explicit
     const size = this.getAttr('size')
     if (!size) return ''
-    const preset = SIZE_PRESETS[size]
+    const preset = SIZE_PRESETS[normalizeSize(size, THREE_SIZES, size)]
     if (preset) return preset
     if (/^\d+(\.\d+)?$/.test(size)) return `${size}px`
     if (/^\d+(\.\d+)?(px|rem|em|vw|vh|%)$/.test(size)) return size

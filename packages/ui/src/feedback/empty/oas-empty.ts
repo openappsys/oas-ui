@@ -61,11 +61,13 @@ const STYLE = `
 :host([hidden]) {
   display: none;
 }
-:host([size='small']) {
+:host([size='small']),
+:host([size='sm']) {
   --oas-empty-title-size: var(--oas-font-size-md);
   --oas-empty-desc-size: var(--oas-font-size-sm);
 }
-:host([size='large']) {
+:host([size='large']),
+:host([size='lg']) {
   --oas-empty-title-size: var(--oas-font-size-xl);
   --oas-empty-desc-size: var(--oas-font-size-lg);
 }
@@ -281,7 +283,7 @@ export class OASEmpty extends OASElement {
   }
 
   protected override update(): void {
-    // 非法档位单次告警（CSS 用原始属性选择器命中档位样式；非法值自然回落默认）
+    // 非法档位单次告警（CSS 按宿主 size 属性全称/别名命中档位样式；非法值自然回落默认）
     const sizeRaw = this.getAttr('size', 'medium')
     if (!normalizeSizeStrict(sizeRaw, THREE_SIZES, 'medium').isValid) warnInvalidSize(sizeRaw)
     warnInvalid(this.getAttr('align', 'center'), VALID_ALIGNS, 'align', warnedAligns)

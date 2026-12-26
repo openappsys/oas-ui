@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { devWarn } from '../../shared/dev-warn.js'
+import { normalizeShortSize } from '../../shared/size.js'
 import { isRtl } from '../../shared/direction.js'
 import { computeVirtualWindow } from '../virtual-list/virtual-window.js'
 import type { OASVirtualList } from '../virtual-list/oas-virtual-list.js'
@@ -456,7 +457,8 @@ export class OASList extends OASElement {
   protected override update(): void {
     const list = this.shadow.querySelector('[part="list"]')
     if (!list) return
-    const size = ['sm', 'lg'].includes(this.getAttr('size', '')) ? this.getAttr('size', '') : 'md'
+    const rawSize = this.getAttr('size', '')
+    const size = normalizeShortSize(rawSize, 'md')
     const stripe = this.hasAttr('stripe')
     list.setAttribute('data-bordered', String(this.hasAttr('bordered')))
     list.setAttribute('data-split', String(this.hasAttr('split') || !this.hasAttr('bordered')))

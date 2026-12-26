@@ -16,11 +16,13 @@ const STYLE = `
 }
 /* 尺寸档：自身 size 属性 或 oas-list 下发的 data-size（与 tree 内嵌先例一致） */
 :host([size='sm']),
+:host([size='small']),
 :host([data-size='sm']) {
   padding: var(--oas-space-2) var(--oas-space-3);
   gap: var(--oas-space-2);
 }
 :host([size='lg']),
+:host([size='large']),
 :host([data-size='lg']) {
   padding: var(--oas-space-4) var(--oas-space-5);
   gap: var(--oas-space-4);
@@ -83,11 +85,13 @@ const STYLE = `
   background: var(--oas-color-bg-hover);
 }
 :host([size='sm']) .lead-image,
+:host([size='small']) .lead-image,
 :host([data-size='sm']) .lead-image {
   width: 24px;
   height: 24px;
 }
 :host([size='lg']) .lead-image,
+:host([size='large']) .lead-image,
 :host([data-size='lg']) .lead-image {
   width: 40px;
   height: 40px;
@@ -112,11 +116,13 @@ const STYLE = `
   background: var(--oas-color-bg-hover);
 }
 :host([size='sm']) .avatar-img,
+:host([size='small']) .avatar-img,
 :host([data-size='sm']) .avatar-img {
   width: 24px;
   height: 24px;
 }
 :host([size='lg']) .avatar-img,
+:host([size='large']) .avatar-img,
 :host([data-size='lg']) .avatar-img {
   width: 40px;
   height: 40px;
@@ -126,10 +132,12 @@ const STYLE = `
   font-size: var(--oas-font-size-md);
 }
 :host([size='sm']) .title,
+:host([size='small']) .title,
 :host([data-size='sm']) .title {
   font-size: var(--oas-font-size-sm);
 }
 :host([size='lg']) .title,
+:host([size='large']) .title,
 :host([data-size='lg']) .title {
   font-size: var(--oas-font-size-lg);
 }

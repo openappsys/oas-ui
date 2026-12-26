@@ -2292,3 +2292,35 @@ describe('OASForm 搜索词 oas-input 不回写字段值', () => {
     expect(name.getAttribute('status'), '双置错后仍还原为宿主原值 warning').toBe('warning')
   })
 })
+
+describe('size 别名等价（form 表级下发）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  function mountF(fields: string, attrs: Record<string, string> = {}): OASForm {
+    const el = new OASForm()
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    el.innerHTML = fields
+    document.body.appendChild(el)
+    return el
+  }
+
+  it('sm/md/lg 归一为全称后下发 data-form-size 与子控件 data-size', () => {
+    const el = mountF('<oas-input name="a"></oas-input><oas-cascader></oas-cascader>', { size: 'sm' })
+    const inp = el.querySelector('oas-input')!
+    const cas = el.querySelector('oas-cascader')!
+    expect(inp.getAttribute('data-form-size')).toBe('small')
+    expect(inp.getAttribute('data-size')).toBe('small')
+    expect(cas.getAttribute('data-form-size')).toBe('small')
+    expect(cas.getAttribute('data-size')).toBe('small')
+    el.setAttribute('size', 'lg')
+    expect(inp.getAttribute('data-form-size')).toBe('large')
+    expect(inp.getAttribute('data-size')).toBe('large')
+    el.setAttribute('size', 'md')
+    expect(inp.getAttribute('data-form-size')).toBe('medium')
+  })
+})

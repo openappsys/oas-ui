@@ -617,3 +617,23 @@ describe('OASTextarea value property（公开读/写通道）', () => {
     expect(Object.hasOwn(el, 'value')).toBe(false)
   })
 })
+
+describe('size 别名等价（textarea）', () => {
+  it('自身 size 与表级 data-form-size 均接受 sm/md/lg', () => {
+    const el = mount({ size: 'sm' })
+    expect(el.getAttribute('data-size')).toBe('small')
+    el.setAttribute('size', 'lg')
+    expect(el.getAttribute('data-size')).toBe('large')
+    el.setAttribute('size', 'md')
+    expect(el.getAttribute('data-size')).toBe('medium')
+    el.remove()
+
+    const fromForm = new OASTextarea()
+    fromForm.setAttribute('data-form-size', 'lg')
+    document.body.appendChild(fromForm)
+    expect(fromForm.getAttribute('data-size')).toBe('large')
+    fromForm.setAttribute('data-form-size', 'sm')
+    expect(fromForm.getAttribute('data-size')).toBe('small')
+    fromForm.remove()
+  })
+})

@@ -500,3 +500,20 @@ describe('OASDynamicInput 添加按钮间距', () => {
     expect(css).toMatch(/\.rows:not\(:empty\)\s*\+\s*\.add\s*\{\s*margin-top:\s*var\(--oas-space-2\)\s*;?\s*\}/)
   })
 })
+
+describe('size 别名等价（dynamic-input）', () => {
+  it('sm/md/lg 与全称映射相同 data-size', () => {
+    for (const [alias, full] of [
+      ['sm', 'small'],
+      ['md', 'medium'],
+      ['lg', 'large'],
+    ] as const) {
+      const a = mount({ size: alias })
+      const b = mount({ size: full })
+      expect(a.getAttribute('data-size')).toBe(b.getAttribute('data-size'))
+      expect(a.getAttribute('data-size')).toBe(full)
+      a.remove()
+      b.remove()
+    }
+  })
+})

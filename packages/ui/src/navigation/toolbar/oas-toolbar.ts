@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { isRtl } from '../../shared/direction.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 import { getViewportRect } from '../../overlay/floating/index.js'
 import { OASToolbarToggle } from './oas-toolbar-toggle.js'
 
@@ -70,18 +71,22 @@ const STYLE = `
   opacity: 0.6;
 }
 /* size 档位：gap 微调 + native button 尺寸（内置部件自行读取 toolbar size） */
-:host([size='small']) {
+:host([size='small']),
+:host([size='sm']) {
   gap: var(--oas-space-1);
 }
-:host([size='large']) {
+:host([size='large']),
+:host([size='lg']) {
   gap: var(--oas-space-2);
 }
-:host([size='small']) ::slotted(button) {
+:host([size='small']) ::slotted(button),
+:host([size='sm']) ::slotted(button) {
   height: var(--oas-control-height-sm);
   font-size: var(--oas-font-size-sm);
   padding: 0 var(--oas-space-2);
 }
-:host([size='large']) ::slotted(button) {
+:host([size='large']) ::slotted(button),
+:host([size='lg']) ::slotted(button) {
   height: var(--oas-control-height-lg);
   font-size: var(--oas-font-size-lg);
   padding: 0 var(--oas-space-4);
@@ -370,8 +375,8 @@ export class OASToolbar extends OASElement {
 
   /** size → CSS 变量 + 每个 roving 项 data-size（native button 的 ::slotted 尺寸钩子） */
   private syncSize(): void {
-    const size = this.getAttr('size', '')
-    if (size === 'small' || size === 'medium' || size === 'large') {
+    const size = normalizeSize(this.getAttr('size', ''), THREE_SIZES, '')
+    if (size) {
       this.style.setProperty('--oas-toolbar-size', size)
     } else {
       this.style.removeProperty('--oas-toolbar-size')

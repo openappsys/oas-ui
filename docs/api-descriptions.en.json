@@ -89,7 +89,7 @@
       "max-line": "Max body lines: clamp with CSS line-clamp and show an expand/collapse toggle; not set = no clamping",
       "prominent": "Large icon: enlarge the icon one step (works with icon)",
       "border": "Accent bars: space-separated top/end/bottom/start (logical sides, RTL-aware) rendering a type-color bar",
-      "size": "Size: small/medium/large (default medium) scaling font size and padding",
+      "size": "Size: small/medium/large (default medium) scaling font size and padding; `sm`/`md`/`lg` are equivalent aliases",
       "title": "Title text (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use the \"title\" slot for rich content"
     },
     "events": {
@@ -122,7 +122,7 @@
       "hash": "Whether clicking updates the URL hash (default true; `false` disables)",
       "replace": "History control: use `history.replaceState` instead of pushState",
       "duration": "Smooth scroll duration in ms (default 300; `0` jumps instantly)",
-      "size": "Size: `small` / `medium` / `large`",
+      "size": "Size: `small` / `medium` / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "variant": "Style variant: `default` (rail + moving ink) / `underline` (sliding underline) / `lineless` (no axis) / `block` (filled background)",
       "internal-scrollable": "Make the anchor list itself internally scrollable (max-height + overflow-y: auto)",
       "animation": "Smooth scroll switch (default true; `false` jumps instantly)",
@@ -239,7 +239,7 @@
       "options": "Options, JSON array `[{ label, value, disabled?, group? }]` (group is the group title)",
       "placeholder": "Placeholder text",
       "readonly": "Readonly (focusable & copyable, not editable; focus and keyboard never open suggestions)",
-      "size": "Size tier: small / medium / large (default medium, follows the nearest config-provider injection)",
+      "size": "Size tier: small / medium / large (default medium, follows the nearest config-provider injection); `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status: success / warning / error (error syncs aria-invalid, drivable by oas-form-item validation)",
       "trigger-on-focus": "Show suggestions on focus (datalist mental model; off by default — input-first)",
       "value": "Preset value",
@@ -276,7 +276,7 @@
       "badge-color": "Badge color: `primary`/`success`/`warning`/`danger`",
       "badge-dot": "Small dot badge variant (no text)",
       "badge-placement": "Badge placement: `top-right` (default) / `bottom-right`",
-      "size": "Size: number in px or enum alias `small`(24) / `medium`(32) / `large`(40)",
+      "size": "Size: number in px or enum preset `small`(24) / `medium`(32) / `large`(40); equivalent short aliases `sm`/`md`/`lg` map to 24/32/40px",
       "src": "Image URL; renders an image avatar when present",
       "shape": "Shape: `circle` (default) / `square` / `round` (rounded corners)",
       "color": "Text avatar background: semantic color / preset name / any color value (contrast text color auto-picked)",
@@ -302,7 +302,7 @@
   "oas-avatar-group": {
     "attrs": {
       "max": "Max number of avatars shown; overflow shows a `+N` count badge",
-      "size": "Unified avatar size (px); the count badge adapts",
+      "size": "Unified avatar size (in px, or `small`/`medium`/`large` with equivalent aliases `sm`/`md`/`lg`); forwarded to child avatars",
       "spacing": "Member spacing in px (negative = overlapping; overrides the `--oas-avatar-group-overlap` variable)",
       "portal": "Overflow panel mounting: default on — the panel portals to a body-level host when opened (escapes containing-block capture); off keeps it in place. CSS variables and theme are forwarded"
     },
@@ -325,7 +325,7 @@
       "right": "Distance from the viewport right edge",
       "shape": "Button shape: `circle` (default, round) / `square` (square corners)",
       "show-progress": "Scroll progress ring: a progress ring around the button edge (SVG circle computed over the `target` container scroll range)",
-      "size": "Size tier: `small` (32px) / `medium` (default, 40px) / `large` (48px)",
+      "size": "Size tier: `small` (32px) / `medium` (default, 40px) / `large` (48px); `sm`/`md`/`lg` are equivalent aliases",
       "target": "Scroll target container: a CSS selector; when set the component listens to that container's scroll and scrolls back to its top/bottom; when unset it auto-detects the nearest scrollable ancestor (cached across disconnect/reconnect), falling back to window",
       "theme": "Theme variant: `light` (default, light) / `primary` (primary fill) / `dark` (dark surface, auto-inverted in dark theme to keep contrast)",
       "tooltip": "Hover hint text: shows a bubble tooltip on hover / keyboard focus",
@@ -385,7 +385,7 @@
       "ribbon-size": "Diagonal band size tier: `small` (default, 30px tall / xs font) / `medium` (33px / sm font, 35px pin) / `large` (36px / md font, 45px pin, wide large-type scenes); `sm`/`md`/`lg` are accepted aliases; a tier only changes the fallback of `--oas-badge-diagonal-*`, host custom properties take precedence; only takes effect with `ribbon-form=\"diagonal\"`, invalid values silently fall back to `small`",
       "rolled": "End roll: a boolean modifier that rolls the card-inner end (large radius on the inner end + a darkening gradient reading as a rolled cylinder; the outer end sits flush with the card edge and no longer protrudes; pure CSS). Composes with `fold` / `flag` / `rounded` / `zigzag` / `arrow` (`banner` keeps its own angled ends and gets no roll; `diagonal` / `triangle` / `bookmark` / `side` / `seal` silently ignore it)",
       "showZero": "Whether to show when value=0",
-      "size": "Size tier: small (compact, numeric badge ~13px tall, dot 6px) / medium (default, ~16px) / large (~20px, dot 10px); invalid values silently fall back to medium",
+      "size": "Size tier: small (compact, numeric badge ~13px tall, dot 6px) / medium (default, ~16px) / large (~20px, dot 10px); invalid values silently fall back to medium; `sm`/`md`/`lg` are equivalent aliases",
       "status": "Status point: `success` / `processing` / `default` / `error` / `warning`, renders an inline standalone element of \"status dot + `text`\", mutually exclusive with ribbon / dot / count modes (rendered first when set); the `processing` dot pulses (`prefers-reduced-motion` disables it)",
       "text": "Ribbon or status text; the `ribbon` slot takes precedence when it has content",
       "value": "Number",
@@ -527,7 +527,7 @@
       "max-item-width": "Global max width per item (px): overflow is truncated with an ellipsis + `title` tooltip; per-item `maxWidth` overrides",
       "max-items": "Maximum number of visible items in collapse mode (including `…`); invalid values fall back to `4`",
       "separator": "Separator (supports icon names, e.g. `chevron-right`)",
-      "size": "Size preset: `small`/`medium` (default)/`large`",
+      "size": "Size preset: `small`/`medium` (default)/`large`; `sm`/`md`/`lg` are equivalent aliases",
       "variant": "Style variant: `underline` (links and the current item are permanently underlined)",
       "portal": "Dropdown mounting: defaults to `on` — the collapsed \"…\" and per-item dropdown menus mount into a body-level host (or the active fullscreen container) on open, escaping clipping/capture by `overflow: hidden` cards and `transform` ancestors; `off` falls back to local `absolute` positioning inside the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place",
       "append-to": "Explicit mount container: `body` or a CSS selector. When set, dropdown menus mount into an isolated shadow inside the target container (takes precedence over `portal`); unmatched selectors fall back to in-place"
@@ -612,7 +612,7 @@
       "plain": "Plain style: a 12% tinted background in the semantic color with text in its -text tone and a transparent border (no visible outline); equals `variant=\"filled\"`",
       "rel": "Passthrough `rel` attribute in link mode (pair `noopener` with `target=\"_blank\"`)",
       "round": "Pill radius (`--oas-radius-full` / `999px`)",
-      "size": "Size: `xs` / `small` / `medium` (default) / `large` / `xl`; invalid values fall back to `medium` with a warning",
+      "size": "Size: `xs` / `small` / `medium` (default) / `large` / `xl`; invalid values fall back to `medium` with a warning; `sm`/`md`/`lg` are equivalent aliases",
       "target": "How the link opens (`_blank` / `_self` etc.), with `href`",
       "type": "Type",
       "variant": "Shape (orthogonal to `type`): `solid` (default filled) / `outlined` / `dashed` / `filled` (soft) / `text` / `link`",
@@ -698,7 +698,7 @@
       "aria-label": "Group container accessible name (defaults to the built-in i18n label)",
       "disabled": "Disable the whole group",
       "multiple": "Multi-select mode",
-      "size": "Size passed to child buttons",
+      "size": "Size passed to child buttons (child buttons accept small/medium/large and sm/md/lg equivalently)",
       "type": "Type passed to child buttons",
       "value": "Selected value (single value in single-select, comma-separated in multi-select)",
       "vertical": "Stack vertically, merging corners top/bottom",
@@ -760,7 +760,7 @@
       "hoverable": "Whether to enable the hover shadow (shadow + lift + pointer)",
       "title": "Card title (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use the \"title\" slot for rich content",
       "loading": "Loading state: content area swaps to skeleton rows (aria-busy synced)",
-      "size": "Size: `small` (compact padding, smaller title) / `medium` (default)",
+      "size": "Size: `small` (compact padding, smaller title) / `medium` (default); `sm`/`md`/`lg` are equivalent aliases",
       "density": "Density tier: `default` (default) / `compact` (tightens paddings and inter-region spacing, tighter than `size=\"small\"`, for dense layouts; orthogonal to `size` and composable with it)",
       "variant": "Variant: `outlined` (default, bordered) / `borderless` (embedded, no border)",
       "type": "Semantic state: `success` / `warning` / `danger` / `info` — a 6% mix of the semantic color over the background plus a semantic border (re-valued per light/dark/high-contrast theme); orthogonal to and composable with `variant` / `density` / `orientation` / `selectable`, and the selected state (`selectable` + `selected`) primary border takes precedence; invalid values are treated as absent (neutral); unset means a neutral card. Color alone does not carry the meaning — pair it with a title, icon or copy; the description line uses `--oas-color-text-secondary-strong` automatically (a 6% tint is a de-emphasized surface that needs the safe secondary tier)",
@@ -841,7 +841,7 @@
       "clearable": "Clearable (fires oas-clear)",
       "separator": "Path separator (default ` / `)",
       "expand-trigger": "Sub-level expansion trigger: `click` (default) / `hover` (120ms delay to prevent misfires)",
-      "size": "Size preset `small` / `medium` (default) / `large`",
+      "size": "Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status: `error` / `warning` / `success`; error mirrors aria-invalid",
       "open": "Controlled open state (single source of truth); in the mobile form (touch / viewport <768px) the open panel is hosted by an oas-bottom-sheet bottom sheet (swipe-down/backdrop/Esc to close); desktop keeps the floating dropdown",
       "max-tag-count": "Collapse multi-select tags beyond the count into +N (with title listing hidden items)",
@@ -907,7 +907,7 @@
       "disabled": "Disabled",
       "indeterminate": "Indeterminate state (visual only; clicking still toggles the two-state value; aria-checked syncs to mixed)",
       "value": "Option identifier",
-      "size": "Size: `small` (14px) / `medium` (default 16px) / `large` (18px), box and font scale together; a group-level value cascades to items while an explicit item value wins",
+      "size": "Size: `small` (14px) / `medium` (default 16px) / `large` (18px), box and font scale together; a group-level value cascades to items while an explicit item value wins; `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status: `error` / `warning` / `success` (tints the box; error also sets host aria-invalid)",
       "readonly": "Readonly: focusable and Tab-reachable, value still submits, but clicks (and Space) never toggle (distinct form semantics from disabled)",
       "variant": "Variant: `default` / `card` (whole block clickable, selected border tint, hover feedback)",
@@ -942,7 +942,7 @@
       "direction": "Layout direction: `vertical` (default) / `horizontal` (row layout with wrapping)",
       "max": "Selection cap: at the cap unchecked items gray out and block with oas-exceed-limit; checked items can still be unchecked",
       "min": "Selection floor: at the floor checked items block unchecking; unchecked items are unaffected",
-      "size": "Size (cascades to items): `small` / `medium` (default) / `large`",
+      "size": "Size (cascades to items): `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status (cascades to items): `error` / `warning` / `success`",
       "readonly": "Readonly (cascades to items): focusable, no toggling",
       "loading": "Loading state for async options: shows a spinner and text in the options area and syncs `aria-busy` on the group container; backward-compatible addition"
@@ -969,7 +969,7 @@
       "placeholder": "Input placeholder (i18n default)",
       "disabled": "Disabled",
       "readonly": "Readonly (chips are display-only)",
-      "size": "Size: small / medium / large",
+      "size": "Size: small / medium / large; `sm`/`md`/`lg` are equivalent aliases",
       "name": "Form field name (key collected by oas-form; the component is not form-associated and is not submitted via native FormData)"
     },
     "events": {
@@ -995,7 +995,7 @@
       "inline": "Inline code mode: renders as a monospace light-background box for code snippets inside prose",
       "word-wrap": "Wrap long code instead of horizontal scrolling",
       "trim": "Strip leading/trailing whitespace (default true; `trim=\"false\"` preserves it)",
-      "size": "Inline font-size tier: `xs` / `small` / `medium` (default) / `large`; invalid values fall back to `medium` with a warning",
+      "size": "Inline font-size tier: `xs` / `small` / `medium` (default) / `large`; invalid values fall back to `medium` with a warning; `sm`/`md`/`lg` are equivalent aliases",
       "variant": "Inline style: `subtle` (default light background) / `outline` (bordered) / `plain` (text only) / `solid` (filled); invalid values fall back to `subtle` with a warning",
       "color": "Inline text color: accepts 11 preset names (`magenta` / `red` / `volcano` / `orange` / `gold` / `lime` / `green` / `cyan` / `blue` / `geekblue` / `purple`, mapped to `--oas-preset-*-text` tokens) or any CSS color value",
       "highlight-lines": "Line highlight: `\"1,3-5\"` range syntax for highlighted lines (1-based)",
@@ -1113,7 +1113,7 @@
       "readonly": "Read-only: the trigger cannot open the panel and all edits are blocked",
       "show-alpha": "Enable the alpha channel: alpha slider in the panel, checkerboard under translucent trigger/preset swatches, alpha included in the value output",
       "show-text": "Show the color text on the trigger (default true; `\"false\"` shows the swatch only)",
-      "size": "Trigger size: `small` / `medium` (default) / `large`",
+      "size": "Trigger size: `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "uppercase": "Uppercase the output color value (hex letters A–F)",
       "value-on-clear": "Fallback value on clear: clicking clear writes this back instead of emptying `value`",
       "recent": "Recent-colors strip: each committed color is pushed onto a deduped, 8-capped, newest-first stack shown as clickable swatches",
@@ -1150,7 +1150,7 @@
       "options": "Options, JSON array `[{ label, value, disabled?, group? }]` (group is the group title, same contract as oas-select)",
       "placeholder": "Placeholder text",
       "readonly": "Readonly (focusable & copyable, no value change; focus and keyboard never open the dropdown)",
-      "size": "Size tier: small / medium / large (default medium, follows the nearest config-provider injection)",
+      "size": "Size tier: small / medium / large (default medium, follows the nearest config-provider injection); `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status: success / warning / error (error syncs aria-invalid, drivable by oas-form-item validation)",
       "value": "Current value (controlled, the selected option's `option.value`; a JSON array string under `multiple`)",
       "virtual": "Virtual scroll (reuses oas-virtual-list to render only the visible window; options with group fall back to full rendering)",
@@ -1276,7 +1276,7 @@
   "oas-config-provider": {
     "attrs": {
       "locale": "Language for built-in copy in the wrapped subtree (must be registered); takes precedence over global `setLocale()`",
-      "size": "Default size for wrapped components, applied when a component doesn't set it explicitly",
+      "size": "Default size for wrapped components, applied when a component doesn't set it explicitly (`sm`/`md`/`lg` aliases normalized by child components)",
       "theme": "Requested theme for the wrapped subtree; the effective value is written to `data-theme`; `system` follows `prefers-color-scheme`, missing/empty values inherit, and explicit names win over system and storage",
       "theme-storage-key": "Optional localStorage key for `{\"theme\":\"light\"|\"dark\"|\"system\"}` explicit preferences; restored only on the initial system connection/key change, no access without a key, invalid values and exceptions fall back safely",
       "config": "Component-level default config JSON (e.g. `{\"oas-button\":{\"variant\":\"outlined\"}}`); components read `[tag][key]` from the nearest provider, own explicit attributes win; the top-level `disabledExempt` key (tag array) exempts whole classes from the global disable; invalid JSON is ignored with a dev warning",
@@ -1294,7 +1294,7 @@
       "center": "Whether to center (`center=\"false\"` disables)",
       "fluid": "Boolean; removes max-width entirely (pure fluid 100%). Orthogonal to `size` — when present, the size width limit is ignored",
       "padding": "Padding token/value (applies to `padding-inline`)",
-      "size": "Fixed-width tier, mapped to `--oas-container-*` tokens"
+      "size": "Fixed-width tier: xs / sm (small) / md (medium) / lg (large) / xl / full (default lg), mapped to `--oas-container-*` tokens"
     },
     "events": {},
     "slots": {
@@ -1471,7 +1471,7 @@
       "ranges": "Quick range presets (JSON [{ label, start, end }], absent by default; range types only): buttons render into the shortcut bar (shortcuts-position picks horizontal/left column); clicking applies the whole range, emits oas-change and closes. Invalid JSON ignores the whole attribute; items missing label or with unparsable start/end are dropped with a single devWarn; reversed endpoints swap automatically; presets whose endpoints hit min/max/disabled-date render grayed out (built-ins follow the same rule); when present, overrides the shortcuts property and built-ins",
       "shortcuts-position": "Shortcut placement: `bottom` (default, horizontal on top) / `left` (vertical sidebar)",
       "show-week-number": "Show an ISO week-number column (built-in for `type=week`)",
-      "size": "Size: `small` / `medium` / `large` (reads the nearest config-provider injection)",
+      "size": "Size: `small` / `medium` / `large` (reads the nearest config-provider injection); `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status: `success` / `warning` / `error` (`error` also sets `aria-invalid`)",
       "type": "Type: `date` / `daterange` / `month` / `monthrange` / `year` / `yearrange` / `datetime` / `datetimerange` / `week` / `quarter`",
       "unlink-panels": "Range months flip independently (linked by default)",
@@ -1512,7 +1512,7 @@
       "layout": "Layout: `horizontal` (default, label and content on one row) / `vertical` (label above content)",
       "bordered": "Bordered table form: full grid lines + tinted label cells",
       "colon": "Show a colon after the label (default false)",
-      "size": "Size: `small` / `medium` (default) / `large` (padding and font size linked)",
+      "size": "Size: `small` / `medium` (default) / `large` (padding and font size linked); `sm`/`md`/`lg` are equivalent aliases",
       "items": "Data-driven rendering JSON (label/content/span fields); declarative children always win"
     },
     "events": {},
@@ -1576,7 +1576,7 @@
       "variant": "Line style: solid / dashed / dotted / double / double-dashed (double dashed) / double-dotted (double dotted); an explicit value takes precedence over the dashed boolean (compat form). Line styles apply to horizontal layout only",
       "inset": "Indent: start-side inset of a horizontal line (default 5%, via `--oas-divider-title-inset`), aligned with the title inset",
       "middle": "Symmetric inset: equal insets on both sides of a horizontal line (default 16.67%, via `--oas-divider-middle-inset`)",
-      "size": "Spacing tier: `small` / `medium` (default) / `large`; horizontal layout only",
+      "size": "Spacing tier: `small` / `medium` (default) / `large`; horizontal layout only; `sm`/`md`/`lg` are equivalent aliases",
       "strong": "Bolder divider title (font-weight 600)",
       "color": "Color: accepts 11 preset names (mapped to `--oas-preset-*` tokens) or any CSS color value",
       "text-orientation": "Text orientation on a vertical divider: horizontal (default, reads normally) / vertical (vertical, top-to-bottom along the line); only meaningful for vertical dividers"
@@ -1591,7 +1591,7 @@
       "no-footer": "Hide footer action buttons",
       "no-mask-close": "Disable closing on mask click",
       "placement": "Slide direction: left/right/top/bottom are physical (not flipped in RTL; horizontal sets width, vertical sets height); start/end are logical (start = inline-start: left in LTR, right in RTL; end = inline-end: right in LTR, left in RTL)",
-      "size": "Preset size or a concrete value: `small` (256px) / `medium` (378px) / `large` (736px), or write directly like `512px`, `40%`",
+      "size": "Preset size or a concrete value: `small` (256px) / `medium` (378px) / `large` (736px) (`sm`/`md`/`lg` aliases equivalent), or write directly like `512px`, `40%`",
       "title": "Title text (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use the \"title\" slot for rich content",
       "label": "Accessible name (forwarded as the panel's aria-label): aria-labelledby wins when a visible title is present, label acts as the fallback; with `no-header` or an empty title it supplies the name (otherwise screen readers only announce \"dialog\")",
       "visible": "Whether shown",
@@ -1724,7 +1724,7 @@
       "key-placeholder": "Key placeholder in pair form",
       "value-placeholder": "Value placeholder in pair form",
       "sortable": "Row sorting (move up/down buttons, value swap with focus kept; keyboard accessible)",
-      "size": "Size preset `small` / `medium` (default) / `large`",
+      "size": "Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status: `error` / `warning` / `success` (passed to the row inputs)",
       "readonly": "Read-only (rows not editable, add/remove/sort buttons disabled, values copyable)"
     },
@@ -1755,7 +1755,7 @@
       "save-on-blur": "Commit leftover input as a tag on blur (**default true, behavior change**: previously silently discarded; set `\"false\"` for the old behavior)",
       "sortable": "Tag sorting: drag + keyboard Alt+←/→ adjacent swap",
       "max-tag-count": "Collapse overflow into a `+N` chip (title lists hidden tags)",
-      "size": "Size preset `small` / `medium` (default) / `large`",
+      "size": "Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status: `error` / `warning` / `success`",
       "readonly": "Read-only (input/remove buttons hidden, tags display-only)",
       "clearable": "Clear button (one-click clears all tags)",
@@ -1814,7 +1814,7 @@
       "default-editing": "Start in editing on mount (consumed once)",
       "readonly": "Read-only (focusable, readable, not editable, aria-readonly)",
       "status": "Validation status: `error` / `warning` / `success`",
-      "size": "Size preset `small` / `medium` (default) / `large`",
+      "size": "Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "multiline": "Multi-line editing (textarea; Enter for newline, Ctrl/⌘+Enter to commit, auto-grow)",
       "trigger": "Trigger: `text` (default, click text) / `icon` (pencil button, prevents misclicks) / `dblclick` (double-click to edit; single click doesn't trigger; Enter/Space while focused enters edit as keyboard fallback)",
       "allow-empty": "Allow committing an empty value (default unchanged/non-breaking; empty restores the old value)"
@@ -1861,7 +1861,7 @@
       "image-size": "Illustration size (px)",
       "title": "Title shown above the description (absorbed from the host once rendered — native title absorption; use the title slot for rich content)",
       "icon": "Icon-set name (oas-icon icon name): icon media with a tinted circular backdrop, mutually exclusive with illustration",
-      "size": "Size preset `small` / `medium` (default) / `large`: scales media and font sizes; orthogonal to `image-size`",
+      "size": "Size preset `small` / `medium` (default) / `large`: scales media and font sizes; orthogonal to `image-size`; `sm`/`md`/`lg` are equivalent aliases",
       "align": "Layout alignment: `center` (default, vertical) / `start` / `end` (horizontal, media leading or trailing)",
       "variant": "Container variant: `outlined` (border) / `filled` (tinted background); none by default"
     },
@@ -1984,7 +1984,7 @@
       "scroll-to-first-error": "On validation failure, focus the first invalid field and smooth-scroll it into view (instant jump under prefers-reduced-motion)",
       "validate-trigger": "When per-field live validation fires: `input` (default, validate as you type) / `blur` / `change`; a rule's `validateTrigger` overrides per field; submission always validates everything",
       "initial-values": "Initial values JSON (the `initialValues` property takes precedence): written into fields after mount; `reset()` restores them",
-      "size": "Form-level size tier distributed to all fields via the data-form-size channel (a field's own explicit size wins; form-associated fields follow dynamically)",
+      "size": "Form-level size tier (small/medium/large, equivalent aliases sm/md/lg) distributed to all fields via the data-form-size channel (a field's own explicit size wins; form-associated fields follow dynamically)",
       "colon": "Renders a colon after every form-item label in the form (CSS ::after, no DOM text)",
       "validate-messages": "Overrides locale-default validation messages per rule type (property/JSON channels, ${min}/${max}/${value} placeholders, default fallback)"
     },
@@ -2447,7 +2447,7 @@
       "suffix-icon": "Icon name for the trailing icon",
       "type": "Native input type",
       "value": "Value (controlled)",
-      "size": "Size preset `small` / `medium` (default) / `large`: height and font scale",
+      "size": "Size preset `small` / `medium` (default) / `large`: height and font scale; `sm`/`md`/`lg` are equivalent aliases",
       "variant": "Variant: `outlined` (default) / `filled` / `borderless`",
       "status": "Validation status: `error` / `warning` / `success`; error mirrors aria-invalid on the inner input",
       "count-position": "Character count position: `outside` (default) / `inside` (right side within the field)",
@@ -2573,7 +2573,7 @@
       "controls-position": "Button layout: `right` (default, two 24×24 [-] [+] buttons side by side on the right, meets WCAG 2.5.8) / `both` (−/+ large buttons on both sides, meets 2.5.8) / `right-stacked` (legacy stacked arrows, does not meet 2.5.8 — compatibility option, declared in docs)",
       "format": "Intl-style declarative format: `percent` (0.15→15%) / `currency:USD` / `unit:GB`, following the effective locale (own `locale` > `config-provider` > global)",
       "grouping": "Thousands grouping display (group separators stripped on parse)",
-      "size": "Size preset `sm` / `md` (default) / `lg`: control height and font scale",
+      "size": "Size preset `sm` / `md` (default) / `lg` (full names `small` / `medium` / `large` equivalent): control height and font scale",
       "readonly": "Read-only: focusable, copyable, submittable; buttons disabled + aria-readonly, keyboard/wheel cannot change the value",
       "status": "Validation status: `error` / `warning` / `success` semantic border colors",
       "placeholder": "Placeholder (participates in the aria-label fallback chain)",
@@ -2761,7 +2761,7 @@
     "attrs": {
       "keys": "Space-separated key sequence, e.g. `\"ctrl shift k\"`",
       "variant": "Style: `raised` (default, 3D keycap) / `outline` (bordered) / `subtle` (light background) / `plain` (text only); invalid values fall back to `raised` with a warning",
-      "size": "Size tier: `small` / `medium` (default) / `large`; invalid values fall back to `medium` with a warning",
+      "size": "Size tier: `small` / `medium` (default) / `large`; invalid values fall back to `medium` with a warning; `sm`/`md`/`lg` are equivalent aliases",
       "color": "Custom color: accepts 11 preset names (mapped to `--oas-preset-*-text` compliant tokens) or any CSS color value; keycap background is tinted and the border follows"
     },
     "events": {},
@@ -2830,7 +2830,7 @@
       "disabled": "Disabled state (visual only: grayed out but does not block events; the associated control manages its own disabled)",
       "colon": "Append a colon (`:`) after the label text",
       "color": "Text color: accepts 11 preset names (mapped to `--oas-preset-*-text` compliant tokens) or any CSS color value",
-      "size": "Label font-size step: `small`/`medium` (default)/`large`",
+      "size": "Label font-size step: `small`/`medium` (default)/`large`; `sm`/`md`/`lg` are equivalent aliases",
       "weight": "Label font weight: `regular` (default)/`semibold`"
     },
     "events": {},
@@ -2863,7 +2863,7 @@
       "icon-position": "Icon position: `start` (default, before the text) / `end` (after the text); defaults to `end` for the `external` icon only",
       "external": "External link: automatically adds `target=\"_blank\"`, `rel=\"noopener noreferrer\"`, and an external-link icon",
       "download": "Passthrough `download` attribute (native `<a download>` file download)",
-      "size": "Font size step: `small`/`medium` (default)/`large`",
+      "size": "Font size step: `small`/`medium` (default)/`large`; `sm`/`md`/`lg` are equivalent aliases",
       "loading": "Loading state: spinner replaces the leading icon and blocks clicks (async navigation/submit on click)"
     },
     "events": {
@@ -2884,7 +2884,7 @@
       "loading": "Loading state, shows skeleton placeholders",
       "max-height": "Max height of the list body (px or CSS length); turns the body into a scroll container (pairs with oas-reach-bottom for scroll loading; group headers stick inside this container)",
       "row-height": "Virtual scroll row height (px, default 64; data rows must be fixed-height)",
-      "size": "Row density: sm / md (default) / lg",
+      "size": "Row density: sm / md (default) / lg (full names small / medium / large also accepted)",
       "split": "Whether to show item dividers",
       "stripe": "Zebra stripes: fills visually even rows with a subtle background",
       "hoverable": "Hover background for non-clickable rows (selected rows excluded)",
@@ -2920,7 +2920,7 @@
       "description": "Description text quick channel (slot=\"description\" wins, rich content allowed)",
       "selected": "Selected row highlight (visual state; selection is host-controlled)",
       "disabled": "Disabled row: not focusable, ignores click/keyboard activation (aria-disabled synced); a wall for reordering (keyboard Alt+↑/↓ and sortable drag share the same rule) — it never moves and is never a swap/drop target",
-      "size": "Row density: sm / md (default) / lg (a data-size pushed down by oas-list takes precedence over the default)",
+      "size": "Row density: sm / md (default) / lg (small / medium / large equivalent; a data-size pushed down by oas-list takes precedence over the default)",
       "title": "Item title (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use slot=\"title\" for rich content",
       "href": "Whole-row link: an `<a>` stretched over the row is rendered inside (accessible name taken from the row title); clicking anywhere on the row navigates; link rows no longer emit oas-click (separated from the clickable semantics)",
       "target": "Link open mode (with href); once set, rel=\"noopener noreferrer\" is added automatically, an explicit rel is never overridden",
@@ -3101,7 +3101,7 @@
       "min-rows": "Minimum rows (with autosize)",
       "max-rows": "Maximum rows (with autosize; `\"0\"` uncaps)",
       "placement": "Panel direction: `auto` (default) / `top` / `bottom`",
-      "size": "Size preset `small` / `medium` (default) / `large`",
+      "size": "Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status: `error` / `warning` / `success`",
       "variant": "Variant: `outlined` (default) / `filled` / `borderless`",
       "type": "Variant: textarea (default) / input (single-line lock, Enter does not break line)",
@@ -3378,7 +3378,7 @@
       "no-scroll-lock": "Do not lock body scroll while open (the default lock compensates for scrollbar width to prevent layout shift)",
       "position": "Vertical positioning: `top` pins the dialog to the viewport top edge; default sits 100px from the top; when set together with `centered`, the `top` rule wins (later in the cascade)",
       "role": "Dialog ARIA role (default `dialog`; set `alertdialog` for semantic confirmation scenarios)",
-      "size": "Size preset: `sm` (400px) / `lg` (720px); an explicit `width` wins; invalid values fall back to the theme default 520px",
+      "size": "Size preset: `sm` (400px) / `lg` (720px), with `small`/`large` equivalent to `sm`/`lg` respectively; an explicit `width` wins; invalid values fall back to the theme default 520px",
       "transition": "Open/close animation preset: `zoom` (default, fade + scale, scale origin follows the click position before opening) / `fade` (opacity only) / `none` (no transition, instant)",
       "trigger": "Declarative trigger element id: clicking the element sets `visible` to open the modal (does not touch the controlled model); silently retries on later updates when the element is missing",
       "z-index": "Explicit z-index base stacked on `--oas-z-index-base` (dialog sits 1 above the mask; defaults to the `--oas-z-modal` tier)",
@@ -3559,7 +3559,7 @@
       "title": "Title text (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use the \"title\" slot for rich content",
       "type": "Notification type: `info`/`success`/`warning`/`error`",
       "closable": "Whether to show the close button (default true; false hides it)",
-      "size": "Size preset (pairs with the --oas-notification-width variable)",
+      "size": "Size preset: small / medium (default) / large (`sm`/`md`/`lg` equivalent aliases); pairs with `--oas-notification-width` variable",
       "pause-on-hover": "Pause timer and progress bar on hover (default on; mouseenter/leave channel); remaining time resumes on leave"
     },
     "events": {
@@ -3818,7 +3818,7 @@
       "otp": "OTP semantics: inner cells get autocomplete=\"one-time-code\" (triggers system SMS code autofill)",
       "separator": "Separator content (positioned via separator-after)",
       "separator-after": "Insert a separator after cell N (1-based indexes, comma-separated, e.g. `3,7`; defaults to between every adjacent pair)",
-      "size": "Size preset `small` / `medium` (default) / `large`",
+      "size": "Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "placeholder": "Placeholder for empty cells",
       "variant": "Variant: `outlined` (default) / `filled` / `underlined`",
       "attached": "Attached form: no gaps between cells, shared borders, end-point radii only",
@@ -3926,7 +3926,7 @@
       "trap-focus": "Standalone focus-trap toggle (decoupled from modal mask; Tab stays inside form popovers)",
       "close-on-outside": "Close on outside click (default true)",
       "close-on-escape": "Close on Escape (default true)",
-      "size": "Size preset",
+      "size": "Size preset: small / medium (default) / large (`sm`/`md`/`lg` equivalent aliases, breakpoint shorthand supported)",
       "available-height": "Max content height constrained by remaining viewport space",
       "scrollable": "Scrollable panel when content overflows",
       "close-on-scroll": "Close on scroll",
@@ -3969,7 +3969,7 @@
       "currency": "ISO 4217 currency code, default `CNY`; invalid codes fall back to the default",
       "locale": "`Intl.NumberFormat` locale; defaults to the document `<html lang>`, then `en`",
       "precision": "Decimal places (integer 0–20, default 2; invalid values fall back)",
-      "size": "Size step: `sm` / `md` (default) / `lg`",
+      "size": "Size step: `sm` / `md` (default) / `lg` (full names `small` / `medium` / `large` equivalent)",
       "trend": "Trend direction: `up` / `down`; invalid values render no trend",
       "trend-value": "Change text (numeric values get a sign and `%`, other text renders as-is)"
     },
@@ -3981,7 +3981,7 @@
       "no-text": "Hide the side/center percentage text",
       "percent": "Progress percentage (0–100, clamped automatically)",
       "show-text": "Whether to show the percentage text",
-      "size": "Size: line = height preset `small`(4px) / `medium`(8px, default) / `large`(12px); circle/dashboard = diameter in px (default 48)",
+      "size": "Size: line = height preset `small`(4px) / `medium`(8px, default) / `large`(12px) (`sm`/`md`/`lg` equivalent aliases); circle/dashboard = diameter in px (default 48)",
       "status": "Status color; `error` red, `success` green; when unset and progress reaches 100, success green is shown",
       "stroke-width": "Stroke width in px: circle/dashboard ring thickness (default 6); line track height (wins over the size preset)",
       "type": "Shape: `line` (default) / `circle` / `dashboard` (gauge: 270° arc open at the bottom)",
@@ -4093,7 +4093,7 @@
       "progress": "Progress region visibility (`progress=\"false\"` hides it)",
       "progress-variant": "Progress variant: `both` (default, text + bar) / `text` / `bar`; invalid values fall back to `both`",
       "shortcuts": "Keyboard step navigation (opt-in, on when present and not `\"false\"`): `Alt+←/→` switches steps anywhere inside the component (swallows the default to prevent browser history navigation); bare `←/→` only when focus is outside inputs/editable controls (never hijacks the caret)",
-      "size": "Size tier: `xs`/`small`/`medium`/`large`/`xl` (title font density; invalid values fall back to medium with a one-time warning (deduped by identical value))",
+      "size": "Size tier: `xs`/`small`/`medium`/`large`/`xl` (title font density; invalid values fall back to medium with a one-time warning (deduped by identical value)); `sm`/`md`/`lg` are equivalent aliases",
       "skip-text": "\"Skip this step\" button label (overrides the locale default)",
       "steps": "Step data JSON `[{ key?, title, description?, optional?, hidden? }]`; invalid/empty falls back to `[]`",
       "validation": "Per-step validation gating (on by default, `validation=\"false\"` for pure navigation; `submit()` always re-validates regardless)",
@@ -4140,7 +4140,7 @@
       "disabled": "Disabled",
       "name": "Native grouping name (same-name exclusivity across Shadow DOM; a group assigns a unique name automatically)",
       "value": "Option identifier",
-      "size": "Size: `small` (14px) / `medium` (default 16px) / `large` (18px), dot and font scale together; a group-level value cascades to items while an explicit item value wins",
+      "size": "Size: `small` (14px) / `medium` (default 16px) / `large` (18px), dot and font scale together; a group-level value cascades to items while an explicit item value wins; `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status: `error` / `warning` / `success` (tints the dot; error also sets host aria-invalid)",
       "readonly": "Readonly: focusable and Tab-reachable, value still submits, but clicks (and Space) plus arrow keys never switch",
       "variant": "Variant: `default` / `card` (whole block clickable, selected border tint, hover feedback)",
@@ -4168,7 +4168,7 @@
       "disabled": "Disable the whole group (cascades to items without overriding their own explicit disabled)",
       "options": "Data channel: JSON `[{ label, value, disabled?, description? }]`; when explicit, data-driven rendering wins over declarative children",
       "direction": "Layout direction: `vertical` (default) / `horizontal` (row layout with wrapping)",
-      "size": "Size (cascades to items): `small` / `medium` (default) / `large`",
+      "size": "Size (cascades to items): `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status (cascades to items): `error` / `warning` / `success`; an explicit item status wins",
       "readonly": "Readonly (cascades to items): focusable, arrow keys do not switch",
       "required": "Group-level required validation via the form-associated chain (valueMissing); reset restores the baseline",
@@ -4195,7 +4195,7 @@
       "max": "Number of stars",
       "value": "Current score (controlled)",
       "readonly": "Read-only (independent of disabled: non-interactive, normally displayed, still submitted with the form)",
-      "size": "Size preset `small` / `medium` (default 20px) / `large` (28px)",
+      "size": "Size preset `small` / `medium` (default 20px) / `large` (28px); `sm`/`md`/`lg` are equivalent aliases",
       "color": "Selected color (preset name or any CSS color)",
       "void-color": "Unselected color",
       "colors": "Threshold colors as a JSON array (segments split evenly across max, e.g. `[\"#f5222d\",\"#faad14\",\"#52c41a\"]` for three bands)",
@@ -4279,7 +4279,7 @@
       "description": "Description text",
       "status": "Status: `success` / `error` / `warning` / `info` / `403` / `404` / `500` (HTTP error pages with dedicated icons); invalid values fall back to success with a warning",
       "title": "Title text (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use the \"title\" slot for rich content",
-      "size": "Size preset `small` / `medium` (default) / `large`: scales icon diameter and font sizes"
+      "size": "Size preset `small` / `medium` (default) / `large`: scales icon diameter and font sizes; `sm`/`md`/`lg` are equivalent aliases"
     },
     "events": {},
     "slots": {
@@ -4394,7 +4394,7 @@
       "items": "Options JSON (property assignment reflects one-way to the attribute)",
       "label": "Accessible group name (the `aria-label` of `role=\"group\"`; supplied by the host per language)",
       "multiple": "Multiple-select mode (each pill toggles independently)",
-      "size": "Size step (small/medium/large); defaults to the nearest oas-toolbar's size",
+      "size": "Size step (small/medium/large); defaults to the nearest oas-toolbar's size; `sm`/`md`/`lg` are equivalent aliases",
       "value": "Current value: string for single-select; JSON array string for multiple-select"
     },
     "events": {
@@ -4433,7 +4433,7 @@
       "disabled": "Disables the whole segmented control (explicitly, or inherited from the config-provider global disabled injection)",
       "options": "`[{ label, value, disabled? }]` JSON string",
       "value": "Selected value (defaults to the first option; controlled)",
-      "size": "Size preset `small` / `medium` (default) / `large`",
+      "size": "Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "block": "Fill the parent width (options share equally)",
       "direction": "Orientation: `horizontal` (default) / `vertical` (mirrors aria-orientation and axis keys)",
       "name": "Inner native radio group name (auto-generated unique name when unset, so instances do not clash); used only for intra-group exclusivity and keyboard semantics — the component is not form-associated, so the radios in its shadow are not collected/submitted by an outer form",
@@ -4464,7 +4464,7 @@
       "searchable": "Searchable (type to filter after opening the dropdown)",
       "value": "Current value (JSON array in multiple mode)",
       "virtual": "Virtual scrolling for large datasets: renders only the visible window (reuses oas-virtual-list); options with a `group` field fall back to full rendering",
-      "size": "Size preset `small` / `medium` (default) / `large`: control height/font/chip height scale",
+      "size": "Size preset `small` / `medium` (default) / `large`: control height/font/chip height scale; `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status: `error` / `warning` / `success`; error mirrors aria-invalid on the host",
       "open": "Controlled open: attribute present = open, removed = closed; host gestures only fire oas-open-change (no forced write-back)",
       "max-count": "Multi-select limit: at the limit unselected options are disabled-greyed and oas-exceed-limit fires; selected items stay removable; single-select unchanged",
@@ -4869,7 +4869,7 @@
       "justify": "Main-axis distribution: `start` / `center` / `end` / `space-between` / `space-around` / `space-evenly` (unset by default)",
       "reverse": "Reverse the main axis: horizontal → `row-reverse`, vertical → `column-reverse`",
       "separator": "Separator string between items (secondary text color); `slot=\"separator\"` custom content takes priority",
-      "size": "Spacing: `xs` (4px) / `small` (8px) / `medium` (12px, default) / `large` (24px) / `xl` (32px), or a numeric pixel value; a comma-separated pair (e.g. `8,16`) controls horizontal/vertical spacing separately; supports breakpoint shorthand (e.g. `small md:large`, breakpoints as in `direction`); invalid values fall back to `medium` with a warning",
+      "size": "Spacing: `xs` (4px) / `small` (8px) / `medium` (12px, default) / `large` (24px) / `xl` (32px), or a numeric pixel value; a comma-separated pair (e.g. `8,16`) controls horizontal/vertical spacing separately; supports breakpoint shorthand (e.g. `small md:large`, breakpoints as in `direction`); standalone tier values also accept `sm`/`md`/`lg` aliases; invalid values fall back to `medium` with a warning",
       "wrap": "Whether to wrap"
     },
     "events": {},
@@ -4897,7 +4897,7 @@
   },
   "oas-spin": {
     "attrs": {
-      "size": "Indicator size: `xs` / `small` / `medium` (default) / `large` / `xl`; legacy abbreviations `sm`/`md`/`lg` remain supported",
+      "size": "Indicator size: `xs` / `small` / `medium` (default) / `large` / `xl`; `sm`/`md`/`lg` are equivalent aliases",
       "spinning": "Whether loading; when set, wraps content with an overlaid mask",
       "delay": "Anti-flicker delay (ms): renders late after spinning is set; ends within delay = never shows",
       "tip": "Loading text (below the indicator standalone; centered on the mask when wrapping); rich content via slot=\"tip\"",
@@ -5027,7 +5027,7 @@
       "current": "Current step index (0-based, two-way: jumps write it back, external sets instantly sync aria-selected and panel visibility); invalid values fall back to 0, out-of-range clamped",
       "direction": "Direction: `horizontal` (default) / `vertical` (indicator left / title right)",
       "linear": "Linear mode: only steps with `index <= current` can be activated (future steps `aria-disabled` + visually weakened, silent on click/keyboard)",
-      "size": "Size tier: `xs`/`small`/`medium`/`large`/`xl` (title font density; invalid values fall back to medium + dev warning, deduped)",
+      "size": "Size tier: `xs`/`small`/`medium`/`large`/`xl` (title font density; invalid values fall back to medium + dev warning, deduped); `sm`/`md`/`lg` are equivalent aliases",
       "steps": "Steps data JSON `[{ title, description?, icon?, disabled?, status? }]` (semantics aligned with oas-steps StepItem minus panel-unrelated fields); invalid/empty fall back to `[]`"
     },
     "events": {
@@ -5094,7 +5094,7 @@
       "tip-icon": "Tip icon name (resolved through the icon registry, custom registration wins); unregistered names warn once in dev and skip the icon, the text stays readable"
     },
     "events": {
-      "oas-submit": "Dispatched on primary button click (not loading / disabled) with `{ total, currency }`"
+      "oas-submit": "Dispatched on primary button click (not loading / disabled), detail `{ total, currency }`"
     },
     "slots": {
       "": "Extra content before the total (agreement checkboxes, notes, etc.)",
@@ -5104,7 +5104,7 @@
   "oas-swatch": {
     "attrs": {
       "color": "Fill color (any CSS color or one of 11 preset names, unified color protocol)",
-      "size": "Side-length step: `xs` / `small` / `medium` (default) / `large` / `xl`",
+      "size": "Side-length step: `xs` / `small` / `medium` (default) / `large` / `xl`; `sm`/`md`/`lg` are equivalent aliases",
       "shape": "Shape: `square` / `rounded` (default) / `circle`",
       "nothing": "No-color/transparent indicator (checkerboard base, color-independent)",
       "mixed": "Mixed-color indicator (mosaic, for merged multi-value scenarios)",
@@ -5170,7 +5170,7 @@
       "color": "Custom primary color for the on state, overrides `--oas-color-primary` (CSS color value)",
       "disabled": "Disabled",
       "loading": "Loading state, prevents toggling",
-      "size": "Size: `xs` / `small` / `medium` (default) / `large` / `xl`; invalid values fall back to `medium` with a warning",
+      "size": "Size: `xs` / `small` / `medium` (default) / `large` / `xl`; invalid values fall back to `medium` with a warning; `sm`/`md`/`lg` are equivalent aliases",
       "unchecked-text": "Label shown when off; inside the track at medium/large/xl, outside at xs/small",
       "label": "Label text (label channel; clicking the label toggles; same-named slot for rich content)",
       "label-position": "Label position: `end` (default, right) / `start` (left)",
@@ -5246,7 +5246,7 @@
       "sticky-rows": "Number of sticky rows (N): the first N rows stick below the header (coexists with the scroll container and fixed columns)",
       "stripe": "Zebra striping: alternating light background for odd/even rows",
       "summary": "Summary config `[{ key, type: 'sum'|'avg'|'count', label? }]`, JSON string",
-      "size": "Density preset: `small` / `medium` (default) / `large` — only changes default cell padding and font size (all via CSS variables; override with `--oas-table-cell-padding-block` / `--oas-table-cell-padding-inline` / `--oas-table-font-size`, which take precedence); invalid values fall back to `medium` with a warning; orthogonal to `row-height`",
+      "size": "Density preset: `small` / `medium` (default) / `large` — only changes default cell padding and font size (all via CSS variables; override with `--oas-table-cell-padding-block` / `--oas-table-cell-padding-inline` / `--oas-table-font-size`, which take precedence); invalid values fall back to `medium` with a warning; orthogonal to `row-height`; `sm`/`md`/`lg` are equivalent aliases",
       "column-keys": "Controlled column visibility and order (key array or comma list): header tree and data columns re-order to the effective leaf order (same-ancestor leaves grouped)",
       "current": "Current page (built-in pagination, controlled)",
       "filter-values": "Controlled column filter values (JSON object: column key → selected scalar value)",
@@ -5422,7 +5422,7 @@
       "closable": "Shows a close × on every tab; clicking fires `oas-close` (the component does not remove the panel)",
       "tab-position": "Tab bar position: `top` (default) / `left` / `right` / `bottom`",
       "type": "Style variant: `line` (underline, default) / `card`",
-      "size": "Tab size: `xs/small/medium/large/xl` (default medium), font-size/padding follow the step; invalid values fall back to medium with a warning",
+      "size": "Tab size: `xs/small/medium/large/xl` (default medium), font-size/padding follow the step; invalid values fall back to medium with a warning; `sm`/`md`/`lg` are equivalent aliases",
       "centered": "Center the tab bar (when horizontal)",
       "justified": "Distribute tabs evenly across the full tab bar width",
       "without-scroll-controls": "Disable the overflow scroll arrows (shown by default when tabs overflow)",
@@ -5484,7 +5484,7 @@
       "multiline": "Multiline: content wraps (auto height + vertical padding compensation); with `max-width` content wraps instead of being truncated",
       "processing": "Pulsing status dot (implies `dot`); disabled under `prefers-reduced-motion`",
       "round": "Rounded",
-      "size": "Size: `xs` / `small` / `medium` (default) / `large` / `xl`; invalid values fall back to `medium` with a warning",
+      "size": "Size: `xs` / `small` / `medium` (default) / `large` / `xl`; invalid values fall back to `medium` with a warning; `sm`/`md`/`lg` are equivalent aliases",
       "strong": "Bold text (font-weight 600)",
       "target": "How the link opens (`_blank` / `_self` etc.), with `href`",
       "type": "Type",
@@ -5605,7 +5605,7 @@
       "align": "Text alignment: `start`/`center`/`end`/`justify`",
       "weight": "Font weight: `regular`/`medium`/`semibold`/`bold` (compatible with the strong boolean)",
       "numeric": "Tabular figures (font-variant-numeric: tabular-nums) for aligned numeric columns in tables/stats",
-      "size": "Three font-size presets mapped to font-size tokens (medium falls back to inherited size)"
+      "size": "Three font-size presets mapped to font-size tokens (medium falls back to inherited size); `sm`/`md`/`lg` are equivalent aliases"
     },
     "events": {
       "oas-copy": "Copy succeeded, `detail: { text }`",
@@ -5631,7 +5631,7 @@
       "maxlength": "Maximum length (native passthrough; pair with show-count)",
       "show-count": "Show character count (bottom-right n/max; turns red over limit; aria-live announced)",
       "status": "Validation status: `error` / `warning` / `success`; error mirrors aria-invalid on the inner textarea",
-      "size": "Size preset `small` / `medium` (default) / `large`",
+      "size": "Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "variant": "Variant: `outlined` (default) / `filled` / `borderless`",
       "clearable": "Show a clear button (one-click clear; fires oas-clear + oas-input)",
       "label": "Accessible name (aria-label channel; falls back to placeholder → locale)",
@@ -5689,7 +5689,7 @@
       "placeholder": "Placeholder text",
       "placement": "Popup placement, 12 directions (default `bottom-start`), `fixed` + collision flipping + viewport clamping (same contract as date-picker)",
       "readonly": "Readonly: the panel can be opened and browsed, but no interaction commits",
-      "size": "Size: `small` / `medium` / `large` (reads the nearest config-provider injection)",
+      "size": "Size: `small` / `medium` / `large` (reads the nearest config-provider injection); `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status: `success` / `warning` / `error` (`error` also sets `aria-invalid`)",
       "step": "Stepping: a JSON triple `{\"h\":2,\"m\":5,\"s\":1}` per unit; a single number remains the minute step",
       "use12-hours": "12-hour mode: display and columns switch to 12-hour (with an AM/PM column following the locale); the value stays 24-hour",
@@ -5721,7 +5721,7 @@
       "direction": "Axis direction: vertical (default) / horizontal (items laid out in a row)",
       "mode": "Content position relative to the axis: left (default, axis on the left) / right (axis on the right) / alternate (axis centered, content alternates sides, first item on the left); in horizontal mode maps to below/above/alternating",
       "reverse": "Visual reverse order (DOM order unchanged); pairs with pending for \"newest first\"",
-      "size": "Five presets scaling the dot diameter (6/8/10/12/16px, connector follows) and font-size tokens"
+      "size": "Five presets scaling the dot diameter (6/8/10/12/16px, connector follows) and font-size tokens; `sm`/`md`/`lg` are equivalent aliases"
     },
     "events": {},
     "slots": {
@@ -5781,7 +5781,7 @@
   },
   "oas-titlebar": {
     "attrs": {
-      "size": "Height tier: compact (default, 34px) / large (68px, controls stay compact); invalid values fall back to compact with a one-time warning",
+      "size": "Height tier: compact (default, 34px) / large (68px, controls stay compact; `lg` equivalent to `large`); invalid values fall back to compact with a one-time warning (deduped)",
       "drag": "Turns the whole bar into a window drag region (writes -webkit-app-region: drag + data-tauri-drag-region, effective in Electron/Tauri hosts; harmless no-op in plain Web); a curated set of interactive children automatically opts out (no-drag) — otherwise opt out a host child with [data-no-drag]",
       "title": "Centered title text (overridden when slot=\"title\" has content). Same-named as the native global attribute — absorbed (removed from the host) once rendered into the title area, preventing duplicate native tooltips; rendering is driven by the component-internal cache; to clear or reset, write the title attribute explicitly",
       "subtitle": "Subtitle / document state (last edited time etc.)",
@@ -5841,7 +5841,7 @@
       "disabled": "Disabled",
       "pressed": "Whether pressed (controlled)",
       "value": "Value (returned with events)",
-      "size": "Size preset `small` / `medium` (default) / `large`",
+      "size": "Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "icon": "Icon (oas-icon name); icon-only renders an equal square",
       "icon-toggled": "Pressed-state icon (oas-icon name): rendered while pressed, falls back to icon on release (with only icon-toggled set, nothing renders while unpressed); the icon-only accessible-name fallback follows the active icon",
       "color": "Selected color: preset name (--oas-preset-* token) or any CSS color (auto text color)",
@@ -5865,7 +5865,7 @@
       "items": "Options JSON (property assignment reflects to attribute)",
       "multiple": "Multiple mode (checkbox semantics)",
       "value": "Current value: string for single; JSON array string for multiple",
-      "size": "Size preset `small` / `medium` (default) / `large`",
+      "size": "Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "color": "Selected color: preset name or any CSS color (auto text color)",
       "status": "Validation status: `error` / `warning` / `success` (unselected border + selected block tint)",
       "vertical": "Vertical arrangement (mirrors aria-orientation and axis keys)",
@@ -5920,7 +5920,7 @@
       "focusable-when-disabled": "Keep items focusable while disabled (`aria-disabled` + clicks blocked; handy for tooltips explaining why)",
       "loop": "Wrap-around arrow navigation: on by default; `false` stops at the ends",
       "orientation": "Layout direction: `horizontal` (default) / `vertical` (arrow navigation follows the axis; separator becomes a horizontal line)",
-      "size": "Size step: `small` / `medium` (default) / `large`"
+      "size": "Size step: `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases"
     },
     "events": {},
     "slots": {
@@ -5937,7 +5937,7 @@
     "attrs": {
       "disabled": "Disabled",
       "placeholder": "Placeholder text",
-      "size": "Size step (small/medium/large); defaults to the nearest oas-toolbar's size",
+      "size": "Size step (small/medium/large); defaults to the nearest oas-toolbar's size; `sm`/`md`/`lg` are equivalent aliases",
       "value": "Preset value (controlled entry; events do not write back, listen to update)"
     },
     "events": {
@@ -5956,7 +5956,7 @@
       "disabled": "Disable the whole group",
       "items": "Options JSON (property assignment reflects one-way to the attribute)",
       "multiple": "Multiple-select mode (each item toggles independently)",
-      "size": "Size step (small/medium/large); defaults to the nearest oas-toolbar's size",
+      "size": "Size step (small/medium/large); defaults to the nearest oas-toolbar's size; `sm`/`md`/`lg` are equivalent aliases",
       "value": "Current value: string for single-select; JSON array string for multiple-select"
     },
     "events": {
@@ -6234,7 +6234,7 @@
       "reserve-keyword": "Keep the search keyword after selecting a node (cleared by default)",
       "lazy": "Lazy loading (pair with the `el.load` function property; nodes carry isLeaf)",
       "clearable": "Clearable (fires oas-clear)",
-      "size": "Size preset `small` / `medium` (default) / `large`",
+      "size": "Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases",
       "status": "Validation status: `error` / `warning` / `success`",
       "field-names": "Field-alias JSON (e.g. `{\"label\":\"name\",\"value\":\"id\",\"children\":\"subs\"}`; options are not copy-mapped — node-render receives your original objects)",
       "max-tag-count": "Collapse multi-select tags beyond the count into +N (title lists hidden items)",
@@ -6409,7 +6409,7 @@
       "layout": "Forwarded to the inner oas-form layout (with `grid`, fields occupy columns by `layout.span`).",
       "label-align": "Forwarded to the inner oas-form label alignment (top / left / right).",
       "label-width": "Forwarded to the inner oas-form label width.",
-      "size": "Forwarded to the inner oas-form size.",
+      "size": "Forwarded to the inner oas-form size tier (`small`/`medium`/`large` and equivalent aliases `sm`/`md`/`lg`).",
       "disabled": "Disables the whole form through the kernel form chain (fields and array add/remove buttons).",
       "validate-trigger": "Forwarded to the inner oas-form field validation trigger (input / change / blur).",
       "values": "Controlled values (V1b): object property plus JSON-string attribute channel. Acts as the baseline on mount, then each change is written as a leaf-level diff (no DOM rebuild, no focus loss); a node that exactly matches a rendered field name is written as a whole value (array-valued fields such as `array of enum` → `oas-checkbox-group` take `[\"a\",\"b\"]` directly, while object-array container keys still descend to row fields); host writes never emit `oas-values-change` (no echo loop); wins over `initialValues` when both are provided."

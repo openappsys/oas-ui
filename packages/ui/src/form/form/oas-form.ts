@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { devWarn } from '../../shared/dev-warn.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 /** 表单控件读取器：返回该控件的表单值（字符串形态；复杂控件返回 JSON 字符串） */
 type FormControlReader = (el: Element) => string
@@ -438,7 +439,7 @@ const RULE_LOCALE_MESSAGE: Partial<Record<keyof ValidateMessages, string>> = {
 }
 
 /** 表级 size 下发档位白名单（非法值不下发） */
-const VALID_FORM_SIZES = ['small', 'medium', 'large'] as const
+const VALID_FORM_SIZES = THREE_SIZES
 
 /** 模板插值：`${key}` 替换为 params[key]，未命中的占位原样保留（自有键判定，原型链成员不命中） */
 function interpolate(tpl: string, params: Record<string, string | number>): string {
@@ -785,9 +786,8 @@ export class OASForm extends OASElement {
    * 字段消费链：自身 size > data-form-size > config-provider 注入 > 默认档。
    */
   private syncSizeToFields(): void {
-    const raw = this.getAttribute('size')
-    const valid =
-      raw != null && raw !== '' && (VALID_FORM_SIZES as readonly string[]).includes(raw) ? (raw as string) : null
+    const normalized = normalizeSize(this.getAttribute('size') ?? '', VALID_FORM_SIZES, '')
+    const valid: string | null = normalized || null
     // 尺寸下发面向全部注册控件（含无 name 的展示性控件——不参与值收集但视觉应随表级尺寸）
     const selector = [...FORM_CONTROLS.keys()].join(',')
     for (const element of this.querySelectorAll(selector)) {

@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { onMeasurable, type MeasureDisposer } from '../../shared/measure-when-visible.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 import { isSafeUrl, safeUrl } from '../../shared/safe-url.js'
 
 export interface AnchorItem {
@@ -321,7 +322,7 @@ export class OASAnchor extends OASElement {
   private syncModifiers(nav: HTMLElement): void {
     const direction = this.getAttr('direction', 'vertical')
     const variant = this.getAttr('variant', 'default')
-    const size = this.getAttr('size', 'medium')
+    const size = normalizeSize(this.getAttr('size', 'medium'), THREE_SIZES, 'medium')
     nav.classList.toggle('horizontal', direction === 'horizontal')
     nav.classList.toggle('variant-underline', variant === 'underline')
     nav.classList.toggle('variant-lineless', variant === 'lineless')

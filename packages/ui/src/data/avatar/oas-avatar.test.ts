@@ -718,3 +718,32 @@ describe('OASAvatar forced-colors 高对比兜底', () => {
     expect(css.slice(start)).toMatch(/\.badge\.dot\s*\{[^}]*outline:\s*1px solid/)
   })
 })
+
+describe('size 别名等价（avatar px 映射）', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('sm/md/lg 等价 small/medium/large（24/32/40px），数字 px 不受影响', () => {
+    for (const [alias, full, px] of [
+      ['sm', 'small', '24px'],
+      ['md', 'medium', '32px'],
+      ['lg', 'large', '40px'],
+    ] as const) {
+      const a = new OASAvatar()
+      a.setAttribute('size', alias)
+      document.body.appendChild(a)
+      const b = new OASAvatar()
+      b.setAttribute('size', full)
+      document.body.appendChild(b)
+      expect(a.style.width).toBe(px)
+      expect(a.style.width).toBe(b.style.width)
+      a.remove()
+      b.remove()
+    }
+    const num = new OASAvatar()
+    num.setAttribute('size', '48')
+    document.body.appendChild(num)
+    expect(num.style.width).toBe('48px')
+  })
+})

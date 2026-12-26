@@ -136,12 +136,14 @@ const STYLE = `
   border-inline-end: 3px solid var(--alert-accent);
 }
 /* P13 尺寸档：字号/内边距缩放（title/description 继承 box 字号），图标尺寸走变量 */
-:host([size='small']) .box {
+:host([size='small']) .box,
+:host([size='sm']) .box {
   padding: var(--oas-space-2) var(--oas-space-3);
   font-size: var(--oas-font-size-sm);
   --alert-icon-size: var(--oas-font-size-md);
 }
-:host([size='large']) .box {
+:host([size='large']) .box,
+:host([size='lg']) .box {
   padding: var(--oas-space-4) var(--oas-space-5);
   font-size: var(--oas-font-size-lg);
   --alert-icon-size: var(--oas-font-size-xl);

@@ -296,3 +296,33 @@ describe('OASResult', () => {
     })
   })
 })
+
+describe('size 别名等价（result 视觉档位与图标直径）', () => {
+  const normCss = (s: string): string => s.replace(/\s+/g, ' ').trim()
+  const ruleBodyOf = (rawCss: string, target: string): string => {
+    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const sels = (m[1] ?? '').split(',').map(normCss)
+      if (sels.includes(normCss(target))) return normCss(m[2] ?? '')
+    }
+    return ''
+  }
+
+  it('small/sm、large/lg CSS 规则体一致，图标直径一致且不写宿主 data-size', () => {
+    const el = new OASResult()
+    el.setAttribute('size', 'sm')
+    document.body.appendChild(el)
+    expect(el.shadowRoot!.querySelector<HTMLElement>('.icon')!.style.width).toBe('56px')
+    expect(el.hasAttribute('data-size')).toBe(false)
+    el.setAttribute('size', 'lg')
+    expect(el.shadowRoot!.querySelector<HTMLElement>('.icon')!.style.width).toBe('88px')
+    const css = readShadowStyleText(el.shadowRoot!)
+    const sFull = ruleBodyOf(css, ":host([size='small'])")
+    expect(sFull).not.toBe('')
+    expect(ruleBodyOf(css, ":host([size='sm'])")).toBe(sFull)
+    const lFull = ruleBodyOf(css, ":host([size='large'])")
+    expect(lFull).not.toBe('')
+    expect(ruleBodyOf(css, ":host([size='lg'])")).toBe(lFull)
+    el.remove()
+  })
+})

@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **feat(ui)：size 词表全库统一——`sm/md/lg` 与 `small/medium/large` 任何组件等价接受（ui-spec §112 承诺兑现）**：83 个含 size 属性标签全覆盖（39 JS 归一走共享 normalizeSize/normalizeShortSize、10 CSS 层全称缩写选择器同规则块同体、28 已等价补锁测试、3 纯数值/长度语义记录不适用）；根治 `input-number` 只认 sm/lg 致 small/large 落默认、`price` 全称非法、form 表级下发拦缩写等存量错位——`size="sm"` 时 button/input/select 等同高一致；特殊词表逐项定制（modal 预设映射/drawer 查表前归一/progress 仅 line 形态/popover 响应式解析后归一/avatar 补 sm·md·lg=24·32·40px），内部 data-size/token 键零漂移；api-descriptions 71 处 size 说明补别名口径（zh/en）；TDD RED（48 文件 50 用例红）→ GREEN 17,466 单测全过，cdn 档内余量 73 B（THREE_SIZES 收敛/ALIASES 恒等映射移除/normalizeShortSize 内部共享三件零功能减重贴档）；异模型交叉审 7 项怀疑全排除收口
+
 - **feat(drawer)：增量支持逻辑方向 placement="start"/"end"（物理 left/right 契约不变）+ 修复 start/end 入参塌陷**：浏览器探针定性——物理 `left/right` 在 RTL 下落位本就正确（PRD「显式物理 API 保留」契约，不可翻转）；真 bug 是 `start`/`end` 入参匹配不到任何四向 CSS 规则且横向尺寸轴失效，退化成静态位悬空小盒（LTR/RTL 落点还相同）。修法 = `resolvedPlacement()` 单源解析（`start`→LTR left/RTL right，`end` 反之，走共享 isRtl 优先级链含 config-provider 注入），8 处读取统一收编、data-placement 写解析后物理值（既有 CSS 把手/阴影/滑入方向零新增规则零漂移），observedAttributes 增 `dir` 运行时切换重解析，portal on/off 天然一致；16 组几何三引擎 e2e + 开态切 dir 动态换边
 - **fix(docs)：全站原生 `window.confirm` 覆盖清除（页面 + 全局主题双覆盖点）+ confirm 纯函数页接入真实 API 对账门禁**：confirm 组件页 `window.confirm = confirm` 与 `.vitepress/theme/index.ts` 全局 `w.confirm = mod.confirm`（SPA 全站覆盖、别名赋值 grep 不可见）双清除，改非撞名 `window.oasConfirm` 句柄 + onUnmounted 清理；confirm.spec 原测试本就依赖污染原生函数，改写句柄并新增「挂载交互+SPA 离开全程原生 confirm 身份不变」三引擎回归；纯函数模块页结构性无法走 api:gen——`check-manual-pages.mjs` 新增纯函数契约双向对账（模块↔包根入口↔md 方法表/参数键/返回值/非空说明）与 `auditNoConfirmOverride` 护栏（拦 `.confirm =` 任意别名赋值，覆盖 md 与主题），7 测试含 10+ 变异检出防假绿；submit-bar 英文页「Currency and precision」章节对齐中文同序
 

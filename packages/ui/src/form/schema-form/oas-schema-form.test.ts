@@ -988,3 +988,21 @@ describe('oas-schema-form 内嵌拾取器可达性（axe aria-input-field-name /
     expect(flag.getAttribute('aria-label'), '可访问名与可见标签同源（Label in Name）').toBe('flag')
   })
 })
+
+describe('size 别名等价（schema-form 透传至内层 form）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('size="sm" 透传给内层 form 并归一下发 small 到字段', () => {
+    const el = mount(basicSchema, { attrs: { size: 'sm' } })
+    const form = el.shadowRoot!.querySelector('oas-form')!
+    expect(form.getAttribute('size')).toBe('sm')
+    const field = widgetOf(el, 'name')!
+    expect(field.getAttribute('data-form-size')).toBe('small')
+    expect(field.getAttribute('data-size')).toBe('small')
+  })
+})

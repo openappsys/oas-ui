@@ -132,7 +132,7 @@ Hosts can toggle loading by writing the attribute; no `oas-submit` fires while l
 
 | Event | Description |
 | --- | --- |
-| `oas-submit` | Dispatched on primary button click (not loading / disabled) with `{ total, currency }`, `detail: { total: this.totalValue(), currency: this.getAttr('currency', 'CNY').trim().toUpperCase() \|\| 'CNY', } satisfies SubmitBarDetail` |
+| `oas-submit` | Dispatched on primary button click (not loading / disabled), detail `{ total, currency }` |
 
 #### Slots
 

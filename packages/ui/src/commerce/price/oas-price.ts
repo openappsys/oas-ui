@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { arrowDownPath } from '@oas-ui/icons/icons/arrow-down'
 import { arrowUpPath } from '@oas-ui/icons/icons/arrow-up'
+import { normalizeShortSize } from '../../shared/size.js'
 
 /**
  * oas-price —— 价格展示（commerce 族）。
@@ -238,9 +239,8 @@ export class OASPrice extends OASElement {
     const root = this.rootEl
     if (!root) return
 
-    const size: PriceSize = (VALID_SIZES as readonly string[]).includes(this.getAttr('size'))
-      ? (this.getAttr('size') as PriceSize)
-      : 'md'
+    const rawSize = this.getAttr('size')
+    const size = normalizeShortSize(rawSize, 'md')
     root.setAttribute('data-size', size)
 
     const locale = resolveLocale(this.getAttr('locale') || document.documentElement.lang)

@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { isRtl } from '../../shared/direction.js'
+import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 
 /**
  * 缓动函数表：滚动动画的缓动曲线（t ∈ [0,1]）。
@@ -897,7 +898,7 @@ export class OASBackTop extends OASElement {
     btn.setAttribute('aria-label', this.t('backTop.backToTop'))
     // 变体属性
     this.setAttribute('data-shape', this.getAttr('shape', 'circle'))
-    this.setAttribute('data-size', this.getAttr('size', 'medium'))
+    this.setAttribute('data-size', normalizeSize(this.getAttr('size', 'medium'), THREE_SIZES, 'medium'))
     this.setAttribute('data-theme', this.getAttr('theme', 'light'))
     this.setAttribute('data-transition', this.getAttr('transition', 'fade'))
     const expand = this.hasAttr('expand')
