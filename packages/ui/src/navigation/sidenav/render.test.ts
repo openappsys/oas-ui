@@ -457,7 +457,8 @@ describe('样式常量与注入', () => {
 
   it('死变量自检：样式表中出现的每个 --oas-sidenav-* 变量名都至少有一处被 var() 消费', () => {
     const names = [...new Set([...SIDENAV_STYLE.matchAll(/--oas-sidenav-[a-z0-9-]+/g)].map((m) => m[0]))]
-    expect(names.length).toBeGreaterThan(20)
+    // 精确锁定，新增 token 须同步本数
+    expect(names.length).toBe(29)
     for (const name of names) {
       const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       const consumed = new RegExp(`var\\(\\s*${escaped}\\s*[,)]`).test(SIDENAV_STYLE)
@@ -473,7 +474,8 @@ describe('样式常量与注入', () => {
   it('无 JS 缺省展开：折叠/chevron 旋转只在 .is-enhanced 作用域内定义', () => {
     // 按「选择器块」切分：每个含 rotate( / grid-template-rows 的规则块，选择器必须带 is-enhanced
     const blocks = [...SIDENAV_STYLE.matchAll(/(^oas-sidenav[^{}]*\{[^}]*\})/gm)].map((m) => m[1]!)
-    expect(blocks.length).toBeGreaterThan(10)
+    // 精确锁定，新增规则块须同步本数
+    expect(blocks.length).toBe(29)
     for (const block of blocks) {
       if (
         block.includes('grid-template-rows') ||
@@ -522,8 +524,7 @@ describe('按需图标兜底（渲染内核不再代注册全量图标集）', (
       idPrefix: 'n',
     })
     const m = html.match(/<span class="oas-sidenav-chevron" aria-hidden="true">([\s\S]*?)<\/span>/)
-    expect(m).not.toBeNull()
-    expect(m![1]).toContain('<svg viewBox="0 0 16 16" width="14"')
+    expect(m?.[1] ?? '').toContain('<svg viewBox="0 0 16 16" width="14"')
     expect(m![1]).toContain('<path')
   })
 
