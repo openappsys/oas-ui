@@ -140,8 +140,10 @@ import { ensureShim } from './shim.js'
  * 只承诺关闭态直出、sku 只承诺 layout="embedded" 内嵌形态直出，portal 弹层 open 直出不纳入承诺；
  * time-select 显式 start-date 固定日期锚点、缺省按渲染端本地当天日期；rolling-text 快照为静止数字帧；
  * address/invoice 的 shadow 内 IDREF 前缀去自增化、address/invoice/matrix/search-bar/sku 原生表单初值
- * 经共享助手同步 value/checked/selected/textarea 文本内容属性使快照与升级后 DOM 一致；
- * 至此 not-ssr.ts 原 A 类可转正候选全部清零，剩余 NOT_SSR 仅 B 条件类 / C 类 / enhancement）。
+ * 经共享助手同步 value/checked/selected/textarea 文本内容属性使快照与升级后 DOM 一致）
+ * + B 类收口 2 件（number-keyboard 渲染段按 isSsrRuntime 跳过洗牌直出自然序、客户端 update 正常洗牌；
+ * page-loading SSR 段按 portal=off 语义原位直出 open 骨架、客户端可正常建 portal 会话）——
+ * 至此 not-ssr.ts 原 A / B 类候选全部清零，剩余 NOT_SSR 为 C 类 50 项 + enhancement 1 项（共 51 项）。
  */
 export const WHITELIST = [
   'oas-button',
@@ -364,6 +366,8 @@ export const WHITELIST = [
   'oas-code-button',
   'oas-search-bar',
   'oas-rolling-text',
+  'oas-number-keyboard',
+  'oas-page-loading',
 ] as const
 
 export type WhiteListTag = (typeof WHITELIST)[number]
@@ -689,6 +693,9 @@ const TAG_ENTRY: Record<WhiteListTag, string> = {
   'oas-code-button': '@oas-ui/ui/form/code-button',
   'oas-search-bar': '@oas-ui/ui/commerce/search-bar',
   'oas-rolling-text': '@oas-ui/ui/data/rolling-text',
+  // —— SSR B 类收口 2 件（number-keyboard 按 isSsrRuntime 跳过洗牌自然序；page-loading 由 portal 拒挂守卫原位直出） ——
+  'oas-number-keyboard': '@oas-ui/ui/form/number-keyboard',
+  'oas-page-loading': '@oas-ui/ui/feedback/page-loading',
 }
 
 /** 已装载的组件目录 import promise（按 tag 缓存；Node ESM 模块缓存兜底去重）。 */

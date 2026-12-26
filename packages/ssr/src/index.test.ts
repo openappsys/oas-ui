@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
-import { renderToString, SSR_SNAPSHOT_VERSION } from './index.js'
+import { renderToString, SSR_SNAPSHOT_VERSION, WHITELIST } from './index.js'
+import { NOT_SSR } from './not-ssr.js'
 import { ensureShim } from './shim.js'
 
 /**
@@ -2885,5 +2886,97 @@ describe('表单与交易收尾 12 件 SSR 白名单快照', () => {
     expect(plain).toContain('part="sr"')
     expect(plain).toContain('>007</span>')
     expect(plain).toBe(await renderToString('oas-rolling-text', { value: '007' }, '', { locale: 'zh-CN' }))
+  })
+})
+
+describe('条件 B 类收口 2 件 SSR 白名单快照', () => {
+  beforeEach(() => {
+    setLocale('zh-CN')
+  })
+
+  it('2 件进入 WHITELIST 且移出 NOT_SSR，指纹 meta 位于 shadow 首节点、宿主属性完整转义、可按需入口装载', async () => {
+    for (const tag of ['oas-number-keyboard', 'oas-page-loading'] as const) {
+      expect(WHITELIST.includes(tag)).toBe(true)
+      expect(NOT_SSR.some((entry) => entry.tag === tag)).toBe(false)
+      const html = await renderToString(tag, { 'data-probe': 'a"&<>' }, '', { locale: 'zh-CN' })
+      expect(html.startsWith(`<${tag} `)).toBe(true)
+      expect(html).toContain('data-probe="a&quot;&amp;&lt;&gt;"')
+      expect(html).toContain(`<template shadowrootmode="open"><meta data-oas-ssr="${tag}" data-oas-ssr-v="1">`)
+      expect(html.endsWith(`</${tag}>`)).toBe(true)
+    }
+  })
+
+  it('oas-number-keyboard：random 开态 SSR 跳过洗牌直出 1-9-0 自然序，三次渲染逐字节一致', async () => {
+    const attrs = { random: '', locale: 'zh-CN' }
+    const first = await renderToString('oas-number-keyboard', attrs, '', { locale: 'zh-CN' })
+    const second = await renderToString('oas-number-keyboard', attrs, '', { locale: 'zh-CN' })
+    const third = await renderToString('oas-number-keyboard', attrs, '', { locale: 'zh-CN' })
+    const bodyHtml = first.slice(first.indexOf('</style>'))
+    const dataKeys = [...bodyHtml.matchAll(/<button[^>]*\bdata-key="([^"]+)"/g)].map((m) => m[1]!)
+    expect(dataKeys).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'])
+    expect(first).toBe(second)
+    expect(second).toBe(third)
+  })
+
+  it('oas-number-keyboard：缺省非 random 同为自然序；extra-key / disabled / plate 形态直出', async () => {
+    const plain = await renderToString('oas-number-keyboard', {}, '', { locale: 'zh-CN' })
+    const plainKeys = [...plain.slice(plain.indexOf('</style>')).matchAll(/<button[^>]*\bdata-key="([^"]+)"/g)].map(
+      (m) => m[1]!,
+    )
+    expect(plainKeys).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'])
+
+    const extra = await renderToString('oas-number-keyboard', { 'extra-key': 'X', disabled: '' }, '', {
+      locale: 'zh-CN',
+    })
+    expect(extra).toContain('data-extra-count="1"')
+    expect(extra).toContain('data-extra="X"')
+    expect(extra).toContain('disabled=""')
+    expect(extra).toContain('data-layout="number"')
+
+    const plate = await renderToString('oas-number-keyboard', { layout: 'plate' }, '', { locale: 'zh-CN' })
+    expect(plate).toContain('data-action="province"')
+    expect(plate).toContain('data-layout="plate"')
+    expect(plate).toBe(await renderToString('oas-number-keyboard', { layout: 'plate' }, '', { locale: 'zh-CN' }))
+  })
+
+  it('oas-page-loading：open 态按 portal=off 语义原位直出（默认 portal 与显式 off 均原位、不挂 portal 宿主）且确定', async () => {
+    const attrs = { open: '', text: '数据加载中' }
+    const html = await renderToString('oas-page-loading', attrs, '', { locale: 'zh-CN' })
+    const openTag = html.slice(0, html.indexOf('>'))
+    expect(/\bopen=""/.test(openTag)).toBe(true)
+    expect(html).toContain('<template shadowrootmode="open"><meta data-oas-ssr="oas-page-loading"')
+    expect(html).toContain('<div class="mask" part="mask">')
+    expect(html).toContain('part="panel" role="status" aria-live="polite" aria-busy="true"')
+    expect(html).toContain('data-mode="spinner"')
+    expect(html).toContain('<span class="label" part="label">数据加载中</span>')
+    expect(html.includes('data-oas-page-loading-portal')).toBe(false)
+    expect(html).toBe(await renderToString('oas-page-loading', attrs, '', { locale: 'zh-CN' }))
+
+    const explicitOff = await renderToString('oas-page-loading', { ...attrs, portal: 'off' }, '', { locale: 'zh-CN' })
+    expect(explicitOff).toContain('<div class="mask" part="mask">')
+    expect(explicitOff).toContain('<span class="label" part="label">数据加载中</span>')
+    expect(explicitOff.includes('data-oas-page-loading-portal')).toBe(false)
+  })
+
+  it('oas-page-loading：open 下 progress / skeleton 主内容直出，关闭态 aria-busy=false 且宿主无 open 属性', async () => {
+    const progress = await renderToString('oas-page-loading', { open: '', mode: 'progress', value: '64' }, '', {
+      locale: 'zh-CN',
+    })
+    expect(progress).toContain('data-mode="progress"')
+    expect(progress).toContain('role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="64"')
+    expect(progress).toContain('>64%</span>')
+
+    const skeleton = await renderToString('oas-page-loading', { open: '', mode: 'skeleton', rows: '3' }, '', {
+      locale: 'zh-CN',
+    })
+    expect(skeleton).toContain('data-mode="skeleton"')
+    expect(skeleton.match(/class="row(?: short)?"/g) ?? []).toHaveLength(3)
+
+    const closed = await renderToString('oas-page-loading', { mode: 'spinner', text: '数据加载中' }, '', {
+      locale: 'zh-CN',
+    })
+    const closedOpenTag = closed.slice(0, closed.indexOf('>'))
+    expect(/\bopen=/.test(closedOpenTag)).toBe(false)
+    expect(closed).toContain('part="panel" role="status" aria-live="polite" aria-busy="false"')
   })
 })

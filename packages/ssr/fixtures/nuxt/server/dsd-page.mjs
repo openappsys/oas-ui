@@ -245,7 +245,7 @@ function escapeHtml(value) {
 }
 
 /**
- * 生成完整 DSD 文档。31 个组件分两批并发生成——同一请求内并发调用也必须各自语言正确
+ * 生成完整 DSD 文档。33 个组件分两批并发生成——同一请求内并发调用也必须各自语言正确
  * （locale 是请求局部临时 provider，无全局锁）。
  */
 export async function buildDsdDocument({ requestLocale, theme = 'light' }) {
@@ -335,6 +335,8 @@ export async function buildDsdDocument({ requestLocale, theme = 'light' }) {
     codeButton,
     searchBar,
     rollingText,
+    numberKey,
+    pageLoading,
   ] = await Promise.all([
     renderToString(
       'oas-coupon',
@@ -410,6 +412,18 @@ export async function buildDsdDocument({ requestLocale, theme = 'light' }) {
     renderToString('oas-code-button', { cooldown: '60' }, '', opts),
     renderToString('oas-search-bar', { value: '机械键盘' }, '<span slot="history">键盘</span>', opts),
     renderToString('oas-rolling-text', { value: '123.45', 'prefix-text': '¥', duration: '400' }, '', opts),
+    renderToString('oas-number-keyboard', { random: '' }, '', opts),
+    renderToString(
+      'oas-page-loading',
+      {
+        open: '',
+        portal: 'off',
+        text: '数据加载中',
+        style: '--oas-page-loading-mask:transparent;pointer-events:none',
+      },
+      '',
+      opts,
+    ),
   ])
 
   const commerceSections = [
@@ -439,6 +453,8 @@ export async function buildDsdDocument({ requestLocale, theme = 'light' }) {
     { id: 'code-button', tag: 'oas-code-button', html: codeButton },
     { id: 'search-bar', tag: 'oas-search-bar', html: searchBar },
     { id: 'rolling-text', tag: 'oas-rolling-text', html: rollingText },
+    { id: 'number-keyboard', tag: 'oas-number-keyboard', html: numberKey },
+    { id: 'page-loading', tag: 'oas-page-loading', html: pageLoading },
   ]
     .map(
       (item) => `<section class="case" data-case="${item.id}">

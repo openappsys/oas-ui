@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { devWarn } from '../../shared/dev-warn.js'
 import { hapticByMode, resolveHapticsMode, type HapticsLevel } from '../../shared/haptics.js'
+import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 
 /**
  * oas-number-keyboard —— 数字键盘（form 族，移动端输入辅助件）。
@@ -334,6 +335,13 @@ export class OASNumberKeyboard extends OASElement {
     this.update()
   }
 
+  /** 真水合：复用键盘骨架（跳过 shadow 重建）并绑定按键/物理键盘事件；紧随的 update() 在客户端正常重排洗牌 */
+  protected override hydrate(): boolean {
+    this.bind()
+    this.ensureRepeatCleanup()
+    return true
+  }
+
   protected override update(): void {
     const kb = this.kbEl
     if (!kb) return
@@ -343,7 +351,8 @@ export class OASNumberKeyboard extends OASElement {
     const extraKeyRaw = this.getAttr('extra-key')
     // 布局/随机态/附加键切换才重建按键 DOM；纯粹 value 变化不重建（不抢焦点）
     if (layout !== this.builtLayout || random !== this.builtRandom || extraKeyRaw !== this.builtExtraKey) {
-      this.digitOrder = random ? shuffle(DIGITS) : [...DIGITS]
+      // SSR 渲染段跳过洗牌直出自然序（快照逐字节确定），客户端挂载/update 正常随机洗牌
+      this.digitOrder = random && !isSsrRuntime() ? shuffle(DIGITS) : [...DIGITS]
       this.builtLayout = layout
       this.builtRandom = random
       this.builtExtraKey = extraKeyRaw
@@ -358,7 +367,7 @@ export class OASNumberKeyboard extends OASElement {
     // 只读语义由「按键不写值」承担，可读名称仍完整——不放非法的 ARIA 状态。
     if (disabled) kb.setAttribute('aria-disabled', 'true')
     else kb.removeAttribute('aria-disabled')
-    kb.removeAttribute('aria-readonly')
+    // aria-readonly 从不输出（容器从不写入该属性），无需冗余 removeAttribute
 
     for (const btn of this.shadow.querySelectorAll<HTMLButtonElement>('[part="key"]')) {
       btn.disabled = disabled
@@ -455,10 +464,8 @@ export class OASNumberKeyboard extends OASElement {
       head.hidden = !plate
       head.innerHTML = ''
       if (plate) {
-        const btn = document.createElement('button')
-        btn.type = 'button'
+        const btn = this.createKey('', '')
         btn.className = 'key province-key'
-        btn.setAttribute('part', 'key')
         btn.dataset.action = 'province'
         btn.setAttribute('aria-expanded', String(this.provincesOpen))
         head.appendChild(btn)
@@ -495,9 +502,7 @@ export class OASNumberKeyboard extends OASElement {
     del.setAttribute('aria-label', this.t('numberKeyboard.delete'))
     // 长按连删：按住 400ms 起、间隔 300→150 递减；释放/移出/取消停止（触屏删除的通用增强）
     del.addEventListener('pointerdown', this.onPointerDownOnDelete)
-    del.addEventListener('pointerup', this.onDeleteStop)
-    del.addEventListener('pointerleave', this.onDeleteStop)
-    del.addEventListener('pointercancel', this.onDeleteStop)
+    for (const type of ['pointerup', 'pointerleave', 'pointercancel']) del.addEventListener(type, this.onDeleteStop)
     // 长按期间系统弹出上下文菜单会打断连删：删除键阻止 contextmenu（其余按键不受影响）
     del.addEventListener('contextmenu', (e) => e.preventDefault())
     pad.appendChild(del)
@@ -581,7 +586,6 @@ export class OASNumberKeyboard extends OASElement {
       this.longPressActive = true
       this.scheduleRepeat()
     }, OASNumberKeyboard.REPEAT_HOLD_MS)
-    void e
   }
 
   private scheduleRepeat(): void {

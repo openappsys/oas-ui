@@ -15,19 +15,19 @@
  *   （客户端加载后原位接管），并非「客户端专属」；仅因不走 DSD 快照渲染器而登记于此。
  * - pending：SSR 尚未立项，后续可推进（scaffold 新建组件的默认登记原因）。
  *
- * 不 SSR 定态口径（长尾审计 + sidenav 增强型新增，原 A 类可转正候选 26 项分两批全部转正后，
- * 全量 53 项 = A 0 / B 2 / C 50 / enhancement 1）：
+ * 不 SSR 定态口径（长尾审计 + sidenav 增强型新增，原 A 类 26 项分两批、B 类 2 项再一批全部转正后，
+ * 全量 51 项 = A 0 / B 0 / C 50 / enhancement 1）：
  * - C 真不能 SSR / 无 SSR 语义（50 项）：subcomponent 31（父件白名单化后嵌套递归序列化已覆盖，
  *   无独立快照语义）、imperative 5（无初始 DOM）、dev-tool 1、client-only 10（浏览器 API 本质
  *   依赖：canvas / getUserMedia / 元素引用 / localStorage 判定等，逐项 note 写明）+ 3 个带
  *   不可序列化 property 的 pending（oas-map-drill / oas-map-points / oas-password-strength，
  *   函数字柄或元素引用，理由见各自 note）；
  * - A 可转正（0 项，已全部转入 WHITELIST）：原 A 类 26 项已全部完成核查并白名单化，当前 NOT_SSR
- *   内不再存在「仅缺登记翻转即可 SSR」的 A 类条目；剩余 pending reason 条目为 B 条件类（2）或
- *   带不可序列化 property 的 C 类（3），各自 note 写明边界；
- * - B 条件可转正（2 项，note 写明缺的机制）：oas-number-keyboard（random 洗牌 Math.random
- *   在渲染路径，快照不确定，需先定「SSR 段禁用洗牌」语义）、oas-page-loading（主场景 open 态
- *   直出受 portal 搬移与快照子树边界冲突，需先定「portal × SSR」语义）。
+ *   内不再存在「仅缺登记翻转即可 SSR」的 A 类条目；
+ * - B 条件可转正（0 项，已全部转入 WHITELIST）：原 B 类 2 项已按既定语义完成落地并白名单化——
+ *   oas-number-keyboard（SSR 渲染段 isSsrRuntime 闸门跳过洗牌直出自然序，客户端 update 正常洗牌）、
+ *   oas-page-loading（SSR 段按 portal=off 语义原位直出 open 骨架，客户端可正常建 portal 会话）；
+ *   当前 NOT_SSR 内剩余 pending reason 条目仅为带不可序列化 property 的 C 类（3 项），note 写明边界。
  * - enhancement 独立形态（1 项）：Light-DOM 增强型（服务端专用纯渲染函数直出 + 客户端原位
  *   接管），不属于 A/B/C 三分类——它并非「不能 SSR」（SSR 语义由组件包渲染出口直接兑现），
  *   仅因不走 DSD 快照渲染器而登记于此（oas-sidenav，详见其 note）。
@@ -134,11 +134,6 @@ export const NOT_SSR: readonly NotSsrEntry[] = [
     reason: 'pending',
     note: '维持不 SSR：核心输入源为运行时 DOM 引用（for 指向密码输入框，MutationObserver 换绑 + slotchange 监听），SSR 快照无输入值可评、只能空态直出；scoreFn 为函数字柄不可序列化（同 oas-map-drill loadLevel 口径）',
   },
-  {
-    tag: 'oas-number-keyboard',
-    reason: 'pending',
-    note: '可转正路线：条件转正（B 类）——random 洗牌用 Math.random 在渲染路径（shuffle 于 update 内调用），SSR 快照键序不确定且两次渲染输出不同；需先定「SSR 段禁用洗牌、快照自然序 + 升级后重排」语义（或种子化洗牌），再登记翻转',
-  },
   { tag: 'oas-image-picker', reason: 'client-only', note: 'File / objectURL 选图仅客户端可用' },
   { tag: 'oas-image-cropper', reason: 'client-only', note: 'canvas 裁剪与舞台测量仅客户端可用' },
   { tag: 'oas-share-sheet', reason: 'client-only', note: '受控浮层与焦点管理依赖客户端交互' },
@@ -149,11 +144,6 @@ export const NOT_SSR: readonly NotSsrEntry[] = [
     note: '拖拽依赖指针事件与元素几何测量；位置记忆依赖 localStorage',
   },
   { tag: 'oas-offline', reason: 'client-only', note: '依赖 navigator.onLine 与 online/offline 事件' },
-  {
-    tag: 'oas-page-loading',
-    reason: 'pending',
-    note: '可转正路线：条件转正（B 类）——关闭态直出可行（纯 attribute 通道），但主场景 open 态直出受 portal 搬移影响：面板移入 body 级宿主后不在 renderToString 序列化子树内、快照丢面板；需先定「portal × SSR」语义（SSR 段 portal=off 原位直出，对齐 oas-modal open 直出先例），再登记翻转',
-  },
   { tag: 'oas-barrage', reason: 'client-only', note: '轨道排期依赖 DOM 测量与计时器' },
   {
     tag: 'oas-map-drill',

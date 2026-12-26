@@ -1369,6 +1369,21 @@ test.beforeAll(async () => {
     rollingTextSnap,
   ].map((snap) => `<div style="width:520px">${snap}</div>`)
 
+  // —— B 类收口 2 件：number-keyboard random 开态（SSR 自然序、升级后客户端 update 洗牌）+ page-loading open 原位骨架 ——
+  // page-loading 混合页样本显式 portal="off"（沿用 backdrop open 样本先例：mask 留在 shadow 内保住 sameAnchor
+  // 与布局稳定，页面 CSS 关指针拦截并把遮罩背景置透明不遮挡视觉）；默认 portal 客户端建会话由专项用例动态验证并清理
+  const bClassBlocks = (
+    await Promise.all([
+      renderToString('oas-number-keyboard', { id: 'number-keyboard-dsd', random: '' }, '', { locale: 'zh-CN' }),
+      renderToString(
+        'oas-page-loading',
+        { id: 'page-loading-dsd', open: '', portal: 'off', mode: 'spinner', text: '数据加载中' },
+        '',
+        { locale: 'zh-CN' },
+      ),
+    ])
+  ).map((snap) => `<div style="width:520px">${snap}</div>`)
+
   dsdHtml = `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -1378,6 +1393,12 @@ test.beforeAll(async () => {
 /* 反馈批次 2：backdrop 样本以 open+transparent+portal=off 参与真水合断言，页面级关闭其指针拦截
    （portal=off 时 mask 驻留组件 shadow，pointer-events 继承进 shadow 生效，避免遮罩盖住全页点击） */
 oas-backdrop {
+  pointer-events: none;
+}
+/* B 类收口 page-loading 样本以 open+portal=off 参与真水合：mask 驻留 shadow（pointer-events 继承生效），
+   遮罩背景置透明避免遮挡混合页视觉；默认 portal 客户端会话由专项用例动态创建并即刻清理 */
+oas-page-loading {
+  --oas-page-loading-mask: transparent;
   pointer-events: none;
 }
 </style>
@@ -1410,6 +1431,7 @@ ${[
   mapBlock,
   ...commerceBlocks,
   ...closingBatchBlocks,
+  ...bClassBlocks,
 ].join('\n')}
 </body>
 </html>`
@@ -3797,5 +3819,175 @@ test('收尾 12 件：upgrade 结构零漂移 + 交互单发反馈', async ({ pa
   expect(out.codeSendDetail?.cooldown).toBe(60)
   expect(out.codeCounting).toBeNull()
   expect(out.sbSearch?.value).toBe('机械键盘')
+  expect(problems).toEqual([])
+})
+
+/**
+ * B 类收口 2 件：number-keyboard 快照自然序 / 升级后客户端洗牌与按键单发；
+ * page-loading open 原位骨架 / 关闭路径与默认 portal 客户端会话建立和销毁。
+ */
+test('B 类收口 2 件：number-keyboard 自然序快照与洗牌点击单发 + page-loading open 骨架/关闭路径/客户端 portal', async ({
+  page,
+}) => {
+  const problems: string[] = []
+  page.on('pageerror', (e) => problems.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') problems.push(`[console.${m.type()}] ${m.text()}`)
+  })
+  await openPage(page)
+
+  const before = await page.evaluate(() => {
+    const nk = document.getElementById('number-keyboard-dsd')!
+    const pl = document.getElementById('page-loading-dsd')!
+    const w = window as unknown as {
+      __bAnchor: Record<string, Element | null>
+      __bRect: Record<string, { x: number; y: number; w: number; h: number }>
+    }
+    const rectOf = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.x + window.scrollX, y: r.y + window.scrollY, w: r.width, h: r.height }
+    }
+    w.__bAnchor = {}
+    w.__bRect = {}
+    for (const [key, host] of [
+      ['nk', nk],
+      ['pl', pl],
+    ] as const) {
+      w.__bAnchor[key] =
+        [...host.shadowRoot!.children].find((n) => n.tagName !== 'STYLE' && n.tagName !== 'META') ?? null
+      w.__bRect[key] = rectOf(host)
+    }
+    return {
+      nkKeys: [...nk.shadowRoot!.querySelectorAll<HTMLButtonElement>('.pad [data-key]')].map(
+        (b) => b.dataset.key ?? '',
+      ),
+      plLabel: pl.shadowRoot!.querySelector('[part="label"]')?.textContent ?? '',
+      plBusy: pl.shadowRoot!.querySelector('[part="panel"]')?.getAttribute('aria-busy') ?? '',
+    }
+  })
+  // SSR 快照：random 开态也是 1-9-0 自然序；page-loading open 骨架原位可见
+  expect(before.nkKeys).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'])
+  expect(before.plLabel).toBe('数据加载中')
+  expect(before.plBusy).toBe('true')
+
+  await upgradeUi(page)
+
+  const after = await page.evaluate(() => {
+    const nk = document.getElementById('number-keyboard-dsd')!
+    const pl = document.getElementById('page-loading-dsd')!
+    const w = window as unknown as {
+      __bAnchor: Record<string, Element | null>
+      __bRect: Record<string, { x: number; y: number; w: number; h: number }>
+    }
+    const rectOf = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.x + window.scrollX, y: r.y + window.scrollY, w: r.width, h: r.height }
+    }
+    const diffMax = (k: string, host: Element) => {
+      const a = w.__bRect[k]!
+      const b = rectOf(host)
+      return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.w - b.w), Math.abs(a.h - b.h))
+    }
+    return {
+      nkSameAnchor: nk.shadowRoot!.contains(w.__bAnchor['nk'] ?? null),
+      plSameAnchor: pl.shadowRoot!.contains(w.__bAnchor['pl'] ?? null),
+      nkMetaLeft: nk.shadowRoot!.querySelectorAll('meta[data-oas-ssr]').length,
+      plMetaLeft: pl.shadowRoot!.querySelectorAll('meta[data-oas-ssr]').length,
+      nkKeysAfter: [...nk.shadowRoot!.querySelectorAll<HTMLButtonElement>('.pad [data-key]')].map(
+        (b) => b.dataset.key ?? '',
+      ),
+      nkRectMaxDiff: diffMax('nk', nk),
+      plRectMaxDiff: diffMax('pl', pl),
+      plMaskInShadow: pl.shadowRoot!.querySelector('[part="mask"]') !== null,
+      plPortalHosts: document.querySelectorAll('[data-oas-page-loading-portal]').length,
+    }
+  })
+  expect(after.nkSameAnchor).toBe(true)
+  expect(after.plSameAnchor).toBe(true)
+  expect(after.nkMetaLeft).toBe(0)
+  expect(after.plMetaLeft).toBe(0)
+  // 升级后由 update() 在客户端洗牌重排：键集合仍是同一组 10 个数字（不断言具体随机序避免偶合自然序抖动）。
+  // 分工：e2e 侧锁「SSR 自然序 + 升级后键集合守恒且几何不变」，「洗牌真发生（非退化为恒自然序）」由组件单测
+  // stub Math.random 的强断言锁定——此处刻意不在 e2e 里 stub 随机源，保留真实浏览器随机洗牌路径。
+  expect([...after.nkKeysAfter].sort()).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'])
+  expect(after.nkRectMaxDiff).toBeLessThanOrEqual(1)
+  expect(after.plRectMaxDiff).toBeLessThanOrEqual(1)
+  expect(after.plMaskInShadow).toBe(true)
+  expect(after.plPortalHosts).toBe(0)
+
+  // number-keyboard 升级后按键点击单发（按 data-key 选键，不受洗牌后位置影响）
+  await page.evaluate(() => {
+    const host = document.getElementById('number-keyboard-dsd')!
+    const st = { input: [] as Array<{ value: string; key: string }>, del: 0 }
+    ;(window as unknown as { __nkEvents: typeof st }).__nkEvents = st
+    host.addEventListener('oas-input', (e) => st.input.push((e as CustomEvent<{ value: string; key: string }>).detail))
+    host.addEventListener('oas-delete', () => {
+      st.del += 1
+    })
+  })
+  await page.locator('#number-keyboard-dsd button[data-key="5"]').click()
+  await page.locator('#number-keyboard-dsd button[data-key="5"]').click()
+  await page.locator('#number-keyboard-dsd [data-action="delete"]').click()
+  const nkEvents = await page.evaluate(() => ({
+    ev: (window as unknown as { __nkEvents: { input: Array<{ value: string; key: string }>; del: number } }).__nkEvents,
+    value: document.getElementById('number-keyboard-dsd')!.getAttribute('value'),
+  }))
+  expect(nkEvents.ev.input).toEqual([
+    { value: '5', key: '5' },
+    { value: '55', key: '5' },
+  ])
+  expect(nkEvents.ev.del).toBe(1)
+  expect(nkEvents.value).toBe('5')
+
+  // page-loading 关闭路径：close() 移除 open、单发 oas-close、宿主 display 隐藏、aria-busy=false；show() 恢复后再关闭收尾
+  const plClose = await page.evaluate(() => {
+    const host = document.getElementById('page-loading-dsd') as HTMLElement & { close: () => void; show: () => void }
+    let closes = 0
+    const modes: string[] = []
+    host.addEventListener('oas-close', (e) => {
+      closes += 1
+      modes.push((e as CustomEvent<{ mode: string }>).detail.mode)
+    })
+    host.close()
+    const closedDisplay = getComputedStyle(host).display
+    const closedBusy = host.shadowRoot!.querySelector('[part="panel"]')!.getAttribute('aria-busy')
+    const openAfterClose = host.hasAttribute('open')
+    host.show()
+    const openAfterShow = host.hasAttribute('open')
+    const displayAfterShow = getComputedStyle(host).display
+    host.close()
+    return { closes, modes, closedDisplay, closedBusy, openAfterClose, openAfterShow, displayAfterShow }
+  })
+  expect(plClose.openAfterClose).toBe(false)
+  expect(plClose.closedDisplay).toBe('none')
+  expect(plClose.closedBusy).toBe('false')
+  expect(plClose.openAfterShow).toBe(true)
+  expect(plClose.displayAfterShow).toBe('block')
+  expect(plClose.closes).toBe(2)
+  expect(plClose.modes).toEqual(['spinner', 'spinner'])
+
+  // 默认 portal（不传 portal 属性）客户端建 portal 会话：.mask 移入 body 级 portal 宿主；断连销毁无孤儿宿主
+  const portalFlow = await page.evaluate(() => {
+    const beforeCount = document.querySelectorAll('[data-oas-page-loading-portal]').length
+    const dyn = document.createElement('oas-page-loading') as HTMLElement
+    dyn.setAttribute('open', '')
+    dyn.setAttribute('style', '--oas-page-loading-mask:transparent;pointer-events:none')
+    document.body.appendChild(dyn)
+    const maskInOwnShadow = dyn.shadowRoot!.querySelector('[part="mask"]') !== null
+    const portalHost = document.querySelector('[data-oas-page-loading-portal]')
+    const hostInBody = portalHost !== null && document.body.contains(portalHost)
+    const maskInPortalHost =
+      (portalHost?.shadowRoot?.querySelector('[part="mask"]') ?? portalHost?.querySelector('[part="mask"]')) !== null
+    dyn.remove()
+    const afterCount = document.querySelectorAll('[data-oas-page-loading-portal]').length
+    return { beforeCount, maskInOwnShadow, hostInBody, maskInPortalHost, afterCount }
+  })
+  expect(portalFlow).toEqual({
+    beforeCount: 0,
+    maskInOwnShadow: false,
+    hostInBody: true,
+    maskInPortalHost: true,
+    afterCount: 0,
+  })
   expect(problems).toEqual([])
 })

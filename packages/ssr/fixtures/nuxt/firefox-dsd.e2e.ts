@@ -59,6 +59,8 @@ const HOSTS = {
   'code-button': 'oas-code-button',
   'search-bar': 'oas-search-bar',
   'rolling-text': 'oas-rolling-text',
+  'number-keyboard': 'oas-number-keyboard',
+  'page-loading': 'oas-page-loading',
 } as const
 
 type HostId = keyof typeof HOSTS

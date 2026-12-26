@@ -3,8 +3,8 @@
 > 生成物：`pnpm ssr:matrix`。禁止手改；改数据源后重新生成。
 
 - 组件：258
-- SSR 白名单：205
-- 有意不 SSR：53
+- SSR 白名单：207
+- 有意不 SSR：51
 
 | tag | 族 | 源目录 | SSR | 原因 | 父件 | entry | template | hydrate | 单测 | DSD e2e | 文档 zh/en |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -102,7 +102,7 @@
 | `oas-segmented` | form | `form/segmented` | ✅ 白名单 | — | — | `@oas-ui/ui/form/segmented` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-swatch` | form | `form/swatch` | ✅ 白名单 | — | — | `@oas-ui/ui/form/swatch` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-swatch-group` | form | `form/swatch` | ⛔ 不 SSR | subcomponent | oas-swatch | — | ✅ | ✅ | ✅ | — | —/— |
-| `oas-number-keyboard` | form | `form/number-keyboard` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
+| `oas-number-keyboard` | form | `form/number-keyboard` | ✅ 白名单 | — | — | `@oas-ui/ui/form/number-keyboard` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-code-button` | form | `form/code-button` | ✅ 白名单 | — | — | `@oas-ui/ui/form/code-button` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-image-picker` | form | `form/image-picker` | ⛔ 不 SSR | client-only | — | — | ✅ | — | ✅ | — | ✅/✅ |
 | `oas-image-cropper` | form | `form/image-cropper` | ⛔ 不 SSR | client-only | — | — | ✅ | — | ✅ | — | ✅/✅ |
@@ -131,7 +131,7 @@
 | `oas-popover` | feedback | `feedback/popover` | ✅ 白名单 | — | — | `@oas-ui/ui/feedback/popover` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-hover-card` | feedback | `feedback/hover-card` | ✅ 白名单 | — | — | `@oas-ui/ui/feedback/hover-card` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-offline` | feedback | `feedback/offline` | ⛔ 不 SSR | client-only | — | — | ✅ | — | ✅ | — | ✅/✅ |
-| `oas-page-loading` | feedback | `feedback/page-loading` | ⛔ 不 SSR | pending | — | — | ✅ | — | ✅ | — | ✅/✅ |
+| `oas-page-loading` | feedback | `feedback/page-loading` | ✅ 白名单 | — | — | `@oas-ui/ui/feedback/page-loading` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-share-sheet` | overlay | `overlay/share-sheet` | ⛔ 不 SSR | client-only | — | — | ✅ | — | ✅ | — | ✅/✅ |
 | `oas-curtain` | overlay | `overlay/curtain` | ⛔ 不 SSR | client-only | — | — | ✅ | — | ✅ | — | ✅/✅ |
 | `oas-drag` | overlay | `overlay/drag` | ⛔ 不 SSR | client-only | — | — | ✅ | — | ✅ | — | ✅/✅ |

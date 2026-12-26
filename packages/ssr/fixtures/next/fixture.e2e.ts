@@ -79,6 +79,8 @@ const HOSTS = {
   'code-button': 'oas-code-button',
   'search-bar': 'oas-search-bar',
   'rolling-text': 'oas-rolling-text',
+  'number-keyboard': 'oas-number-keyboard',
+  'page-loading': 'oas-page-loading',
 } as const
 
 /** 各宿主在禁 JS 快照 shadow 内应可见的固定演示文本（safe-area/status-bar 为纯 CSS 占位单独验几何） */
@@ -105,6 +107,8 @@ const SNAPSHOT_TEXT: Record<string, string> = {
   rank: '选项乙',
   'chips-input': 'a@example.com',
   'rolling-text': '123.45',
+  'number-keyboard': '1234567890',
+  'page-loading': '数据加载中',
 }
 
 /** 读自定义元素 shadow root 的文本（DSD 解析后与升级后都可用） */

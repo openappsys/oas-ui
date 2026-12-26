@@ -186,13 +186,17 @@ const SAMPLE_ATTRS: Partial<Record<WhiteListTag, Record<string, string>>> = {
   'oas-code-button': { cooldown: '30', loading: '' },
   'oas-search-bar': { value: '机械键盘', placeholder: '搜索商品名称' },
   'oas-rolling-text': { value: '1234.5', precision: '2', 'prefix-text': '¥', 'suffix-text': '元' },
+  // B 类收口 2 件：number-keyboard 必须开 random 触发洗牌路径（验证 isSsrRuntime 闸门跳过洗牌），
+  // page-loading 必须带 open 触发遮罩/面板/进度或骨架主输出路径与 portal 拒挂分支
+  'oas-number-keyboard': { random: '', value: '12', 'extra-key': 'X' },
+  'oas-page-loading': { open: '', mode: 'progress', text: '数据加载中', value: '64' },
 }
 
 describe('全白名单快照确定性（穷尽实测）', () => {
-  // timeout 30s：205 tag × 两次最小渲染是全 CPU 型串行工作，空闲 ~1.4s，但全量套件并发负载下
+  // timeout 30s：207 tag × 两次最小渲染是全 CPU 型串行工作，空闲 ~1.4s，但全量套件并发负载下
   // 5s 阈值反复超时（rehearse 实抓）——本测试断言快照确定性而非性能（性能有 perf 系列门禁），
   // 阈值只防挂死。
-  it('每个白名单 tag 最小渲染两次逐字节一致（205 tag 穷尽）', { timeout: 30_000 }, async () => {
+  it('每个白名单 tag 最小渲染两次逐字节一致（207 tag 穷尽）', { timeout: 30_000 }, async () => {
     const nondeterministic: string[] = []
     for (const tag of WHITELIST) {
       const attrs = SAMPLE_ATTRS[tag] ?? {}

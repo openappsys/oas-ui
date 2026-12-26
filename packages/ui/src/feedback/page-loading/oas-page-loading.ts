@@ -320,6 +320,12 @@ export class OASPageLoading extends OASElement {
     this.portalSession = session
   }
 
+  /** 真水合：复用遮罩与面板骨架（跳过 shadow 重建）；open 态由紧随的 update() 决定是否建客户端 portal 会话 */
+  protected override hydrate(): boolean {
+    this.bind()
+    return true
+  }
+
   override disconnectedCallback(): void {
     // open 态断连回收 portal 会话（不留孤儿宿主）
     this.portalSession?.destroy()

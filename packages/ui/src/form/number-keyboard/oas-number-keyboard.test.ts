@@ -474,3 +474,57 @@ describe('OASNumberKeyboard 触觉反馈', () => {
     del.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true, pointerId: 1, button: 0 }))
   })
 })
+
+describe('OASNumberKeyboard SSR 渲染段洗牌闸门（isSsrRuntime）', () => {
+  it('__OAS_SSR__ 为 true 时 random 开态也直出自然序且两实例 innerHTML 逐字节一致，恢复后客户端新实例正常排列', () => {
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    const prev = w.__OAS_SSR__
+    const created: OASNumberKeyboard[] = []
+    try {
+      w.__OAS_SSR__ = true
+      const a = mount({ random: '' })
+      const b = mount({ random: '' })
+      created.push(a, b)
+      const natural = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']
+      expect(digitKeys(a).map((el) => el.dataset.key)).toEqual(natural)
+      expect(digitKeys(b).map((el) => el.dataset.key)).toEqual(natural)
+      expect(a.shadowRoot!.innerHTML).toBe(b.shadowRoot!.innerHTML)
+    } finally {
+      if (prev === undefined) delete w.__OAS_SSR__
+      else w.__OAS_SSR__ = prev
+      for (const el of created) el.remove()
+    }
+    // 客户端（__OAS_SSR__ 已复位）：random 开态渲染出完整 10 个数字排列（真随机具体顺序不断言防偶合抖动）
+    const clientEl = mount({ random: '' })
+    expect(
+      digitKeys(clientEl)
+        .map((el) => el.dataset.key)
+        .sort(),
+    ).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'])
+    clientEl.remove()
+  })
+})
+
+describe('OASNumberKeyboard 客户端洗牌真发生锁（stub Math.random）', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    document.body.innerHTML = ''
+  })
+
+  it('random 开态在客户端 update 构造键序时真实调用 Math.random 洗牌：键序不等于自然序且集合守恒非空', () => {
+    // 固定 Math.random 返回 0：Fisher-Yates 每次 j=0 交换，产生确定性非自然排列（如 [2,3,...,0,1] 族），消除随机偶合
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0)
+    try {
+      const el = mount({ random: '' })
+      const order = digitKeys(el).map((b) => b.dataset.key ?? '')
+      expect(order).toHaveLength(10)
+      expect(order.every((k) => k !== '')).toBe(true)
+      expect([...order].sort()).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'])
+      expect(order).not.toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'])
+      expect(spy).toHaveBeenCalledTimes(9) // 10 个元素 Fisher-Yates 恰调用 9 次随机数（证明走的是洗牌而非静态模板）
+      el.remove()
+    } finally {
+      spy.mockRestore()
+    }
+  })
+})

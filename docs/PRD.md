@@ -57,6 +57,15 @@
 
 ---
 
+## 未发布：SSR 条件 B 类收口 2 件转正（207 白名单，A/B 类可转正清单清零）
+
+- 目标：把仅剩的 2 件「条件可转正」组件按用户授权的三标尺语义决定落地转正（205 → 207）——至此 `not-ssr.ts` 不再存在「可转正」类别，只剩 C 类 50 件（真不能 SSR）与 enhancement 1 件。
+- 形态：① `oas-number-keyboard` = 方案甲（通行做法「服务端确定性 + 客户端增强」）：SSR 渲染段 `isSsrRuntime()` 闸门跳过 `Math.random` 洗牌直出自然序（照 `oas-ecard` 先例），快照逐字节一致；浏览器 upgrade 后 `update()` 真随机洗牌（安全语义 = 每次客户端挂载真随机，SSR 不参与；无 JS 时键盘完整可用）。② `oas-page-loading` = 方案甲（与 `oas-modal` open 直出同构）：核实既有 `mountOverlayPortal` SSR 拒挂守卫已使 open 快照按 `portal="off"` 语义原位直出（`.mask` 留 shadow、不建会话），仅补最小 `hydrate()`（bind 缓存 + 结构校验守卫）。
+- 边界与不做项：不改变两件任何交互/视觉逻辑（4 处行为等价精简仅为压缩 cdn 边际至 +3 B，均有全测试网验证）；number-keyboard 无 JS 下键序非随机属文档已声明边界；page-loading 默认 portal 的客户端会话建立/回收为升级后行为，SSR 不承诺。
+- 验收：`packages/ssr` 209 单测、`ssr:check` 258 = 207 + 51、DSD 三引擎 e2e 28 + 6、fixture 33 宿主全量（astro 先重建）、全量 `pnpm test` 17360、`release:check:test` 344、typecheck/build 等价路径/exports/api/docs/qa/llms/perf 全绿；cdn.js 边际 +3 B（A/B 归因），余量 +5 B 贴线 WARN 如实（发布收口统一处理档位/基线）；独立三标尺审核可收口（0 阻塞）；审后断言加固落地一项：`number-keyboard` 洗牌 stub 强断言（`Math.random` 可控序列 + Fisher-Yates 9 次调用计数，锁「客户端洗牌真发生」防恒自然序假绿，反写 RED 实证）；`page-loading` hydrate 结构守卫因 2 B 预算冲突撤回（`oas-icon` 水合先例本无结构守卫，守卫属 Minor 加固不值得破预算或动档位，撤回后双档 PASS）。
+
+---
+
 ## 未发布：SSR 白名单扩批二——表单与交易收尾 12 件转正（205 白名单，A 类清零）
 
 - 目标：完成 A 类剩余 12 件转正（193 → 205），`not-ssr.ts` 的 A 类（可转正）登记清零——至此不 SSR 清单只剩 B 类 2 件（待语义决定）、C 类 50 件（真不能 SSR）与 enhancement 1 件，白名单覆盖达 205/258。

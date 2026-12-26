@@ -173,3 +173,46 @@ describe('OASPageLoading 文案与动效', () => {
     expect(styleText(el)).toMatch(/\.spinner svg,\s*\.row\s*\{\s*animation: none/)
   })
 })
+
+describe('OASPageLoading SSR 原位 open 与客户端 portal 会话', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('__OAS_SSR__ 段 open 原位直出不建 portal；回到客户端 update 建 portal 会话，close() 拆会话并单发 oas-close', () => {
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    const prev = w.__OAS_SSR__
+    const el = new OASPageLoading()
+    el.setAttribute('open', '')
+    el.setAttribute('text', '数据加载中')
+    try {
+      w.__OAS_SSR__ = true
+      document.body.appendChild(el)
+      expect(el.shadowRoot!.querySelector('[part="mask"]') !== null).toBe(true)
+      expect(document.querySelector('[data-oas-page-loading-portal]') === null).toBe(true)
+      expect(el.shadowRoot!.querySelector('[part="label"]')?.textContent).toBe('数据加载中')
+    } finally {
+      if (prev === undefined) delete w.__OAS_SSR__
+      else w.__OAS_SSR__ = prev
+    }
+
+    // 客户端 update（与浏览器 upgrade 后 connectedCallback 的 update 同路径）：建立 portal 会话搬出遮罩
+    el.requestUpdate()
+    expect(el.shadowRoot!.querySelector('[part="mask"]') === null).toBe(true)
+    const portalHost = document.querySelector('[data-oas-page-loading-portal]')
+    expect(portalHost !== null && document.body.contains(portalHost)).toBe(true)
+
+    let closeCount = 0
+    let lastMode = ''
+    el.addEventListener('oas-close', (e) => {
+      closeCount += 1
+      lastMode = (e as CustomEvent<{ mode: string }>).detail.mode
+    })
+    el.close()
+    expect(closeCount).toBe(1)
+    expect(lastMode).toBe('spinner')
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(document.querySelector('[data-oas-page-loading-portal]') === null).toBe(true)
+    el.remove()
+  })
+})
