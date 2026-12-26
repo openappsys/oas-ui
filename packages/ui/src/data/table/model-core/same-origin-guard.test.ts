@@ -230,4 +230,37 @@ describe('同源接线静态守卫（model-core 白名单 + oas-table 薄壳）'
       expect(specs, `类型导入/叶子正例必放：${code}`).not.toContain(OAS_TABLE_HOST_JS)
     }
   })
+
+  // ⑤ 定高窗口纯数学只走叶子 virtual-window.ts（D2 减重批② C1a）：
+  // `computeVirtualWindow` 是不依赖 DOM/组件态的纯函数；`oas-table.ts` 若从 `oas-virtual-list.js`
+  // 值导入它，preserveModules 会把整份 OASVirtualList 组件类与样式（连同 json-array.js）拖进默认 table 链。
+  const VIRTUAL_LIST_COMPONENT_JS = resolve(dirname(TABLE_DIR), 'virtual-list', 'oas-virtual-list.js')
+  const VIRTUAL_WINDOW_LEAF_JS = resolve(dirname(TABLE_DIR), 'virtual-list', 'virtual-window.js')
+
+  it('⑤ oas-table.ts 对 oas-virtual-list.js 零值导入，定高窗口函数从 virtual-window.js 叶子消费', () => {
+    const src = readFileSync(OAS_TABLE, 'utf8')
+    const valueSpecs = valueImportSpecifiers(src).map((s) => resolve(dirname(OAS_TABLE), s))
+    expect(valueSpecs, 'oas-table.ts 不得值导入 oas-virtual-list.js（应引纯叶子 virtual-window.js）').not.toContain(
+      VIRTUAL_LIST_COMPONENT_JS,
+    )
+    expect(valueSpecs, 'oas-table.ts 应从 virtual-window.js 叶子值导入 computeVirtualWindow').toContain(
+      VIRTUAL_WINDOW_LEAF_JS,
+    )
+  })
+
+  it('扫描器自测：oas-table 对 oas-virtual-list 导入正反例（值导入/动态字面量必抓，import type 与叶子放行）', () => {
+    const fromTableDir = (code: string): string[] => valueImportSpecifiers(code).map((s) => resolve(TABLE_DIR, s))
+    for (const code of [
+      "import { computeVirtualWindow } from '../virtual-list/oas-virtual-list.js'",
+      "import('../virtual-list/oas-virtual-list.js')",
+    ]) {
+      expect(fromTableDir(code), `反例必抓：${code}`).toContain(VIRTUAL_LIST_COMPONENT_JS)
+    }
+    for (const code of [
+      "import type { OASVirtualList } from '../virtual-list/oas-virtual-list.js'",
+      "import { computeVirtualWindow } from '../virtual-list/virtual-window.js'",
+    ]) {
+      expect(fromTableDir(code), `正例必放：${code}`).not.toContain(VIRTUAL_LIST_COMPONENT_JS)
+    }
+  })
 })

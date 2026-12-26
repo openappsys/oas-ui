@@ -1,7 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { devWarn } from '../../shared/dev-warn.js'
 import { isRtl } from '../../shared/direction.js'
-import { computeVirtualWindow } from '../virtual-list/oas-virtual-list.js'
+import { computeVirtualWindow } from '../virtual-list/virtual-window.js'
 import type { OASVirtualList } from '../virtual-list/oas-virtual-list.js'
 // 运行时容忍 JSON 字符串的数据通道归一（同 gantt/resource 口径：框架把静态 attribute 当
 // property 写入宿主时，setter 收到的是 JSON 字符串而非数组）

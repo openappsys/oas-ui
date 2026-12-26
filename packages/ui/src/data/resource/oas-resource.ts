@@ -14,7 +14,7 @@ import {
   windowCovered,
 } from '../../shared/window-data.js'
 import type { RangeRequestDetail, WindowRequestDetail, WindowRequestReason } from '../../shared/window-data.js'
-import { computeVirtualWindow } from '../virtual-list/oas-virtual-list.js'
+import { computeVirtualWindow } from '../virtual-list/virtual-window.js'
 import { formatToken, getWeekStart, isoWeek, toISODate } from '../../form/calendar/date-grid.js'
 import { resolveLocale } from '../../shared/resolve-locale.js'
 // 算法核（levelResources）已抽核至 level/ 子路径：本模块保持 re-export（桶导出与

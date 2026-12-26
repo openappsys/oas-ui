@@ -27,7 +27,7 @@ import {
   type WindowRequestDetail,
   type WindowRequestReason,
 } from '../../shared/window-data.js'
-import { computeVirtualWindow } from '../virtual-list/oas-virtual-list.js'
+import { computeVirtualWindow } from '../virtual-list/virtual-window.js'
 
 const STYLE = `
 :host {

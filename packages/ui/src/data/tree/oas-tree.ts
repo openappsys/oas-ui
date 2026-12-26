@@ -4,7 +4,7 @@ import { isRtl } from '../../shared/direction.js'
 import { normalizeSizeStrict, ALL_SIZES } from '../../shared/size.js'
 // 注册 oas-virtual-list（OASVirtualList 仅作类型用，需裸 import 保住注册副作用）
 import '../virtual-list/index.js'
-import { computeVirtualWindow } from '../virtual-list/oas-virtual-list.js'
+import { computeVirtualWindow } from '../virtual-list/virtual-window.js'
 import type { OASVirtualList } from '../virtual-list/index.js'
 // 服务端行窗口协议（windowed 模式）：与宿主交换根节点区间的共享契约（类型 + 纯工具），
 // 与 oas-table 同源（tree 是层级数据，窗口只对根节点切片，见类注释）

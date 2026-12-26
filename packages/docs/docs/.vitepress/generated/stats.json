@@ -2,7 +2,7 @@
   "components": 195,
   "cdnGzipKB": 926.1,
   "locales": 16,
-  "tests": 19285,
+  "tests": 19287,
   "version": "2.7.2",
   "perf": {
     "cdnGzipKB": 926.1,
