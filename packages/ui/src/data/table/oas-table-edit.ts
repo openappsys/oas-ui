@@ -2,10 +2,10 @@ import { isImeKeyEvent } from '@oas-ui/core/ime'
 import type { ReactiveController } from '@oas-ui/core/oas-element'
 import { editPath } from '@oas-ui/icons/icons/edit'
 import type { EditOption, TableValidationRule, TableColumn, TableEditCapability } from './oas-table.js'
-import { isTruthyCell } from './oas-table.js'
-// 行内交互宿主排除清单：双击进编辑判定与行点击共用同一份（单一事实来源，
-// 见 oas-table-interactive.js 的维护纪律注释——库内新增交互型组件须同步该清单）
-import { ROW_INTERACTIVE_EXCLUSION } from './oas-table-interactive.js'
+// 行内交互宿主排除清单 + checkbox 真值判定：双击进编辑判定与行点击共用同一份排除清单，
+// checkbox 展示与编辑初值/提交共用同一份 isTruthyCell（单一事实来源，均居零依赖共享叶子；
+// 勿从 oas-table.js 值导入——会把宿主核心子图拖进 edit L3 按需链，守卫见 same-origin-guard.test.ts）
+import { ROW_INTERACTIVE_EXCLUSION, isTruthyCell } from './oas-table-interactive.js'
 // 行键计算（数据层同源工具：row-key 缺失时按行对象缓存 JSON.stringify 回退）
 import { rowKeyValue } from './model-core/row-key.js'
 

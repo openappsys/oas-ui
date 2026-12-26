@@ -6,6 +6,9 @@
  * body（否则点单元格内嵌浮层触发重建，会把刚打开的浮层销毁成默认关闭）；
  * ②可编辑表格双击不进编辑（把内嵌控件的连点误判为「双击编辑」会误入编辑态）。
  * oas-table.ts 与 oas-table-edit.ts（L3 能力包，独立按需入口）共用本模块。
+ * 同口径收编 `isTruthyCell`（checkbox 列展示与编辑初值/提交归一化共用）：纯函数零依赖，
+ * 居本叶子避免编辑能力包为取值判定值导入宿主核心 `oas-table.ts`（会把宿主渲染/样式/导出/
+ * 行模型整棵子图拖进 `data/table/edit` L3 按需链）。
  *
  * 常量放独立叶子模块而非从 oas-table.ts 导出：编辑能力包（data/table/edit 子路径）
  * 与其宿主核心（data/table）保持「能力包 → 共享叶子 → 宿主核心」的依赖方向——编辑
@@ -117,4 +120,9 @@ export function isInteractiveEvent(event: Event): boolean {
     if (node.matches(ROW_INTERACTIVE_EXCLUSION)) return true
   }
   return false
+}
+
+/** checkbox 列值归一化（布尔/数字/字符串形态统一判定勾选态） */
+export function isTruthyCell(raw: unknown): boolean {
+  return raw === true || raw === 1 || raw === 'true' || raw === '1' || raw === 'on'
 }

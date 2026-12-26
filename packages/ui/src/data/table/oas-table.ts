@@ -15,7 +15,7 @@ import {
 import { computePosition, getViewportRect } from '../../overlay/floating/index.js'
 import { registeredTableCapabilities, onTableCapabilityRegistered, hasTableCapability } from './oas-table-capability.js'
 // 行内交互宿主排除清单（行点击/双击编辑共用的单一事实来源，含维护纪律注释）
-import { ROW_INTERACTIVE_EXCLUSION } from './oas-table-interactive.js'
+import { ROW_INTERACTIVE_EXCLUSION, isTruthyCell } from './oas-table-interactive.js'
 import { syncTableCaption } from './caption.js'
 // 导出：CSV / Excel 纯序列化 + 下载通道（与渲染解耦，见 oas-table-export.ts）
 import {
@@ -8157,11 +8157,6 @@ function dateCellText(raw: unknown, timezone: string | null): string {
   const d = raw instanceof Date ? raw : new Date(raw as string | number)
   if (Number.isNaN(d.getTime())) return String(raw)
   return datePartInTimezone(d, timezone)
-}
-
-/** checkbox 列值归一化（布尔/数字/字符串形态统一判定勾选态） */
-export function isTruthyCell(raw: unknown): boolean {
-  return raw === true || raw === 1 || raw === 'true' || raw === '1' || raw === 'on'
 }
 
 /** 0-100 夹取（progress 展示/提交共用） */

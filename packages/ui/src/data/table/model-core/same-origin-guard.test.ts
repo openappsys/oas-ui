@@ -12,7 +12,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 const TABLE_DIR = resolve(__dirname, '..')
 const MODEL_CORE_DIR = join(TABLE_DIR, 'model-core')
@@ -58,6 +58,46 @@ const SHELL_WIRING = [
   /visibleFlat\s+as\s+visibleFlatModel/,
   /from\s*['"]\.\/model-core\/index\.js['"]/,
 ]
+
+const OAS_TABLE_HOST_JS = OAS_TABLE.replace(/\.ts$/, '.js')
+
+/**
+ * 提取「值导入 / 值再导出」的 specifier（剥离 `import type` / `export type` 整句与
+ * `{ type X }` 内联类型项；副作用 `import './x.js'` 与字面量动态 `import('./x.js')`
+ * 属值加载/懒加载值引用）。`import type` 引用编译期擦除，不构成运行时依赖，不算值导入。
+ */
+function valueImportSpecifiers(raw: string): string[] {
+  const src = raw
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/[^\n]*/g, '')
+    .replace(/(^|[;\r\n])[ \t]*import\s+type\s[^'"\r\n]*?from\s*['"][^'"]*['"][ \t]*;?/g, '$1')
+    .replace(/(^|[;\r\n])[ \t]*export\s+type\s[^'"\r\n]*?from\s*['"][^'"]*['"][ \t]*;?/g, '$1')
+  const out: string[] = []
+  for (const m of src.matchAll(/import\s*['"]([^'"]+)['"]/g)) out.push(m[1]!)
+  // 字面量动态 import('...') 同样拉入模块图（size.mjs 静态链口径不跟动态 import，
+  // 但运行时按需仍会加载宿主核心——依赖方向守卫对字面量动态导入一并拦截）
+  for (const m of src.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) out.push(m[1]!)
+  const clauseRe = /\b(?:import|export)\s+((?:(?!\b(?:import|export)\b)[^'";])*?)\s+from\s*['"]([^'"]+)['"]/g
+  for (const m of src.matchAll(clauseRe)) {
+    const clause = m[1]!.trim()
+    const spec = m[2]!
+    if (clause.startsWith('type ')) continue
+    const brace = /\{([^}]*)\}/.exec(clause)
+    if (!brace) {
+      // 默认导入或 * as 命名空间导入：必为值导入
+      if (clause !== '') out.push(spec)
+      continue
+    }
+    const nonType = brace[1]!
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s !== '' && !s.startsWith('type ') && s !== 'type')
+    // 花括号外若另有默认导入前缀（`import X, { type Y }`）同样是值导入
+    const beforeBrace = clause.slice(0, brace.index).replace(/,$/, '').trim()
+    if (nonType.length > 0 || beforeBrace !== '') out.push(spec)
+  }
+  return out
+}
 
 describe('同源接线静态守卫（model-core 白名单 + oas-table 薄壳）', () => {
   it('① model-core/** 全部 import 仅同目录相对导入（数据层零反向依赖/零外部依赖）', () => {
@@ -132,6 +172,62 @@ describe('同源接线静态守卫（model-core 白名单 + oas-table 薄壳）'
         SHELL_IMPLEMENTATION_PATTERNS.some((p) => p.re.test(line)),
         `合法形态不误伤：${line}`,
       ).toBe(false)
+    }
+  })
+
+  // ④ edit 能力包零值导入宿主核心（2026-12-26 减重批 D2）：
+  // `oas-table-edit.ts` 曾因复用 `isTruthyCell` 从 `./oas-table.js` 做值导入，把 8337 行宿主核心
+  // 连同样式/导出/行模型等 19 个独占文件（~54 KB gzip）拖进 `data/table/edit` L3 按需链。
+  // 共享叶子（oas-table-interactive.ts）承载该纯函数后，edit 链对 oas-table.ts 只保留 `import type`。
+  const EDIT_CAPABILITY_FILES = [
+    'oas-table-edit.ts',
+    'oas-table-interactive.ts',
+    'oas-table-capability.ts',
+    'edit/index.ts',
+  ] as const
+
+  it('④ edit 能力包/共享叶子对宿主核心 oas-table.js 零值导入（仅允许 import type）', () => {
+    const bad: string[] = []
+    for (const rel of EDIT_CAPABILITY_FILES) {
+      const file = join(TABLE_DIR, rel)
+      const src = readFileSync(file, 'utf8')
+      for (const spec of valueImportSpecifiers(src)) {
+        if (resolve(dirname(file), spec) === OAS_TABLE_HOST_JS) {
+          bad.push(`${rel} → 值导入/再导出 '${spec}'（宿主核心不得进 edit L3 静态链）`)
+        }
+      }
+    }
+    expect(bad, 'edit 能力包对 oas-table.ts 只允许 import type（值导入会拖入整棵宿主核心子图）').toEqual([])
+  })
+
+  it('扫描器自测：值导入提取器抓值导入/副作用导入/动态字面量/混合命名，放行 import type / export type / 全 type 命名 / 变量动态导入', () => {
+    const hostHitCases = [
+      "import { isTruthyCell } from './oas-table.js'",
+      "import './oas-table.js'",
+      "import('./oas-table.js')",
+      "import Table from './oas-table.js'",
+      "import * as T from './oas-table.js'",
+      "import { type TableColumn, isTruthyCell } from './oas-table.js'",
+      "import Table, { type TableColumn } from './oas-table.js'",
+      "export { isTruthyCell } from './oas-table.js'",
+    ]
+    for (const code of hostHitCases) {
+      const specs = valueImportSpecifiers(code).map((s) => resolve(TABLE_DIR, s))
+      expect(specs, `值导入反例必抓：${code}`).toContain(OAS_TABLE_HOST_JS)
+    }
+
+    const typeOnlyCases = [
+      "import type { TableColumn } from './oas-table.js'",
+      "export type { TableColumn, EditOption } from './oas-table.js'",
+      "import { type TableColumn, type EditOption } from './oas-table.js'",
+      "export { type TableColumn } from './oas-table.js'",
+      "import { isTruthyCell } from './oas-table-interactive.js'",
+      // 变量形态运行时才能判定，靠 e2e 模块加载断言兜底
+      'import(spec)',
+    ]
+    for (const code of typeOnlyCases) {
+      const specs = valueImportSpecifiers(code).map((s) => resolve(TABLE_DIR, s))
+      expect(specs, `类型导入/叶子正例必放：${code}`).not.toContain(OAS_TABLE_HOST_JS)
     }
   })
 })

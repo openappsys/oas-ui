@@ -2,7 +2,14 @@
 
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { isSpecConsoleNoise, routeDistModules, up, waitForTableMutationQuiet } from './helpers'
+import {
+  DIST_IMPORTMAP,
+  fixtureThemeCss,
+  isSpecConsoleNoise,
+  routeDistModules,
+  up,
+  waitForTableMutationQuiet,
+} from './helpers'
 
 // 遗留流程套件：table 过滤面板/单元格浮层 portal 缺省开启后，本套件维持原位路径覆盖
 // （浮层驻留组件 shadow，shadow 作用域几何断言才成立）。portal 流由 table-portal.spec.ts 覆盖。
@@ -6961,4 +6968,130 @@ test('table 分页条 zh 文案：landmark 可访问名回落「分页」+ 页�
   // zh 文案：页导航按钮 aria-label「上一页 / 下一页」（pagination.prev / pagination.next）
   await expect(pag.locator('[part="prev"]'), 'prev 按钮 aria 应为 zh「上一页」').toHaveAttribute('aria-label', '上一页')
   await expect(pag.locator('[part="next"]'), 'next 按钮 aria 应为 zh「下一页」').toHaveAttribute('aria-label', '下一页')
+})
+
+// D2 减重批①回归锁：edit L3 独立按需链不得为共享纯函数值导入宿主核心 oas-table.js
+// （曾把 19 个宿主核心独占文件 / ~54 KB gzip 拖进 edit 链）；同时锁 checkbox 展示与编辑
+// 初值/取消路径的 isTruthyCell 同源语义（'on' 进编辑必须显示开、取消不改写数据）。
+test('data/table/edit L3 闭包不加载宿主 oas-table.js 子图，加载宿主后 checkbox 展示/编辑/取消语义一致', async ({
+  page,
+}) => {
+  const issues: string[] = []
+  page.on('pageerror', (e) => issues.push(`pageerror: ${e.message}`))
+  page.on('console', (m) => {
+    if (m.type() !== 'error' && m.type() !== 'warning') return
+    const text = m.text()
+    if (isSpecConsoleNoise(text) || text.includes('was preloaded using link preload')) return
+    issues.push(`${m.type()}: ${text}`)
+  })
+  await serveBuiltUi(page)
+  const loadedUiPaths: string[] = []
+  page.on('request', (req) => {
+    const pathname = new URL(req.url()).pathname
+    if (pathname.startsWith('/__qa_dist_ui__/')) loadedUiPaths.push(pathname)
+  })
+  await page.route('**/__qa_edit_l3_boundary__', (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${fixtureThemeCss()}</style><script type="importmap">${DIST_IMPORTMAP}</script></head><body></body></html>`,
+    }),
+  )
+  await page.goto('/__qa_edit_l3_boundary__', { waitUntil: 'domcontentloaded' })
+
+  // 第一段：只 import edit L3 子路径（不 import 宿主 table 入口）
+  const editorTags = await page.evaluate(async (editUrl: string) => {
+    await import(editUrl)
+    return {
+      switchDefined: customElements.get('oas-switch') !== undefined,
+      selectDefined: customElements.get('oas-select') !== undefined,
+    }
+  }, '/__qa_dist_ui__/data/table/edit/index.js')
+  expect(editorTags, 'edit L3 闭包自注册 switch/select 编辑器').toEqual({ switchDefined: true, selectDefined: true })
+  expect(loadedUiPaths, 'edit 控制器模块在闭包内加载').toContain('/__qa_dist_ui__/data/table/oas-table-edit.js')
+  expect(loadedUiPaths, '共享叶子模块在闭包内加载').toContain('/__qa_dist_ui__/data/table/oas-table-interactive.js')
+  expect(loadedUiPaths, '仅加载 edit L3 时不得拉入宿主核心 oas-table.js').not.toContain(
+    '/__qa_dist_ui__/data/table/oas-table.js',
+  )
+  expect(loadedUiPaths, '宿主样式 features.js 亦随宿主核心留在表外侧').not.toContain(
+    '/__qa_dist_ui__/data/table/style/features.js',
+  )
+
+  // 第二段：显式 import 宿主 table 入口后挂载 checkbox 列（证明第一段负向断言非空转——同页确实能加载宿主）
+  await page.evaluate(async (tableUrl: string) => {
+    await import(tableUrl)
+    await customElements.whenDefined('oas-table')
+  }, '/__qa_dist_ui__/data/table/index.js')
+  expect(loadedUiPaths, '显式加载宿主入口后宿主核心 oas-table.js 确实被加载').toContain(
+    '/__qa_dist_ui__/data/table/oas-table.js',
+  )
+
+  await page.evaluate(() => {
+    const el = document.createElement('oas-table') as HTMLElement & {
+      columns: Array<Record<string, unknown>>
+      data: Array<Record<string, unknown>>
+    }
+    el.id = 'qa-edit-leaf-table'
+    el.setAttribute('row-key', 'key')
+    el.setAttribute('editable', '')
+    el.columns = [{ key: 'flag', title: '开关', type: 'checkbox', editable: true }]
+    el.data = [
+      { key: 'r1', flag: 'on' },
+      { key: 'r2', flag: 0 },
+      { key: 'r3', flag: 'true' },
+    ]
+    document.body.appendChild(el)
+  })
+  await up(page, '#qa-edit-leaf-table')
+
+  const displayMarks = await page.evaluate(() => {
+    const el = document.querySelector('#qa-edit-leaf-table') as HTMLElement
+    const root = el.shadowRoot as ShadowRoot
+    return [...root.querySelectorAll('tr.row td[data-col="flag"]')].map((td) => {
+      const mark = td.querySelector('.type-check-on, .type-check-off')
+      return `${mark?.classList.contains('type-check-on') ? 'on' : 'off'}:${mark?.textContent ?? ''}`
+    })
+  })
+  expect(displayMarks, 'checkbox 展示对 "on" / 0 / "true" 与 isTruthyCell 同口径').toEqual(['on:✓', 'off:—', 'on:✓'])
+
+  // 'on' 行进编辑：oas-switch 编辑器必须以 value='true' 开态呈现
+  await page.evaluate(() => {
+    const el = document.querySelector('#qa-edit-leaf-table') as HTMLElement
+    const td = el.shadowRoot?.querySelector('tr.row td[data-col="flag"]') as HTMLElement
+    td.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }))
+  })
+  await page.waitForFunction(
+    () => {
+      const el = document.querySelector('#qa-edit-leaf-table') as HTMLElement | null
+      return el?.shadowRoot?.querySelector('td[data-col="flag"] oas-switch.cell-editor') != null
+    },
+    undefined,
+    { polling: 250 },
+  )
+  const editorState = await page.evaluate(() => {
+    const el = document.querySelector('#qa-edit-leaf-table') as HTMLElement
+    const ed = el.shadowRoot?.querySelector('td[data-col="flag"] oas-switch.cell-editor') as HTMLElement & {
+      value?: string
+    }
+    return { attrValue: ed.getAttribute('value'), propValue: String(ed.value) }
+  })
+  expect(editorState, "'on' 初值进编辑须为开态（不可误判 off 致提交翻值）").toEqual({
+    attrValue: 'true',
+    propValue: 'true',
+  })
+
+  // 取消路径（Escape）：退出编辑态、零提交、行数据保持 'on'
+  await page.evaluate(() => {
+    const el = document.querySelector('#qa-edit-leaf-table') as HTMLElement
+    const ed = el.shadowRoot?.querySelector('td[data-col="flag"] oas-switch.cell-editor') as HTMLElement
+    ed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+  })
+  const afterCancel = await page.evaluate(() => {
+    const el = document.querySelector('#qa-edit-leaf-table') as HTMLElement & {
+      data: Array<Record<string, unknown>>
+    }
+    const editing = el.shadowRoot?.querySelector('oas-switch.cell-editor') !== null
+    return { editing, firstFlag: el.data[0]?.flag }
+  })
+  expect(afterCancel, 'Escape 取消后退出编辑态且数据不被改写').toEqual({ editing: false, firstFlag: 'on' })
+  expect(issues, '全流程 console/pageerror 零告警').toEqual([])
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isInteractiveEvent } from './oas-table-interactive.js'
+import { isInteractiveEvent, isTruthyCell } from './oas-table-interactive.js'
 
 /** 构造一个事件并指定 composedPath（happy-dom 的 composedPath 由真实 DOM 决定，这里直接打桩） */
 function eventWithPath(path: EventTarget[]): Event {
@@ -52,5 +52,21 @@ describe('isInteractiveEvent', () => {
     td.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true, composed: true }))
     expect(result).toBe(false)
     card.remove()
+  })
+})
+
+// isTruthyCell 单一事实源在共享叶子本模块：宿主 oas-table.ts 仅内部 import 消费、不再兼容再导出
+// （避免非公开模块多出源码未导出的 d.ts 声明面）；展示与编辑两侧行为由各自组件用例与本纯函数用例共同锁定。
+describe('isTruthyCell（共享叶子唯一事实源：checkbox 展示与编辑初值判定同口径）', () => {
+  it('真值形态（true / 1 / "true" / "1" / "on"）全部判 true', () => {
+    for (const v of [true, 1, 'true', '1', 'on']) {
+      expect(isTruthyCell(v), `isTruthyCell(${JSON.stringify(v)})`).toBe(true)
+    }
+  })
+
+  it('非真值形态（false / 0 / 2 / "false" / "0" / 空串 / null / undefined / 对象）判 false', () => {
+    for (const v of [false, 0, 2, 'false', '0', '', null, undefined, {}, []]) {
+      expect(isTruthyCell(v), `isTruthyCell(${JSON.stringify(v)})`).toBe(false)
+    }
   })
 })
