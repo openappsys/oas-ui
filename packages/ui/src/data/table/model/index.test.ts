@@ -12,6 +12,8 @@ import * as core from '../model-core/index.js'
 describe('公开入口壳 re-export 与实现本体一致', () => {
   it('值导出逐名一致', () => {
     expect(Object.keys(publicFace).sort()).toEqual(Object.keys(core).sort())
+    // 单一事实源引用同一性：computeRowModel 经桶与经公开壳导出的是同一函数引用（非包装副本）
+    expect(publicFace.computeRowModel).toBe(core.computeRowModel)
   })
 
   it('管道入口可从公开面直接调用（冒烟）', () => {

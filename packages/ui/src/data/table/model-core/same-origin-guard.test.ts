@@ -103,7 +103,8 @@ describe('同源接线静态守卫（model-core 白名单 + oas-table 薄壳）'
   it('① model-core/** 全部 import 仅同目录相对导入（数据层零反向依赖/零外部依赖）', () => {
     const files = readdirSync(MODEL_CORE_DIR).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
     // 文件数精确断言：新文件进入 model-core 时红灯提醒维护者过一遍本守卫
-    expect(files.length, '扫描面与 model-core 实际文件数一致').toBe(9)
+    // （2026-12-26 批③：computeRowModel 实现迁入纯叶子 pipeline.ts，桶 index.ts 只保留再导出，9 → 10 经审后登记）
+    expect(files.length, '扫描面与 model-core 实际文件数一致').toBe(10)
     const bad: string[] = []
     for (const f of files) {
       const src = readFileSync(join(MODEL_CORE_DIR, f), 'utf8')
@@ -261,6 +262,71 @@ describe('同源接线静态守卫（model-core 白名单 + oas-table 薄壳）'
       "import { computeVirtualWindow } from '../virtual-list/virtual-window.js'",
     ]) {
       expect(fromTableDir(code), `正例必放：${code}`).not.toContain(VIRTUAL_LIST_COMPONENT_JS)
+    }
+  })
+
+  // ⑥ model-core/index.ts 纯桶壳守卫（D2 减重批③ table/model 链）：
+  // index.ts 既是 vite.config.ts collectEntries 收集的入口，若含本地函数实现（曾含 computeRowModel），
+  // 则任何只为 computeRowModel 而来的消费者（data/table/model/index.js）都会把整份 index.js 桶的
+  // 19 名 re-export 样板一并拉进链。实现抽至 pipeline.ts 后桶只留 import/export 再导出，rolldown 直达叶子。
+  const BARE_BARREL_FORBIDDEN_PATTERNS: Array<{ re: RegExp; why: string }> = [
+    { re: /\b(?:function|class)\s+[A-Za-z_$]/, why: '桶文件不得含本地 function/class 实现声明' },
+    {
+      re: /\bnew\s+(?:Set|Map|WeakMap|WeakSet)\s*(?:<[\w\s,|&.'"\[\]<>]+>)?\s*\(/,
+      why: '桶文件不得含本地容器实例（Set/Map/WeakMap/WeakSet，含泛型形态）',
+    },
+    {
+      // 纯再导出桶只允许 import / export / export type：任何 const/let 局部绑定（含箭头、function 表达式及带类型标注写法）均越界
+      re: /\b(?:const|let)\s+[A-Za-z_$][\w$]*/,
+      why: '桶文件不得含 const/let 局部声明（含局部箭头 / function 函数绑定）',
+    },
+  ]
+  function localBarrelImplHits(raw: string): string[] {
+    const src = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+    const hits: string[] = []
+    for (const p of BARE_BARREL_FORBIDDEN_PATTERNS) if (p.re.test(src)) hits.push(p.why)
+    return hits
+  }
+
+  it('⑥ model-core/index.ts 纯再导出桶壳（零本地函数/类/容器态），computeRowModel 由 pipeline.ts 导出', () => {
+    const barrelSrc = readFileSync(join(MODEL_CORE_DIR, 'index.ts'), 'utf8')
+    expect(localBarrelImplHits(barrelSrc), 'model-core/index.ts 须保持纯再导出桶壳（实现外置叶子）').toEqual([])
+    expect(barrelSrc.includes('computeRowModel'), '桶必须继续导出 computeRowModel').toBe(true)
+    expect(valueImportSpecifiers(barrelSrc), '桶必须值导入 computeRowModel 自 ./pipeline.js').toContain('./pipeline.js')
+    const pipeSrc = readFileSync(join(MODEL_CORE_DIR, 'pipeline.ts'), 'utf8')
+    expect(/\bexport\s+function\s+computeRowModel\b/.test(pipeSrc), 'pipeline.ts 必须导出 computeRowModel').toBe(true)
+  })
+
+  it('扫描器自测：纯桶检测器抓 function/class/容器/const 函数回流反例（含泛型 new 与箭头/function 表达式），放行纯桶与类型导出', () => {
+    const badCases = [
+      'function computeRowModel(x) { return x }',
+      'export function computeRowModel(x) { return x }',
+      'class Pipeline {}',
+      'const EMPTY_SET = new Set()',
+      // 本轮加固新增：泛型容器构造（含嵌套泛型）与 WeakMap/WeakSet 补全
+      'const s = new Set<string>()',
+      'const m = new Map<string, Set<number>>()',
+      'const wm = new WeakMap<object, string>()',
+      'const ws = new WeakSet<object>()',
+      // 本轮加固新增：const/let 局部函数（箭头与 function 表达式、带类型标注）
+      'const f = () => {}',
+      'const f = function() {}',
+      'const fn: (x: unknown) => unknown = (x) => x',
+      'let g = async (x: number) => x',
+    ]
+    for (const code of badCases) {
+      expect(localBarrelImplHits(code), `桶回流反例必抓：${code}`).not.toEqual([])
+    }
+    const legalBarrel = [
+      "import { computeRowModel } from './pipeline.js'\nexport { computeRowModel }",
+      "export { buildFlat } from './group.js'\nexport type { RowModelInput } from './types.js'",
+      "import type { RowModelInput, RowModelResult } from './types.js'\nexport type { RowModelInput, RowModelResult }",
+    ]
+    for (const code of legalBarrel) {
+      expect(
+        localBarrelImplHits(code),
+        `纯桶正例必放（含真实桶 import/export/export type 形态）0 命中：${code}`,
+      ).toEqual([])
     }
   })
 })

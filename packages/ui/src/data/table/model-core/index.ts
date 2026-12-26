@@ -60,6 +60,7 @@ import {
   type SortAttrs,
 } from './sort.js'
 import { visibleFlat } from './visible.js'
+import { computeRowModel } from './pipeline.js'
 import type {
   DataColumnType,
   DataColumn,
@@ -116,53 +117,4 @@ export type {
   SortAttrs,
   SortDirection,
   SortState,
-}
-
-/** 模块级只读空集合（expanded / collapsedGroups 缺省值） */
-const EMPTY_SET: ReadonlySet<string> = new Set()
-
-/**
- * 行模型管道入口：过滤 → 排序 → 分页切片 → 分组 → 展平 → 可见集，一次算齐全部派生值。
- *
- * - `serverModel: true`：本地过滤与本地排序整体跳过（服务端已按当前条件返回当前页
- *   切片，data 原样透传）；分页切片仍由调用方输入描述（外部分页口径）。
- * - `pagination.total` 在场 = 外部分页口径：data 即当前页切片，只排序不切片，
- *   total 直通输出；缺省 = 内部切片模式。
- * - 纯函数：不改写入参（data / filters / sorters 等均不被修改），无 DOM 副作用；
- *   超页钳制只产出 `clampedCurrent` / `clamped` 建议值。
- */
-function computeRowModel<T extends Record<string, unknown>>(input: RowModelInput<T>): RowModelResult<T> {
-  const serverModel = input.serverModel === true
-  // server「全有或全无」：排序/过滤输入整体作废（与组件 renderSorts / 过滤跳过同口径）
-  const sorts = serverModel ? [] : (input.sorters ?? [])
-  const filters = serverModel ? {} : (input.filters ?? {})
-  const rowKey = input.rowKey ?? 'key'
-  const groupBy = input.grouping?.by ?? ''
-  const display = computeDisplayRoots<T>({
-    data: input.data,
-    columns: input.columns,
-    filterValues: filters,
-    sorts,
-    pagination: input.pagination ?? null,
-    serverModel,
-  })
-  const flat = buildFlat(display.pageRows as Array<Record<string, unknown>>, input.columns, {
-    sorts,
-    rowKey,
-    groupBy,
-    groupEmptyLabel: input.groupEmptyLabel,
-  })
-  const visible = visibleFlat(flat, input.expanded ?? EMPTY_SET, rowKey, input.collapsedGroups ?? EMPTY_SET)
-  return {
-    roots: display.roots,
-    fullRoots: display.fullRoots,
-    pageRows: display.pageRows,
-    total: display.total,
-    pageSize: display.pageSize,
-    pageCount: display.pageCount,
-    clampedCurrent: display.clampedCurrent,
-    clamped: display.clamped,
-    flat,
-    visible,
-  }
 }
