@@ -31,10 +31,20 @@ description: 单选/多选互斥的按钮组：单选组用 radio 语义、多�
 
 ## 禁用
 
-项级 `disabled: true` 禁选；禁用项不参与键盘导航。
+项级 `disabled: true` 禁选；禁用项不参与键盘导航。宿主级 `disabled` 属性整组禁用（自身显式禁用，或经 config-provider 全局禁用注入继承）：全部项置灰、点击与方向键都不响应、不派发 `oas-change`：
 
 <DemoBlock title="禁用项">
   <oas-toggle-group items='[{"label":"可编辑","value":"editable"},{"label":"只读","value":"readonly","disabled":true},{"label":"可删除","value":"deletable"}]'></oas-toggle-group>
+</DemoBlock>
+
+<DemoBlock title="整组禁用（disabled，可切换）">
+  <oas-space size="small" direction="vertical">
+    <oas-toggle-group id="tg-host-disabled" disabled value="week" items='[{"label":"日","value":"day"},{"label":"周","value":"week"},{"label":"月","value":"month"}]'></oas-toggle-group>
+    <oas-space size="small">
+      <oas-button id="tg-host-disabled-toggle" size="small">解除禁用</oas-button>
+      <span id="tg-host-disabled-out" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">整组禁用中：全部项置灰，点击与方向键都不响应</span>
+    </oas-space>
+  </oas-space>
 </DemoBlock>
 
 ## 受控选中（value）
@@ -385,6 +395,27 @@ onMounted(() => {
     renderStatus()
   })
   document.getElementById('tg-status-submit')?.addEventListener('click', renderStatus)
+
+  // 整组禁用切换：宿主写 / 摘 disabled 属性即时生效（与 config-provider 全局禁用注入同一通道）
+  const hostDisabled = document.getElementById('tg-host-disabled')
+  const hostDisabledToggle = document.getElementById('tg-host-disabled-toggle')
+  const hostDisabledOut = document.getElementById('tg-host-disabled-out')
+  const renderHostDisabled = () => {
+    if (!hostDisabled || !hostDisabledOut || !hostDisabledToggle) return
+    if (hostDisabled.hasAttribute('disabled')) {
+      hostDisabledOut.textContent = '整组禁用中：全部项置灰，点击与方向键都不响应'
+      hostDisabledToggle.textContent = '解除禁用'
+    } else {
+      hostDisabledOut.textContent = '已恢复：点击项试试，oas-change 照常派发'
+      hostDisabledToggle.textContent = '重新禁用'
+    }
+  }
+  hostDisabledToggle?.addEventListener('click', () => {
+    if (!hostDisabled) return
+    if (hostDisabled.hasAttribute('disabled')) hostDisabled.removeAttribute('disabled')
+    else hostDisabled.setAttribute('disabled', '')
+    renderHostDisabled()
+  })
 })
 </script>
 

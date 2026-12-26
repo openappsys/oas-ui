@@ -328,6 +328,20 @@ round / abs / floor / ceil / formatDate / dateAdd`（共 20 个；`iif` 惰性�
   <span id="sf-questionnaire-output" style="display: block; margin-top: 8px; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)"></span>
 </DemoBlock>
 
+## 整表禁用（disabled）
+
+`disabled` 属性整表禁用：经内核表单链路下发到全部字段控件与数组增删按钮（自身显式禁用，或经 config-provider 全局禁用注入继承），表单退化为只读展示当前值：
+
+<DemoBlock title="整表禁用（disabled，可切换）">
+  <div style="width: 100%; max-width: 640px">
+    <oas-schema-form id="sf-host-disabled" disabled style="width: 100%"></oas-schema-form>
+    <oas-space style="margin-top: 12px; display: flex">
+      <oas-button id="sf-host-disabled-toggle" size="small">解除禁用</oas-button>
+      <span id="sf-host-disabled-out" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">整表禁用中：字段控件与数组增删按钮都不可用</span>
+    </oas-space>
+  </div>
+</DemoBlock>
+
 ## 空态与容错
 
 `schema` 缺失/非法、根节点不是 object、零字段都会给出占位文案（非空白渲染），编译错误原因写在占位元素
@@ -1102,6 +1116,41 @@ onMounted(() => {
     widget.addEventListener('oas-values-change', (e) => {
       out.textContent = `当前值：${JSON.stringify(e.detail.values)}（自定义 widget 经 reader 进值收集）`
     })
+    })
+
+    // ---- 整表禁用：schema 走 property 通道注入，disabled 由宿主按钮切换 ----
+    onUpgraded(document.getElementById('sf-host-disabled'), () => {
+      const disabledForm = document.getElementById('sf-host-disabled')
+      if (!disabledForm) return
+      disabledForm.schema = {
+        type: 'object',
+        properties: {
+          name: { type: 'string', title: '姓名' },
+          plan: { type: 'string', title: '套餐', enum: ['basic', 'pro'] },
+        },
+      }
+      disabledForm.initialValues = { name: '示例用户', plan: 'basic' }
+    })
+    const sfDisabledToggle = document.getElementById('sf-host-disabled-toggle')
+    const sfDisabledOut = document.getElementById('sf-host-disabled-out')
+    // 整表禁用切换：宿主写 / 摘 disabled 属性即时生效（与 config-provider 全局禁用注入同一通道）
+    const renderSfDisabled = () => {
+      const disabledForm = document.getElementById('sf-host-disabled')
+      if (!disabledForm || !sfDisabledOut || !sfDisabledToggle) return
+      if (disabledForm.hasAttribute('disabled')) {
+        sfDisabledOut.textContent = '整表禁用中：字段控件与数组增删按钮都不可用'
+        sfDisabledToggle.textContent = '解除禁用'
+      } else {
+        sfDisabledOut.textContent = '已恢复：字段可正常输入、改选'
+        sfDisabledToggle.textContent = '重新禁用'
+      }
+    }
+    sfDisabledToggle?.addEventListener('click', () => {
+      const disabledForm = document.getElementById('sf-host-disabled')
+      if (!disabledForm) return
+      if (disabledForm.hasAttribute('disabled')) disabledForm.removeAttribute('disabled')
+      else disabledForm.setAttribute('disabled', '')
+      renderSfDisabled()
     })
   })
 })

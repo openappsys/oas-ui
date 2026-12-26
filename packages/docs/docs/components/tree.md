@@ -148,6 +148,18 @@ tree.setAttribute('expanded', localStorage.getItem(KEY) ?? '[]') // 初始回灌
 - 节点 `disableCheckbox: true`：复选框禁用且不进级联；
 - 组件级 `disabled` 属性：整树禁交互（只读展示树）。
 
+组件级禁用可动态切换（宿主写 / 摘 `disabled` 属性即时生效，config-provider 全局禁用注入走同一通道）：
+
+<DemoBlock title="整树禁用（disabled，可切换）">
+  <div style="width: 100%">
+    <oas-tree id="tree-host-disabled" disabled checkable expanded='["p"]' data='[{"key":"p","label":"根节点","children":[{"key":"p-1","label":"子节点 1"},{"key":"p-2","label":"子节点 2"}]}]'></oas-tree>
+    <oas-space size="small" style="margin-top: var(--oas-space-2)">
+      <oas-button id="tree-host-disabled-toggle" size="small">解除禁用</oas-button>
+      <span id="tree-host-disabled-out" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">整树禁用中：点选 / 展开 / 勾选都不响应</span>
+    </oas-space>
+  </div>
+</DemoBlock>
+
 ## 命令式方法与滚动
 
 <DemoBlock title="全部展开 / 收起 / 定位">
@@ -733,6 +745,27 @@ onMounted(() => {
     explorerTree.setAttribute('data', JSON.stringify(rename(data)))
     if (explorerPath) explorerPath.textContent = `已选中：${label}`
     syncCrumb(key)
+  })
+
+  // 整树禁用切换：宿主写 / 摘 disabled 属性即时生效（与 config-provider 全局禁用注入同一通道）
+  const treeDisabled = document.getElementById('tree-host-disabled')
+  const treeDisabledToggle = document.getElementById('tree-host-disabled-toggle')
+  const treeDisabledOut = document.getElementById('tree-host-disabled-out')
+  const renderTreeDisabled = () => {
+    if (!treeDisabled || !treeDisabledOut || !treeDisabledToggle) return
+    if (treeDisabled.hasAttribute('disabled')) {
+      treeDisabledOut.textContent = '整树禁用中：点选 / 展开 / 勾选都不响应'
+      treeDisabledToggle.textContent = '解除禁用'
+    } else {
+      treeDisabledOut.textContent = '已恢复：点选、展开子节点、勾选都照常工作'
+      treeDisabledToggle.textContent = '重新禁用'
+    }
+  }
+  treeDisabledToggle?.addEventListener('click', () => {
+    if (!treeDisabled) return
+    if (treeDisabled.hasAttribute('disabled')) treeDisabled.removeAttribute('disabled')
+    else treeDisabled.setAttribute('disabled', '')
+    renderTreeDisabled()
   })
 })
 </script>

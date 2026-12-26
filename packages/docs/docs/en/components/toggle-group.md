@@ -31,10 +31,20 @@ With `multiple`, it becomes multi-select (`role="group"` + `checkbox`); `value` 
 
 ## Disabled
 
-Item-level `disabled: true` disables that item; disabled items are skipped in keyboard navigation.
+Item-level `disabled: true` disables that item; disabled items are skipped in keyboard navigation. The host-level `disabled` attribute disables the whole group (explicitly set, or inherited through the config-provider global disable injection): every item greys out, clicks and arrow keys stop responding, and no `oas-change` is dispatched:
 
 <DemoBlock title="Disabled items">
   <oas-toggle-group items='[{"label":"Editable","value":"editable"},{"label":"Readonly","value":"readonly","disabled":true},{"label":"Deletable","value":"deletable"}]'></oas-toggle-group>
+</DemoBlock>
+
+<DemoBlock title="Whole-group disabled (disabled, toggleable)">
+  <oas-space size="small" direction="vertical">
+    <oas-toggle-group id="tg-host-disabled" disabled value="week" items='[{"label":"Day","value":"day"},{"label":"Week","value":"week"},{"label":"Month","value":"month"}]'></oas-toggle-group>
+    <oas-space size="small">
+      <oas-button id="tg-host-disabled-toggle" size="small">Re-enable</oas-button>
+      <span id="tg-host-disabled-out" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">Whole group disabled: every item is greyed out; clicks and arrow keys do not respond</span>
+    </oas-space>
+  </oas-space>
 </DemoBlock>
 
 ## Controlled Selection (value)
@@ -385,6 +395,28 @@ onMounted(() => {
     renderStatus()
   })
   document.getElementById('tg-status-submit')?.addEventListener('click', renderStatus)
+
+  // Whole-group disabled toggle: writing / removing the disabled attribute takes effect
+  // immediately (same channel as the config-provider global disable injection)
+  const hostDisabled = document.getElementById('tg-host-disabled')
+  const hostDisabledToggle = document.getElementById('tg-host-disabled-toggle')
+  const hostDisabledOut = document.getElementById('tg-host-disabled-out')
+  const renderHostDisabled = () => {
+    if (!hostDisabled || !hostDisabledOut || !hostDisabledToggle) return
+    if (hostDisabled.hasAttribute('disabled')) {
+      hostDisabledOut.textContent = 'Whole group disabled: every item is greyed out; clicks and arrow keys do not respond'
+      hostDisabledToggle.textContent = 'Re-enable'
+    } else {
+      hostDisabledOut.textContent = 'Re-enabled: click an item — oas-change dispatches as usual'
+      hostDisabledToggle.textContent = 'Disable again'
+    }
+  }
+  hostDisabledToggle?.addEventListener('click', () => {
+    if (!hostDisabled) return
+    if (hostDisabled.hasAttribute('disabled')) hostDisabled.removeAttribute('disabled')
+    else hostDisabled.setAttribute('disabled', '')
+    renderHostDisabled()
+  })
 })
 </script>
 

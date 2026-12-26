@@ -28,8 +28,14 @@ const DEMO_OVERRIDE: Record<string, string> = {
 }
 // 同一目录多组件：dir -> 额外组件名（如 space 目录内的 oas-compact，demo 页共用 space.md）
 const DIR_EXTRA: Record<string, string[]> = { space: ['compact'] }
-// CSS-only 属性（只被 :host([x]) 规则消费、不经 getAttr/hasAttr，正则扫描不到）显式登记补覆盖
-const SUPPLEMENT_ATTRS: Record<string, string[]> = { compact: ['block'] }
+// CSS-only 属性（只被 :host([x]) 规则消费、不经 getAttr/hasAttr，正则扫描不到）与
+// 特殊通道属性（组件 JS 无属性名字符串读取点）显式登记补覆盖——主组件与 DIR_EXTRA 额外组件共用
+const SUPPLEMENT_ATTRS: Record<string, string[]> = {
+  compact: ['block'],
+  // schema-form 的 disabled：observedAttributes 登记 + forwardFormAttributes 表级透传给内核
+  // oas-form（禁用链路复用 form 内核），不走 4 个 helper、不调 injectDisabled，正则扫不到
+  'schema-form': ['disabled'],
+}
 // Light DOM 增强型组件（直接 extends HTMLElement，不经 OASElement 的 getAttr/emit 封装，
 // 正则扫描抓不到能力）：能力面显式登记。value/expanded/label/items 为全部公开属性，
 // oas-expand-change 为全部公开事件。
@@ -55,6 +61,9 @@ function extractCaps(files: string[]): { attrs: string[]; events: string[] } {
     // data-* 是组件内部数据通道（组下发/状态镜像等），HTML 规范保留，不算公开 API，不要求 demo
     if (!a[1]!.startsWith('data-')) attrs.add(a[1]!)
   }
+  // injectDisabled() 消费 disabled 属性（config-provider 全局禁用继承判定点，无参调用——
+  // 正则扫不到属性名字符串；与 scripts/api-docs/scan.mjs ATTR_HELPERS 同口径）：命中即登记 disabled
+  if (/\binjectDisabled\(\)/.test(body)) attrs.add('disabled')
   const events = new Set<string>()
   for (const a of body.matchAll(/emit\(\s*['"`]([a-z-]+)['"`]/g)) events.add('oas-' + a[1]!)
   return { attrs: [...attrs].sort(), events: [...events].sort() }
@@ -76,13 +85,15 @@ function buildManifest(): Record<string, ManifestEntry> {
     const name = d.split('/').pop()!
     const demoName = DEMO_OVERRIDE[name] || name
     const caps = extractCaps(walkTs(abs))
-    // Light DOM 组件：正则扫描（getAttr/emit 封装）不适用，用显式登记的能力面
+    // Light DOM 组件：正则扫描（getAttr/emit 封装）不适用，用显式登记的能力面；
+    // 登记补覆盖属性合并去重（主组件与额外组件共用 SUPPLEMENT_ATTRS）
     const override = LIGHT_DOM_CAPS[name]
+    const mergedAttrs = [...new Set([...(override ? override.attrs : caps.attrs), ...(SUPPLEMENT_ATTRS[name] ?? [])])]
     manifest[name] = {
       tag: TAG_OVERRIDE[name] || `oas-${name}`,
       demo: existsSync(join(DOCS_DIR, `${demoName}.md`)) ? demoName : null,
       imperative: IMPERATIVE.has(name),
-      attrs: override ? [...override.attrs] : caps.attrs,
+      attrs: mergedAttrs.sort(),
       events: override ? [...override.events] : caps.events,
     }
     // 同目录额外组件（oas-compact 等）：能力按各自类文件提取，demo 页与主组件一致

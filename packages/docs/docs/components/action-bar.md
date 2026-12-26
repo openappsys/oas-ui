@@ -40,6 +40,23 @@ description: "底部命令条 + 读数井（容器 role=\"group\" + aria-label�
   <p id="ab-btn-out" style="margin: var(--oas-space-2) 0 0; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">点「录制」观察 oas-action 反馈与 active 态切换（宿主回写演示）。</p>
 </DemoBlock>
 
+## 禁用按钮（disabled）
+
+`disabled` 禁用单个命令按钮：透传原生禁用（禁点、禁聚焦）+ `aria-disabled` 同步；config-provider 全局禁用注入走同一通道：
+
+<DemoBlock title="禁用按钮（disabled，可切换）">
+  <div style="width: 100%">
+    <oas-action-bar>
+      <oas-action-bar-button id="ab-disabled-btn" value="export" disabled>导出</oas-action-bar-button>
+      <oas-action-bar-button value="preview">预览</oas-action-bar-button>
+    </oas-action-bar>
+  </div>
+  <oas-space size="small" style="margin-top: var(--oas-space-2)">
+    <oas-button id="ab-disabled-toggle" size="small">解除禁用</oas-button>
+    <span id="ab-disabled-out" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">导出按钮禁用中：不可点击、不可聚焦</span>
+  </oas-space>
+</DemoBlock>
+
 ## 表体（theme）
 
 `theme="charcoal"`（默认，恒深表面）/ `"dark"`（恒深·深档）/ `"light"`（主题本色）三表体；恒深表面走 `--oas-color-ink*` 语义 token，不随宿主主题翻转（transport 条视觉锚点）。
@@ -171,6 +188,27 @@ onMounted(() => {
     // 受控回写：宿主把提议帧号写回 frames，时间码读数随之推进
     tcWell.setAttribute('frames', String(e.detail.frames))
     tcOut.textContent = `oas-seek 已派发：frames=${e.detail.frames}（已回写，时间码同步推进）`
+  })
+
+  // 禁用按钮切换：宿主写 / 摘 disabled 属性即时生效（与 config-provider 全局禁用注入同一通道）
+  const abDisabledBtn = document.getElementById('ab-disabled-btn')
+  const abDisabledToggle = document.getElementById('ab-disabled-toggle')
+  const abDisabledOut = document.getElementById('ab-disabled-out')
+  const renderAbDisabled = () => {
+    if (!abDisabledBtn || !abDisabledOut || !abDisabledToggle) return
+    if (abDisabledBtn.hasAttribute('disabled')) {
+      abDisabledOut.textContent = '导出按钮禁用中：不可点击、不可聚焦'
+      abDisabledToggle.textContent = '解除禁用'
+    } else {
+      abDisabledOut.textContent = '已恢复：点「导出」会照常派发 oas-action'
+      abDisabledToggle.textContent = '重新禁用'
+    }
+  }
+  abDisabledToggle?.addEventListener('click', () => {
+    if (!abDisabledBtn) return
+    if (abDisabledBtn.hasAttribute('disabled')) abDisabledBtn.removeAttribute('disabled')
+    else abDisabledBtn.setAttribute('disabled', '')
+    renderAbDisabled()
   })
 })
 </script>

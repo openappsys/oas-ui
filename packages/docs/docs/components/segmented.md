@@ -24,6 +24,18 @@ description: "单选的线性分段选择器，用于轻度筛选 / 切换视图
   <oas-segmented options='[{"label":"启用","value":"on"},{"label":"禁用","value":"off","disabled":true},{"label":"仅读","value":"ro","disabled":true}]'></oas-segmented>
 </DemoBlock>
 
+宿主级 `disabled` 属性禁用整个分段控件（自身显式禁用，或经 config-provider 全局禁用注入继承）：全部项置灰、改选与方向键都不响应、不派发 `oas-change`：
+
+<DemoBlock title="整组禁用（disabled，可切换）">
+  <oas-space direction="vertical" size="small">
+    <oas-segmented id="seg-host-disabled" disabled value="week" options='[{"label":"日","value":"day"},{"label":"周","value":"week"},{"label":"月","value":"month"}]'></oas-segmented>
+    <oas-space size="small">
+      <oas-button id="seg-host-disabled-toggle" size="small">解除禁用</oas-button>
+      <span id="seg-host-disabled-out" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">整组禁用中：全部项置灰，改选与方向键都不响应</span>
+    </oas-space>
+  </oas-space>
+</DemoBlock>
+
 ## 尺寸
 
 `size` 支持 `small` / `medium`（默认）/ `large` 三档（对齐输入类控件的尺寸体系；就近跟随 config-provider 的 size 注入）：
@@ -108,6 +120,27 @@ onMounted(() => {
   seg?.addEventListener('oas-change', (e) => {
     const { value } = e.detail
     info.textContent = `当前选中：${value}`
+  })
+
+  // 整组禁用切换：宿主写 / 摘 disabled 属性即时生效（与 config-provider 全局禁用注入同一通道）
+  const hostDisabled = document.getElementById('seg-host-disabled')
+  const hostDisabledToggle = document.getElementById('seg-host-disabled-toggle')
+  const hostDisabledOut = document.getElementById('seg-host-disabled-out')
+  const renderHostDisabled = () => {
+    if (!hostDisabled || !hostDisabledOut || !hostDisabledToggle) return
+    if (hostDisabled.hasAttribute('disabled')) {
+      hostDisabledOut.textContent = '整组禁用中：全部项置灰，改选与方向键都不响应'
+      hostDisabledToggle.textContent = '解除禁用'
+    } else {
+      hostDisabledOut.textContent = '已恢复：点选项试试，oas-change 照常派发'
+      hostDisabledToggle.textContent = '重新禁用'
+    }
+  }
+  hostDisabledToggle?.addEventListener('click', () => {
+    if (!hostDisabled) return
+    if (hostDisabled.hasAttribute('disabled')) hostDisabled.removeAttribute('disabled')
+    else hostDisabled.setAttribute('disabled', '')
+    renderHostDisabled()
   })
 })
 </script>

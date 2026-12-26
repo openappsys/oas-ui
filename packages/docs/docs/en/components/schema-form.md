@@ -380,6 +380,20 @@ is driven by JSON while the questionnaire only handles step navigation and cross
   <span id="sf-questionnaire-output" style="display: block; margin-top: 8px; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)"></span>
 </DemoBlock>
 
+## Whole-form disabled (`disabled`)
+
+The `disabled` attribute disables the whole form: it flows down the core form chain to every field widget and the array add/remove buttons (explicitly set, or inherited through the config-provider global disable injection), leaving the form as a read-only display of the current values:
+
+<DemoBlock title="Whole-form disabled (disabled, toggleable)">
+  <div style="width: 100%; max-width: 640px">
+    <oas-schema-form id="sf-host-disabled" disabled style="width: 100%"></oas-schema-form>
+    <oas-space style="margin-top: 12px; display: flex">
+      <oas-button id="sf-host-disabled-toggle" size="small">Re-enable</oas-button>
+      <span id="sf-host-disabled-out" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">Whole form disabled: field widgets and array add/remove buttons are inert</span>
+    </oas-space>
+  </div>
+</DemoBlock>
+
 ## Empty states
 
 A missing or invalid `schema`, a non-object root, or zero fields all render a placeholder (never an
@@ -1143,6 +1157,42 @@ onMounted(() => {
     widget.addEventListener('oas-values-change', (e) => {
       out.textContent = `values: ${JSON.stringify(e.detail.values)} (custom widget reads through its reader)`
     })
+    })
+
+    // ---- Whole-form disabled: schema injected through the property channel, disabled toggled by the host button ----
+    onUpgraded(document.getElementById('sf-host-disabled'), () => {
+      const disabledForm = document.getElementById('sf-host-disabled')
+      if (!disabledForm) return
+      disabledForm.schema = {
+        type: 'object',
+        properties: {
+          name: { type: 'string', title: 'Name' },
+          plan: { type: 'string', title: 'Plan', enum: ['basic', 'pro'] },
+        },
+      }
+      disabledForm.initialValues = { name: 'Sample user', plan: 'basic' }
+    })
+    const sfDisabledToggle = document.getElementById('sf-host-disabled-toggle')
+    const sfDisabledOut = document.getElementById('sf-host-disabled-out')
+    // Whole-form disabled toggle: writing / removing the disabled attribute takes effect
+    // immediately (same channel as the config-provider global disable injection)
+    const renderSfDisabled = () => {
+      const disabledForm = document.getElementById('sf-host-disabled')
+      if (!disabledForm || !sfDisabledOut || !sfDisabledToggle) return
+      if (disabledForm.hasAttribute('disabled')) {
+        sfDisabledOut.textContent = 'Whole form disabled: field widgets and array add/remove buttons are inert'
+        sfDisabledToggle.textContent = 'Re-enable'
+      } else {
+        sfDisabledOut.textContent = 'Re-enabled: fields accept typing and selection as usual'
+        sfDisabledToggle.textContent = 'Disable again'
+      }
+    }
+    sfDisabledToggle?.addEventListener('click', () => {
+      const disabledForm = document.getElementById('sf-host-disabled')
+      if (!disabledForm) return
+      if (disabledForm.hasAttribute('disabled')) disabledForm.removeAttribute('disabled')
+      else disabledForm.setAttribute('disabled', '')
+      renderSfDisabled()
     })
   })
 })

@@ -147,6 +147,18 @@ Use `field-names` (a JSON object mapping the keys `key`/`label`/`children`/`disa
 - Node `disableCheckbox: true`: the checkbox is disabled and skipped by the cascade;
 - Component-level `disabled`: disables all interaction on the whole tree (read-only tree).
 
+Component-level disabling can be toggled dynamically (writing / removing the `disabled` attribute takes effect immediately; the config-provider global disable injection uses the same channel):
+
+<DemoBlock title="Whole-tree disabled (disabled, toggleable)">
+  <div style="width: 100%">
+    <oas-tree id="tree-host-disabled" disabled checkable expanded='["p"]' data='[{"key":"p","label":"Root","children":[{"key":"p-1","label":"Child 1"},{"key":"p-2","label":"Child 2"}]}]'></oas-tree>
+    <oas-space size="small" style="margin-top: var(--oas-space-2)">
+      <oas-button id="tree-host-disabled-toggle" size="small">Re-enable</oas-button>
+      <span id="tree-host-disabled-out" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">Whole tree disabled: select / expand / check all stop responding</span>
+    </oas-space>
+  </div>
+</DemoBlock>
+
 ## Imperative Methods and Scrolling
 
 <DemoBlock title="Expand all / collapse all / locate a node">
@@ -738,6 +750,28 @@ onMounted(() => {
     explorerTree.setAttribute('data', JSON.stringify(rename(data)))
     if (explorerPath) explorerPath.textContent = `Selected: ${label}`
     syncCrumb(key)
+  })
+
+  // Whole-tree disabled toggle: writing / removing the disabled attribute takes effect
+  // immediately (same channel as the config-provider global disable injection)
+  const treeDisabled = document.getElementById('tree-host-disabled')
+  const treeDisabledToggle = document.getElementById('tree-host-disabled-toggle')
+  const treeDisabledOut = document.getElementById('tree-host-disabled-out')
+  const renderTreeDisabled = () => {
+    if (!treeDisabled || !treeDisabledOut || !treeDisabledToggle) return
+    if (treeDisabled.hasAttribute('disabled')) {
+      treeDisabledOut.textContent = 'Whole tree disabled: select / expand / check all stop responding'
+      treeDisabledToggle.textContent = 'Re-enable'
+    } else {
+      treeDisabledOut.textContent = 'Re-enabled: selecting, expanding children and checking all work as usual'
+      treeDisabledToggle.textContent = 'Disable again'
+    }
+  }
+  treeDisabledToggle?.addEventListener('click', () => {
+    if (!treeDisabled) return
+    if (treeDisabled.hasAttribute('disabled')) treeDisabled.removeAttribute('disabled')
+    else treeDisabled.setAttribute('disabled', '')
+    renderTreeDisabled()
   })
 })
 </script>

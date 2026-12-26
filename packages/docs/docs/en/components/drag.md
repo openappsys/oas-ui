@@ -108,6 +108,30 @@ With a `handle` slot only the handle starts a drag; the rest of the block keeps 
   <span id="dg-snap-out-en" style="display: block; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)"></span>
 </DemoBlock>
 
+## Disabled (`disabled`)
+
+`disabled` turns dragging off: pointer and keyboard both stop working, the focus stop (`tabindex`) is removed, and the disabled cursor signals the block cannot be dragged; writing / removing the attribute switches instantly, and the remembered position is unaffected. The config-provider global disable injection uses the same channel:
+
+<DemoBlock title="disabled toggle">
+  <div
+    id="dg-stage-disabled-en"
+    style="position: relative; width: 100%; height: 120px; border: 1px dashed var(--oas-color-border); border-radius: var(--oas-radius-md)"
+  >
+    <oas-drag
+      id="dg-disabled-en"
+      boundary="#dg-stage-disabled-en"
+      disabled
+      style="position: absolute; inset-block-start: 36px; inset-inline-start: 12px"
+    >
+      <span style="display: inline-block; padding: var(--oas-space-2) var(--oas-space-3); background: var(--oas-color-bg-hover); border-radius: var(--oas-radius-md)">Disabled (cannot be dragged)</span>
+    </oas-drag>
+  </div>
+  <oas-space size="small" style="margin-top: var(--oas-space-2)">
+    <oas-button id="dg-disabled-toggle-en" size="small">Re-enable</oas-button>
+    <span id="dg-disabled-out-en" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">Disabled: neither pointer nor keyboard dragging works</span>
+  </oas-space>
+</DemoBlock>
+
 ## Accessibility and interaction contract
 
 - In whole-host mode the host is the focus stop (`tabindex="0"`, accessible name from i18n `drag.label`, hint wired through `aria-describedby`); arrow keys nudge 1px, Shift+arrow 10px, constrained by `axis` and the boundary
@@ -156,6 +180,28 @@ onMounted(() => {
       })
     })
   }
+
+  // Disabled toggle: writing / removing the disabled attribute takes effect immediately
+  // (same channel as the config-provider global disable injection)
+  const dgDisabled = document.getElementById('dg-disabled-en')
+  const dgDisabledToggle = document.getElementById('dg-disabled-toggle-en')
+  const dgDisabledOut = document.getElementById('dg-disabled-out-en')
+  const renderDgDisabled = () => {
+    if (!dgDisabled || !dgDisabledOut || !dgDisabledToggle) return
+    if (dgDisabled.hasAttribute('disabled')) {
+      dgDisabledOut.textContent = 'Disabled: neither pointer nor keyboard dragging works'
+      dgDisabledToggle.textContent = 'Re-enable'
+    } else {
+      dgDisabledOut.textContent = 'Re-enabled: drag the block around — keyboard nudges are back too'
+      dgDisabledToggle.textContent = 'Disable again'
+    }
+  }
+  dgDisabledToggle?.addEventListener('click', () => {
+    if (!dgDisabled) return
+    if (dgDisabled.hasAttribute('disabled')) dgDisabled.removeAttribute('disabled')
+    else dgDisabled.setAttribute('disabled', '')
+    renderDgDisabled()
+  })
 })
 </script>
 

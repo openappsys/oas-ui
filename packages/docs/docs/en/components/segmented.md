@@ -24,6 +24,18 @@ A single-select linear segmented control for light filtering / view switching, `
   <oas-segmented options='[{"label":"Enabled","value":"on"},{"label":"Disabled","value":"off","disabled":true},{"label":"Read-only","value":"ro","disabled":true}]'></oas-segmented>
 </DemoBlock>
 
+The host-level `disabled` attribute disables the whole segmented control (explicitly set, or inherited through the config-provider global disable injection): every item greys out, selection changes and arrow keys stop responding, and no `oas-change` is dispatched:
+
+<DemoBlock title="Whole-group disabled (disabled, toggleable)">
+  <oas-space direction="vertical" size="small">
+    <oas-segmented id="seg-host-disabled" disabled value="week" options='[{"label":"Day","value":"day"},{"label":"Week","value":"week"},{"label":"Month","value":"month"}]'></oas-segmented>
+    <oas-space size="small">
+      <oas-button id="seg-host-disabled-toggle" size="small">Re-enable</oas-button>
+      <span id="seg-host-disabled-out" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">Whole group disabled: every item is greyed out; selection changes and arrow keys do not respond</span>
+    </oas-space>
+  </oas-space>
+</DemoBlock>
+
 ## Sizes
 
 `size` supports `small` / `medium` (default) / `large`, aligned with the input control size system (also follows the config-provider size injection):
@@ -108,6 +120,28 @@ onMounted(() => {
   seg?.addEventListener('oas-change', (e) => {
     const { value } = e.detail
     info.textContent = `Currently selected: ${value}`
+  })
+
+  // Whole-group disabled toggle: writing / removing the disabled attribute takes effect
+  // immediately (same channel as the config-provider global disable injection)
+  const hostDisabled = document.getElementById('seg-host-disabled')
+  const hostDisabledToggle = document.getElementById('seg-host-disabled-toggle')
+  const hostDisabledOut = document.getElementById('seg-host-disabled-out')
+  const renderHostDisabled = () => {
+    if (!hostDisabled || !hostDisabledOut || !hostDisabledToggle) return
+    if (hostDisabled.hasAttribute('disabled')) {
+      hostDisabledOut.textContent = 'Whole group disabled: every item is greyed out; selection changes and arrow keys do not respond'
+      hostDisabledToggle.textContent = 'Re-enable'
+    } else {
+      hostDisabledOut.textContent = 'Re-enabled: click an item — oas-change dispatches as usual'
+      hostDisabledToggle.textContent = 'Disable again'
+    }
+  }
+  hostDisabledToggle?.addEventListener('click', () => {
+    if (!hostDisabled) return
+    if (hostDisabled.hasAttribute('disabled')) hostDisabled.removeAttribute('disabled')
+    else hostDisabled.setAttribute('disabled', '')
+    renderHostDisabled()
   })
 })
 </script>

@@ -40,6 +40,23 @@ Clicking dispatches `oas-action` (detail `{ value, active }` — active is the s
   <p id="ab-btn-out" style="margin: var(--oas-space-2) 0 0; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">Click "Record" to watch the oas-action feedback and the active state flip (host write-back demo).</p>
 </DemoBlock>
 
+## Disabled button (`disabled`)
+
+`disabled` disables a single command button: it maps to the native disabled state (no click, no focus) with `aria-disabled` kept in sync; the config-provider global disable injection uses the same channel:
+
+<DemoBlock title="Disabled button (disabled, toggleable)">
+  <div style="width: 100%">
+    <oas-action-bar>
+      <oas-action-bar-button id="ab-disabled-btn" value="export" disabled>Export</oas-action-bar-button>
+      <oas-action-bar-button value="preview">Preview</oas-action-bar-button>
+    </oas-action-bar>
+  </div>
+  <oas-space size="small" style="margin-top: var(--oas-space-2)">
+    <oas-button id="ab-disabled-toggle" size="small">Re-enable</oas-button>
+    <span id="ab-disabled-out" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">Export is disabled: no click, no focus</span>
+  </oas-space>
+</DemoBlock>
+
 ## Surfaces (theme)
 
 `theme="charcoal"` (default, constant-ink surface) / `"dark"` (constant ink · deep) / `"light"` (theme-native); the constant-ink surfaces use the `--oas-color-ink*` semantic tokens and do not flip with the host theme (transport-bar visual anchor).
@@ -171,6 +188,28 @@ onMounted(() => {
     // Controlled write-back: the host writes the proposed frame number back to frames, advancing the timecode
     tcWell.setAttribute('frames', String(e.detail.frames))
     tcOut.textContent = `oas-seek dispatched: frames=${e.detail.frames} (written back, timecode advanced)`
+  })
+
+  // Disabled button toggle: writing / removing the disabled attribute takes effect immediately
+  // (same channel as the config-provider global disable injection)
+  const abDisabledBtn = document.getElementById('ab-disabled-btn')
+  const abDisabledToggle = document.getElementById('ab-disabled-toggle')
+  const abDisabledOut = document.getElementById('ab-disabled-out')
+  const renderAbDisabled = () => {
+    if (!abDisabledBtn || !abDisabledOut || !abDisabledToggle) return
+    if (abDisabledBtn.hasAttribute('disabled')) {
+      abDisabledOut.textContent = 'Export is disabled: no click, no focus'
+      abDisabledToggle.textContent = 'Re-enable'
+    } else {
+      abDisabledOut.textContent = 'Re-enabled: clicking Export dispatches oas-action as usual'
+      abDisabledToggle.textContent = 'Disable again'
+    }
+  }
+  abDisabledToggle?.addEventListener('click', () => {
+    if (!abDisabledBtn) return
+    if (abDisabledBtn.hasAttribute('disabled')) abDisabledBtn.removeAttribute('disabled')
+    else abDisabledBtn.setAttribute('disabled', '')
+    renderAbDisabled()
   })
 })
 </script>

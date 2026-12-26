@@ -108,6 +108,30 @@ description: 自由拖拽浮块：任意子元素包装成可拖拽块，指针�
   <span id="dg-snap-out" style="display: block; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)"></span>
 </DemoBlock>
 
+## 禁用（disabled）
+
+`disabled` 关闭拖拽：指针与键盘都不生效，焦点停靠点（`tabindex`）同步移除，禁用态光标提示不可拖；写 / 摘属性即时切换，位置记忆不受影响。config-provider 全局禁用注入走同一通道：
+
+<DemoBlock title="disabled 切换">
+  <div
+    id="dg-stage-disabled"
+    style="position: relative; width: 100%; height: 120px; border: 1px dashed var(--oas-color-border); border-radius: var(--oas-radius-md)"
+  >
+    <oas-drag
+      id="dg-disabled"
+      boundary="#dg-stage-disabled"
+      disabled
+      style="position: absolute; inset-block-start: 36px; inset-inline-start: 12px"
+    >
+      <span style="display: inline-block; padding: var(--oas-space-2) var(--oas-space-3); background: var(--oas-color-bg-hover); border-radius: var(--oas-radius-md)">禁用中（拖不动）</span>
+    </oas-drag>
+  </div>
+  <oas-space size="small" style="margin-top: var(--oas-space-2)">
+    <oas-button id="dg-disabled-toggle" size="small">解除禁用</oas-button>
+    <span id="dg-disabled-out" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">禁用中：指针与键盘拖拽都不生效</span>
+  </oas-space>
+</DemoBlock>
+
 ## 无障碍与交互约定
 
 - 整宿主拖拽形态下宿主是焦点停靠点（`tabindex="0"`，可访问名 i18n `drag.label`，操作提示经 `aria-describedby` 关联）；方向键微调 1px，Shift+方向键 10px，受 `axis` 与边界约束
@@ -156,6 +180,27 @@ onMounted(() => {
       })
     })
   }
+
+  // 禁用切换：宿主写 / 摘 disabled 属性即时生效（与 config-provider 全局禁用注入同一通道）
+  const dgDisabled = document.getElementById('dg-disabled')
+  const dgDisabledToggle = document.getElementById('dg-disabled-toggle')
+  const dgDisabledOut = document.getElementById('dg-disabled-out')
+  const renderDgDisabled = () => {
+    if (!dgDisabled || !dgDisabledOut || !dgDisabledToggle) return
+    if (dgDisabled.hasAttribute('disabled')) {
+      dgDisabledOut.textContent = '禁用中：指针与键盘拖拽都不生效'
+      dgDisabledToggle.textContent = '解除禁用'
+    } else {
+      dgDisabledOut.textContent = '已恢复：拖动浮块试试，方向键微调也回来了'
+      dgDisabledToggle.textContent = '重新禁用'
+    }
+  }
+  dgDisabledToggle?.addEventListener('click', () => {
+    if (!dgDisabled) return
+    if (dgDisabled.hasAttribute('disabled')) dgDisabled.removeAttribute('disabled')
+    else dgDisabled.setAttribute('disabled', '')
+    renderDgDisabled()
+  })
 })
 </script>
 
