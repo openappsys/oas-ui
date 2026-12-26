@@ -57,13 +57,13 @@ export default {
       // onMounted 后注册则升级必然晚于水合，对全部组件页确定性成立。
       onMounted(() => {
         import('@oas-ui/ui').then((mod) => {
-          // demo 内联事件（onclick / onoas-*）在全局作用域 eval，需要命令式 API 挂到 window
+          // demo 内联事件（onclick / onoas-*）在全局作用域 eval，需要命令式 API 挂到 window。
+          // 不挂 confirm：与浏览器原生 window.confirm 同名，挂载到 window 会覆盖原生函数且 SPA 路由切换不恢复。
           const w = window as unknown as Record<string, unknown>
           w.message = mod.message
           w.toast = mod.toast
           w.notification = mod.notification
           w.loadingBar = mod.loadingBar
-          w.confirm = mod.confirm
           w.levelResources = mod.levelResources
         })
         // 延迟到首帧，确保 demo 元素已渲染

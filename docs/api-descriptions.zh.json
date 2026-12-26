@@ -1543,7 +1543,7 @@
     "attrs": {
       "no-footer": "隐藏底部操作按钮",
       "no-mask-close": "禁用点击遮罩关闭",
-      "placement": "滑出方向",
+      "placement": "滑出方向：left/right/top/bottom 为物理方向（RTL 不翻转，横向管宽、纵向管高）；start/end 为逻辑方向（start 行首侧：LTR 左 / RTL 右，end 行尾侧：LTR 右 / RTL 左）",
       "size": "预设尺寸档位或具体值：`small`（256px）/ `medium`（378px）/ `large`（736px），或直接写如 `512px`、`40%`",
       "title": "标题文案（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot=\"title\"",
       "label": "可访问名（转发为面板 aria-label）：有可见标题文本时 aria-labelledby 优先、label 作兜底；`no-header` / 标题为空时由它承担名称（否则读屏只播报「对话框」）",

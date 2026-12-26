@@ -8,7 +8,7 @@ A panel that slides in from the screen edge, often used for filters, details, an
 
 ## Four directions
 
-`placement` supports `left` / `right` / `top` / `bottom`. **Horizontal placements manage width; vertical placements manage height** — `width` / `size` controls the panel height for `top` / `bottom`.
+`placement` supports four physical directions `left` / `right` / `top` / `bottom` (not flipped in RTL) and two logical directions `start` / `end` (`start` is the inline-start side: left in LTR, right in RTL; `end` is the inline-end side: right in LTR, left in RTL). **Horizontal placements manage width; vertical placements manage height** — `width` / `size` controls the panel height for `top` / `bottom`.
 
 <DemoBlock title="Four placements">
   <oas-space>
@@ -442,7 +442,7 @@ onMounted(async () => {
 | `no-scroll-lock` | Do not lock body scroll while open | `boolean` | — |
 | `ok-loading` | OK button loading state: spinner + disabled (aria-busy), blocking repeated triggers | `boolean` | — |
 | `ok-text` | OK button text; falls back to locale `drawer.ok` | — | — |
-| `placement` | Slide direction | `string` | `right` |
+| `placement` | Slide direction: left/right/top/bottom are physical (not flipped in RTL; horizontal sets width, vertical sets height); start/end are logical (start = inline-start: left in LTR, right in RTL; end = inline-end: right in LTR, left in RTL) | `string` | `right` |
 | `portal` | Portal switch: defaults to `on` — without `append-to`, opening mounts the mask and panel into a dedicated portal host under `document.body` (or the active fullscreen container) with scoped styles, full slot bridging, and theme/layout context forwarding, then restores them to the component shadow after the close transition; `off` keeps them in the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow (`getRootNode() !== document`) always stay in-place | `string` | `on` |
 | `resizable` | Show the edge resize rail: drag to resize along the main axis (width/height per placement), arrow keys step ±8px, Home/End jump to min/max | `boolean` | — |
 | `resize-max` | Resize upper bound (px, default 1000) | `string` | `1000` |

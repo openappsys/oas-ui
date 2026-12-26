@@ -16,7 +16,11 @@ declare global {
 
 // 等 demo 脚本就绪（openConfirm 在 onMounted 末尾挂到 window）与命令式确认框出现
 async function waitReady(page: Page) {
-  await page.waitForFunction(() => typeof (window as any).openConfirm === 'function', null, { timeout: 10000 })
+  await page.waitForFunction(
+    () => typeof (window as any).openConfirm === 'function' && typeof (window as any).oasConfirm === 'function',
+    null,
+    { timeout: 10000 },
+  )
 }
 
 async function waitModal(page: Page) {
@@ -68,7 +72,7 @@ test('confirm 命令式调用返回 Promise 并渲染对话框（title 吸收 + 
   await waitReady(page)
   await page.evaluate(() => {
     ;(window as any).__result = 'pending'
-    ;(window as any).confirm({ title: '回归测试', content: '删除后不可恢复' }).then(
+    ;(window as any).oasConfirm({ title: '回归测试', content: '删除后不可恢复' }).then(
       () => ((window as any).__result = 'ok'),
       () => ((window as any).__result = 'cancel'),
     )
@@ -119,7 +123,7 @@ test('confirm 点取消与 Esc 均 reject：对话框关闭、Promise 落 cancel
   // 路径一：点取消按钮
   await page.evaluate(() => {
     ;(window as any).__result = 'pending'
-    ;(window as any).confirm({ title: '取消路径' }).then(
+    ;(window as any).oasConfirm({ title: '取消路径' }).then(
       () => ((window as any).__result = 'ok'),
       () => ((window as any).__result = 'cancel'),
     )
@@ -131,7 +135,7 @@ test('confirm 点取消与 Esc 均 reject：对话框关闭、Promise 落 cancel
   // 路径二：Esc 关闭（modal 打开时焦点在对话框内）
   await page.evaluate(() => {
     ;(window as any).__result2 = 'pending'
-    ;(window as any).confirm({ title: 'Esc 路径' }).then(
+    ;(window as any).oasConfirm({ title: 'Esc 路径' }).then(
       () => ((window as any).__result2 = 'ok'),
       () => ((window as any).__result2 = 'cancel'),
     )
@@ -170,4 +174,60 @@ test('confirm 自定义按钮文案：okText/cancelText 渲染进确定/取消�
     null,
     { timeout: 5000 },
   )
+})
+
+test('confirm 文档页不覆盖原生 window.confirm：挂载交互全程与 SPA 卸载离开均保持原生函数', async ({ page }) => {
+  await page.addInitScript(() => {
+    ;(window as any).__nativeConfirmRef = window.confirm
+  })
+
+  for (const url of ['/components/confirm.html', '/en/components/confirm.html']) {
+    await page.goto(url, { waitUntil: 'domcontentloaded' })
+    await up(page, 'oas-button')
+    await waitReady(page)
+    const same = await page.evaluate(() => {
+      const w = window as any
+      return typeof w.confirm === 'function' && w.confirm === w.__nativeConfirmRef
+    })
+    expect(same, `${url} 加载后 window.confirm 仍应为浏览器原生函数`).toBe(true)
+  }
+
+  await page.goto('/components/confirm.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-button')
+  await waitReady(page)
+
+  // 演示按钮真实交互：打开后点确定正常 resolve + 连开三个后清空全部
+  await page.evaluate(() => {
+    const btn = [...document.querySelectorAll('oas-button')].find((b) => (b.textContent || '').includes('打开确认框'))
+    ;(btn as HTMLElement).click()
+  })
+  await waitModal(page)
+  await clickPart(page, 'ok')
+  await page.waitForFunction(() => document.querySelector('body > oas-modal') == null, null, { timeout: 5000 })
+
+  await page.evaluate(() => {
+    const btn = [...document.querySelectorAll('oas-button')].find((b) =>
+      (b.textContent || '').includes('连开三个确认框'),
+    )
+    ;(btn as HTMLElement).click()
+  })
+  await page.waitForFunction(() => document.querySelectorAll('body > oas-modal').length === 3, null, { timeout: 5000 })
+  await page.evaluate(() => {
+    const btn = [...document.querySelectorAll('oas-button')].find((b) => (b.textContent || '').includes('清空全部'))
+    ;(btn as HTMLElement).click()
+  })
+  await page.waitForFunction(() => document.querySelectorAll('body > oas-modal').length === 0, null, { timeout: 5000 })
+
+  const afterInteract = await page.evaluate(() => (window as any).confirm === (window as any).__nativeConfirmRef)
+  expect(afterInteract, '演示交互全程 window.confirm 仍为原生函数').toBe(true)
+
+  // SPA 客户端跳转离开（不整页刷新）：卸载清理演示句柄且原生 window.confirm 不变
+  await page.locator('a[href="/components/drawer"], a[href="/components/drawer.html"]').first().click()
+  await page.waitForURL('**/components/drawer*')
+  await expect.poll(() => page.evaluate(() => typeof (window as any).oasConfirm)).toBe('undefined')
+  const afterSpa = await page.evaluate(
+    () =>
+      (window as any).confirm === (window as any).__nativeConfirmRef && typeof (window as any).confirm === 'function',
+  )
+  expect(afterSpa, 'SPA 离开卸载后 window.confirm 仍为原生函数（未刷新页面）').toBe(true)
 })

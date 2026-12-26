@@ -1,7 +1,7 @@
 // 复核回归：drawer——能力增强（P1-P18）用户视角断言。
 
 import { test, expect } from '@playwright/test'
-import { DIST_IMPORTMAP, fixtureThemeCss, routeDistModules, up, isSpecConsoleNoise } from './helpers'
+import { DIST_IMPORTMAP, fixtureThemeCss, gotoFixture, routeDistModules, up, isSpecConsoleNoise } from './helpers'
 
 declare global {
   interface Window {
@@ -775,4 +775,119 @@ test('drawer footer 插槽：包裹容器与多直接子项按钮均有 8px 间�
   })
   await page.waitForFunction(() => document.querySelector('.oas-portal-drawer') == null, null, { timeout: 5000 })
   expect(issues, `console/pageerror 零告警（实得 ${JSON.stringify(issues)}）`).toEqual([])
+})
+
+test('drawer 方向契约：物理 left/right 在 RTL 不翻转，逻辑 start/end 按书写方向落位（portal on/off）', async ({
+  page,
+}) => {
+  const errors = await gotoFixture(page, { waitFor: ['oas-drawer'] })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
+  const expectedPhysical: Record<string, Record<string, 'left' | 'right'>> = {
+    ltr: { left: 'left', right: 'right', start: 'left', end: 'right' },
+    rtl: { left: 'left', right: 'right', start: 'right', end: 'left' },
+  }
+
+  for (const dir of ['ltr', 'rtl']) {
+    for (const portal of ['on', 'off']) {
+      for (const placement of ['left', 'right', 'start', 'end']) {
+        const info = await page.evaluate(
+          async ({ dir, portal, placement }) => {
+            document.getElementById('rtl-probe-wrap')?.remove()
+            const wrap = document.createElement('div')
+            wrap.id = 'rtl-probe-wrap'
+            wrap.setAttribute('dir', dir)
+            const d = document.createElement('oas-drawer')
+            d.id = 'rtl-probe'
+            d.setAttribute('placement', placement)
+            d.setAttribute('portal', portal)
+            d.setAttribute('width', '360px')
+            d.setAttribute('title', `${dir} ${placement}`)
+            d.textContent = '方向探针内容'
+            wrap.appendChild(d)
+            document.body.appendChild(wrap)
+            d.setAttribute('visible', '')
+
+            const portalHost = () =>
+              [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')].find(
+                (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === d,
+              )
+            let panel: HTMLElement | null = null
+            for (let i = 0; i < 40; i++) {
+              panel =
+                portalHost()?.shadowRoot?.querySelector<HTMLElement>('[part="panel"]') ??
+                (portal === 'off' ? (d.shadowRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null) : null)
+              if (panel?.hasAttribute('data-open') && getComputedStyle(panel).transform === 'none') break
+              await new Promise((r) => setTimeout(r, 25))
+            }
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+            if (!panel) return { missing: true as const }
+
+            const r = panel.getBoundingClientRect()
+            const inPortal = panel.getRootNode() !== d.shadowRoot
+            const dataPlacement = panel.getAttribute('data-placement')
+            const styleWidth = panel.style.width
+            const vw = window.innerWidth
+            const vh = window.innerHeight
+
+            d.remove()
+            wrap.remove()
+            return {
+              missing: false as const,
+              left: r.left,
+              right: r.right,
+              width: r.width,
+              height: r.height,
+              vw,
+              vh,
+              inPortal,
+              dataPlacement,
+              styleWidth,
+              leakedHosts: document.querySelectorAll('.oas-portal-drawer').length,
+            }
+          },
+          { dir, portal, placement },
+        )
+
+        const label = `${dir}/${placement}/portal=${portal}`
+        expect(info.missing, `${label} 面板应渲染`).toBe(false)
+        if (info.missing) continue
+        const side = expectedPhysical[dir]![placement]!
+        expect(info.dataPlacement, `${label} data-placement 解析为物理侧`).toBe(side)
+        expect(info.inPortal, `${label} portal 挂载态符合 portal 开关`).toBe(portal === 'on')
+        expect(Math.abs(info.width - 360), `${label} 横向管宽生效（360px）`).toBeLessThanOrEqual(1)
+        expect(Math.abs(info.height - info.vh), `${label} 撑满视口高度`).toBeLessThanOrEqual(1)
+        if (side === 'left') {
+          expect(Math.abs(info.left), `${label} 贴视口左缘`).toBeLessThanOrEqual(2)
+        } else {
+          expect(Math.abs(info.right - info.vw), `${label} 贴视口右缘`).toBeLessThanOrEqual(2)
+        }
+        expect(info.leakedHosts, `${label} 移除后无孤儿 portal 宿主`).toBe(0)
+      }
+    }
+  }
+
+  // 打开期间宿主 dir 动态切换：start 抽屉即时换边
+  await page.evaluate(() => {
+    const d = document.createElement('oas-drawer')
+    d.id = 'dir-switch-d'
+    d.setAttribute('placement', 'start')
+    d.setAttribute('portal', 'off')
+    d.setAttribute('visible', '')
+    document.body.appendChild(d)
+  })
+  const panelRect = () =>
+    page.evaluate(() => {
+      const d = document.getElementById('dir-switch-d')!
+      const p = d.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+      const r = p.getBoundingClientRect()
+      return { left: r.left, right: r.right, vw: window.innerWidth, dp: p.getAttribute('data-placement') }
+    })
+  await expect.poll(async () => (await panelRect()).left).toBeLessThanOrEqual(2)
+  await page.evaluate(() => document.getElementById('dir-switch-d')!.setAttribute('dir', 'rtl'))
+  await expect.poll(async () => Math.abs((await panelRect()).right - (await panelRect()).vw)).toBeLessThanOrEqual(2)
+  await page.evaluate(() => document.getElementById('dir-switch-d')?.remove())
+  await page.waitForFunction(() => document.querySelector('.oas-portal-drawer') == null)
+
+  expect(errors, `console/pageerror 零告警（实得 ${JSON.stringify(errors)}）`).toEqual([])
 })

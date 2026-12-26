@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASDrawer, drawer, destroyAll } from './index.js'
+import type { DrawerPlacement } from './oas-drawer.js'
 import { OASButton } from '../../basic/button/index.js'
 import { getActiveOverlayMaxZ } from '../../shared/overlay-portal.js'
 
@@ -187,6 +188,63 @@ describe('OASDrawer', () => {
     el.setAttribute('placement', 'bottom')
     expect(panel(el).style.height).toBe('360px')
     expect(panel(el).style.width).toBe('')
+  })
+
+  // ===== placement 方向契约：left/right 物理不翻转，start/end 逻辑随书写方向解析 =====
+
+  const mountWithDir = (dir: string | null, attrs: Record<string, string>): { wrap: HTMLElement; el: OASDrawer } => {
+    const wrap = document.createElement('div')
+    if (dir !== null) wrap.setAttribute('dir', dir)
+    document.body.appendChild(wrap)
+    const el = new OASDrawer()
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    wrap.appendChild(el)
+    return { wrap, el }
+  }
+
+  it('物理 placement=left/right 在 RTL 下不翻转（显式物理 API 保留）', () => {
+    for (const portal of ['on', 'off']) {
+      const leftCase = mountWithDir('rtl', { visible: '', placement: 'left', portal, width: '300px' })
+      expect(panel(leftCase.el).getAttribute('data-placement')).toBe('left')
+      expect(panel(leftCase.el).style.width).toBe('300px')
+      leftCase.wrap.remove()
+
+      const rightCase = mountWithDir('rtl', { visible: '', placement: 'right', portal, width: '300px' })
+      expect(panel(rightCase.el).getAttribute('data-placement')).toBe('right')
+      expect(panel(rightCase.el).style.width).toBe('300px')
+      rightCase.wrap.remove()
+    }
+  })
+
+  it('逻辑 placement=start/end 按书写方向解析到物理侧，并按横向管宽处理（portal on/off）', () => {
+    const cases: Array<[string, DrawerPlacement, string]> = [
+      ['ltr', 'start', 'left'],
+      ['ltr', 'end', 'right'],
+      ['rtl', 'start', 'right'],
+      ['rtl', 'end', 'left'],
+    ]
+    for (const portal of ['on', 'off']) {
+      for (const [dir, placement, expected] of cases) {
+        const { wrap, el } = mountWithDir(dir, { visible: '', placement, portal, width: '360px', height: '200px' })
+        const panelEl = panel(el)
+        expect(panelEl.getAttribute('data-placement'), `${dir}/${placement}/portal=${portal}`).toBe(expected)
+        expect(panelEl.style.width, `${dir}/${placement} 横向管宽`).toBe('360px')
+        expect(panelEl.style.height, `${dir}/${placement} 横向不写高度`).toBe('')
+        wrap.remove()
+      }
+    }
+  })
+
+  it('placement=start 观察宿主 dir 属性变化即时重解析（含打开态动态切换）', () => {
+    const el = mount({ visible: '', placement: 'start', portal: 'off', width: '320px' })
+    expect(panel(el).getAttribute('data-placement')).toBe('left')
+    el.setAttribute('dir', 'rtl')
+    expect(panel(el).getAttribute('data-placement')).toBe('right')
+    expect(panel(el).style.width).toBe('320px')
+    el.setAttribute('placement', 'end')
+    expect(panel(el).getAttribute('data-placement')).toBe('left')
+    el.removeAttribute('dir')
+    expect(panel(el).getAttribute('data-placement')).toBe('right')
   })
 
   // ===== P2 动画 + 生命周期事件（open/opened/close/closed） =====

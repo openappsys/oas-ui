@@ -8,7 +8,7 @@ description: 从屏幕边缘滑出的浮层面板，常用于筛选条件、详�
 
 ## 四向滑出
 
-`placement` 支持 `left` / `right` / `top` / `bottom` 四向；**横向管宽、纵向管高**——`width` / `size` 在 top/bottom 下作用于面板高度。
+`placement` 支持 `left` / `right` / `top` / `bottom` 四个物理方向（RTL 下不翻转）与 `start` / `end` 两个逻辑方向（`start` 为行首侧：LTR 左 / RTL 右，`end` 为行尾侧：LTR 右 / RTL 左）；**横向管宽、纵向管高**——`width` / `size` 在 top/bottom 下作用于面板高度。
 
 <DemoBlock title="四向 placement">
   <oas-space>
@@ -442,7 +442,7 @@ onMounted(async () => {
 | `no-scroll-lock` | 打开时不锁定 body 滚动 | `boolean` | — |
 | `ok-loading` | 确定按钮 loading 态：转 spinner + 禁用（aria-busy），阻止重复触发 | `boolean` | — |
 | `ok-text` | 确定按钮文案；缺省走 locale `drawer.ok` | — | — |
-| `placement` | 滑出方向 | `string` | `right` |
+| `placement` | 滑出方向：left/right/top/bottom 为物理方向（RTL 不翻转，横向管宽、纵向管高）；start/end 为逻辑方向（start 行首侧：LTR 左 / RTL 右，end 行尾侧：LTR 右 / RTL 左） | `string` | `right` |
 | `portal` | portal 开关：默认 `on`——未设 `append-to` 时打开即把遮罩与面板挂入 `document.body`（或组件所在全屏容器）下的独立 portal 宿主（注入同份样式、桥接全部插槽并转发主题变量与排版上下文），关闭动画播完后拆回组件 shadow；`off` 回退组件 shadow 原位。显式 `append-to` 优先于本开关；SSR 渲染段与内嵌他组件 shadow（`getRootNode() !== document`）恒原位 | `string` | `on` |
 | `resizable` | 显示边缘拖拽条：指针拖拽调整主轴尺寸（随 placement 取宽/高），方向键微调 ±8px，Home/End 跳 min/max | `boolean` | — |
 | `resize-max` | 拖拽调整上限（px，默认 1000） | `string` | `1000` |

@@ -40,10 +40,10 @@ Imperative confirmation dialog based on Promises, reusing `oas-modal` under the 
 </DemoBlock>
 
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 onMounted(async () => {
   const { confirm, message, destroyAllConfirm } = await import('@oas-ui/ui')
-  window.confirm = confirm
+  window.oasConfirm = confirm
   window.message = message
   window.destroyAllConfirm = destroyAllConfirm
   window.openConfirm = () =>
@@ -61,6 +61,13 @@ onMounted(async () => {
     confirm({ title: 'Confirm 2', content: 'Second confirm dialog' })
     confirm({ title: 'Confirm 3', content: 'Third confirm dialog' })
   }
+})
+onUnmounted(() => {
+  delete window.oasConfirm
+  delete window.openConfirm
+  delete window.openCustomConfirm
+  delete window.openCancelable
+  delete window.openMany
 })
 </script>
 

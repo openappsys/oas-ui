@@ -1590,7 +1590,7 @@
     "attrs": {
       "no-footer": "Hide footer action buttons",
       "no-mask-close": "Disable closing on mask click",
-      "placement": "Slide direction",
+      "placement": "Slide direction: left/right/top/bottom are physical (not flipped in RTL; horizontal sets width, vertical sets height); start/end are logical (start = inline-start: left in LTR, right in RTL; end = inline-end: right in LTR, left in RTL)",
       "size": "Preset size or a concrete value: `small` (256px) / `medium` (378px) / `large` (736px), or write directly like `512px`, `40%`",
       "title": "Title text (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use the \"title\" slot for rich content",
       "label": "Accessible name (forwarded as the panel's aria-label): aria-labelledby wins when a visible title is present, label acts as the fallback; with `no-header` or an empty title it supplies the name (otherwise screen readers only announce \"dialog\")",

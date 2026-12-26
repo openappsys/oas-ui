@@ -29,6 +29,21 @@ The default slot renders before the total — useful for agreement checkboxes or
   </oas-submit-bar>
 </DemoBlock>
 
+## Currency and precision
+
+The total is formatted by the same code path as `oas-price`: `currency` switches the currency, `locale` decides symbol placement and grouping and `precision` sets the decimal places.
+
+<DemoBlock title="Multi-currency / no decimals">
+  <oas-submit-bar id="sb-usd-en" total="99.5" currency="USD" locale="en-US" action-text="Pay"></oas-submit-bar>
+  <oas-submit-bar
+    id="sb-precision-en"
+    total="1299.6"
+    precision="0"
+    action-text="Place order"
+    style="margin-top: var(--oas-space-2)"
+  ></oas-submit-bar>
+</DemoBlock>
+
 ## Loading / disabled / danger
 
 `loading` disables the button, shows a spinner and sets `aria-busy="true"`; `disabled` keeps the visuals but blocks the event; `danger` switches the primary button to the danger color.
@@ -78,21 +93,6 @@ The bar's block-end padding uses `max(spacing, env(safe-area-inset-bottom))` (no
      with a tip line, stack its rendered height (single line ≈27.5px) */
   padding-bottom: var(--oas-submit-bar-height, 57px);
 }</code></pre>
-</DemoBlock>
-
-## Currency and precision
-
-The total is formatted by the same code path as `oas-price`: `currency` switches the currency, `locale` decides symbol placement and grouping and `precision` sets the decimal places.
-
-<DemoBlock title="Multi-currency / no decimals">
-  <oas-submit-bar id="sb-usd-en" total="99.5" currency="USD" locale="en-US" action-text="Pay"></oas-submit-bar>
-  <oas-submit-bar
-    id="sb-precision-en"
-    total="1299.6"
-    precision="0"
-    action-text="Place order"
-    style="margin-top: var(--oas-space-2)"
-  ></oas-submit-bar>
 </DemoBlock>
 
 ## Toggling state

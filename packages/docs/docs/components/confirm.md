@@ -40,10 +40,10 @@ description: 命令式确认对话框，基于 Promise，底层复用 oas-modal�
 </DemoBlock>
 
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 onMounted(async () => {
   const { confirm, message, destroyAllConfirm } = await import('@oas-ui/ui')
-  window.confirm = confirm
+  window.oasConfirm = confirm
   window.message = message
   window.destroyAllConfirm = destroyAllConfirm
   window.openConfirm = () =>
@@ -61,6 +61,13 @@ onMounted(async () => {
     confirm({ title: '确认框 2', content: '第二个确认框' })
     confirm({ title: '确认框 3', content: '第三个确认框' })
   }
+})
+onUnmounted(() => {
+  delete window.oasConfirm
+  delete window.openConfirm
+  delete window.openCustomConfirm
+  delete window.openCancelable
+  delete window.openMany
 })
 </script>
 

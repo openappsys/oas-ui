@@ -6,10 +6,15 @@ import { getActiveOverlayMaxZ, isTopLayerDialogSupported, mountOverlayPortal } f
 import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { getFullscreenElement, resolveDefaultPortalTarget } from '../../shared/overlay-fullscreen.js'
 import { registerOverlayLayer, resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
+import { isRtl } from '../../shared/direction.js'
 import { getViewportRect, type ViewportRect } from '../../overlay/floating/index.js'
 
-/** 滑出方向（横向管宽、纵向管高） */
-export type DrawerPlacement = 'left' | 'right' | 'top' | 'bottom'
+/**
+ * 滑出方向（横向管宽、纵向管高）：
+ * left / right / top / bottom 为显式物理方向（RTL 不翻转）；
+ * start / end 为逻辑方向（start = 行首侧：LTR 左 / RTL 右；end = 行尾侧：LTR 右 / RTL 左）。
+ */
+export type DrawerPlacement = 'left' | 'right' | 'top' | 'bottom' | 'start' | 'end'
 
 /** 关闭来源：before-close 拦截与 oas-close 事件 detail.source（'resize' 为预留成员——当前无关闭路径派发；oas-resize 是拖拽调宽事件，非关闭来源） */
 export type DrawerCloseSource = 'ok' | 'cancel' | 'close' | 'mask' | 'esc' | 'swipe' | 'resize' | 'api' | 'external'
@@ -102,7 +107,8 @@ const STYLE = `
     height var(--oas-transition-base, 180ms) var(--oas-ease-out, cubic-bezier(0.2, 0, 0.2, 1)),
     visibility 0s;
 }
-/* 四向定位：物理方向（placement 即物理语义，RTL 不翻转）；初始位移在关闭方向的相反侧 */
+/* 四向物理定位：data-placement 写入已解析的物理侧（left/right/top/bottom 物理语义 RTL 不翻转；
+   start/end 逻辑方向由 JS 按书写方向解析后写入）；初始位移在关闭方向的相反侧 */
 .panel[data-placement='left'] {
   inset-block: 0;
   left: 0;
@@ -467,6 +473,7 @@ export class OASDrawer extends OASElement {
       'title',
       'label',
       'placement',
+      'dir',
       'no-footer',
       'no-mask-close',
       'no-mask',
@@ -864,8 +871,21 @@ export class OASDrawer extends OASElement {
     return ''
   }
 
-  private isHorizontal(): boolean {
+  /**
+   * 有效滑出方向（统一解析口）：left/right/top/bottom 原样保留物理语义；
+   * start/end 逻辑方向经 shared/direction 的 isRtl 解析为物理侧
+   * （start → LTR left / RTL right；end → LTR right / RTL left）。
+   * 尺寸轴、CSS data-placement、可视带夹取、调宽与手势共用本方法，portal on/off 一致。
+   */
+  private resolvedPlacement(): string {
     const p = this.getAttr('placement', 'right')
+    if (p === 'start') return isRtl(this) ? 'right' : 'left'
+    if (p === 'end') return isRtl(this) ? 'left' : 'right'
+    return p
+  }
+
+  private isHorizontal(): boolean {
+    const p = this.resolvedPlacement()
     return p === 'left' || p === 'right'
   }
 
@@ -874,7 +894,7 @@ export class OASDrawer extends OASElement {
   private applyDimension(): void {
     const panel = this.panel
     if (!panel) return
-    const p = this.getAttr('placement', 'right')
+    const p = this.resolvedPlacement()
     if (this.hasAttr('snap-points') && (p === 'bottom' || p === 'top') && !this.railDragging && !this.swiping) {
       const pts = this.snapPointsPx()
       if (pts.length > 0) {
@@ -1109,7 +1129,7 @@ export class OASDrawer extends OASElement {
       this.mask.style.height = `${rect.height}px`
     }
 
-    const p = this.getAttr('placement', 'right')
+    const p = this.resolvedPlacement()
     panel.style.top = 'auto'
     panel.style.right = 'auto'
     panel.style.bottom = 'auto'
@@ -1531,7 +1551,7 @@ export class OASDrawer extends OASElement {
     if (!this.railDragging) return
     // 自由边朝向：left→右拖变宽(+)、right→左拖变宽(-)、top→下拖变高(+)、bottom→上拖变高(-)
     let delta: number
-    const p = this.getAttr('placement', 'right')
+    const p = this.resolvedPlacement()
     if (p === 'left') delta = e.clientX - this.railStart
     else if (p === 'right') delta = this.railStart - e.clientX
     else if (p === 'top') delta = e.clientY - this.railStart
@@ -1606,7 +1626,7 @@ export class OASDrawer extends OASElement {
 
   private swipeEnabled(): boolean {
     if (this.hasAttr('swipeable')) return true
-    return this.hasAttr('snap-points') && this.getAttr('placement', 'right') === 'bottom'
+    return this.hasAttr('snap-points') && this.resolvedPlacement() === 'bottom'
   }
 
   private startSwipe(e: PointerEvent): void {
@@ -1629,7 +1649,7 @@ export class OASDrawer extends OASElement {
 
   private onSwipeMove = (e: PointerEvent): void => {
     if (!this.swiping || !this.panel) return
-    const p = this.getAttr('placement', 'right')
+    const p = this.resolvedPlacement()
     // 关闭方向位移：bottom→下、top→上、left→右、right→左；反向拖拽钳制为 0
     let dx = 0
     let dy = 0
@@ -1661,7 +1681,7 @@ export class OASDrawer extends OASElement {
     }
     // 未达阈值：bottom/top 且有 snap-points → 吸附最近点；否则回弹（清 transform）
     panel?.style.removeProperty('transform')
-    const p = this.getAttr('placement', 'right')
+    const p = this.resolvedPlacement()
     if ((p === 'bottom' || p === 'top') && this.hasAttr('snap-points')) this.snapToNearest(moved)
   }
 
@@ -2095,7 +2115,7 @@ export class OASDrawer extends OASElement {
     if (!(this.vvApplied && !visible && this.wasOpen)) {
       this.applyDimension()
     }
-    panel.setAttribute('data-placement', this.getAttr('placement', 'right'))
+    panel.setAttribute('data-placement', this.resolvedPlacement())
 
     // title 吸收：title 渲染进可见标题区后即从宿主移除——title 是原生全局属性，
     // 残留在宿主上会让整组件悬停弹出浏览器原生提示（与可见标题重复的视觉干扰）。
