@@ -784,7 +784,7 @@ onMounted(() => {
 | `reserve-width` | Reserve the widest option width on the trigger (opt-in): measures the max text width of all option labels plus the placeholder to lock the trigger min-width, with an additional leading-element + row gap allowance for options carrying Option.icon / dot / avatarText; re-measured automatically when options/children change; removing the attribute releases the lock | `boolean` | — |
 | `searchable` | Searchable (type to filter after opening the dropdown) | `boolean` | — |
 | `show-arrow` | Set `"false"` to hide the default dropdown arrow | `string` | `true` |
-| `size` | Size preset `small` / `medium` (default) / `large`: control height/font/chip height scale | `string` | `medium` |
+| `size` | Size preset `small` / `medium` (default) / `large`: control height/font/chip height scale; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `status` | Validation status: `error` / `warning` / `success`; error mirrors aria-invalid on the host | `string` | — |
 | `tabindex` | Forwarded to the internal trigger (host attribute removed after delegation to avoid double tab stops) | — | — |
 | `value` | Current value (JSON array in multiple mode) | `string \| string[]` | — |

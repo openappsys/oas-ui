@@ -225,7 +225,7 @@ onMounted(() => {
 | `recent-key` | localStorage 持久化键（配合 recent；缺省仅内存不持久化） | `string` | — |
 | `show-alpha` | 启用透明度通道：面板显示 alpha 滑杆，半透明色的触发器/预设块棋盘格底，value 输出带 alpha | `boolean` | — |
 | `show-text` | 触发器显示色值文本（默认 true；`"false"` 只显示色块） | `string` | `true` |
-| `size` | 触发器尺寸：`small` / `medium`（默认）/ `large` | — | — |
+| `size` | 触发器尺寸：`small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名 | — | — |
 | `uppercase` | 输出色值大写（hex 字母 A–F） | `boolean` | — |
 | `value` | 当前颜色（hex） | `string` | — |
 | `value-on-clear` | 清除时的回落值：设置后点「清除」写回该值而非清空 `value` | `string` | — |

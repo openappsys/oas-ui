@@ -398,7 +398,7 @@ onMounted(() => {
 | `portal` | 级联面板挂载：默认 `on`——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `separator` | 路径分隔符（默认 ` / `） | `string` | ` / ` |
 | `show-all-levels` | 回显完整路径（默认 true）；`false` 仅末级 | `string` | `true` |
-| `size` | 尺寸档位 `small` / `medium`（默认）/ `large` | `string` | `medium` |
+| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `status` | 校验态：`error` / `warning` / `success`；error 联动 aria-invalid | `string` | — |
 | `value` | 路径数组（JSON），如 `["zj","hz"]` | `string[] \| string[][] \| null` | `[]` |
 | `value-mode` | 多选值策略：`all`（默认，全路径）/ `parentFirst` / `onlyLeaf` | `string` | `all` |

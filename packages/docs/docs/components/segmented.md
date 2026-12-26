@@ -161,7 +161,7 @@ onMounted(() => {
 | `name` | 内层原生 radio 组名（未设自动生成唯一名，多实例互不干扰）；仅用于组内互斥与键盘语义——组件非 form-associated，shadow 内 radio 不被外层 form 收集提交 | `string` | — |
 | `options` | `[{ label, value, disabled? }]` JSON 字符串 | `string` | `[]` |
 | `readonly` | 只读：可聚焦不可改选（radiogroup aria-readonly） | `boolean` | — |
-| `size` | 尺寸档位 `small` / `medium`（默认）/ `large` | `string` | `medium` |
+| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `value` | 选中值（缺省选第一项，受控属性） | `string` | — |
 
 #### Property（JS property；是否写回 attribute 见各行说明）

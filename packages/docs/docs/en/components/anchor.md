@@ -403,7 +403,7 @@ onMounted(() => {
 | `offset` | Highlight detection offset in px: how early a section's top crosses the detection line | `string` | `0` |
 | `replace` | History control: use `history.replaceState` instead of pushState | `boolean` | — |
 | `scroll-container` | Scroll container selector or element id; when unset the viewport (window) is used | `HTMLElement \| string \| null` | — |
-| `size` | Size: `small` / `medium` / `large` | `string` | `medium` |
+| `size` | Size: `small` / `medium` / `large`; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `target-offset` | Click landing offset in px (avoids fixed headers); falls back to `offset` when unset; per-item `targetOffset` wins | `string` | — |
 | `variant` | Style variant: `default` (rail + moving ink) / `underline` (sliding underline) / `lineless` (no axis) / `block` (filled background) | `string` | `default` |
 

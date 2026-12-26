@@ -447,7 +447,7 @@ onMounted(async () => {
 | `resizable` | 显示边缘拖拽条：指针拖拽调整主轴尺寸（随 placement 取宽/高），方向键微调 ±8px，Home/End 跳 min/max | `boolean` | — |
 | `resize-max` | 拖拽调整上限（px，默认 1000） | `string` | `1000` |
 | `resize-min` | 拖拽调整下限（px，默认 160） | `string` | `160` |
-| `size` | 预设尺寸档位或具体值：`small`（256px）/ `medium`（378px）/ `large`（736px），或直接写如 `512px`、`40%` | — | — |
+| `size` | 预设尺寸档位或具体值：`small`（256px）/ `medium`（378px）/ `large`（736px）（缩写 `sm`/`md`/`lg` 等价），或直接写如 `512px`、`40%` | — | — |
 | `snap-points` | 吸附点数组（逗号分隔；≤1 视为视口高度比例，>1 为像素，如 `0.35,0.6`）：bottom/top 抽屉拖拽释放后吸附最近点，打开初始吸附最高点；bottom + `snap-points` 隐含启用手势 | — | — |
 | `swipeable` | 启用手势：从拖拽把手/标题栏拖拽关闭（位移超面板尺寸 35% 或快速甩动判定关闭）；`snap-points`（bottom/top）隐含开启 | `boolean` | — |
 | `title` | 标题文案（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot="title" | `string` | — |

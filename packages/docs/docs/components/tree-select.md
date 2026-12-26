@@ -526,7 +526,7 @@ onMounted(() => {
 | `reserve-keyword` | 选中节点后保留搜索关键词（默认清空） | `boolean` | — |
 | `separator` | 路径分隔符（默认 ` / `，配 show-path） | `string` | ` / ` |
 | `show-path` | 回显完整路径（初始回显与多选 labels 走路径） | `boolean` | — |
-| `size` | 尺寸档位 `small` / `medium`（默认）/ `large` | `string` | `medium` |
+| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `status` | 校验态：`error` / `warning` / `success` | `string` | — |
 | `suffix-text` | 触发器后缀内容（slot="suffix" 同上） | `string` | — |
 | `tree-lines` | 树线缩进引导线 | `boolean` | — |

@@ -326,7 +326,7 @@ onMounted(() => {
 | `readonly` | Readonly | `boolean` | — |
 | `separator` | Separator content (positioned via separator-after) | `string` | — |
 | `separator-after` | Insert a separator after cell N (1-based indexes, comma-separated, e.g. `3,7`; defaults to between every adjacent pair) | `string` | — |
-| `size` | Size preset `small` / `medium` (default) / `large` | `string` | `medium` |
+| `size` | Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `success` | Success green border (error wins when both set) | — | — |
 | `type` | Cell input type | `string` | `number` |
 | `value` | Current value (controlled) | `string` | — |

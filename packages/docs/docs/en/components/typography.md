@@ -232,7 +232,7 @@ Cell details for `th` bolding and `td` borders/padding are left to the host (sha
 | `line-clamp` | Number of lines before multi-line ellipsis (positive integer); combinable with `ellipsis-suffix` | `string` | — |
 | `mark` | Highlighted mark (light yellow background, `<mark>` semantics) | — | — |
 | `numeric` | Tabular figures (font-variant-numeric: tabular-nums) for aligned numeric columns in tables/stats | — | — |
-| `size` | Three font-size presets mapped to font-size tokens (medium falls back to inherited size) | `string` | — |
+| `size` | Three font-size presets mapped to font-size tokens (medium falls back to inherited size); `sm`/`md`/`lg` are equivalent aliases | `string` | — |
 | `strong` | Bold (font-weight 600, `<strong>` semantics) | — | — |
 | `tag` | Render tag: replaces the default element — inline semantics (sub/sup/ins/em/strong etc.) and content-block forms (blockquote quote / ul·ol list / table content table / dl description list plus table parts) are all whitelisted; list and table blocks use unwrapped projection (the default slot attaches directly to the root) | `string` | — |
 | `type` | Text type: `default` / `secondary` / `success` / `warning` / `danger` / `disabled` | `TextType` | `default` |

@@ -326,7 +326,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `separator` | Custom separator between start/end values in the trigger for range types; also splits typed ranges | `string` | — |
 | `shortcuts-position` | Shortcut placement: `bottom` (default, horizontal on top) / `left` (vertical sidebar) | `string` | `bottom` |
 | `show-week-number` | Show an ISO week-number column (built-in for `type=week`) | `boolean` | — |
-| `size` | Size: `small` / `medium` / `large` (reads the nearest config-provider injection) | `string` | `medium` |
+| `size` | Size: `small` / `medium` / `large` (reads the nearest config-provider injection); `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `status` | Validation status: `success` / `warning` / `error` (`error` also sets `aria-invalid`) | `string` | — |
 | `timezone` | Timezone anchor: an IANA zone name (e.g. America/New_York) or UTC; omitted/invalid falls back to the host local zone. Today highlight, shortcuts and default-time derivation read this zone's wall clock; the value contract is unchanged | `string` | — |
 | `type` | Type: `date` / `daterange` / `month` / `monthrange` / `year` / `yearrange` / `datetime` / `datetimerange` / `week` / `quarter` | `string` | `date` |

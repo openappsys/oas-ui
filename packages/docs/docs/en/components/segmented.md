@@ -162,7 +162,7 @@ onMounted(() => {
 | `name` | Inner native radio group name (auto-generated unique name when unset, so instances do not clash); used only for intra-group exclusivity and keyboard semantics — the component is not form-associated, so the radios in its shadow are not collected/submitted by an outer form | `string` | — |
 | `options` | `[{ label, value, disabled? }]` JSON string | `string` | `[]` |
 | `readonly` | Read-only: focusable but selection immutable (radiogroup aria-readonly) | `boolean` | — |
-| `size` | Size preset `small` / `medium` (default) / `large` | `string` | `medium` |
+| `size` | Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `value` | Selected value (defaults to the first option; controlled) | `string` | — |
 
 #### Property (JS property; see each row for attribute reflection)

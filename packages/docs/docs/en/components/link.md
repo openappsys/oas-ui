@@ -131,7 +131,7 @@ Clicking dispatches the `oas-click` CustomEvent; `detail.originalEvent` is the n
 | `icon` | Icon name (from the oas-icon set), placed before or after the text (see `icon-position`) | `string` | — |
 | `icon-position` | Icon position: `start` (default, before the text) / `end` (after the text); defaults to `end` for the `external` icon only | — | — |
 | `loading` | Loading state: spinner replaces the leading icon and blocks clicks (async navigation/submit on click) | `boolean` | — |
-| `size` | Font size step: `small`/`medium` (default)/`large` | `string` | — |
+| `size` | Font size step: `small`/`medium` (default)/`large`; `sm`/`md`/`lg` are equivalent aliases | `string` | — |
 | `target` | Open behavior | `string` | — |
 | `type` | Type | `LinkType` | `default` |
 | `underline` | Underline | `string` | — |

@@ -447,7 +447,7 @@ onMounted(async () => {
 | `resizable` | Show the edge resize rail: drag to resize along the main axis (width/height per placement), arrow keys step ±8px, Home/End jump to min/max | `boolean` | — |
 | `resize-max` | Resize upper bound (px, default 1000) | `string` | `1000` |
 | `resize-min` | Resize lower bound (px, default 160) | `string` | `160` |
-| `size` | Preset size or a concrete value: `small` (256px) / `medium` (378px) / `large` (736px), or write directly like `512px`, `40%` | — | — |
+| `size` | Preset size or a concrete value: `small` (256px) / `medium` (378px) / `large` (736px) (`sm`/`md`/`lg` aliases equivalent), or write directly like `512px`, `40%` | — | — |
 | `snap-points` | Snap points array (comma-separated; values ≤1 are viewport-height fractions, >1 are pixels, e.g. `0.35,0.6`): bottom/top drawers snap to the nearest point on release and start at the highest point; bottom + `snap-points` implies gestures | — | — |
 | `swipeable` | Enable gestures: drag from the handle/title bar to close (past 35% of the panel size or a fast fling); implied by `snap-points` (bottom/top) | `boolean` | — |
 | `title` | Title text (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use the "title" slot for rich content | `string` | — |

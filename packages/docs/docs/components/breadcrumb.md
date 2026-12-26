@@ -347,7 +347,7 @@ onMounted(() => {
 | `max-items` | 折叠模式下最多可见的项数（含 `…`），非法值回退 `4` | `string` | `4` |
 | `portal` | 下拉挂载：默认 `on`——折叠「…」与项级下拉菜单打开时挂入 body 级宿主（或所在全屏容器），逃逸 `overflow: hidden` 卡片与 `transform` 祖先裁剪/捕获；`off` 回退组件 shadow 内局部 `absolute` 定位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位 | `string` | `on` |
 | `separator` | 分隔符（支持图标名，如 `chevron-right`） | `string` | `/` |
-| `size` | 尺寸档位：`small`/`medium`（默认）/`large` | `string` | `medium` |
+| `size` | 尺寸档位：`small`/`medium`（默认）/`large`；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `variant` | 样式变体：`underline`（链接与当前项常驻下划线） | `string` | — |
 
 #### 方法

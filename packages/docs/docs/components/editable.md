@@ -233,7 +233,7 @@ onMounted(() => {
 | `multiline` | 多行编辑（textarea；Enter 换行、Ctrl/⌘+Enter 提交、自适应高） | `boolean` | — |
 | `placeholder` | 空值占位 | `string` | — |
 | `readonly` | 只读（可聚焦可读不可编辑，aria-readonly） | `boolean` | — |
-| `size` | 尺寸档位 `small` / `medium`（默认）/ `large` | `string` | `medium` |
+| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `status` | 校验态：`error` / `warning` / `success` | `string` | — |
 | `submit-on-blur` | 失焦提交（默认 true；与 submit-on-enter 拼出 both/enter/blur/none 四态） | `string` | `true` |
 | `submit-on-enter` | 是否允许 Enter 提交 | `string` | `true` |

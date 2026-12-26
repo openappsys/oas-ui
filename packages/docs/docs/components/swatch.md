@@ -130,7 +130,7 @@ onMounted(() => {
 | `nothing` | 无色/透明指示（棋盘格底，不依赖 color） | `boolean` | — |
 | `selected` | 受控选中态（选中外环描边；组内由 oas-swatch-group 统一驱动） | `boolean` | — |
 | `shape` | 形状：`square` / `rounded`（默认）/ `circle` | `string` | `rounded` |
-| `size` | 边长档位：`xs` / `small` / `medium`（默认）/ `large` / `xl` | `string` | — |
+| `size` | 边长档位：`xs` / `small` / `medium`（默认）/ `large` / `xl`；`sm`/`md`/`lg` 为等价别名 | `string` | — |
 
 #### Property（JS property；是否写回 attribute 见各行说明）
 

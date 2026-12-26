@@ -240,7 +240,7 @@ onMounted(async () => {
 | `direction` | 全局方向注入（`ltr`/`rtl`），设置时写入宿主 `dir` 属性（CSS direction 继承穿透 light/shadow 子树）；组件可经 `injectValue('direction')` 消费；非法值回落 `ltr` + dev 告警 | `string` | — |
 | `disabled` | 全局禁用：子树内已接入注入的表单族控件未显式设置 `disabled` 时统一禁用；组件级逃逸用 `disabled-skip` 属性、整类逃逸用 config JSON 顶层 `disabledExempt` | — | — |
 | `locale` | 包裹子树的内置文案语言（需已注册），就近优先于全局 `setLocale()` | — | — |
-| `size` | 包裹组件的默认尺寸，组件自身未显式设置时生效 | — | — |
+| `size` | 包裹组件的默认尺寸，组件自身未显式设置时生效（`sm`/`md`/`lg` 缩写由子组件归一） | — | — |
 | `theme` | 包裹子树的请求主题，实际生效值写入 `data-theme`；`system` 跟随 `prefers-color-scheme`，缺失/空值继承外层，显式主题名优先于系统与存储 | — | — |
 | `theme-storage-key` | 可选 localStorage 键，保存/恢复 `{"theme":"light"\|"dark"\|"system"}` 显式偏好；仅 system 首次连接/换键时恢复，无键不读写，坏值与异常安全降级 | — | — |
 | `z-index` | 浮层全局起始值（正整数）；写入宿主 `--oas-z-index-base`，子树内浮层 z-index 统一抬升；非法值忽略 + dev 告警 | `string` | — |

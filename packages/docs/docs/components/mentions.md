@@ -310,7 +310,7 @@ onMounted(() => {
 | `portal` | 提及建议面板挂载：默认 `on`——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `readonly` | 只读（可聚焦可读，不弹建议面板） | `boolean` | — |
 | `required` | 必填标记（驱动原生校验链 valueMissing；不透传内层控件） | `boolean` | — |
-| `size` | 尺寸档位 `small` / `medium`（默认）/ `large` | `string` | `medium` |
+| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `split` | 提及项与后文的分隔符（默认空格；后文已分隔则不重复补） | `string` | ` ` |
 | `status` | 校验态：`error` / `warning` / `success` | `string` | — |
 | `trigger` | 触发符：默认 @，支持单字符串或 JSON 数组 ["@","#"] 多触发符并存 | `string \| string[]` | `@` |

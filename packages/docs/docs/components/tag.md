@@ -476,7 +476,7 @@ onMounted(async () => {
 | `multiline` | 多行：内容允许换行（高度自适应 + 上下 padding 补偿）；与 `max-width` 同设时换行而非省略 | `boolean` | — |
 | `processing` | 状态点脉冲动画（隐含 `dot`）；`prefers-reduced-motion` 下停用 | `boolean` | — |
 | `round` | 圆角 | `boolean` | — |
-| `size` | 尺寸：`xs` / `small` / `medium`（默认）/ `large` / `xl`；非法值回落 `medium` 并告警 | `TagSize` | `medium` |
+| `size` | 尺寸：`xs` / `small` / `medium`（默认）/ `large` / `xl`；非法值回落 `medium` 并告警；`sm`/`md`/`lg` 为等价别名 | `TagSize` | `medium` |
 | `strong` | 文字加粗（font-weight 600） | `boolean` | — |
 | `target` | 链接打开方式（`_blank` / `_self` 等），配合 `href` | `string` | — |
 | `type` | 类型 | `TagType` | `default` |

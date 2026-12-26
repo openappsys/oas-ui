@@ -240,7 +240,7 @@ onMounted(async () => {
 | `direction` | Global direction injection (`ltr`/`rtl`); writes the host `dir` attribute (CSS direction inheritance pierces light/shadow subtrees); components can consume it via `injectValue('direction')`; invalid values fall back to `ltr` with a dev warning | `string` | — |
 | `disabled` | Global disable: form-family controls inside the subtree that consume the injection are disabled unless they set `disabled` explicitly; escape a single component with the `disabled-skip` attribute, or escape a whole class with the `disabledExempt` top-level config JSON key | — | — |
 | `locale` | Language for built-in copy in the wrapped subtree (must be registered); takes precedence over global `setLocale()` | — | — |
-| `size` | Default size for wrapped components, applied when a component doesn't set it explicitly | — | — |
+| `size` | Default size for wrapped components, applied when a component doesn't set it explicitly (`sm`/`md`/`lg` aliases normalized by child components) | — | — |
 | `theme` | Requested theme for the wrapped subtree; the effective value is written to `data-theme`; `system` follows `prefers-color-scheme`, missing/empty values inherit, and explicit names win over system and storage | — | — |
 | `theme-storage-key` | Optional localStorage key for `{"theme":"light"\|"dark"\|"system"}` explicit preferences; restored only on the initial system connection/key change, no access without a key, invalid values and exceptions fall back safely | — | — |
 | `z-index` | Global starting value for floating layers (positive integer); writes `--oas-z-index-base` on the host, lifting all floating layers in the subtree; invalid values are ignored with a dev warning | `string` | — |

@@ -309,7 +309,7 @@ The current value is available through the public `value` property for read/writ
 | `name` | Native grouping name (same-name exclusivity across Shadow DOM; a group assigns a unique name automatically) | `string` | — |
 | `readonly` | Readonly: focusable and Tab-reachable, value still submits, but clicks (and Space) plus arrow keys never switch | `boolean` | — |
 | `required` | Required marker (per-element semantics: this item unchecked means valueMissing; group-level any-checked semantics are a known boundary) | `boolean` | — |
-| `size` | Size: `small` (14px) / `medium` (default 16px) / `large` (18px), dot and font scale together; a group-level value cascades to items while an explicit item value wins | `string` | `medium` |
+| `size` | Size: `small` (14px) / `medium` (default 16px) / `large` (18px), dot and font scale together; a group-level value cascades to items while an explicit item value wins; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `status` | Validation status: `error` / `warning` / `success` (tints the dot; error also sets host aria-invalid) | `string` | — |
 | `value` | Option identifier | `string \| null` | — |
 | `variant` | Variant: `default` / `card` (whole block clickable, selected border tint, hover feedback) | `string` | — |
@@ -348,7 +348,7 @@ The current value is available through the public `value` property for read/writ
 | `options` | Data channel: JSON `[{ label, value, disabled?, description? }]`; when explicit, data-driven rendering wins over declarative children | `RadioOption[] \| string` | — |
 | `readonly` | Readonly (cascades to items): focusable, arrow keys do not switch | `boolean` | — |
 | `required` | Group-level required validation via the form-associated chain (valueMissing); reset restores the baseline | `boolean` | — |
-| `size` | Size (cascades to items): `small` / `medium` (default) / `large` | `string` | — |
+| `size` | Size (cascades to items): `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases | `string` | — |
 | `status` | Validation status (cascades to items): `error` / `warning` / `success`; an explicit item status wins | `string` | — |
 | `value` | Group value (the selected item value) | `string` | — |
 

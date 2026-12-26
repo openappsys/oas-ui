@@ -322,7 +322,7 @@ onMounted(async () => {
 | `column` | 每行列数 | `string` | `3` |
 | `items` | 数据驱动渲染 JSON（label/content/span 字段；声明式子元素始终优先） | `Array<Record<string, unknown>> \| string` | `[]` |
 | `layout` | 布局方向：`horizontal`（默认，label 与内容同行）/ `vertical`（label 在上内容在下） | `string` | `horizontal` |
-| `size` | 尺寸档位：`small` / `medium`（默认）/ `large`（padding 与字号联动） | `string` | `medium` |
+| `size` | 尺寸档位：`small` / `medium`（默认）/ `large`（padding 与字号联动）；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `title` | 标题（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot="title" | `string` | — |
 
 #### 插槽

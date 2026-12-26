@@ -120,7 +120,7 @@ Framework binding note: the `value` attribute channel takes a JSON string; for d
 | `name` | Form field name (key collected by oas-form; the component is not form-associated and is not submitted via native FormData) | — | — |
 | `placeholder` | Input placeholder (i18n default) | `string` | — |
 | `readonly` | Readonly (chips are display-only) | `boolean` | — |
-| `size` | Size: small / medium / large | `string` | `medium` |
+| `size` | Size: small / medium / large; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `value` | Email chip array (property or JSON attribute) | `string[]` | `[]` |
 
 #### Property (JS property; see each row for attribute reflection)

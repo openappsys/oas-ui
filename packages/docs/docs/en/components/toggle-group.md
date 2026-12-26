@@ -436,7 +436,7 @@ onMounted(() => {
 | `mandatory` | Mandatory selection: boolean = the sole selected item cannot be deselected; `force` = auto-select the first enabled item when empty (wizard flow, zero host code) | — | — |
 | `max-count` | Multi-select limit: at the limit unselected items grey out and oas-exceed-limit fires; selected items stay removable | `string` | — |
 | `multiple` | Multiple mode (checkbox semantics) | `boolean` | — |
-| `size` | Size preset `small` / `medium` (default) / `large` | `string` | `medium` |
+| `size` | Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `spread` | Full-width equal split (aligned with button-group spread) | — | — |
 | `status` | Validation status: `error` / `warning` / `success` (unselected border + selected block tint) | `string` | — |
 | `value` | Current value: string for single; JSON array string for multiple | `string \| string[]` | `[]` |

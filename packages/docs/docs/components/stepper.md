@@ -173,7 +173,7 @@ description: 步骤驱动的分步内容面板一体机：头部步骤条（可�
 | `current` | 当前步骤索引（0 起，双向：点击跳步写回、外部设置即时同步 aria-selected 与面板显隐）；非法值回落 0，越界夹取 | `string` | `0` |
 | `direction` | 方向：`horizontal`（默认，横向排列）/ `vertical`（纵向排列，指示器左/标题右） | `string` | `horizontal` |
 | `linear` | 线性模式：仅允许跳转 `index <= current` 的步骤（未来步 `aria-disabled` + 视觉弱化，点击/键盘静默） | `boolean` | — |
-| `size` | 尺寸档位：`xs`/`small`/`medium`/`large`/`xl`（标题字号密度；非法值回落 medium + dev 告警，同值去重） | `string` | `medium` |
+| `size` | 尺寸档位：`xs`/`small`/`medium`/`large`/`xl`（标题字号密度；非法值回落 medium + dev 告警，同值去重）；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `steps` | 步骤数据 JSON `[{ title, description?, icon?, disabled?, status? }]`（语义对齐 oas-steps 的 StepItem 减去面板无关项）；非法/空回落 `[]` | `StepperStep[] \| string` | `[]` |
 
 #### 事件

@@ -690,7 +690,7 @@ onMounted(async () => {
 | `portal` | 浮层挂载：默认 `on`——manager 右键菜单与 more 溢出下拉打开时移入 body 级宿主（规避 transform/filter 等捕获祖先的 fixed 包含块改写与 `overflow: hidden` 卡片裁剪），关闭即还原原位；`off` 回退组件 shadow 内原位弹出（右键菜单 fixed / more 下拉 absolute） | `string` | `on` |
 | `reserve-selected-space` | 选中加粗防抖：预载选中态文字宽度，选中/未选中标签宽度一致、切换不抖动 | `boolean` | — |
 | `scroll-position` | 激活标签滚动定位策略：`auto`（默认 nearest）/ `start` / `center` / `end`（激活/新增标签滚动到可见时的对齐位置） | `string` | `auto` |
-| `size` | 标签档位：`xs/small/medium/large/xl`（默认 medium），字号/内边距随档位；非法值回落 medium 并告警 | `string` | `medium` |
+| `size` | 标签档位：`xs/small/medium/large/xl`（默认 medium），字号/内边距随档位；非法值回落 medium 并告警；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `sortable` | 标签可拖拽换位（原生 HTML5 DnD），落点后派发 `oas-reorder`（宿主据此重排面板数据，组件不自动移动 DOM） | `boolean` | — |
 | `stacked` | 图标在上、文字在下（纵向堆叠标签） | `boolean` | — |
 | `tab-position` | 标签栏位置：`top`（默认）/ `left` / `right` / `bottom` | `string` | `top` |

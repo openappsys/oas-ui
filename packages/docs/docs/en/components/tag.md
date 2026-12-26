@@ -476,7 +476,7 @@ Try it with DevTools device emulation (e.g. iPhone SE 375×667); desktop browser
 | `multiline` | Multiline: content wraps (auto height + vertical padding compensation); with `max-width` content wraps instead of being truncated | `boolean` | — |
 | `processing` | Pulsing status dot (implies `dot`); disabled under `prefers-reduced-motion` | `boolean` | — |
 | `round` | Rounded | `boolean` | — |
-| `size` | Size: `xs` / `small` / `medium` (default) / `large` / `xl`; invalid values fall back to `medium` with a warning | `TagSize` | `medium` |
+| `size` | Size: `xs` / `small` / `medium` (default) / `large` / `xl`; invalid values fall back to `medium` with a warning; `sm`/`md`/`lg` are equivalent aliases | `TagSize` | `medium` |
 | `strong` | Bold text (font-weight 600) | `boolean` | — |
 | `target` | How the link opens (`_blank` / `_self` etc.), with `href` | `string` | — |
 | `type` | Type | `TagType` | `default` |

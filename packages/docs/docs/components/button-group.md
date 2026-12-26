@@ -332,7 +332,7 @@ button-group + `oas-dropdown split` 编排拆分按钮：主按钮触发 `oas-ac
 | `multiple` | 多选模式 | `boolean` | — |
 | `pill` | 胶囊形态：组整体首尾大圆角（`--oas-radius-full` / `999px`） | — | — |
 | `round` | 组级 round 圆角透传子按钮（组设一次，子按钮统一胶囊圆角） | `boolean` | — |
-| `size` | 透传给子按钮的尺寸 | `string` | — |
+| `size` | 透传给子按钮的尺寸（子按钮等价接受 small/medium/large 与 sm/md/lg） | `string` | — |
 | `spread` | 组内按钮 flex:1 均分铺满容器宽度（移动端操作栏/表单底部按钮组） | — | — |
 | `type` | 透传给子按钮的类型 | `string` | — |
 | `value` | 选中值（单选为单值，多选用逗号分隔） | `string` | — |

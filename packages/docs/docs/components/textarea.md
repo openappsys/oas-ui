@@ -215,7 +215,7 @@ onMounted(() => {
 | `resize` | 尺寸调整 | `string` | — |
 | `rows` | 行数 | `string` | `3` |
 | `show-count` | 显示字数计数（框外右下 n/max；超限变红；aria-live 播报） | `boolean` | — |
-| `size` | 尺寸档位 `small` / `medium`（默认）/ `large` | — | — |
+| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名 | — | — |
 | `spellcheck` | 拼写检查（透传原生） | — | — |
 | `status` | 校验态：`error` / `warning` / `success`；error 同步内层 aria-invalid | `string` | — |
 | `value` | 值（受控） | `string` | — |

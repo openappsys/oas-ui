@@ -325,7 +325,7 @@ readonly 下面板可展开浏览、单元格可键盘导航，但点选 / 快�
 | `separator` | 范围类型触发器内起止值分隔符（同时用于范围手输拆分；value 契约不变） | `string` | — |
 | `shortcuts-position` | 快捷预设位置：`bottom`（默认，顶部横排）/ `left`（左侧纵栏） | `string` | `bottom` |
 | `show-week-number` | 显示 ISO 周号列（`type=week` 自带） | `boolean` | — |
-| `size` | 尺寸档：`small` / `medium` / `large`（就近读取 config-provider 注入） | `string` | `medium` |
+| `size` | 尺寸档：`small` / `medium` / `large`（就近读取 config-provider 注入）；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `status` | 校验态：`success` / `warning` / `error`（`error` 联动 `aria-invalid`） | `string` | — |
 | `timezone` | 时区锚点：IANA 时区名（如 America/New_York）或 UTC；缺省/非法回落宿主本地。「今天」高亮、快捷预设与默认时刻推导按该时区墙钟解析，value 契约不变 | `string` | — |
 | `type` | 类型：`date` / `daterange` / `month` / `monthrange` / `year` / `yearrange` / `datetime` / `datetimerange` / `week` / `quarter` | `string` | `date` |

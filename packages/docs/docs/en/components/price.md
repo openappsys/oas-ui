@@ -66,7 +66,7 @@ With both `min` and `max` present and no `value`, a range is rendered (single va
 | `min` | Range lower bound (effective with `max` when `value` is absent) | — | — |
 | `original` | Struck-through original price (rendered as `<s>` with an "Original price" screen-reader prefix) | — | — |
 | `precision` | Decimal places (integer 0–20, default 2; invalid values fall back) | — | — |
-| `size` | Size step: `sm` / `md` (default) / `lg` | `PriceSize` | — |
+| `size` | Size step: `sm` / `md` (default) / `lg` (full names `small` / `medium` / `large` equivalent) | — | — |
 | `trend` | Trend direction: `up` / `down`; invalid values render no trend | — | — |
 | `trend-value` | Change text (numeric values get a sign and `%`, other text renders as-is) | — | — |
 | `value` | Single price (numeric string); wins over `min` + `max` when both are present | — | — |

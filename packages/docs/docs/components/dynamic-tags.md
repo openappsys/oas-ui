@@ -201,7 +201,7 @@ onMounted(() => {
 | `readonly` | 只读（输入框/移除按钮隐藏，标签仅展示） | `boolean` | — |
 | `save-on-blur` | 失焦保存残留文本为标签（**默认 true，行为变更**：旧版失焦静默丢弃；要旧行为显式 `"false"`） | `string` | `true` |
 | `separator` | 分隔符（输入即建标签；默认 `,`；空串=仅 Enter 建） | `string` | `,` |
-| `size` | 尺寸档位 `small` / `medium`（默认）/ `large` | `string` | `medium` |
+| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `sortable` | 标签排序：拖拽 + 键盘 Alt+←/→ 相邻交换 | `boolean` | — |
 | `status` | 校验态：`error` / `warning` / `success` | `string` | — |
 

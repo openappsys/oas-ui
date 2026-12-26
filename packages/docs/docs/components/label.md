@@ -116,7 +116,7 @@ label 自身不加提示属性——提示能力通过**组合** `oas-tooltip` �
 | `for` | 目标控件 id，点击代理 `getElementById(for).focus()` | `string` | — |
 | `position` | 星号相对文本的位置 | `string` | `after` |
 | `required` | 追加必填 `*` 标记（`aria-hidden`） | `boolean` | — |
-| `size` | label 文字字号档：`small`/`medium`（默认）/`large` | `string` | — |
+| `size` | label 文字字号档：`small`/`medium`（默认）/`large`；`sm`/`md`/`lg` 为等价别名 | `string` | — |
 | `weight` | label 文字字重：`regular`（默认）/`semibold` 半粗强调 | `string` | — |
 
 #### 插槽

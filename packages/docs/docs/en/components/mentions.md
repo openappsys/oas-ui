@@ -310,7 +310,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `portal` | Mentions suggestion panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `readonly` | Read-only (focusable and readable, no suggestion panel) | `boolean` | — |
 | `required` | Required marker (drives the native valueMissing validation chain; not passed through to the inner control) | `boolean` | — |
-| `size` | Size preset `small` / `medium` (default) / `large` | `string` | `medium` |
+| `size` | Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `split` | Separator between a mention and following text (default space; not doubled when already separated) | `string` | ` ` |
 | `status` | Validation status: `error` / `warning` / `success` | `string` | — |
 | `trigger` | Trigger: default @, accepts a single string or a JSON array like ["@","#"] for multiple triggers | `string \| string[]` | `@` |

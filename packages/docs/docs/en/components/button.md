@@ -378,7 +378,7 @@ Clicking "Submit" fires the native `submit` event (the demo calls `preventDefaul
 | `plain` | Plain style: a 12% tinted background in the semantic color with text in its -text tone and a transparent border (no visible outline); equals `variant="filled"` | `boolean` | — |
 | `rel` | Passthrough `rel` attribute in link mode (pair `noopener` with `target="_blank"`) | `string` | — |
 | `round` | Pill radius (`--oas-radius-full` / `999px`) | `boolean` | — |
-| `size` | Size: `xs` / `small` / `medium` (default) / `large` / `xl`; invalid values fall back to `medium` with a warning | `ButtonSize` | `medium` |
+| `size` | Size: `xs` / `small` / `medium` (default) / `large` / `xl`; invalid values fall back to `medium` with a warning; `sm`/`md`/`lg` are equivalent aliases | `ButtonSize` | `medium` |
 | `target` | How the link opens (`_blank` / `_self` etc.), with `href` | `string` | — |
 | `type` | Type | `ButtonType` | `default` |
 | `variant` | Shape (orthogonal to `type`): `solid` (default filled) / `outlined` / `dashed` / `filled` (soft) / `text` / `link` | `ButtonVariant \| ''` | — |

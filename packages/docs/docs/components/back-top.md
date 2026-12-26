@@ -199,7 +199,7 @@ onMounted(async () => {
 | `right` | 距视口右侧距离 | `string` | `32px` |
 | `shape` | 按钮形状：`circle`（默认圆形）/ `square`（方角） | `string` | `circle` |
 | `show-progress` | 滚动进度环：按钮边缘显示当前滚动进度（SVG 圆环，按 `target` 容器滚动范围计算） | `boolean` | — |
-| `size` | 尺寸档位：`small`（32px）/ `medium`（默认 40px）/ `large`（48px） | `string` | `medium` |
+| `size` | 尺寸档位：`small`（32px）/ `medium`（默认 40px）/ `large`（48px）；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `target` | 滚动目标容器：CSS 选择器；设置后监听该容器滚动并滚动回其顶部/底部；缺省时自动探测最近的滚动祖先容器（结果缓存，断开重连不清），无则监听 window | `string` | — |
 | `theme` | 主题变体：`light`（默认浅色）/ `primary`（主色填充）/ `dark`（深色底，dark 主题下自动反色保持对比） | `string` | `light` |
 | `tooltip` | 悬停提示文本：hover / 键盘聚焦时显示气泡提示 | `string` | — |

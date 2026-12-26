@@ -232,7 +232,7 @@ description: 文本、标题、段落排版组件。
 | `line-clamp` | 多行省略行数（正整数），超出折叠省略；与 `ellipsis-suffix` 可组合 | `string` | — |
 | `mark` | 高亮标记（浅黄底，`<mark>` 语义） | — | — |
 | `numeric` | 数字等宽（font-variant-numeric: tabular-nums），表格/统计数字列对齐 | — | — |
-| `size` | 三档字号映射 font-size token（medium 缺省回落继承字号） | `string` | — |
+| `size` | 三档字号映射 font-size token（medium 缺省回落继承字号）；`sm`/`md`/`lg` 为等价别名 | `string` | — |
 | `strong` | 加粗（font-weight 600，`<strong>` 语义） | — | — |
 | `tag` | 渲染标签：替换默认元素——行内语义（sub/sup/ins/em/strong 等）与内容块形态（blockquote 引用 / ul·ol 列表 / table 内容表 / dl 描述列表及表格部件）均在白名单内；列表与表格块为解包投影（默认插槽直接挂根） | `string` | — |
 | `type` | 文本类型：`default` / `secondary` / `success` / `warning` / `danger` / `disabled` | `TextType` | `default` |

@@ -116,7 +116,7 @@ Required-mark forms (asterisk + position) are covered by `required` + `position`
 | `for` | Target control id; click forwards to `getElementById(for).focus()` | `string` | — |
 | `position` | Position of the asterisk relative to the text | `string` | `after` |
 | `required` | Append a required `*` marker (`aria-hidden`) | `boolean` | — |
-| `size` | Label font-size step: `small`/`medium` (default)/`large` | `string` | — |
+| `size` | Label font-size step: `small`/`medium` (default)/`large`; `sm`/`md`/`lg` are equivalent aliases | `string` | — |
 | `weight` | Label font weight: `regular` (default)/`semibold` | `string` | — |
 
 #### Slots

@@ -620,7 +620,7 @@ form.rules = {
 | `show-clear-on` | 清除按钮显隐：`always`（默认常显）/ `hover` / `focus` | `string` | — |
 | `show-count` | 显示字数统计（右下角，超限标 danger） | `boolean` | — |
 | `show-password` | 密码可见切换（`type="password"` 时渲染眼睛按钮） | `boolean` | — |
-| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`：高度与字号联动 | `string` | `medium` |
+| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`：高度与字号联动；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `spellcheck` | 透传内层原生 input 的拼写检查开关 | — | — |
 | `status` | 校验态：`error` / `warning` / `success`；error 同步内层 aria-invalid | `string` | — |
 | `step` | 透传内层原生 input 的步长 | — | — |

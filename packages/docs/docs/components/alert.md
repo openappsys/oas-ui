@@ -223,7 +223,7 @@ onMounted(async () => {
 | `max-line` | 正文最大行数：超出用 CSS line-clamp 截断并显示展开/收起按钮；缺省不折叠 | `string` | `0` |
 | `open` | 受控显隐（默认 true）：关闭后组件回写 false 并派发 oas-open-change；宿主重设 true 可重新打开 | `boolean` | — |
 | `prominent` | 大图标：图标尺寸放大一档（与 icon 联动） | `boolean` | — |
-| `size` | 尺寸档：small/medium/large（默认 medium），字号与内边距随之缩放 | `string` | `medium` |
+| `size` | 尺寸档：small/medium/large（默认 medium），字号与内边距随之缩放；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `title` | 标题文案（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot="title" | `string` | — |
 | `type` | 提示类型 | `string` | `info` |
 | `variant` | 视觉形态：tint（默认，浅底+同色描边）/ filled（type 色实心+对底文字）/ outlined（透明底+type 色描边） | `string` | `tint` |

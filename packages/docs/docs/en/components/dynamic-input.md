@@ -151,7 +151,7 @@ onMounted(() => {
 | `placeholder` | Row input placeholder | `string` | — |
 | `preset` | Row form: `input` (default, single input) / `pair` (key-value double input) | `string` | — |
 | `readonly` | Read-only (rows not editable, add/remove/sort buttons disabled, values copyable) | `boolean` | — |
-| `size` | Size preset `small` / `medium` (default) / `large` | `string` | `medium` |
+| `size` | Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `sortable` | Row sorting (move up/down buttons, value swap with focus kept; keyboard accessible) | `boolean` | — |
 | `status` | Validation status: `error` / `warning` / `success` (passed to the row inputs) | `string` | — |
 | `value-placeholder` | Value placeholder in pair form | `string` | — |

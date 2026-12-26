@@ -396,7 +396,7 @@ onMounted(() => {
 | `readonly` | 只读：可聚焦可复制可提交，按钮禁用 + aria-readonly，键盘/滚轮不改值 | `boolean` | — |
 | `required` | 必填标记（驱动原生校验链 valueMissing；不透传内层 input） | `boolean` | — |
 | `scrub` | 数字区指针微调（scrub，默认开启）：按住输入框横向拖动，每 4px 计一步（步长 = step）；Shift 精调（×0.2）、Alt 超精调（×0.04）；拖回按下位置恢复原值；位移不足一步视为普通点击（保留键入/文本选择）；松手按提交制写回（oas-change）；scrub="false" 关闭；触屏（coarse pointer）不启用 | `string` | `true` |
-| `size` | 尺寸档位 `sm` / `md`（默认）/ `lg`：控高与字号联动 | — | — |
+| `size` | 尺寸档位：`sm` / `md`（默认）/ `lg`（全称 `small` / `medium` / `large` 等价）：控高与字号联动 | — | — |
 | `status` | 校验态：`error` / `warning` / `success` 边框语义色 | — | — |
 | `step` | 步长 | `string` | `1` |
 | `step-strictly` | 严格步进：提交值吸附最近 step 倍数 | `boolean` | — |

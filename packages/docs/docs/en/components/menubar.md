@@ -425,6 +425,13 @@ In desktop mode, the first-level dropdowns, the "···" overflow popup and nest
 | `end` | Trailing decorative slot (e.g. avatar): `<div slot="end">` renders when it has content; keyboard navigation skips it |
 | `start` | Leading decorative slot (e.g. logo): `<div slot="start">` renders when it has content; keyboard navigation skips it |
 
+#### CSS Variables
+
+| CSS Variable | Default |
+| --- | --- |
+| `--oas-glass-blur` | `none` |
+| `--oas-glass-ring` | `transparent` |
+
 ### oas-menubar-item
 
 #### Attributes

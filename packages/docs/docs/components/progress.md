@@ -320,7 +320,7 @@ onMounted(async () => {
 | `no-text` | 隐藏右侧/圆心百分比文本 | `boolean` | — |
 | `percent` | 进度百分比（0–100，自动夹取） | `string` | `0` |
 | `show-text` | 是否显示百分比文本 | `string` | `true` |
-| `size` | 尺寸：line=高度档 `small`(4px) / `medium`(8px，默认) / `large`(12px)；circle/dashboard=直径 px（默认 48） | `string` | `48` |
+| `size` | 尺寸：line=高度档 `small`(4px) / `medium`(8px，默认) / `large`(12px)（别名 `sm`/`md`/`lg` 等价）；circle/dashboard=直径 px（默认 48） | `string` | `48` |
 | `status` | 状态色；`error` 红色、`success` 绿色，未设置且进度满 100 时显示成功绿 | `string` | — |
 | `steps` | 步进分段（line 限定）：整数 ≥2 等分，亮段数 = round(百分比 × 段数) | `string` | — |
 | `striped` | 条纹纹理（line 限定） | `boolean` | — |

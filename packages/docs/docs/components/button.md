@@ -378,7 +378,7 @@ description: 基础按钮组件，原生 <button> 增强。
 | `plain` | 朴素形态：语义色 12% 浅底 + 文字走语义色 -text 档，边框 transparent（无可见描边），等价 `variant="filled"` | `boolean` | — |
 | `rel` | 链接模式（href）透传 `rel` 属性（`target="_blank"` 时配 `noopener` 安全） | `string` | — |
 | `round` | 胶囊圆角（`--oas-radius-full` / `999px`） | `boolean` | — |
-| `size` | 尺寸：`xs` / `small` / `medium`（默认）/ `large` / `xl`；非法值回落 `medium` 并告警 | `ButtonSize` | `medium` |
+| `size` | 尺寸：`xs` / `small` / `medium`（默认）/ `large` / `xl`；非法值回落 `medium` 并告警；`sm`/`md`/`lg` 为等价别名 | `ButtonSize` | `medium` |
 | `target` | 链接打开方式（`_blank` / `_self` 等），配合 `href` | `string` | — |
 | `type` | 类型 | `ButtonType` | `default` |
 | `variant` | 形态（与 `type` 正交）：`solid`（默认实底）/ `outlined`（描边）/ `dashed`（虚线描边）/ `filled`（浅底）/ `text`（纯文字）/ `link`（链接样式） | `ButtonVariant \| ''` | — |

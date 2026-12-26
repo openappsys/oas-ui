@@ -317,7 +317,7 @@ onMounted(() => {
 | `direction` | Axis direction: vertical (default) / horizontal (items laid out in a row) | `string` | — |
 | `mode` | Content position relative to the axis: left (default, axis on the left) / right (axis on the right) / alternate (axis centered, content alternates sides, first item on the left); in horizontal mode maps to below/above/alternating | `string` | — |
 | `reverse` | Visual reverse order (DOM order unchanged); pairs with pending for "newest first" | `boolean` | — |
-| `size` | Five presets scaling the dot diameter (6/8/10/12/16px, connector follows) and font-size tokens | `string` | `medium` |
+| `size` | Five presets scaling the dot diameter (6/8/10/12/16px, connector follows) and font-size tokens; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 
 #### Slots
 

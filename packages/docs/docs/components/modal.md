@@ -762,7 +762,7 @@ onMounted(async () => {
 | `portal` | portal 开关：默认 `on`——未设 `append-to` 时打开即把遮罩与对话框挂入 `document.body`（或组件所在全屏容器）下的独立 portal 宿主（注入同份样式、桥接全部插槽并转发主题变量与排版上下文），关闭动画播完后拆回组件 shadow；`off` 回退组件 shadow 原位。显式 `append-to` 优先于本开关；SSR 渲染段与内嵌他组件 shadow（`getRootNode() !== document`）恒原位 | `string` | `on` |
 | `position` | 垂直定位：`top` 贴视口顶缘；缺省距顶 100px；与 `centered` 同设时 `top` 规则后置生效 | — | — |
 | `role` | 对话框 ARIA 角色（默认 `dialog`；语义变体确认场景可设 `alertdialog`） | `string` | `dialog` |
-| `size` | 尺寸预设：`sm`（400px）/ `lg`（720px）；`width` 显式值优先；非法值回落主题默认 520px | `ModalSizePreset` | — |
+| `size` | 尺寸预设：`sm`（400px）/ `lg`（720px），`small`/`large` 分别等价 `sm`/`lg`；`width` 显式值优先；非法值回落主题默认 520px | — | — |
 | `sticky-footer` | 页脚吸底：正文区在 `--oas-modal-body-max-height`（默认 60vh）内滚动、页脚常驻对话框底部不随正文滚走；全屏态（data-fullscreen）自动豁免该限高。默认关闭——不设时布局不变（非破坏） | — | — |
 | `title` | 标题文案（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot="title" | `string` | — |
 | `top-layer` | 原生顶层后端试点（opt-in，布尔属性）：开启且环境支持时，模态以 `<dialog>.showModal()` 挂入浏览器 top-layer（`no-mask` 非模态改用 Popover API 进 top-layer 而不锁背景），嵌套浮层自动归入所属顶层宿主；不支持环境自动回退共享 `div` portal | `boolean` | — |

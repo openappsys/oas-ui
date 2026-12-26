@@ -166,7 +166,7 @@ onMounted(() => {
 | `icon` | 图标（oas-icon 图标名）；无文本时纯图标等宽正方形 | `string` | — |
 | `icon-toggled` | 按下态图标（oas-icon 图标名）：按下时切换渲染该图标，抬起回落 icon（仅设 icon-toggled 时未按下无图标）；纯图标可访问名兜底随生效图标切换 | `string` | — |
 | `pressed` | 是否按下（受控） | `boolean` | — |
-| `size` | 尺寸档位 `small` / `medium`（默认）/ `large` | `string` | `medium` |
+| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `status` | 校验态：`error` / `warning` / `success`；error 联动 aria-invalid | `string` | — |
 | `value` | 值（随事件回传） | `string` | — |
 | `variant` | 形态（对齐 button variant 体系）：`solid`（默认，描边容器、按下实底）/ `outlined`（透明底描边，按下主色描边 + 淡底）/ `filled`（浅底无描边，按下实底）/ `text`（无框无底，按下淡底 + 主色文字）；非法值静默回落 solid | `string` | — |

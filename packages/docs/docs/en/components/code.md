@@ -244,7 +244,7 @@ export { fib }'></oas-code>
 | `language` | Language: `js`/`ts`/`html`/`css`/`json`/`bash` (aliases `sh`/`shell`)/`python` (alias `py`)/`sql`/`diff`/`markdown` (alias `md`)/`yaml` (alias `yml`); unknown falls back to plain text | `string` | — |
 | `max-rows` | Max visible lines; overflow folds with an expand/collapse tail row (`0` = unlimited) | `string` | — |
 | `show-line-number` | Show the line number column | `boolean` | — |
-| `size` | Inline font-size tier: `xs` / `small` / `medium` (default) / `large`; invalid values fall back to `medium` with a warning | `string` | — |
+| `size` | Inline font-size tier: `xs` / `small` / `medium` (default) / `large`; invalid values fall back to `medium` with a warning; `sm`/`md`/`lg` are equivalent aliases | `string` | — |
 | `trim` | Strip leading/trailing whitespace (default true; `trim="false"` preserves it) | `string` | `true` |
 | `variant` | Inline style: `subtle` (default light background) / `outline` (bordered) / `plain` (text only) / `solid` (filled); invalid values fall back to `subtle` with a warning | — | — |
 | `word-wrap` | Wrap long code instead of horizontal scrolling | `boolean` | — |

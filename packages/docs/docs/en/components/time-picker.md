@@ -185,7 +185,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `portal` | Time picker panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `readonly` | Readonly: the panel can be opened and browsed, but no interaction commits | `boolean` | — |
 | `required` | Required marker (drives the native valueMissing validation chain; not passed through to the inner control) | `boolean` | — |
-| `size` | Size: `small` / `medium` / `large` (reads the nearest config-provider injection) | `string` | `medium` |
+| `size` | Size: `small` / `medium` / `large` (reads the nearest config-provider injection); `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `status` | Validation status: `success` / `warning` / `error` (`error` also sets `aria-invalid`) | `string` | — |
 | `step` | Stepping: a JSON triple `{"h":2,"m":5,"s":1}` per unit; a single number remains the minute step | `string` | — |
 | `timezone` | Timezone anchor: an IANA zone name or UTC; omitted/invalid falls back to local. The Now button and default-value derivation read this zone's wall clock; the value contract is unchanged | `string` | — |

@@ -173,7 +173,7 @@ The header is `role="tablist"` with each step `role="tab"` (`aria-selected` / `a
 | `current` | Current step index (0-based, two-way: jumps write it back, external sets instantly sync aria-selected and panel visibility); invalid values fall back to 0, out-of-range clamped | `string` | `0` |
 | `direction` | Direction: `horizontal` (default) / `vertical` (indicator left / title right) | `string` | `horizontal` |
 | `linear` | Linear mode: only steps with `index <= current` can be activated (future steps `aria-disabled` + visually weakened, silent on click/keyboard) | `boolean` | — |
-| `size` | Size tier: `xs`/`small`/`medium`/`large`/`xl` (title font density; invalid values fall back to medium + dev warning, deduped) | `string` | `medium` |
+| `size` | Size tier: `xs`/`small`/`medium`/`large`/`xl` (title font density; invalid values fall back to medium + dev warning, deduped); `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `steps` | Steps data JSON `[{ title, description?, icon?, disabled?, status? }]` (semantics aligned with oas-steps StepItem minus panel-unrelated fields); invalid/empty fall back to `[]` | `StepperStep[] \| string` | `[]` |
 
 #### Events

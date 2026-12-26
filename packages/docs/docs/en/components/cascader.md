@@ -398,7 +398,7 @@ On touch screens (coarse pointer) or narrow viewports (<768px), the multi-level 
 | `portal` | Cascader panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `separator` | Path separator (default ` / `) | `string` | ` / ` |
 | `show-all-levels` | Show the full path (default true); `false` shows only the leaf | `string` | `true` |
-| `size` | Size preset `small` / `medium` (default) / `large` | `string` | `medium` |
+| `size` | Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `status` | Validation status: `error` / `warning` / `success`; error mirrors aria-invalid | `string` | — |
 | `value` | Path array (JSON), e.g. `["zj","hz"]` | `string[] \| string[][] \| null` | `[]` |
 | `value-mode` | Multi-select value strategy: `all` (default, full paths) / `parentFirst` / `onlyLeaf` | `string` | `all` |

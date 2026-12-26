@@ -323,7 +323,7 @@ onMounted(() => {
 | `score-template` | Score template string with a `{value}` placeholder (e.g. `"{value} points"`); takes precedence over show-text | `string` | `{value}` |
 | `show-score` | Show the numeric score in read-only scenarios (pair with score-template) | `boolean` | — |
 | `show-text` | Show the text for the current value (texts) | `boolean` | — |
-| `size` | Size preset `small` / `medium` (default 20px) / `large` (28px) | `string` | — |
+| `size` | Size preset `small` / `medium` (default 20px) / `large` (28px); `sm`/`md`/`lg` are equivalent aliases | `string` | — |
 | `texts` | Per-value helper texts (comma-separated, pair with show-text) | — | — |
 | `tooltips` | Per-star tooltip texts (comma-separated, shown on star hover; light oas-tooltip integration) | — | — |
 | `value` | Current score (controlled) | `number` | `0` |

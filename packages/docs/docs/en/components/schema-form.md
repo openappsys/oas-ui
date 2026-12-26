@@ -1212,7 +1212,7 @@ onMounted(() => {
 | `label-width` | Forwarded to the inner oas-form label width. | — | — |
 | `layout` | Forwarded to the inner oas-form layout (with `grid`, fields occupy columns by `layout.span`). | — | — |
 | `schema` | Data schema (a JSON Schema subset). Dual channel: property (object, preferred) and attribute (JSON string); an attribute changed after the property invalidates the property (drift guard). | `unknown` | — |
-| `size` | Forwarded to the inner oas-form size. | — | — |
+| `size` | Forwarded to the inner oas-form size tier (`small`/`medium`/`large` and equivalent aliases `sm`/`md`/`lg`). | — | — |
 | `ui-schema` | UI annotation layer (bare keys: `widget` / `layout` / `options` / `reactions` / `keepValueOnHidden` / `convert` / `transform` / column-level `width` / `align` / `hidden`). Dual channel; every path is verified against the data schema at compile time. | `unknown` | — |
 | `validate-trigger` | Forwarded to the inner oas-form field validation trigger (input / change / blur). | — | — |
 | `values` | Controlled values (V1b): object property plus JSON-string attribute channel. Acts as the baseline on mount, then each change is written as a leaf-level diff (no DOM rebuild, no focus loss); a node that exactly matches a rendered field name is written as a whole value (array-valued fields such as `array of enum` → `oas-checkbox-group` take `["a","b"]` directly, while object-array container keys still descend to row fields); host writes never emit `oas-values-change` (no echo loop); wins over `initialValues` when both are provided. | `Record<string, unknown> \| string` | — |

@@ -110,7 +110,7 @@ slot 内任意子元素带 `breakout` 属性即突破定宽撑满视口宽（经
 | `center` | 是否居中（`center="false"` 关闭） | `string` | `true` |
 | `fluid` | 布尔，完全不挂 max-width（纯流体 100%）；与 `size` 正交，存在时 size 限宽失效 | `boolean` | — |
 | `padding` | 内边距 token/值（作用于 `padding-inline`） | — | — |
-| `size` | 定宽档位，映射 `--oas-container-*` token | `string` | `lg` |
+| `size` | 定宽档位：xs / sm（small）/ md（medium）/ lg（large）/ xl / full（默认 lg），映射 `--oas-container-*` token | `string` | `lg` |
 
 #### 插槽
 

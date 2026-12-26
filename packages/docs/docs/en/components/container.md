@@ -110,7 +110,7 @@ An empty container causes no error and takes no placeholder.
 | `center` | Whether to center (`center="false"` disables) | `string` | `true` |
 | `fluid` | Boolean; removes max-width entirely (pure fluid 100%). Orthogonal to `size` — when present, the size width limit is ignored | `boolean` | — |
 | `padding` | Padding token/value (applies to `padding-inline`) | — | — |
-| `size` | Fixed-width tier, mapped to `--oas-container-*` tokens | `string` | `lg` |
+| `size` | Fixed-width tier: xs / sm (small) / md (medium) / lg (large) / xl / full (default lg), mapped to `--oas-container-*` tokens | `string` | `lg` |
 
 #### Slots
 

@@ -435,7 +435,7 @@ onMounted(() => {
 | `mandatory` | 强制选中：布尔=唯一选中项不可取消；`force`=空态自动选首个非禁用项（向导流零代码） | — | — |
 | `max-count` | 多选上限：达上限未选项置灰并派 oas-exceed-limit，已选项仍可取消 | `string` | — |
 | `multiple` | 多选模式（checkbox 语义） | `boolean` | — |
-| `size` | 尺寸档位 `small` / `medium`（默认）/ `large` | `string` | `medium` |
+| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `spread` | 满宽等分（对齐 button-group 的 spread） | — | — |
 | `status` | 校验态：`error` / `warning` / `success`（未选项边框色 + 选中项整块着色） | `string` | — |
 | `value` | 当前值：单选为字符串；多选为 JSON 数组字符串 | `string \| string[]` | `[]` |

@@ -332,7 +332,7 @@ onMounted(() => {
 | `label-position` | 标签位置：`end`（默认，框左文右）/ `start`（文左框右；RTL 下自动镜像） | — | — |
 | `readonly` | 只读：可聚焦可进 Tab 序、值照常提交，但点击（含 Space）不切换（与 disabled 表单语义分立） | `boolean` | — |
 | `required` | 必填标记（驱动原生校验链 valueMissing；不透传内层 input） | `boolean` | — |
-| `size` | 尺寸档：`small`（14px）/ `medium`（默认 16px）/ `large`（18px），勾选框与字号联动；组级设置统一下发子项，单项显式优先 | `string` | `medium` |
+| `size` | 尺寸档：`small`（14px）/ `medium`（默认 16px）/ `large`（18px），勾选框与字号联动；组级设置统一下发子项，单项显式优先；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `status` | 校验态：`error` / `warning` / `success`（勾选框着色；error 联动宿主 aria-invalid） | `string` | — |
 | `tabindex` | 透传内层原生 checkbox（`-1` 移出 Tab 序） | — | — |
 | `true-value` | 勾选映射值：oas-change 的 detail.value 与 value getter 返回该值，FormData 提交该值（checkbox-group 内不生效） | `string` | — |
@@ -370,7 +370,7 @@ onMounted(() => {
 | `min` | 选中数量下限：达下限后已选项拦截取消，未选项不受影响 | — | — |
 | `options` | 数据通道：JSON `[{ label, value, disabled?, description?, checkAll? }]`，显式设置时数据驱动优先于子元素声明式 | `CheckboxOption[] \| string` | — |
 | `readonly` | 只读（下发子项）：可聚焦不切换 | `boolean` | — |
-| `size` | 尺寸档（下发子项）：`small` / `medium`（默认）/ `large` | `string` | — |
+| `size` | 尺寸档（下发子项）：`small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名 | `string` | — |
 | `status` | 校验态（下发子项）：`error` / `warning` / `success` | `string` | — |
 | `value` | 组值（JSON 字符串数组，选中项的 value 集合） | `string[] \| string` | `[]` |
 

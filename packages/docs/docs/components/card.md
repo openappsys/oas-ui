@@ -551,7 +551,7 @@ const refreshSelectCount = () => {
 | `selectable` | 可选中卡：点击整卡（或 Enter/Space）切换选中态，派发 `oas-change`；卡内按钮/链接等交互元素不触发选中；与 `href` 同设时点选优先、不跳转；loading 骨架态不可选 | `boolean` | — |
 | `selected` | 选中态（配合 `selectable`）：宿主设置即为受控——组件只派发 `oas-change` 不自改属性，宿主监听回写；未设置时组件内部切换并反射该属性（非受控） | `boolean` | — |
 | `shadow` | 阴影三态：`none` / `hover`（悬停浮起）/ `always`（常显）；`hoverable` 映射 `hover`，显式 shadow 优先 | `string` | — |
-| `size` | 尺寸档位：`small`（紧凑 padding、标题降档）/ `medium`（默认） | — | — |
+| `size` | 尺寸档位：`small`（紧凑 padding、标题降档）/ `medium`（默认）；`sm`/`md`/`lg` 为等价别名 | — | — |
 | `target` | 链接卡打开目标（配合 href，如 `_blank`） | `string` | — |
 | `title` | 卡片标题（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot="title" | `string` | — |
 | `type` | 语义状态：`success` / `warning` / `danger` / `info`——语义色 6% 混底 + 语义色描边（随 light/dark/high-contrast 主题自动换值）；与 `variant`/`density`/`orientation`/`selectable` 正交可叠加，选中态（`selectable` + `selected`）的 primary 描边优先；非法值按缺席处理（neutral）；缺省为中性卡。语义不由颜色单独承载，请配合标题/图标/文案表达；副文案自动取 `--oas-color-text-secondary-strong`（6% 混底属弱化背景，弱化文字需安全档） | — | — |

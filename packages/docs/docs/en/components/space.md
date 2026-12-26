@@ -308,7 +308,7 @@ Container scope is resolved in JS by observing the component's own width (`direc
 | `justify` | Main-axis distribution: `start` / `center` / `end` / `space-between` / `space-around` / `space-evenly` (unset by default) | `string` | — |
 | `reverse` | Reverse the main axis: horizontal → `row-reverse`, vertical → `column-reverse` | `boolean` | — |
 | `separator` | Separator string between items (secondary text color); `slot="separator"` custom content takes priority | `string` | — |
-| `size` | Spacing: `xs` (4px) / `small` (8px) / `medium` (12px, default) / `large` (24px) / `xl` (32px), or a numeric pixel value; a comma-separated pair (e.g. `8,16`) controls horizontal/vertical spacing separately; supports breakpoint shorthand (e.g. `small md:large`, breakpoints as in `direction`); invalid values fall back to `medium` with a warning | `string` | `medium` |
+| `size` | Spacing: `xs` (4px) / `small` (8px) / `medium` (12px, default) / `large` (24px) / `xl` (32px), or a numeric pixel value; a comma-separated pair (e.g. `8,16`) controls horizontal/vertical spacing separately; supports breakpoint shorthand (e.g. `small md:large`, breakpoints as in `direction`); standalone tier values also accept `sm`/`md`/`lg` aliases; invalid values fall back to `medium` with a warning | `string` | `medium` |
 | `wrap` | Whether to wrap | `boolean` | — |
 
 #### Slots

@@ -323,7 +323,7 @@ onMounted(() => {
 | `score-template` | 分值模板串，`{value}` 占位（如 `"{value} 分"`），优先于 show-text | `string` | `{value}` |
 | `show-score` | 只读场景显示分值（配 score-template） | `boolean` | — |
 | `show-text` | 显示当前分值对应文案（texts） | `boolean` | — |
-| `size` | 尺寸档位 `small` / `medium`（默认 20px）/ `large`（28px） | `string` | — |
+| `size` | 尺寸档位 `small` / `medium`（默认 20px）/ `large`（28px）；`sm`/`md`/`lg` 为等价别名 | `string` | — |
 | `texts` | 各分值辅助文案（逗号分隔，配 show-text） | — | — |
 | `tooltips` | 逐星 tooltip 文案（逗号分隔，hover 星时显示；oas-tooltip 浅集成） | — | — |
 | `value` | 当前分值（受控） | `number` | `0` |

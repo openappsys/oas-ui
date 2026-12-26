@@ -320,7 +320,7 @@ onMounted(async () => {
 | `no-text` | Hide the side/center percentage text | `boolean` | — |
 | `percent` | Progress percentage (0–100, clamped automatically) | `string` | `0` |
 | `show-text` | Whether to show the percentage text | `string` | `true` |
-| `size` | Size: line = height preset `small`(4px) / `medium`(8px, default) / `large`(12px); circle/dashboard = diameter in px (default 48) | `string` | `48` |
+| `size` | Size: line = height preset `small`(4px) / `medium`(8px, default) / `large`(12px) (`sm`/`md`/`lg` equivalent aliases); circle/dashboard = diameter in px (default 48) | `string` | `48` |
 | `status` | Status color; `error` red, `success` green; when unset and progress reaches 100, success green is shown | `string` | — |
 | `steps` | Stepped segments (line only): integer ≥2 equal segments; lit count = round(percent × steps) | `string` | — |
 | `striped` | Striped texture (line only) | `boolean` | — |

@@ -347,7 +347,7 @@ Font size follows the outer context (inherited) by default; override with the CS
 | `max-items` | Maximum number of visible items in collapse mode (including `…`); invalid values fall back to `4` | `string` | `4` |
 | `portal` | Dropdown mounting: defaults to `on` — the collapsed "…" and per-item dropdown menus mount into a body-level host (or the active fullscreen container) on open, escaping clipping/capture by `overflow: hidden` cards and `transform` ancestors; `off` falls back to local `absolute` positioning inside the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place | `string` | `on` |
 | `separator` | Separator (supports icon names, e.g. `chevron-right`) | `string` | `/` |
-| `size` | Size preset: `small`/`medium` (default)/`large` | `string` | `medium` |
+| `size` | Size preset: `small`/`medium` (default)/`large`; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `variant` | Style variant: `underline` (links and the current item are permanently underlined) | `string` | — |
 
 #### Methods

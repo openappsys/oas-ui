@@ -306,7 +306,7 @@ onMounted(() => {
 | `portal` | 建议面板挂载：默认 on——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。header/footer/empty 插槽经宿主桥接，变量/主题经设施转发 | `string` | `on` |
 | `readonly` | 只读（可聚焦可复制不可输入，聚焦与键盘不展开建议） | `boolean` | — |
 | `required` | 必填标记（驱动原生校验链 valueMissing；不透传内层控件） | `boolean` | — |
-| `size` | 尺寸档位：small / medium / large（默认 medium，就近跟随 config-provider 注入） | `string` | `medium` |
+| `size` | 尺寸档位：small / medium / large（默认 medium，就近跟随 config-provider 注入）；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `status` | 校验态：success / warning / error（error 同步 aria-invalid，可被 oas-form-item 校验驱动） | `string` | — |
 | `trigger-on-focus` | 聚焦即展示建议（datalist 心智；默认关闭，维持「输入优先」现状） | `boolean` | — |
 | `value` | 预设值 | `string` | — |

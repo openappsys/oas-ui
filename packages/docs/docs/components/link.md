@@ -131,7 +131,7 @@ description: 原生 <a> 增强的文字链接。
 | `icon` | 图标名（复用 oas-icon 图标集），置于文字前或后（见 `icon-position`） | `string` | — |
 | `icon-position` | 图标位置：`start`（默认，文字前）/ `end`（文字后）；仅 `external` 图标时缺省 `end` | — | — |
 | `loading` | 加载态：转圈图标替换前置图标 + 禁点击（点击后异步跳转/提交场景） | `boolean` | — |
-| `size` | 字号档：`small`/`medium`（默认）/`large` | `string` | — |
+| `size` | 字号档：`small`/`medium`（默认）/`large`；`sm`/`md`/`lg` 为等价别名 | `string` | — |
 | `target` | 打开方式 | `string` | — |
 | `type` | 类型 | `LinkType` | `default` |
 | `underline` | 下划线 | `string` | — |

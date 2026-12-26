@@ -323,7 +323,7 @@ Other style hooks (CSS variable piercing, dark-mode aware):
 | `column` | Columns per row | `string` | `3` |
 | `items` | Data-driven rendering JSON (label/content/span fields); declarative children always win | `Array<Record<string, unknown>> \| string` | `[]` |
 | `layout` | Layout: `horizontal` (default, label and content on one row) / `vertical` (label above content) | `string` | `horizontal` |
-| `size` | Size: `small` / `medium` (default) / `large` (padding and font size linked) | `string` | `medium` |
+| `size` | Size: `small` / `medium` (default) / `large` (padding and font size linked); `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `title` | Title (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use slot="title" for rich content | `string` | — |
 
 #### Slots

@@ -130,7 +130,7 @@ onMounted(() => {
 | `nothing` | No-color/transparent indicator (checkerboard base, color-independent) | `boolean` | — |
 | `selected` | Controlled selected state (outer ring; driven by oas-swatch-group inside a group) | `boolean` | — |
 | `shape` | Shape: `square` / `rounded` (default) / `circle` | `string` | `rounded` |
-| `size` | Side-length step: `xs` / `small` / `medium` (default) / `large` / `xl` | `string` | — |
+| `size` | Side-length step: `xs` / `small` / `medium` (default) / `large` / `xl`; `sm`/`md`/`lg` are equivalent aliases | `string` | — |
 
 #### Property (JS property; see each row for attribute reflection)
 

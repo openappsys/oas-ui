@@ -120,7 +120,7 @@ onMounted(() => {
 | `name` | 表单字段名（oas-form 收集的字段键；组件非 form-associated，不进原生 FormData 提交） | — | — |
 | `placeholder` | 输入框占位符（缺省走 i18n 文案） | `string` | — |
 | `readonly` | 只读（chip 仅展示，不可增删改） | `boolean` | — |
-| `size` | 尺寸档位 small / medium / large | `string` | `medium` |
+| `size` | 尺寸档位 small / medium / large；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `value` | 邮箱 chip 数组（property 或 JSON attribute） | `string[]` | `[]` |
 
 #### Property（JS property；是否写回 attribute 见各行说明）

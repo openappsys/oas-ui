@@ -333,7 +333,7 @@ Options locked by a count limit (`max` / `min`) carry `aria-disabled="true"` on 
 | `label-position` | Label position: `end` (default, box left / text right) / `start` (text left; mirrors automatically in RTL) | — | — |
 | `readonly` | Readonly: focusable and Tab-reachable, value still submits, but clicks (and Space) never toggle (distinct form semantics from disabled) | `boolean` | — |
 | `required` | Required marker (drives the native valueMissing validation chain; not passed through to the inner input) | `boolean` | — |
-| `size` | Size: `small` (14px) / `medium` (default 16px) / `large` (18px), box and font scale together; a group-level value cascades to items while an explicit item value wins | `string` | `medium` |
+| `size` | Size: `small` (14px) / `medium` (default 16px) / `large` (18px), box and font scale together; a group-level value cascades to items while an explicit item value wins; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `status` | Validation status: `error` / `warning` / `success` (tints the box; error also sets host aria-invalid) | `string` | — |
 | `tabindex` | Forwarded to the inner native checkbox (`-1` removes it from the tab order) | — | — |
 | `true-value` | Mapped value when checked: drives detail.value, the value getter and FormData submission (not effective inside a checkbox-group) | `string` | — |
@@ -371,7 +371,7 @@ Options locked by a count limit (`max` / `min`) carry `aria-disabled="true"` on 
 | `min` | Selection floor: at the floor checked items block unchecking; unchecked items are unaffected | — | — |
 | `options` | Data channel: JSON `[{ label, value, disabled?, description?, checkAll? }]`; when explicit, data-driven rendering wins over declarative children | `CheckboxOption[] \| string` | — |
 | `readonly` | Readonly (cascades to items): focusable, no toggling | `boolean` | — |
-| `size` | Size (cascades to items): `small` / `medium` (default) / `large` | `string` | — |
+| `size` | Size (cascades to items): `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases | `string` | — |
 | `status` | Validation status (cascades to items): `error` / `warning` / `success` | `string` | — |
 | `value` | Group value (JSON string array of checked item values) | `string[] \| string` | `[]` |
 

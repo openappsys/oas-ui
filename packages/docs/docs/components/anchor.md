@@ -403,7 +403,7 @@ onMounted(() => {
 | `offset` | 高亮判定偏移（px）：章节顶越检测线的提前量 | `string` | `0` |
 | `replace` | 历史控制：用 `history.replaceState` 替换历史而非 pushState | `boolean` | — |
 | `scroll-container` | 滚动容器选择器或元素 id；未设置时监听视口（window） | `HTMLElement \| string \| null` | — |
-| `size` | 尺寸档位：`small` / `medium` / `large` | `string` | `medium` |
+| `size` | 尺寸档位：`small` / `medium` / `large`；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `target-offset` | 点击定位落点偏移（px），避让固定头；未设置时回退 `offset`；项级 `targetOffset` 优先 | `string` | — |
 | `variant` | 样式变体：`default`（轨道+墨水条）/ `underline`（滑动下划线）/ `lineless`（无轴线）/ `block`（块状背景） | `string` | `default` |
 

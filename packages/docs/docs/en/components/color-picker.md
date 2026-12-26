@@ -225,7 +225,7 @@ onMounted(() => {
 | `recent-key` | localStorage key used to persist recent colors (with recent; memory-only when omitted) | `string` | — |
 | `show-alpha` | Enable the alpha channel: alpha slider in the panel, checkerboard under translucent trigger/preset swatches, alpha included in the value output | `boolean` | — |
 | `show-text` | Show the color text on the trigger (default true; `"false"` shows the swatch only) | `string` | `true` |
-| `size` | Trigger size: `small` / `medium` (default) / `large` | — | — |
+| `size` | Trigger size: `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases | — | — |
 | `uppercase` | Uppercase the output color value (hex letters A–F) | `boolean` | — |
 | `value` | Current color (hex) | `string` | — |
 | `value-on-clear` | Fallback value on clear: clicking clear writes this back instead of emptying `value` | `string` | — |

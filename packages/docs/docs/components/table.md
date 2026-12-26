@@ -3537,7 +3537,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | `row-model` | 行模型：`client`（缺省，本地全量：过滤/排序/分页切片组件内执行）/ `server`（服务端行模型：需与 total 外部分页形态配合，data 为当前页切片，本地过滤/排序整体跳过，翻页/排序/过滤/分组键变更经 oas-rows-request 向宿主取数；排序/过滤/页大小/分组键变更自动重置 current=1；请求在途内建 loading，失败经 reportRowsError 显示错误条；group-by 同开进入宿主分组协议——请求 detail 携带 groupBy，宿主返回分组行按序渲染）。与 windowed 同开时 windowed 优先（互斥告警）；与 infinite 同开时 infinite 优先（协议走 cursor/load-more，total 前提放宽）；缺 total 回落 client 并告警 | `string` | — |
 | `selected` | 选中行 key 集合（逗号分隔） | `string` | — |
 | `show-header` | 表头显隐（默认 true）；`false` 时不渲染表头行，列配置仍作用于数据行对齐 | `string` | `true` |
-| `size` | 密度档位：`small` / `medium`（默认）/ `large`——只改单元格 padding 与字号默认值（全走 CSS 变量，可用 `--oas-table-cell-padding-block` / `--oas-table-cell-padding-inline` / `--oas-table-font-size` 覆盖，优先级高于档位）；非法值回落 `medium` 并告警；与 `row-height` 正交 | `string` | `medium` |
+| `size` | 密度档位：`small` / `medium`（默认）/ `large`——只改单元格 padding 与字号默认值（全走 CSS 变量，可用 `--oas-table-cell-padding-block` / `--oas-table-cell-padding-inline` / `--oas-table-font-size` 覆盖，优先级高于档位）；非法值回落 `medium` 并告警；与 `row-height` 正交；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `sort-key` | 受控排序；`sort-order` 取 `asc` / `desc` / 空 | `string` | — |
 | `sort-order` | 受控排序；`sort-order` 取 `asc` / `desc` / 空 | `SortOrder` | — |
 | `sticky-rows` | 吸顶行数（数字 N）：前 N 行吸顶于表头下方（配合滚动容器与固定列共存） | `string` | — |

@@ -223,7 +223,7 @@ onMounted(async () => {
 | `max-line` | Max body lines: clamp with CSS line-clamp and show an expand/collapse toggle; not set = no clamping | `string` | `0` |
 | `open` | Controlled visibility (default true): set to false on close with oas-open-change dispatched; set true again to reopen | `boolean` | — |
 | `prominent` | Large icon: enlarge the icon one step (works with icon) | `boolean` | — |
-| `size` | Size: small/medium/large (default medium) scaling font size and padding | `string` | `medium` |
+| `size` | Size: small/medium/large (default medium) scaling font size and padding; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `title` | Title text (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use the "title" slot for rich content | `string` | — |
 | `type` | Alert type | `string` | `info` |
 | `variant` | Visual variant: tint (default, light bg + matching border) / filled (solid type color + on-color text) / outlined (transparent bg + type color border) | `string` | `tint` |

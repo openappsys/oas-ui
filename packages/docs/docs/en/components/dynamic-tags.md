@@ -201,7 +201,7 @@ onMounted(() => {
 | `readonly` | Read-only (input/remove buttons hidden, tags display-only) | `boolean` | — |
 | `save-on-blur` | Commit leftover input as a tag on blur (**default true, behavior change**: previously silently discarded; set `"false"` for the old behavior) | `string` | `true` |
 | `separator` | Separator (creates a tag on type; default `,`; empty string = Enter only) | `string` | `,` |
-| `size` | Size preset `small` / `medium` (default) / `large` | `string` | `medium` |
+| `size` | Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `sortable` | Tag sorting: drag + keyboard Alt+←/→ adjacent swap | `boolean` | — |
 | `status` | Validation status: `error` / `warning` / `success` | `string` | — |
 

@@ -753,7 +753,7 @@ ARIA in windowed mode: rows report `aria-setsize = total` and `aria-posinset = a
 | `loading` | Loading state, shows skeleton placeholders | `boolean` | — |
 | `max-height` | Max height of the list body (px or CSS length); turns the body into a scroll container (pairs with oas-reach-bottom for scroll loading; group headers stick inside this container) | `string` | — |
 | `row-height` | Virtual scroll row height (px, default 64; data rows must be fixed-height) | `string` | `64` |
-| `size` | Row density: sm / md (default) / lg | `string` | — |
+| `size` | Row density: sm / md (default) / lg (full names small / medium / large also accepted) | `string` | — |
 | `sortable` | Enables row drag-and-drop reordering (data channel + declarative; disabled rows are neither draggable nor drop targets) | `boolean` | — |
 | `split` | Whether to show item dividers | `boolean` | — |
 | `stripe` | Zebra stripes: fills visually even rows with a subtle background | `boolean` | — |
@@ -802,7 +802,7 @@ ARIA in windowed mode: rows report `aria-setsize = total` and `aria-posinset = a
 | `href` | Whole-row link: an `<a>` stretched over the row is rendered inside (accessible name taken from the row title); clicking anywhere on the row navigates; link rows no longer emit oas-click (separated from the clickable semantics) | `string` | — |
 | `rel` | Link rel (with href); when set explicitly the default is not auto-filled | `string` | — |
 | `selected` | Selected row highlight (visual state; selection is host-controlled) | — | — |
-| `size` | Row density: sm / md (default) / lg (a data-size pushed down by oas-list takes precedence over the default) | — | — |
+| `size` | Row density: sm / md (default) / lg (small / medium / large equivalent; a data-size pushed down by oas-list takes precedence over the default) | — | — |
 | `target` | Link open mode (with href); once set, rel="noopener noreferrer" is added automatically, an explicit rel is never overridden | `string` | — |
 | `title` | Item title (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use slot="title" for rich content | `string` | — |
 

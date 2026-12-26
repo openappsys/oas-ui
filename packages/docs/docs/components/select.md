@@ -779,7 +779,7 @@ onMounted(() => {
 | `reserve-width` | 触发器预留最宽选项宽（opt-in）：量测全部选项 label 与 placeholder 的最大文本宽锁定触发器最小宽度，带 Option.icon / dot / avatarText 首元素的选项额外计入首元素宽与行 gap；切换选中值时尺寸不抖动，常与 auto-width 组合；options/子元素变化自动重测；移除属性解除锁定 | `boolean` | — |
 | `searchable` | 可搜索（打开下拉后输入过滤） | `boolean` | — |
 | `show-arrow` | 显式 `"false"` 隐藏默认下拉箭头 | `string` | `true` |
-| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`：控高/字号/标签高联动 | `string` | `medium` |
+| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`：控高/字号/标签高联动；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `status` | 校验态：`error` / `warning` / `success`；error 联动宿主 aria-invalid | `string` | — |
 | `tabindex` | 透传内部触发器控制 Tab 序（宿主属性委托后移除，防双停靠点） | — | — |
 | `value` | 当前值（多选为 JSON 数组） | `string \| string[]` | — |

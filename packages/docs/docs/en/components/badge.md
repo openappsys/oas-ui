@@ -675,7 +675,7 @@ The badge itself has no built-in spinner prop — put an `oas-spin` in the defau
 | `rolled` | End roll: a boolean modifier that rolls the card-inner end (large radius on the inner end + a darkening gradient reading as a rolled cylinder; the outer end sits flush with the card edge and no longer protrudes; pure CSS). Composes with `fold` / `flag` / `rounded` / `zigzag` / `arrow` (`banner` keeps its own angled ends and gets no roll; `diagonal` / `triangle` / `bookmark` / `side` / `seal` silently ignore it) | `boolean` | — |
 | `shape` | Badge shape `round` (default) / `square` / `pill`, applying to both counts and dots | `string` | — |
 | `showZero` | Whether to show when value=0 | `boolean` | — |
-| `size` | Size tier: small (compact, numeric badge ~13px tall, dot 6px) / medium (default, ~16px) / large (~20px, dot 10px); invalid values silently fall back to medium | `BadgeSize` | `medium` |
+| `size` | Size tier: small (compact, numeric badge ~13px tall, dot 6px) / medium (default, ~16px) / large (~20px, dot 10px); invalid values silently fall back to medium; `sm`/`md`/`lg` are equivalent aliases | `BadgeSize` | `medium` |
 | `status` | Status point: `success` / `processing` / `default` / `error` / `warning`, renders an inline standalone element of "status dot + `text`", mutually exclusive with ribbon / dot / count modes (rendered first when set); the `processing` dot pulses (`prefers-reduced-motion` disables it) | `BadgeStatus` | — |
 | `text` | Ribbon or status text; the `ribbon` slot takes precedence when it has content | `string` | — |
 | `value` | Number | `string` | — |

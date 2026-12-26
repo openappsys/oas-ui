@@ -104,7 +104,7 @@ description: 键盘快捷键展示组件，keys 按空格拆分自动渲染多�
 | --- | --- | --- | --- |
 | `color` | 自定义颜色：支持 11 个预设名（映射 `--oas-preset-*-text` 达标 token）或任意 CSS 色值，键帽底色染浅 + 描边跟随 | `string` | — |
 | `keys` | 空格分隔的按键序列，如 `"ctrl shift k"` | `string` | — |
-| `size` | 尺寸档位：`small` / `medium`（默认）/ `large`；非法值回落 `medium` 并告警 | `string` | — |
+| `size` | 尺寸档位：`small` / `medium`（默认）/ `large`；非法值回落 `medium` 并告警；`sm`/`md`/`lg` 为等价别名 | `string` | — |
 | `variant` | 形态：`raised`（默认，立体键帽）/ `outline`（描边）/ `subtle`（浅底）/ `plain`（纯文字）；非法值回落 `raised` 并告警 | `string` | — |
 
 #### 插槽

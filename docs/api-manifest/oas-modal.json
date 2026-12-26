@@ -143,7 +143,6 @@
     },
     {
       "name": "size",
-      "type": "ModalSizePreset",
       "observed": true
     },
     {

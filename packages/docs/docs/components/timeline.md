@@ -317,7 +317,7 @@ onMounted(() => {
 | `direction` | 轴方向：vertical（默认）/ horizontal（横向排布） | `string` | — |
 | `mode` | 内容相对轴的位置：left（默认，轴在左）/ right（轴在右）/ alternate（轴居中、内容左右交替，首项在左）；横向时映射为轴下/轴上/上下交替 | `string` | — |
 | `reverse` | 视觉倒序（DOM 顺序不变），常与 pending 组合表达「最新在上」 | `boolean` | — |
-| `size` | 五档尺寸：圆点直径 6/8/10/12/16px + 字号 token（连接线随动，medium 跟随外层） | `string` | `medium` |
+| `size` | 五档尺寸：圆点直径 6/8/10/12/16px + 字号 token（连接线随动，medium 跟随外层）；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 
 #### 插槽
 

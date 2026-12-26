@@ -847,7 +847,7 @@ onMounted(() => {
 | `render-panel` | Pure panel rendering mode: no trigger semantics (always treated as `manual`), positioning falls back to `virtual` coordinates/anchor; position it yourself via `append-to` | `boolean` | — |
 | `same-width` | Panel width equals the trigger width (strict equality; explicit width takes precedence) | `boolean` | — |
 | `scrollable` | Scrollable panel when content overflows | `boolean` | — |
-| `size` | Size preset | `string` | `medium` |
+| `size` | Size preset: small / medium (default) / large (`sm`/`md`/`lg` equivalent aliases, breakpoint shorthand supported) | `string` | `medium` |
 | `sticky` | Sticky against viewport edge: `partial` (default) / `always` / `off` (disables edge-following) | `string` | `partial` |
 | `title` | Title text (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use slot="title" for rich content | `string` | — |
 | `trap-focus` | Standalone focus-trap toggle (decoupled from modal mask; Tab stays inside form popovers) | `boolean` | — |

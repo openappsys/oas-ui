@@ -199,7 +199,7 @@ onMounted(async () => {
 | `right` | Distance from the viewport right edge | `string` | `32px` |
 | `shape` | Button shape: `circle` (default, round) / `square` (square corners) | `string` | `circle` |
 | `show-progress` | Scroll progress ring: a progress ring around the button edge (SVG circle computed over the `target` container scroll range) | `boolean` | — |
-| `size` | Size tier: `small` (32px) / `medium` (default, 40px) / `large` (48px) | `string` | `medium` |
+| `size` | Size tier: `small` (32px) / `medium` (default, 40px) / `large` (48px); `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `target` | Scroll target container: a CSS selector; when set the component listens to that container's scroll and scrolls back to its top/bottom; when unset it auto-detects the nearest scrollable ancestor (cached across disconnect/reconnect), falling back to window | `string` | — |
 | `theme` | Theme variant: `light` (default, light) / `primary` (primary fill) / `dark` (dark surface, auto-inverted in dark theme to keep contrast) | `string` | `light` |
 | `tooltip` | Hover hint text: shows a bubble tooltip on hover / keyboard focus | `string` | — |

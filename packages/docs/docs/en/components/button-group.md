@@ -340,7 +340,7 @@ Compose button groups with existing components such as overlays and inputs.
 | `multiple` | Multi-select mode | `boolean` | — |
 | `pill` | Pill shape: large rounding on the group outer edges (`--oas-radius-full` / `999px`) | — | — |
 | `round` | Group-level round passthrough to child buttons (set once, all capsule-rounded) | `boolean` | — |
-| `size` | Size passed to child buttons | `string` | — |
+| `size` | Size passed to child buttons (child buttons accept small/medium/large and sm/md/lg equivalently) | `string` | — |
 | `spread` | Buttons flex:1 to fill the container width evenly (mobile action bars / form footer button groups) | — | — |
 | `type` | Type passed to child buttons | `string` | — |
 | `value` | Selected value (single value in single-select, comma-separated in multi-select) | `string` | — |

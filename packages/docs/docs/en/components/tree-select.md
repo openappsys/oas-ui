@@ -529,7 +529,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `reserve-keyword` | Keep the search keyword after selecting a node (cleared by default) | `boolean` | — |
 | `separator` | Path separator (default ` / `, pair with show-path) | `string` | ` / ` |
 | `show-path` | Echo the full path (initial echo and multi-select labels use paths) | `boolean` | — |
-| `size` | Size preset `small` / `medium` (default) / `large` | `string` | `medium` |
+| `size` | Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `status` | Validation status: `error` / `warning` / `success` | `string` | — |
 | `suffix-text` | Trigger suffix content (slot="suffix" likewise) | `string` | — |
 | `tree-lines` | Tree indentation guide lines | `boolean` | — |

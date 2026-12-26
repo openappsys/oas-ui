@@ -320,7 +320,7 @@ onMounted(async () => {
 | `percent` | Progress mode: number for explicit percent, or auto (simulated unknown-progress advance) | `string` | — |
 | `rotate` | Whether the custom indicator auto-rotates (off by default — rotates only when the attribute is present; leave unset for gif/static SVG to stay still) | `boolean` | — |
 | `show-overlay` | Whether to show the mask when wrapping content | `string` | `true` |
-| `size` | Indicator size: `xs` / `small` / `medium` (default) / `large` / `xl`; legacy abbreviations `sm`/`md`/`lg` remain supported | `string` | `medium` |
+| `size` | Indicator size: `xs` / `small` / `medium` (default) / `large` / `xl`; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `spinning` | Whether loading; when set, wraps content with an overlaid mask | `boolean` | — |
 | `tip` | Loading text (below the indicator standalone; centered on the mask when wrapping); rich content via slot="tip" | `string` | — |
 | `tip-position` | Text position | `string` | `below` |

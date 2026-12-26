@@ -215,7 +215,7 @@ onMounted(() => {
 | `resize` | Resize behavior | `string` | — |
 | `rows` | Number of rows | `string` | `3` |
 | `show-count` | Show character count (bottom-right n/max; turns red over limit; aria-live announced) | `boolean` | — |
-| `size` | Size preset `small` / `medium` (default) / `large` | — | — |
+| `size` | Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases | — | — |
 | `spellcheck` | Spellcheck (native passthrough) | — | — |
 | `status` | Validation status: `error` / `warning` / `success`; error mirrors aria-invalid on the inner textarea | `string` | — |
 | `value` | Value (controlled) | `string` | — |

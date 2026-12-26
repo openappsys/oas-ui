@@ -396,7 +396,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `readonly` | Read-only: focusable, copyable, submittable; buttons disabled + aria-readonly, keyboard/wheel cannot change the value | `boolean` | — |
 | `required` | Required marker (drives the native valueMissing validation chain; not passed through to the inner input) | `boolean` | — |
 | `scrub` | Numeric pointer scrubbing (on by default): press and drag the input horizontally — 4px per step (step size = step); Shift for fine (×0.2), Alt for ultra-fine (×0.04); drag back to the press point to restore the original value; movement under one step counts as a plain click (typing/text selection preserved); commits on release (oas-change); scrub="false" disables; not enabled on coarse pointers | `string` | `true` |
-| `size` | Size preset `sm` / `md` (default) / `lg`: control height and font scale | — | — |
+| `size` | Size preset `sm` / `md` (default) / `lg` (full names `small` / `medium` / `large` equivalent): control height and font scale | — | — |
 | `status` | Validation status: `error` / `warning` / `success` semantic border colors | — | — |
 | `step` | Step | `string` | `1` |
 | `step-strictly` | Strict stepping: committed value snaps to the nearest step multiple | `boolean` | — |

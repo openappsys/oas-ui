@@ -219,6 +219,8 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
+| `--oas-glass-blur` | `none` |
+| `--oas-glass-ring` | `transparent` |
 | `--oas-nav-panel-max-height` | `60vh` |
 | `--oas-navigation-menu-arrow-height` | `12px` |
 | `--oas-navigation-menu-arrow-radius` | `0` |

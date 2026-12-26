@@ -233,7 +233,7 @@ onMounted(() => {
 | `multiline` | Multi-line editing (textarea; Enter for newline, Ctrl/⌘+Enter to commit, auto-grow) | `boolean` | — |
 | `placeholder` | Empty value placeholder | `string` | — |
 | `readonly` | Read-only (focusable, readable, not editable, aria-readonly) | `boolean` | — |
-| `size` | Size preset `small` / `medium` (default) / `large` | `string` | `medium` |
+| `size` | Size preset `small` / `medium` (default) / `large`; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `status` | Validation status: `error` / `warning` / `success` | `string` | — |
 | `submit-on-blur` | Commit on blur (default true; with submit-on-enter forms both/enter/blur/none) | `string` | `true` |
 | `submit-on-enter` | Whether Enter submits | `string` | `true` |

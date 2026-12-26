@@ -153,6 +153,17 @@
       "name": "top-item"
     }
   ],
-  "cssVars": [],
+  "cssVars": [
+    {
+      "name": "--oas-glass-blur",
+      "default": "none",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-glass-ring",
+      "default": "transparent",
+      "visibility": "public"
+    }
+  ],
   "unresolved": []
 }

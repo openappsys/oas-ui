@@ -308,7 +308,7 @@ description: 水平/垂直等距布局容器。
 | `justify` | 主轴分布：`start` / `center` / `end` / `space-between` / `space-around` / `space-evenly`（缺省不设） | `string` | — |
 | `reverse` | 反向排列：水平 → `row-reverse`、垂直 → `column-reverse` | `boolean` | — |
 | `separator` | 子项间分隔符字符串（次要文字色）；`slot="separator"` 自定义分隔优先于字符串 | `string` | — |
-| `size` | 间距：`xs`（4px）/ `small`（8px）/ `medium`（12px，默认）/ `large`（24px）/ `xl`（32px），或数字像素；逗号分隔两值（如 `8,16`）分别控制横向/纵向间距；支持断点简写（如 `small md:large`，断点表同 `direction`）；非法值回落 `medium` 并告警 | `string` | `medium` |
+| `size` | 间距：`xs`（4px）/ `small`（8px）/ `medium`（12px，默认）/ `large`（24px）/ `xl`（32px），或数字像素；逗号分隔两值（如 `8,16`）分别控制横向/纵向间距；支持断点简写（如 `small md:large`，断点表同 `direction`）；独立档位值等价接受 `sm`/`md`/`lg`；非法值回落 `medium` 并告警 | `string` | `medium` |
 | `wrap` | 是否换行 | `boolean` | — |
 
 #### 插槽

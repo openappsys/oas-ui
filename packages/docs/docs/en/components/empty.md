@@ -185,7 +185,7 @@ The empty state has no built-in variant props for business content — compose i
 | `icon` | Icon-set name (oas-icon icon name): icon media with a tinted circular backdrop, mutually exclusive with illustration | — | — |
 | `illustration` | Custom illustration: SVG/HTML markup or image URL | — | — |
 | `image-size` | Illustration size (px) | — | — |
-| `size` | Size preset `small` / `medium` (default) / `large`: scales media and font sizes; orthogonal to `image-size` | `string` | `medium` |
+| `size` | Size preset `small` / `medium` (default) / `large`: scales media and font sizes; orthogonal to `image-size`; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `title` | Title shown above the description (absorbed from the host once rendered — native title absorption; use the title slot for rich content) | `string` | — |
 | `variant` | Container variant: `outlined` (border) / `filled` (tinted background); none by default | `string` | — |
 

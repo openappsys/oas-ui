@@ -326,7 +326,7 @@ onMounted(() => {
 | `readonly` | 只读 | `boolean` | — |
 | `separator` | 分隔符内容（配合 separator-after） | `string` | — |
 | `separator-after` | 在第 N 格后插入分隔符（1 起始索引，逗号分隔多个，如 `3,7`；缺省每相邻格之间） | `string` | — |
-| `size` | 尺寸档位 `small` / `medium`（默认）/ `large` | `string` | `medium` |
+| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `success` | 成功态绿边框（error 优先） | — | — |
 | `type` | 格子输入类型 | `string` | `number` |
 | `value` | 当前值（受控） | `string` | — |

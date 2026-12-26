@@ -856,7 +856,7 @@ onMounted(() => {
 | `render-panel` | 纯面板渲染模式：无触发语义（一律按 `manual` 处理），定位回落 `virtual` 坐标/锚点，宿主可用 `append-to` 自行摆放 | `boolean` | — |
 | `same-width` | 面板宽度 = 触发器宽度（严格等宽；显式 width 优先） | `boolean` | — |
 | `scrollable` | 面板内容超限滚动 | `boolean` | — |
-| `size` | 尺寸档 | `string` | `medium` |
+| `size` | 尺寸档：small / medium（默认）/ large（等价缩写 sm/md/lg，支持断点简写） | `string` | `medium` |
 | `sticky` | 视口边缘贴住：`partial`（默认）/ `always` / `off`（关闭贴边跟随） | `string` | `partial` |
 | `title` | 标题文本（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot="title" | `string` | — |
 | `trap-focus` | 焦点陷阱独立开关（与 modal 遮罩解耦，表单浮层 Tab 不逃逸） | `boolean` | — |

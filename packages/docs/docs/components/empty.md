@@ -185,7 +185,7 @@ description: 空数据时的占位展示，支持标题、富内容描述、图�
 | `icon` | 图标名（复用 oas-icon 图标集）：图标型媒体（图标 + 圆形浅底指示器），与插画形态互斥 | — | — |
 | `illustration` | 自定义插画：SVG/HTML 标记或图片 URL | — | — |
 | `image-size` | 插画尺寸（px） | — | — |
-| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`：联动媒体尺寸与字号，与 `image-size` 正交 | `string` | `medium` |
+| `size` | 尺寸档位 `small` / `medium`（默认）/ `large`：联动媒体尺寸与字号，与 `image-size` 正交；`sm`/`md`/`lg` 为等价别名 | `string` | `medium` |
 | `title` | 标题（显示于描述上方；渲染进可见标题区后从宿主移除——原生 title 吸收约定；富内容用 title 插槽） | `string` | — |
 | `variant` | 容器变体：`outlined`（描边）/ `filled`（底色），缺省无容器 | `string` | — |
 

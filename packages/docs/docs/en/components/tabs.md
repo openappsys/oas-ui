@@ -691,7 +691,7 @@ When present, `tabindex` is forwarded to every tab button (overriding the defaul
 | `portal` | Overlay mounting: defaults to `on` — the manager context menu and More overflow dropdown move into a body-level host while open (immune to transform/filter captured containing blocks and `overflow: hidden` card clipping), restored in place on close; `off` keeps them popping up in place inside the component shadow (fixed context menu / absolute More dropdown) | `string` | `on` |
 | `reserve-selected-space` | Anti-jitter for bold selection: preload the selected-state text width so selected/unselected tabs keep the same width and do not shift on switch | `boolean` | — |
 | `scroll-position` | Scroll alignment when scrolling the active/added tab into view: `auto` (default nearest) / `start` / `center` / `end` | `string` | `auto` |
-| `size` | Tab size: `xs/small/medium/large/xl` (default medium), font-size/padding follow the step; invalid values fall back to medium with a warning | `string` | `medium` |
+| `size` | Tab size: `xs/small/medium/large/xl` (default medium), font-size/padding follow the step; invalid values fall back to medium with a warning; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `sortable` | Tabs are drag-sortable (native HTML5 DnD); emits `oas-reorder` after drop (host reorders panel data accordingly, the component does not move DOM itself) | `boolean` | — |
 | `stacked` | Icon on top, text below (vertically stacked tabs) | `boolean` | — |
 | `tab-position` | Tab bar position: `top` (default) / `left` / `right` / `bottom` | `string` | `top` |

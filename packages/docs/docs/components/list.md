@@ -751,7 +751,7 @@ windowed 下行 `aria-setsize = total`、`aria-posinset = 绝对行号 + 1`。�
 | `loading` | 加载态，显示骨架占位 | `boolean` | — |
 | `max-height` | 列表体最大高度（px 或 CSS 长度），设置后列表体成为滚动容器（配合 oas-reach-bottom 滚动加载；分组组头在此容器内吸顶） | `string` | — |
 | `row-height` | 虚拟滚动行高（px，默认 64，要求数据行定高） | `string` | `64` |
-| `size` | 行密度：sm / md（默认）/ lg | `string` | — |
+| `size` | 行密度：sm / md（默认）/ lg（等价接受全称 small / medium / large） | `string` | — |
 | `sortable` | 行拖拽排序（数据通道 + 声明式；disabled 行不可拖、不作为落点） | `boolean` | — |
 | `split` | 是否显示条目分隔线 | `boolean` | — |
 | `stripe` | 斑马纹：视觉偶数行铺浅色底 | `boolean` | — |
@@ -800,7 +800,7 @@ windowed 下行 `aria-setsize = total`、`aria-posinset = 绝对行号 + 1`。�
 | `href` | 整行链接：行内渲染覆盖整行的 `<a>`（可访问名称取行标题），点击任意空白处即导航；链接行不再派发 oas-click（与 clickable 语义分离） | `string` | — |
 | `rel` | 链接 rel（配合 href）；显式设置时不自动补默认值 | `string` | — |
 | `selected` | 选中行高亮（视觉态，选中态由宿主维护） | — | — |
-| `size` | 行密度：sm / md（默认）/ lg（oas-list 下发的 data-size 优先于本属性之外的默认） | — | — |
+| `size` | 行密度：sm / md（默认）/ lg（等价接受全称 small / medium / large；oas-list 下发的 data-size 优先于本属性之外的默认） | — | — |
 | `target` | 链接打开方式（配合 href）；设置后自动补 rel="noopener noreferrer"，显式 rel 不覆盖 | `string` | — |
 | `title` | 条目标题（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot="title" | `string` | — |
 

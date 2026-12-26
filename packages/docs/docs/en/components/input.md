@@ -622,7 +622,7 @@ A range input is just two `oas-input` elements plus a separator layout (the comp
 | `show-clear-on` | Clear button visibility: `always` (default) / `hover` / `focus` | `string` | — |
 | `show-count` | Show character count (bottom-right; danger when over limit) | `boolean` | — |
 | `show-password` | Password visibility toggle (renders an eye button when `type="password"`) | `boolean` | — |
-| `size` | Size preset `small` / `medium` (default) / `large`: height and font scale | `string` | `medium` |
+| `size` | Size preset `small` / `medium` (default) / `large`: height and font scale; `sm`/`md`/`lg` are equivalent aliases | `string` | `medium` |
 | `spellcheck` | Passes the native spellcheck toggle through | — | — |
 | `status` | Validation status: `error` / `warning` / `success`; error mirrors aria-invalid on the inner input | `string` | — |
 | `step` | Native step mirrored to the inner input | — | — |

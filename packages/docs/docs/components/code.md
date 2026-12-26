@@ -244,7 +244,7 @@ export { fib }'></oas-code>
 | `language` | 语言：`js`/`ts`/`html`/`css`/`json`/`bash`（别名 `sh`/`shell`）/`python`（别名 `py`）/`sql`/`diff`/`markdown`（别名 `md`）/`yaml`（别名 `yml`），未知按纯文本 | `string` | — |
 | `max-rows` | 最大显示行数，超出折叠 + 展开/收起尾行（`0` 不封顶） | `string` | — |
 | `show-line-number` | 显示行号栏 | `boolean` | — |
-| `size` | 行内字号档：`xs` / `small` / `medium`（默认）/ `large`；非法值回落 `medium` 并告警 | `string` | — |
+| `size` | 行内字号档：`xs` / `small` / `medium`（默认）/ `large`；非法值回落 `medium` 并告警；`sm`/`md`/`lg` 为等价别名 | `string` | — |
 | `trim` | 去首尾空白（默认 true，`trim="false"` 保留） | `string` | `true` |
 | `variant` | 行内形态：`subtle`（默认浅底）/ `outline`（描边）/ `plain`（纯文字）/ `solid`（实底）；非法值回落 `subtle` 并告警 | — | — |
 | `word-wrap` | 长代码换行显示，不横向滚动 | `boolean` | — |
