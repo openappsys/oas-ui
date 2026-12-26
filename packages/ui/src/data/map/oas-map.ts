@@ -10,6 +10,7 @@ import {
   regionKeyOf,
   resolveMapProjection,
   mercatorRaw,
+  VIEWBOX_PAD_RATIO,
   type GeoFeature,
   type GeoFeatureCollection,
   type MapProjection,
@@ -957,14 +958,6 @@ export class OASMap extends OASElement {
     return resolveElementLocale(this, this.getAttr('locale'))
   }
 }
-
-/**
- * 留白 = 数据外延 × 该比例（相对值，与投影数据单位无关）：
- * 数据占可视域 1/(1+2×ratio)，0.04 → 数据约 92.6%、四周各留数据外延 4%，
- * 区域描边与 hover 加粗不出界。禁止改回绝对单位——投影空间是墨卡托弧度，
- * 绝对留白在世界地图（6.28 rad）与小省图（0.0003 rad）下行为天差地别。
- */
-const VIEWBOX_PAD_RATIO = 0.04
 
 /**
  * 坐标直出 px 的缺省渲染宽（px）：宿主无布局（SSR / display:none / happy-dom）时

@@ -6,8 +6,9 @@ import {
   createInsetProjection,
   filterFeaturesInRegion,
   insetIndicatorRect,
+  regionFeatureCollection,
 } from './inset.js'
-import { mercatorRaw, type GeoFeatureCollection } from './map-geometry.js'
+import { mercatorRaw, createProjection, VIEWBOX_PAD_RATIO, type GeoFeatureCollection } from './map-geometry.js'
 
 /** 两省最小 GeoJSON（Polygon + MultiPolygon），与 oas-map.test 同源口径 */
 const FC: GeoFeatureCollection = {
@@ -257,5 +258,26 @@ describe('insetIndicatorRect（主图指示框几何）', () => {
     expect(Number(rect?.y)).toBeGreaterThanOrEqual(0)
     expect(Number(rect?.x) + Number(rect?.width)).toBeLessThanOrEqual(proj!.svgWidth)
     expect(Number(rect?.y) + Number(rect?.height)).toBeLessThanOrEqual(proj!.svgHeight)
+  })
+})
+
+describe('inset 与主图留白比例同源常量', () => {
+  it('共用 map-geometry 单一 VIEWBOX_PAD_RATIO（0.04），inset 帧与按同常量建的主图帧逐值一致', () => {
+    expect(VIEWBOX_PAD_RATIO).toBe(0.04)
+    const region = { lonMin: 106, latMin: 2, lonMax: 122, latMax: 24 }
+    const insetProj = createInsetProjection(region, 180, 140)
+    const mainProj = createProjection(regionFeatureCollection(region), 180, 140, VIEWBOX_PAD_RATIO)
+    expect(insetProj !== null && mainProj !== null).toBe(true)
+    if (!insetProj || !mainProj) return
+    expect(insetProj.svgWidth).toBe(mainProj.svgWidth)
+    expect(insetProj.svgHeight).toBe(mainProj.svgHeight)
+    const samplePoints: Array<[number, number]> = [
+      [106, 2],
+      [122, 24],
+      [114, 13],
+    ]
+    for (const [lon, lat] of samplePoints) {
+      expect(insetProj.project(lon, lat)).toEqual(mainProj.project(lon, lat))
+    }
   })
 })

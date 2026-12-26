@@ -16,6 +16,7 @@ import {
   mercatorRaw,
   type GeoFeature,
   type GeoFeatureCollection,
+  VIEWBOX_PAD_RATIO,
   type MapProjection,
   type MapRawProjection,
 } from './map-geometry.js'
@@ -57,12 +58,6 @@ export const INSET_POSITIONS: readonly MapInsetPosition[] = ['bottom-right', 'bo
 
 /** 最多窗数（超出的合法项丢弃并计入非法计数，宿主可感知） */
 export const MAP_INSET_MAX = 2
-
-/**
- * inset 窗留白比例：与主图 VIEWBOX_PAD_RATIO 同值——区域描边与 hover 加粗不出窗缘，
- * 同一比例语义（数据占可视域 1/(1+2×ratio)）。
- */
-const INSET_PAD_RATIO = 0.04
 
 /** 宿主宽非法（SSR / 无布局帧）时的回退口径（与组件层 DEFAULT_MAP_WIDTH 同值） */
 const FALLBACK_HOST_WIDTH = 520
@@ -181,6 +176,8 @@ export function regionFeatureCollection(region: MapInsetRegion): GeoFeatureColle
  * 区域矩形 → 独立投影帧（每窗一帧，随 update 生命周期重建）。
  * 区域四角投影能力由 raw 决定（内置墨卡托恒可投影；自定义 raw 返回 null 时
  * createProjection 得到空 bounds → 返回 null，组件层跳过该窗）。
+ * 留白口径与主图同源：直接复用 map-geometry 的 VIEWBOX_PAD_RATIO（区域描边/hover 不出窗缘，
+ * 数据占可视域 1/(1+2×ratio)），不另设本地常量防两处数值漂移。
  */
 export function createInsetProjection(
   region: MapInsetRegion,
@@ -188,7 +185,7 @@ export function createInsetProjection(
   targetHeight: number | null = null,
   raw: MapRawProjection = mercatorRaw,
 ): MapProjection | null {
-  return createProjection(regionFeatureCollection(region), targetWidth, targetHeight, INSET_PAD_RATIO, raw)
+  return createProjection(regionFeatureCollection(region), targetWidth, targetHeight, VIEWBOX_PAD_RATIO, raw)
 }
 
 /**

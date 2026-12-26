@@ -64,6 +64,13 @@ export interface MapProjection {
 /** Web 墨卡托纬度边界（±85.0511°） */
 export const MAX_MERCATOR_LAT = 85.05112878
 
+/**
+ * 投影帧留白比例（主图与 inset 小窗共用的单一来源常量）：留白 = 数据外延 × 该比例（相对值，与投影数据单位无关）。
+ * 数据占可视域 1/(1+2×ratio)，0.04 → 数据约 92.6%、四周各留数据外延 4%，区域描边与 hover 加粗不出窗缘。
+ * 禁止改回绝对单位——投影空间是墨卡托弧度，绝对留白在世界地图（6.28 rad）与小省图（0.0003 rad）下行为天差地别。
+ */
+export const VIEWBOX_PAD_RATIO = 0.04
+
 const DEG2RAD = Math.PI / 180
 
 /** 经度（度）→ 墨卡托 x（弧度线性） */
@@ -224,7 +231,7 @@ export function projectedBounds(fc: GeoFeatureCollection, raw: MapRawProjection 
  * 与数据单位无关——墨卡托弧度空间里中国跨 ~1.08 rad、世界跨 ~6.28 rad、小省图跨
  * ~0.0003 rad，同一 ratio 下地图都占可视域 1/(1+2×ratio)。绝不把数据单位当屏幕像素
  * （曾因按绝对 2 rad 传入、留白是地图本体 7 倍导致整幅地图缩成 svg 的 ~15%——
- * 回归由「数据占可视域 ≥80%」断言防复发）。paddingRatio 缺省 0.04，非法值回退 0。
+ * 回归由「数据占可视域 ≥80%」断言防复发）。paddingRatio 缺省 VIEWBOX_PAD_RATIO（0.04），非法值回退 0。
  *
  * 目标盒：`targetWidth` 必传（容器实际宽度 px；不可用时组件层回退默认值）；
  * `targetHeight` 传 null（缺省）时 svg 高按数据宽高比推导（height:auto 等比体验），
@@ -236,7 +243,7 @@ export function createProjection(
   fc: GeoFeatureCollection,
   targetWidth: number,
   targetHeight: number | null = null,
-  paddingRatio = 0.04,
+  paddingRatio = VIEWBOX_PAD_RATIO,
   raw: MapRawProjection = mercatorRaw,
 ): MapProjection | null {
   const bounds = projectedBounds(fc, raw)

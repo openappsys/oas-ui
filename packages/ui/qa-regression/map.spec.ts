@@ -982,4 +982,57 @@ test.describe('map inset 批：插图小窗', () => {
     expect(clicks[0]!['inset'], '小窗点击 detail 应附 inset: true').toBe(true)
     expect(clicks[0]!['insetIndex'], '小窗点击 detail 应附窗序号 insetIndex=0').toBe(0)
   })
+
+  test('⑪ inset 缺省宽随容器宽度变化经 RO 跟随新主图宽（前后比值不变量，禁绝对量跨时序）', async ({ page }) => {
+    await page.waitForFunction(
+      () => {
+        const el = document.getElementById('map-inset') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+        return (el?.shadowRoot?.querySelectorAll('.inset-svg path.region').length ?? 0) > 0
+      },
+      undefined,
+      { timeout: 30_000 },
+    )
+
+    interface InsetMeasure {
+      mainW: number
+      insetW: number
+      insetCssW: number
+    }
+    const measure = (): Promise<InsetMeasure> =>
+      page.evaluate((): InsetMeasure => {
+        const el = document.getElementById('map-inset')!
+        const shadow = el.shadowRoot!
+        const mainW = Number(shadow.querySelector('svg.map')!.getAttribute('width'))
+        const win = shadow.querySelector<HTMLElement>('.insets .inset')!
+        const insetSvg = shadow.querySelector('svg.inset-svg')!
+        return {
+          mainW,
+          insetW: Number(insetSvg.getAttribute('width')),
+          insetCssW: parseFloat(getComputedStyle(win).width),
+        }
+      })
+
+    const before = await measure()
+    expect(before.mainW >= 200, '初始主图帧宽应为有效布局宽').toBe(true)
+    expect(before.insetW, '初始缺省 inset 宽应为主图渲染宽 30%').toBe(Math.round(before.mainW * 0.3))
+
+    // 改宿主宽度触发 ResizeObserver（observe 宿主本身）→ rAF 合并 update() 重算投影帧
+    await page.evaluate(() => {
+      const el = document.getElementById('map-inset')!
+      const curW = el.getBoundingClientRect().width
+      const nextW = Math.max(260, Math.round(curW * 0.62))
+      el.style.setProperty('max-width', 'none', 'important')
+      el.style.setProperty('width', `${nextW}px`, 'important')
+    })
+    await expect.poll(async () => (await measure()).mainW, { timeout: 10_000 }).not.toBe(before.mainW)
+    const after = await measure()
+
+    expect(after.mainW !== before.mainW, 'resize 后主图渲染宽应已改变').toBe(true)
+    expect(after.insetW !== before.insetW, 'resize 后缺省 inset 宽应跟随主图改变').toBe(true)
+    expect(after.insetW, '跟随后的 inset 宽仍应为新主图宽的 30%').toBe(Math.round(after.mainW * 0.3))
+    // 前后比值不变量：insetW/mainW 前后比例一致、缩放比之比 ≈ 1（不比跨时序绝对 px）
+    expect(after.insetW / after.mainW).toBeCloseTo(before.insetW / before.mainW, 2)
+    expect(after.insetW / before.insetW / (after.mainW / before.mainW)).toBeCloseTo(1, 2)
+    expect(after.insetCssW, '.inset 宿主计算宽与 inset 帧宽一致').toBeCloseTo(after.insetW, 1)
+  })
 })
