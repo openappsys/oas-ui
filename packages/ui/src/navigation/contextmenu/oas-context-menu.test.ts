@@ -430,6 +430,36 @@ describe('OASContextMenu 子元素声明式通道', () => {
     expect(innerMenuRoot(el).querySelector('[data-value="home"]')).toBeNull()
   })
 
+  it('共享子元素解析函数在 context-menu 标签集下的接线：value/disabled/icon 字段全等 + group 嵌套 + divider 分支', async () => {
+    const el = mountContextChild(
+      `<div>右键区域</div>
+       <oas-context-menu-item value="save" disabled icon="check">保存</oas-context-menu-item>
+       <oas-context-menu-group label="更多">
+         <oas-context-menu-item value="more1">更多一</oas-context-menu-item>
+       </oas-context-menu-group>
+       <oas-context-menu-divider></oas-context-menu-divider>`,
+      { portal: 'off' },
+    )
+    el.querySelector('div')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))
+    await Promise.resolve()
+    const menuEl = el.shadowRoot!.querySelector('oas-menu') as HTMLElement
+    const itemsAttr = menuEl.getAttribute('items')
+    expect(itemsAttr).not.toBeNull()
+    expect(JSON.parse(itemsAttr!)).toEqual([
+      { label: '保存', value: 'save', disabled: true, icon: 'check' },
+      {
+        type: 'group',
+        label: '更多',
+        children: [{ label: '更多一', value: 'more1' }],
+      },
+      { type: 'divider' },
+    ])
+    // 真实渲染同步核对：内层菜单按解析出的项与分组标签渲染
+    const root = innerMenuRoot(el)
+    expect(root.querySelector<HTMLElement>('[part="group"]')!.textContent).toBe('更多')
+    expect(root.querySelectorAll('[part="item"][data-value="save"]').length).toBe(1)
+  })
+
   it('属性映射：checkbox 勾选 / danger 红字 / href 链接项 / loading / disabled', async () => {
     const el = mountContextChild(`
       <div>右键区域</div>

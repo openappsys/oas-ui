@@ -3,6 +3,7 @@ import '@oas-ui/i18n' // 副作用：注册默认 zh-CN translator（内置文�
 import { OASDropdown } from './index.js'
 import { readShadowStyleText } from '@oas-ui/core/styles'
 import { OASMenu } from '../menu/index.js' // side effect：确保 oas-menu 已注册
+import { parseMenuChildLevel, menuChildLabel } from '../menu/oas-menu-item.js'
 const ITEMS = JSON.stringify([
   { label: '编辑', value: 'edit' },
   { label: '删除', value: 'delete' },
@@ -2173,5 +2174,86 @@ describe('OASDropdown 悬停关闭后合成 mouseenter 抑制', () => {
     el.dispatchEvent(new MouseEvent('mouseenter')) // 合成重命中（被抑制）
     btn.click()
     expect(el.hasAttribute('open'), '点击触发器应不受悬停抑制影响，立即打开').toBe(true)
+  })
+})
+
+describe('parseMenuChildLevel / menuChildLabel（子元素解析共享纯函数）', () => {
+  const buildFixture = (prefix: string): HTMLElement => {
+    const root = document.createElement('div')
+    root.innerHTML = `
+      <span>非载体忽略</span>
+      <${prefix}-item value="a" disabled loading icon="gear" kind="checkbox" danger href="/edit" target="_blank" rel="noopener"></${prefix}-item>
+      <${prefix}-divider></${prefix}-divider>
+      <${prefix}-group label="分组标签" value="g"></${prefix}-group>
+    `
+    const itemA = root.children[1] as HTMLElement
+    itemA.appendChild(document.createTextNode('标签'))
+    const leading = document.createElement('span')
+    leading.setAttribute('slot', 'leading')
+    leading.textContent = '星标'
+    itemA.appendChild(leading)
+    itemA.appendChild(document.createTextNode('A'))
+    const sub = document.createElement(`${prefix}-item`)
+    sub.setAttribute('value', 'sub')
+    sub.textContent = '子项'
+    itemA.appendChild(sub)
+
+    const group = root.children[3] as HTMLElement
+    const itemB = document.createElement(`${prefix}-item`)
+    itemB.setAttribute('value', 'b')
+    itemB.textContent = '乙'
+    group.appendChild(itemB)
+    group.appendChild(document.createElement(`${prefix}-divider`))
+    return root
+  }
+
+  it('dropdown / context-menu 两套标签解析结果同构，label 跳过 leading 与嵌套子项、属性逐字段保留', () => {
+    const ddTags = { item: 'OAS-DROPDOWN-ITEM', group: 'OAS-DROPDOWN-GROUP', divider: 'OAS-DROPDOWN-DIVIDER' }
+    const cmTags = {
+      item: 'OAS-CONTEXT-MENU-ITEM',
+      group: 'OAS-CONTEXT-MENU-GROUP',
+      divider: 'OAS-CONTEXT-MENU-DIVIDER',
+    }
+    const ddRoot = buildFixture('oas-dropdown')
+    const cmRoot = buildFixture('oas-context-menu')
+    const ddItems = parseMenuChildLevel(ddRoot.children, ddTags)
+    const cmItems = parseMenuChildLevel(cmRoot.children, cmTags)
+    expect(ddItems).toEqual(cmItems)
+
+    const first = ddItems[0] as Record<string, unknown>
+    expect(menuChildLabel(ddRoot.children[1]!, ddTags)).toBe('标签A')
+    const withoutLeading: Record<string, unknown> = { ...first }
+    delete withoutLeading.leading
+    expect(withoutLeading).toEqual({
+      label: '标签A',
+      value: 'a',
+      disabled: true,
+      loading: true,
+      icon: 'gear',
+      kind: 'checkbox',
+      danger: true,
+      href: '/edit',
+      target: '_blank',
+      rel: 'noopener',
+      children: [{ label: '子项', value: 'sub' }],
+    })
+    const lead = first.leading as Node[]
+    expect(lead.length).toBe(1)
+    expect((lead[0] as HTMLElement).textContent).toBe('星标')
+    expect(ddItems[1]).toEqual({ type: 'divider' })
+    expect(ddItems[2]).toEqual({
+      type: 'group',
+      label: '分组标签',
+      value: 'g',
+      children: [{ label: '乙', value: 'b' }, { type: 'divider' }],
+    })
+  })
+
+  it('group 缺省 label 回落空串、无嵌套子项时不带 children 字段', () => {
+    const tags = { item: 'OAS-DROPDOWN-ITEM', group: 'OAS-DROPDOWN-GROUP', divider: 'OAS-DROPDOWN-DIVIDER' }
+    const root = document.createElement('div')
+    const g = document.createElement('oas-dropdown-group')
+    root.appendChild(g)
+    expect(parseMenuChildLevel(root.children, tags)).toEqual([{ type: 'group', label: '' }])
   })
 })

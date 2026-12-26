@@ -4,9 +4,9 @@ import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import '../menu/index.js' // 副作用：确保 oas-menu 已注册
-import { OASMenuItem } from '../menu/index.js'
+import { parseMenuChildLevel } from '../menu/oas-menu-item.js'
 import type { OASMenu } from '../menu/index.js'
-import type { MenuItem, MenuItemKind } from '../menu/index.js'
+import type { MenuItem } from '../menu/index.js'
 
 /** shadow 内当前焦点元素（happy-dom 在无焦点记录时 activeElement 会抛错，包一层兜底） */
 function activeInShadow(root: ShadowRoot | null | undefined): HTMLElement | null {
@@ -16,6 +16,12 @@ function activeInShadow(root: ShadowRoot | null | undefined): HTMLElement | null
   } catch {
     return null
   }
+}
+
+const CONTEXT_MENU_CHILD_TAGS = {
+  item: 'OAS-CONTEXT-MENU-ITEM',
+  group: 'OAS-CONTEXT-MENU-GROUP',
+  divider: 'OAS-CONTEXT-MENU-DIVIDER',
 }
 
 const STYLE = `:host {
@@ -432,73 +438,7 @@ export class OASContextMenu extends OASElement {
    * 右键区域等非载体元素不在识别清单里，天然被忽略（不会误当菜单项）。
    */
   private parseChildItems(): void {
-    this.itemsList = this.parseChildLevel(this.children)
-  }
-
-  /** 解析一层子元素为 MenuItem[]（仅识别数据载体元素，其余 light DOM 内容忽略） */
-  private parseChildLevel(elements: HTMLCollection | Element[]): MenuItem[] {
-    const items: MenuItem[] = []
-    for (const child of Array.from(elements)) {
-      if (child.tagName === 'OAS-CONTEXT-MENU-ITEM') {
-        items.push(this.childToMenuItem(child))
-      } else if (child.tagName === 'OAS-CONTEXT-MENU-GROUP') {
-        items.push(this.childToGroup(child))
-      } else if (child.tagName === 'OAS-CONTEXT-MENU-DIVIDER') {
-        items.push({ type: 'divider' })
-      }
-    }
-    return items
-  }
-
-  /** 单个 <oas-context-menu-item> → MenuItem（默认插槽文本为 label，属性对齐 items 字段；嵌套子元素递归为 children） */
-  private childToMenuItem(el: Element): MenuItem {
-    const item: MenuItem = { label: this.childLabel(el) }
-    const value = el.getAttribute('value')
-    if (value) item.value = value
-    if (el.hasAttribute('disabled')) item.disabled = true
-    if (el.hasAttribute('loading')) item.loading = true
-    const icon = el.getAttribute('icon')
-    if (icon) item.icon = icon
-    const kind = el.getAttribute('kind')
-    if (kind) item.kind = kind as MenuItemKind
-    if (el.hasAttribute('danger')) item.danger = true
-    const href = el.getAttribute('href')
-    if (href) item.href = href
-    const target = el.getAttribute('target')
-    if (target) item.target = target
-    const rel = el.getAttribute('rel')
-    if (rel) item.rel = rel
-    const leading = OASMenuItem.extractLeadingFrom(el)
-    if (leading.length > 0) item.leading = leading
-    const children = this.parseChildLevel(el.children)
-    if (children.length > 0) item.children = children
-    return item
-  }
-
-  /** 单个 <oas-context-menu-group> → 分组项（label/value 属性 + 子元素平铺 children） */
-  private childToGroup(el: Element): MenuItem {
-    const item: MenuItem = { type: 'group', label: el.getAttribute('label') ?? '' }
-    const value = el.getAttribute('value')
-    if (value) item.value = value
-    const children = this.parseChildLevel(el.children)
-    if (children.length > 0) item.children = children
-    return item
-  }
-
-  /** 默认插槽 label 文本：跳过嵌套数据载体元素（其文本属于子菜单而非 label） */
-  private childLabel(el: Element): string {
-    let text = ''
-    for (const node of el.childNodes) {
-      if (node instanceof Element) {
-        const tag = node.tagName
-        if (tag === 'OAS-CONTEXT-MENU-ITEM' || tag === 'OAS-CONTEXT-MENU-GROUP' || tag === 'OAS-CONTEXT-MENU-DIVIDER') {
-          continue
-        }
-        if (OASMenuItem.isLeadingNode(node)) continue
-      }
-      text += node.textContent ?? ''
-    }
-    return text.trim()
+    this.itemsList = parseMenuChildLevel(this.children, CONTEXT_MENU_CHILD_TAGS)
   }
 
   /**
