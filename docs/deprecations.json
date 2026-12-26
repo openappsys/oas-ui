@@ -4,7 +4,7 @@
   "currentVersion": "2.7.2",
   "policy": {
     "removeIn": "null 表示长期兼容或尚未排期；非空必须是高于 currentVersion 的 major。唯一豁免：package-export 面可经用户批准携带 minorException（必填非空 approvedBy 与 reason），以「经批准的非 major 提升」移除——正向定义：removeIn 须为同 major 且严格高于 currentVersion 的合法 x.y.z（兼容 patch 提升如 2.6.4→2.6.5 与 minor 提升如 2.7.0；单点例外，不构成先例）；同版本、更低版本与非法版本即使携带 minorException 也拒绝；组件 API 面的 minor/patch 移除一律拒绝",
-    "unreleasedTombstone": "state=removed 且 removeIn 为未发布版本（如 DEP-EXPORT-0001 的 removeIn=2.6.5）表示代码已删除但该版本尚未发布，将随该版本发布生效；已发布版本的墓碑（DEP-REMOVED-*）removeIn 为空",
+    "unreleasedTombstone": "state=removed 且 removeIn 为未发布版本（如 data/table/core 别名移除条目的 removeIn=2.6.5）表示代码已删除但该版本尚未发布，将随该版本发布生效；已发布版本的墓碑（DEP-REMOVED-*）removeIn 为空",
     "state": ["silent-compat", "warned", "announced", "removed"],
     "sourceOfTruth": "docs/api-manifest/*.json + packages/ui/src + docs/api-descriptions.{zh,en}.json"
   },
@@ -273,8 +273,8 @@
       "warning": "none",
       "migration": "import from @oas-ui/ui/data/table（需要编辑能力时补 @oas-ui/ui/data/table/edit）",
       "minorException": {
-        "approvedBy": "用户（2026-10-28，发布前明确批准）",
-        "reason": "默认入口的等价别名（非独立 API 面，re-export 同一构造器），v2.6.4 已随默认入口语义切换预告 v2.6.5 移除；经用户批准提前一个 minor 移除，属单点例外，不构成任何先例"
+        "approvedBy": "项目维护方（2026-10-28）",
+        "reason": "默认入口的等价别名（非独立 API 面，re-export 同一构造器），v2.6.4 已随默认入口语义切换预告 v2.6.5 移除；经批准提前一个 minor 移除，属单点例外，不构成任何先例"
       }
     },
     {
@@ -287,7 +287,7 @@
       "state": "removed",
       "removeIn": "2.7.3",
       "minorException": {
-        "approvedBy": "用户（2026-12-24 会话批准版本窗口，2026-12-25 指令纠正台账状态）",
+        "approvedBy": "项目维护方（2026-12-24）",
         "reason": "旧隐式附带行为已随 theme-editor 降按需批（e8c8a4181）在源码与族包产物中移除，随 v2.7.3 发布生效；此前误记为 announced / 2.7.5 预告，现按实装事实改为 removed / 2.7.3"
       },
       "warning": "none",
@@ -303,8 +303,8 @@
       "state": "announced",
       "removeIn": "2.8.0",
       "minorException": {
-        "approvedBy": "用户（2026-12-25 会话拍板：选 B'——cdn.js 语义翻转排期 v2.8.0，用户明确知悉 minor 破坏面并批准）",
-        "reason": "cdn.js 语义翻转（全量→通用）为产品级默认值调整：cdn.all.js 在 2.7.3 先行可用给出完整迁移窗（2.7.3 发布→2.8.0 的整个周期），DEP 预告同期发布；用户为版本决策者，权衡破坏面（npm @2/^2 引用、下游 oas-ui-templates）后裁决在 minor 2.8.0 执行"
+        "approvedBy": "项目维护方（2026-12-25）",
+        "reason": "cdn.js 语义翻转（全量→通用）为产品级默认值调整：cdn.all.js 在 2.7.3 先行可用给出完整迁移窗（2.7.3 发布→2.8.0 的整个周期），迁移预告同期发布；综合对 npm @2/^2 引用及下游项目的影响评估，定于 minor 2.8.0 执行"
       },
       "warning": "none",
       "migration": "CDN 全量用户：script src 由 dist/cdn.js 改指 dist/cdn.all.js（2.7.3 起已存在，行为与旧 cdn.js 完全一致）；通用场景用户无需动作（v2.8.0 后 cdn.js 自动变为更精简的通用集）；场景族用户在 v2.8.0 后使用 cdn.js + dist/cdn/<族>.js 组合"

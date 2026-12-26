@@ -48,10 +48,10 @@
 
 ---
 
-## 未发布：CDN 双形态——cdn.all.js 新增 + v2.8.0 cdn.js 语义翻转（DEP-EXPORT-0003，目标版本 v2.8.0 用户拍板）
+## 未发布：CDN 双形态——cdn.all.js 新增 + v2.8.0 cdn.js 语义翻转（v2.8.0）
 
-- 目标：为 CDN 用户提供「全量 / 通用」双形态单文件——**v2.7.3 先行新增 `dist/cdn.all.js`（= 现 cdn.js 全量 11 族，行为等价，纯增量零风险）**，并同期发布 DEP-EXPORT-0003 预告；**v2.8.0 将 `dist/cdn.js` 语义翻转为通用集**（= 全量 − commerce/workbench/conversation，约 785 KB gzip），全量让位 cdn.all.js。命名取点式变体修饰惯例（单修饰词点分隔）。场景族不自包含（深度依赖 core 族浮层/吐司/按钮），不提供独立场景包。方案拍板记录：用户 2026-12-25 选 B'（A 不做、B 排期 v2.8.0），知悉 minor 破坏面（npm @2/^2 引用、下游 oas-ui-templates 需同步）并批准单点豁免。
-- 形态：构建侧 `vite.cdn.config.ts` 增 cdn.all 入口（IIFE，与 cdn.js 同管线同 sourcemap 口径）；`perf:size` 为 cdn.all.js 设独立预算档（ceiling 925 KB 同档口径，`headroomWarn: true` 接 ⑥ 余量预警）；发布物清单、CDN 引入文档、llms/stats 同步；DEP-EXPORT-0003 已登记（surface package-export，state announced，removeIn 2.8.0，用户批准的 minor 单点豁免）。
+- 目标：为 CDN 用户提供「全量 / 通用」双形态单文件——**v2.7.3 先行新增 `dist/cdn.all.js`（= 现 cdn.js 全量 11 族，行为等价，纯增量零风险）**，并同期发布 cdn.js 语义翻转迁移预告；**v2.8.0 将 `dist/cdn.js` 语义翻转为通用集**（= 全量 − commerce/workbench/conversation，约 785 KB gzip），全量让位 cdn.all.js。命名取点式变体修饰惯例（单修饰词点分隔）。场景族不自包含（深度依赖 core 族浮层/吐司/按钮），不提供独立场景包。方案选择（B'）：A 不做、B 排期 v2.8.0；已评估 minor 破坏面（npm @2/^2 引用、下游 oas-ui-templates 需同步）并批准单点豁免。
+- 形态：构建侧 `vite.cdn.config.ts` 增 cdn.all 入口（IIFE，与 cdn.js 同管线同 sourcemap 口径）；`perf:size` 为 cdn.all.js 设独立预算档（ceiling 925 KB 同档口径，`headroomWarn: true` 接 ⑥ 余量预警）；发布物清单、CDN 引入文档、llms/stats 同步；迁移预告已登记（surface package-export，state announced，removeIn 2.8.0，经批准的 minor 单点豁免，见 docs/deprecations.md）。
 - 边界与不做项：**本期不动 cdn.js 一个字节**（语义翻转是 v2.8.0 的独立批次，届时随定版流程做）；不新增场景族独立包（cdn-x 已论证不成立：不自包含无独立受众）；不删 11 个族包；v2.8.0 批次须同步告知 oas-ui-templates 下游（它有专门维护流程，只报告不代改）。
 - 验收：cdn.all.js 产物与 cdn.js 语义等价性（真实浏览器 customElements 注册全集差集为空探针，可复跑脚本归档）；独立预算档 + 余量预警接线；`deprecations:check` 台账绿；文档/llms/stats 同步；v2.8.0 语义翻转批另立验收（core 全集不少一件、差集恰为三场景族）。
 
@@ -881,7 +881,7 @@ SSR 结构 + 升级前 expando + 首渲染前 property 写入）+ e2e 2 用例�
 
 ### 设计稿（评审稿 v2，2026-11-23，经评审修订）
 
-**已批决策（2026-11-23 用户拍板）**：① 本批允许同步小改 `oas-questionnaire`（step 内容发现面扩为 duck-typed 契约，向后兼容）；② 本批允许给已发布的 `oas-form` / `oas-form-item` 加向后兼容公开 API（错误注入 + warning severity）；③ V1 再切两刀（V1a 可独立交付 / V1b 补表达式轨 + 受控 + warning）。
+**已批决策（2026-11-23）**：① 本批允许同步小改 `oas-questionnaire`（step 内容发现面扩为 duck-typed 契约，向后兼容）；② 本批允许给已发布的 `oas-form` / `oas-form-item` 加向后兼容公开 API（错误注入 + warning severity）；③ V1 再切两刀（V1a 可独立交付 / V1b 补表达式轨 + 受控 + warning）。
 
 **功能定义**：一份 JSON schema 声明式描述表单（字段 / 类型 / 校验 / 联动 / 嵌套数组），运行时编译为渲染计划并挂载到 `form` 族控件树——值管理 / 字段校验走现有 form 内核，错误注入 / 数组级校验 / 联动求值 / 编译由本组件承载。
 
@@ -2508,7 +2508,7 @@ v2.6.4 后的维护批：补齐 table Pro 能力在 windowed、失败请求与�
 
 删除 `@oas-ui/ui/data/table/core` 与相关文档/预算/测试；迁移路径统一为 `@oas-ui/ui/data/table`（需要编辑时补 `table/edit`）。
 
-- **SemVer 单点例外（用户批准）**：别名删除落在 minor 而非 major——它是默认入口的等价别名（re-export 同一构造器，非独立 API 面），v2.6.4 已随默认入口语义切换预告移除。例外登记于 `docs/deprecations.json` DEP-EXPORT-0001（`minorException`，必填批准方与理由），`deprecations:check` 仅对 `package-export` 面放行「经批准的非 major 提升」（同 major 且严格高于当前版本的合法 x.y.z，兼容 patch 与 minor 提升），组件 API 面的 minor 移除仍一律拒绝。
+- **SemVer 单点例外（用户批准）**：别名删除落在 minor 而非 major——它是默认入口的等价别名（re-export 同一构造器，非独立 API 面），v2.6.4 已随默认入口语义切换预告移除。例外登记于 `docs/deprecations.json`（`data/table/core` 别名条目 `minorException`，必填批准方与理由），`deprecations:check` 仅对 `package-export` 面放行「经批准的非 major 提升」（同 major 且严格高于当前版本的合法 x.y.z，兼容 patch 与 minor 提升），组件 API 面的 minor 移除仍一律拒绝。
 - 防回归：`core-removed.test.ts`（src 层）+ `perf:size` 已移除入口零残留门禁（dist 层）；checker 正反用例在 `scripts/api-docs/deprecations.test.mjs`。
 - 验收：table 单测全绿；`deprecations:check` / `exports:check` / `typecheck` / `build` / `api:check` / `llms:check` / `perf:size` 通过；全量 e2e 通过。历史 v2.6.4 段与 CHANGELOG 已发布段不改写。
 

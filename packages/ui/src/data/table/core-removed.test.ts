@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 
-// DEP-EXPORT-0001：`@oas-ui/ui/data/table/core` 兼容别名已于 v2.6.5 移除
+// `@oas-ui/ui/data/table/core` 兼容别名已于 v2.6.5 移除
 // （用户批准的 minor 单点例外：默认入口等价别名，v2.6.4 已预告；见 docs/deprecations.json）。
 //
 // 防回归门：别名目录若回流（源码层 exports 通配 `./*` 会立刻把 dist 残留变回可 import
@@ -12,7 +12,7 @@ import { dirname, resolve } from 'node:path'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
-describe('data/table/core 兼容别名已移除（v2.6.5，DEP-EXPORT-0001）', () => {
+describe('data/table/core 兼容别名已移除（v2.6.5）', () => {
   it('src 别名入口文件不得残留', () => {
     expect(existsSync(resolve(here, './core/index.ts'))).toBe(false)
   })

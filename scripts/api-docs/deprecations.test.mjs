@@ -19,6 +19,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 const { collectProblems, isApprovedMinorException } = await import('./deprecations-core.mjs')
+const { renderDeprecationsMd } = await import('./deprecations.mjs')
 
 const CURRENT = '2.6.4'
 
@@ -223,4 +224,33 @@ test('合法既有台账形态继续通过（alias 登记 + removed 墓碑）', 
     },
   ])
   assert.deepEqual(problems, [], `应无问题：${problems.join(' | ')}`)
+})
+
+test('人读台账 md 渲染：首列为语义「变更摘要」，不输出 DEP-* 机器主键 id，技术字段保留', () => {
+  const ledger = {
+    entries: [
+      exportEntry,
+      attrEntry,
+      {
+        ...attrEntry,
+        id: 'DEP-REMOVED-9999',
+        legacy: 'arrow-point-at-center',
+        canonical: null,
+        kind: 'removed',
+        state: 'removed',
+        removeIn: null,
+      },
+    ],
+  }
+  const beforeIds = ledger.entries.map((e) => e.id)
+  const md = renderDeprecationsMd(ledger, CURRENT)
+  assert.equal(md.includes('DEP-'), false, `渲染 md 不得包含机器主键代号：\n${md.slice(0, 600)}`)
+  assert.ok(md.includes('| 变更摘要 | 组件/入口 |'), '表头首列应为变更摘要')
+  assert.ok(md.includes('`@oas-ui/ui/data/table/core` → `@oas-ui/ui/data/table`'), '例外表行应展示旧→新语义摘要')
+  assert.ok(md.includes('`arrow-point-at-center` → 已移除'), '无 canonical 移除项应展示已移除')
+  assert.deepEqual(
+    ledger.entries.map((e) => e.id),
+    beforeIds,
+    '渲染纯函数不得改写输入台账 id',
+  )
 })
