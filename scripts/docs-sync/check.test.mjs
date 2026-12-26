@@ -154,6 +154,46 @@ test('R11：表格块必须有表头与分隔行（孤立行会渲染成普通�
   assert.equal(run(roadmap(RM_ROW)).errors.length, 0)
 })
 
+test('R12：CHANGELOG 代码外不得含字面 \\n（行尾残留 / \\n\\n 黏连多条目均拦，行号准确）', () => {
+  const trailing = run(roadmap(), PRD_OK, '## [未发布]\n\n- 第一条全绿\\n\n- 第二条\n')
+  assert.deepEqual(rules(trailing), ['R12'])
+  assert.equal(trailing.errors[0].line, 3)
+  assert.equal(trailing.errors[0].file, 'docs/CHANGELOG.md')
+
+  const glued = run(roadmap(), PRD_OK, '## [未发布]\n\n- 甲\\n\\n- 乙\n- 丙\\n')
+  const r12 = glued.errors.filter((e) => e.rule === 'R12')
+  assert.deepEqual(
+    r12.map((e) => e.line),
+    [3, 4],
+    '两条含字面 \\n 的行各自报一次',
+  )
+})
+
+test('R12 白名单：行内反引号代码段与围栏代码块内的 \\n 转义示例放行', () => {
+  const cl = [
+    '## [未发布]',
+    '',
+    "- 展示态 `\\n` 与 `text.split('\\n')`、`` `\\n` `` 属代码示例，合法",
+    '',
+    '```ts',
+    "const s = 'a\\nb'",
+    '```',
+    '',
+    '~~~',
+    'literal \\n inside fence',
+    '~~~',
+    '',
+  ].join('\n')
+  const res = run(roadmap(), PRD_OK, cl)
+  assert.deepEqual(
+    res.errors.filter((e) => e.rule === 'R12'),
+    [],
+  )
+  // 白名单不掩护同行代码段之外的字面 \n
+  const mixed = run(roadmap(), PRD_OK, `${cl}- 代码 \`\\n\` 之外的裸 \\n 仍须拦\n`)
+  assert.deepEqual(rules(mixed), ['R12'])
+})
+
 test('表头与分隔行不参与校验', () => {
   const res = run(roadmap(RM_ROW))
   assert.equal(res.stats.rows, 1)

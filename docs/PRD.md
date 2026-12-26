@@ -51,7 +51,7 @@
 ## 未发布：CDN 双形态——cdn.all.js 新增 + v2.8.0 cdn.js 语义翻转（v2.8.0）
 
 - 目标：为 CDN 用户提供「全量 / 通用」双形态单文件——**v2.7.3 先行新增 `dist/cdn.all.js`（= 现 cdn.js 全量 11 族，行为等价，纯增量零风险）**，并同期发布 cdn.js 语义翻转迁移预告；**v2.8.0 将 `dist/cdn.js` 语义翻转为通用集**（= 全量 − commerce/workbench/conversation，约 785 KB gzip），全量让位 cdn.all.js。命名取点式变体修饰惯例（单修饰词点分隔）。场景族不自包含（深度依赖 core 族浮层/吐司/按钮），不提供独立场景包。方案选择（B'）：A 不做、B 排期 v2.8.0；已评估 minor 破坏面（npm @2/^2 引用、下游 oas-ui-templates 需同步）并批准单点豁免。
-- 形态：构建侧 `vite.cdn.config.ts` 增 cdn.all 入口（IIFE，与 cdn.js 同管线同 sourcemap 口径）；`perf:size` 为 cdn.all.js 设独立预算档（ceiling 925 KB 同档口径，`headroomWarn: true` 接 ⑥ 余量预警）；发布物清单、CDN 引入文档、llms/stats 同步；迁移预告已登记（surface package-export，state announced，removeIn 2.8.0，经批准的 minor 单点豁免，见 docs/deprecations.md）。
+- 形态：构建侧 `vite.cdn.config.ts` 增 cdn.all 入口（IIFE，与 cdn.js 同管线同 sourcemap 口径）；`perf:size` 为 cdn.all.js 设独立预算档（ceiling 927 KB 同档口径，与 `size.mjs` 现行 `cdn.js` / `cdn.all.js` 的 `limit: 927 * 1024` 一致，`headroomWarn: true` 接 ⑥ 余量预警）；发布物清单、CDN 引入文档、llms/stats 同步；迁移预告已登记（surface package-export，state announced，removeIn 2.8.0，经批准的 minor 单点豁免，见 docs/deprecations.md）。
 - 边界与不做项：**本期不动 cdn.js 一个字节**（语义翻转是 v2.8.0 的独立批次，届时随定版流程做）；不新增场景族独立包（cdn-x 已论证不成立：不自包含无独立受众）；不删 11 个族包；v2.8.0 批次须同步告知 oas-ui-templates 下游（它有专门维护流程，只报告不代改）。
 - 验收：cdn.all.js 产物与 cdn.js 语义等价性（真实浏览器 customElements 注册全集差集为空探针，可复跑脚本归档）；独立预算档 + 余量预警接线；`deprecations:check` 台账绿；文档/llms/stats 同步；v2.8.0 语义翻转批另立验收（core 全集不少一件、差集恰为三场景族）。
 
@@ -60,7 +60,7 @@
 ## 未发布：SSR 条件 B 类收口 2 件转正（207 白名单，A/B 类可转正清单清零）
 
 - 目标：把仅剩的 2 件「条件可转正」组件按用户授权的三标尺语义决定落地转正（205 → 207）——至此 `not-ssr.ts` 不再存在「可转正」类别，只剩 C 类 50 件（真不能 SSR）与 enhancement 1 件。
-- 形态：① `oas-number-keyboard` = 方案甲（通行做法「服务端确定性 + 客户端增强」）：SSR 渲染段 `isSsrRuntime()` 闸门跳过 `Math.random` 洗牌直出自然序（照 `oas-ecard` 先例），快照逐字节一致；浏览器 upgrade 后 `update()` 真随机洗牌（安全语义 = 每次客户端挂载真随机，SSR 不参与；无 JS 时键盘完整可用）。② `oas-page-loading` = 方案甲（与 `oas-modal` open 直出同构）：核实既有 `mountOverlayPortal` SSR 拒挂守卫已使 open 快照按 `portal="off"` 语义原位直出（`.mask` 留 shadow、不建会话），仅补最小 `hydrate()`（bind 缓存 + 结构校验守卫）。
+- 形态：① `oas-number-keyboard` = 方案甲（通行做法「服务端确定性 + 客户端增强」）：SSR 渲染段 `isSsrRuntime()` 闸门跳过 `Math.random` 洗牌直出自然序（照 `oas-ecard` 先例），快照逐字节一致；浏览器 upgrade 后 `update()` 真随机洗牌（安全语义 = 每次客户端挂载真随机，SSR 不参与；无 JS 时键盘完整可用）。② `oas-page-loading` = 方案甲（与 `oas-modal` open 直出同构）：核实既有 `mountOverlayPortal` SSR 拒挂守卫已使 open 快照按 `portal="off"` 语义原位直出（`.mask` 留 shadow、不建会话），仅补最小 `hydrate()`（仅 `bind()` 缓存节点引用复用骨架、不含结构校验守卫——该守卫已因预算冲突撤回；open 态与客户端 portal 会话由紧随的 `update()` 同步）。
 - 边界与不做项：不改变两件任何交互/视觉逻辑（4 处行为等价精简仅为压缩 cdn 边际至 +3 B，均有全测试网验证）；number-keyboard 无 JS 下键序非随机属文档已声明边界；page-loading 默认 portal 的客户端会话建立/回收为升级后行为，SSR 不承诺。
 - 验收：`packages/ssr` 209 单测、`ssr:check` 258 = 207 + 51、DSD 三引擎 e2e 28 + 6、fixture 33 宿主全量（astro 先重建）、全量 `pnpm test` 17360、`release:check:test` 344、typecheck/build 等价路径/exports/api/docs/qa/llms/perf 全绿；cdn.js 边际 +3 B（A/B 归因），余量 +5 B 贴线 WARN 如实（发布收口统一处理档位/基线）；独立三标尺审核可收口（0 阻塞）；审后断言加固落地一项：`number-keyboard` 洗牌 stub 强断言（`Math.random` 可控序列 + Fisher-Yates 9 次调用计数，锁「客户端洗牌真发生」防恒自然序假绿，反写 RED 实证）；`page-loading` hydrate 结构守卫因 2 B 预算冲突撤回（`oas-icon` 水合先例本无结构守卫，守卫属 Minor 加固不值得破预算或动档位，撤回后双档 PASS）。
 
@@ -102,7 +102,7 @@
   3. **无 JS 契约**：全部面板展开可见、链接原生可点，样式由 `renderSidenavStyleTag()` 直出；折叠动画/chevron 旋转只在 `.is-enhanced`（JS 接管）后启用；组件连接时按 `style[data-oas-sidenav-style]` 去重注入（文档级一份，ShadowRoot 内注入该根）。
   4. **无障碍**：内部无 `role="menu"`/`menuitem`/自定义 tabindex（仅 disabled 叶子 `tabindex="-1"`），链接天然在 Tab 序；分组按钮 `aria-expanded`/`aria-controls`，收起面板 `inert` 收敛焦点；`nav` 带可读名称（`label` 属性或宿主 `aria-label`，缺省英文兜底，连接后 `label` 动态更新）；全部 id 由 idPrefix（宿主 id，首次连接时确定）+ 索引路径派生，多实例不冲突；`href` 经协议白名单过滤（`javascript:` 等不输出 href），文本与属性全转义。
   5. **使用边界**：SSR 直出串分组按钮统一 `aria-expanded="true"`（与无 JS 全可见一致），升级后原地改写精确值；`aria-current="page"` 至多一个（文档序首个命中叶子）；disabled 叶子保留 `href`、仅左键 `preventDefault`（中/右键原生行为不劫持），disabled 分组只禁用户开合、当前 `value` 命中其内部仍初始展开；`items` 重建按数据签名判定并保留键盘焦点、裁剪陈旧 expanded key。
-  6. **默认皮肤**：默认无竖向导轨线（可选布尔属性 `tree-lines` / property `treeLines` 开启 1px 分组连接线，纯样式驱动）；子列表按逻辑起点缩进（`--oas-sidenav-indent` 默认 16px）；当前页为淡底胶囊 + 加粗文字 + 胶囊内左侧 3×14px 短指示条；顶层分组之间 10px 呼吸间距（`--oas-sidenav-section-gap`）；无图标/未知图标不输出图标槽位（纯文字组名紧凑对齐）。公开 `--oas-sidenav-*` CSS 变量 27 个（颜色全走 token，暗色自适应）。
+  6. **默认皮肤**：默认无竖向导轨线（可选布尔属性 `tree-lines` / property `treeLines` 开启 1px 分组连接线，纯样式驱动）；子列表按逻辑起点缩进（`--oas-sidenav-indent` 默认 16px）；当前页为淡底胶囊 + 加粗文字 + 胶囊内左侧 3×14px 短指示条；顶层分组之间 10px 呼吸间距（`--oas-sidenav-section-gap`）；无图标/未知图标不输出图标槽位（纯文字组名紧凑对齐）。公开 `--oas-sidenav-*` CSS 变量 29 个（颜色全走 token，暗色自适应）。
 - 边界与不做项：不做 DSD 快照渲染器渲染（本组件走 `renderSidenavHtml` Light DOM 直出，SSR 分类登记为 `enhancement` 独立形态）；不做方向键漫游（链接天然 Tab 序可达，菜单式漫游归 oas-menu）；不做内置搜索过滤（宿主可自行过滤 items 数据源）；不做虚拟滚动（站点导航条目量级小，大数据树归 oas-tree）；不做拖拽重排/头像/徽标（应用外壳能力归 oas-sidebar）。
 - 验收：纯 Node 渲染单测（零 DOM 依赖证明 + 结构/转义/安全过滤/分组 key 稳定性）与组件单测（原位接管节点身份、增量同步不重建、事件契约、多实例 id、XSS、生命周期重连不叠监听）；中英文档页 5 个 DemoBlock（预渲染/CSR/受控/嵌套禁用外链/主题定制）+ `qa-regression/sidenav.spec.ts` 浏览器回归（开合/高亮/键盘/暗色/console 零告警）；`perf:size` 预算内（cdn.js 档余量按归因流程处理）；`api:check` / `docs:check` / `llms:check` / `stats:check` / `ssr:check` 全绿。
 

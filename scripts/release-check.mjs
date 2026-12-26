@@ -14,15 +14,15 @@
  *
  * 校验：
  * 1. 六个随主版本发布的包（core/icons/theme/i18n/ssr/ui）当前版本 == 目标
- *    （next/nuxt 独立节奏不随主版本，不校验版本；仅做「有改动未 bump」提醒，见 5）
+ *    （next/nuxt 独立节奏不随主版本，不校验其版本号等于目标；仅硬拦「有改动未 bump」，见 5）
  * 2. CHANGELOG.md 有 [目标] 段
  * 3. 若 tag 已存在（v<目标>），tag 指向提交的 packages/ui/package.json 版本 == 目标
  *    （核心防坑点：tag 指向未 bump 的旧提交）；CI 严格模式下 tag 还必须指向 HEAD
  * 4. 工作流 pnpm 版本一致：.github/workflows 中 pnpm/action-setup 若固定了 version，
  *    必须与 package.json 的 packageManager 一致（v2.5.6 事故：packageManager 升 12.5.1
  *    而 workflows 仍写 11.20.0 → pnpm/action-setup「Multiple versions」Release 首步即挂）
- * 5. 适配层（next/nuxt）提醒：自上个 release tag 以来源码有改动但版本未 bump →
- *    本次发布会被 publish-skip-existing 跳过（版本已存在），改动永远发不出去。
+ * 5. 适配层（next/nuxt）未 bump 硬拦：自上个 release tag 以来源码有改动但版本未 bump →
+ *    本次发布会被 publish-skip-existing 跳过（版本已存在），改动永远发不出去（exit 1 阻断）。
  * 6. 定版文档同步（v2.6.5 事故固化）：docs/ROADMAP.md 与 docs/PRD.md 不得残留「未发布」
  *    且必须含 v<目标> 的二级标题（且不得是「计划/待发布」态）；docs/deprecations.json
  *    的 currentVersion == 目标——定版提交漏改会让 tag 树内文档口径永久停留「未发布」
@@ -32,7 +32,8 @@
  *    工作树已定版而 tag 指向的旧树仍留「未发布」在此拦下（v2.6.5 事故形态；CI publish 侧
  *    --require-tag-head 在 checkout 树上重跑同脚本是远端兜底，二者不互替）。
  *    有 --ref 时若 tag v<版本> 已存在，还要求其提交 == --ref 提交（防「核 A 树、推 B tag」）；
- *    工作树类检查（HEAD / GITHUB_SHA / workflows pnpm 版本 / 适配层提醒）语义不变。
+ *    工作树类检查（HEAD / GITHUB_SHA / workflows pnpm 版本）语义不变；适配层检查在 --ref 下
+ *    同样核 ref 树（package.json 读 ref 树，源码改动 diff 区间终点取 ref 提交而非 HEAD）。
  */
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -430,42 +431,46 @@ function main() {
     }
   }
 
-  if (fail) {
-    console.error(`[release-check] ${fail} 项不满足，禁止打 tag/发布`)
-    process.exit(1)
-  }
-
-  // 5) 适配层提醒（警告级，不拦截发布）：自上个 release tag 以来源码有改动、但版本未 bump →
+  // 5) 适配层硬拦（警告级已升级为阻断）：自上个 release tag 以来源码有改动、但版本未 bump →
   //    publish-skip-existing 见同名版本已存在会跳过，改动永远发不出去。
-  //    （next/nuxt 采用「有改动才发版」的独立节奏，不随主版本 bump，故用提醒而非硬拦。）
+  //    （next/nuxt 采用「有改动才发版」的独立节奏，不随主版本 bump，故按「有改动则须已 bump」硬拦。）
+  //    --ref 模式下 now 读 ref 树 package.json（readAt）、diff 终点取 refSha 而非 HEAD，防工作树/HEAD
+  //    后补 bump 掩盖 tag 树漏 bump；本段放在 if (fail) 退出之前，确保前序失败时漏 bump 原因也一并报出。
   const ADAPTERS = ['next', 'nuxt']
+  const diffTarget = refSha ?? 'HEAD'
   let baselineTag = ''
   try {
     // 基线必须是「上一个 release tag」：目标 tag 已存在时取其前一个（否则基线就是
-    // 目标 tag 本身，diff 恒空，提醒永远不触发）
-    if (tagExists) {
-      baselineTag = execSync(`git describe --tags --abbrev=0 "v${version}^"`, GIT_OPTS).trim()
-    } else {
-      baselineTag = execSync('git describe --tags --abbrev=0', GIT_OPTS).trim()
-    }
+    // 目标 tag 本身，diff 恒空，永远不触发）；目标 tag 未打时取被核提交最近的 tag
+    baselineTag = tagExists
+      ? execFileSync('git', ['describe', '--tags', '--abbrev=0', `v${version}^`], GIT_OPTS).trim()
+      : execFileSync('git', ['describe', '--tags', '--abbrev=0', diffTarget], GIT_OPTS).trim()
   } catch {
-    // 无任何更早的 tag（首次发布）→ 无法比较，跳过提醒
+    // 无任何更早的 tag（首次发布）→ 无法比较，跳过适配层检查
   }
   if (baselineTag) {
     const stale = []
     const bumped = []
     for (const p of ADAPTERS) {
-      // 逐适配层判改动（原实现按整个 adapters 集合判「有改动」，
-      // 会把未改动的那个也误报为 stale）
-      const changed = execSync(
-        `git diff --name-only "${baselineTag}"..HEAD -- "packages/${p}" ":(exclude)**/*.test.ts"`,
-        GIT_OPTS,
-      ).trim()
-      if (!changed) continue
-      const now = JSON.parse(readFileSync(join('packages', p, 'package.json'), 'utf8')).version
+      // 逐适配层判改动（只判被改的那个，不把未改动的另一个误报为 stale）
+      let changed = ''
+      let now = ''
+      try {
+        changed = execFileSync(
+          'git',
+          ['diff', '--name-only', `${baselineTag}..${diffTarget}`, '--', `packages/${p}`, ':(exclude)**/*.test.ts'],
+          GIT_OPTS,
+        ).trim()
+        if (!changed) continue
+        now = JSON.parse(readAt(join('packages', p, 'package.json'))).version
+      } catch {
+        console.error(`✗ 适配层 packages/${p} 改动比对或 package.json 读取失败${refNote}——fail closed`)
+        fail++
+        continue
+      }
       let at = ''
       try {
-        at = JSON.parse(execSync(`git show "${baselineTag}:packages/${p}/package.json"`, GIT_OPTS)).version
+        at = JSON.parse(execFileSync('git', ['show', `${baselineTag}:packages/${p}/package.json`], GIT_OPTS)).version
       } catch {
         // 基线 tag 里没有该包（首次加入）→ 视为需发布
       }
@@ -473,13 +478,19 @@ function main() {
       else stale.push(p)
     }
     if (stale.length) {
-      console.warn(
-        `⚠ [release-check] 适配层自 ${baselineTag} 以来有改动但版本未 bump：${stale.join(', ')}` +
+      console.error(
+        `✗ [release-check] 适配层自 ${baselineTag} 以来有改动但版本未 bump：${stale.join(', ')}` +
           `——publish-skip-existing 会因同名版本已存在而跳过，本次发布不会更新它们；` +
-          `若确有需要发布的改动，请 bump 对应 packages/<name>/package.json 版本后重跑。` +
-          `${bumped.length ? `（已 bump：${bumped.join(', ')}）` : ''}`,
+          `必须 bump 对应 packages/<name>/package.json 版本后重跑。` +
+          `${bumped.length ? `（已 bump：${bumped.join(', ')}）` : ''}${refNote}`,
       )
+      fail += stale.length
     }
+  }
+
+  if (fail) {
+    console.error(`[release-check] ${fail} 项不满足，禁止打 tag/发布`)
+    process.exit(1)
   }
 
   const strictNote =

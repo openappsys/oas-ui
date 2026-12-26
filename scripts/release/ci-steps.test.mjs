@@ -10,6 +10,7 @@
  * 运行：`node --test scripts/release/ci-steps.test.mjs`（已接入 `pnpm release:check:test`）。
  */
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,6 +19,7 @@ import { parseJobRunSteps } from './ci-steps.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const CI_YML = join(ROOT, '.github', 'workflows', 'ci.yml')
+const REHEARSE = join(ROOT, 'scripts', 'release', 'rehearse.mjs')
 
 /** 对照真实 ci.yml 的人工微缩版：三个 job + 单行/多行块/`- name:`+缩进 `run:` 三种形态 */
 const FIXTURE = [
@@ -165,4 +167,75 @@ test('真实 ci.yml：test job 含 install 首步与发布关键门禁（防 CI 
     assert.ok(steps.includes(must), `test job 缺关键门禁「${must}」——CI 步骤与发布清单脱节？`)
   }
   assert.ok(!steps.some((s) => s.includes('test:e2e')), 'e2e 命令不应出现在 test job 步骤里（job 边界泄漏）')
+})
+
+/** 取 ci.yml 指定 job 的 6 空格 `- ` 步骤块（支持 `- name:` + 缩进 run 的 ssr-fixtures 写法） */
+function jobStepBlocks(jobName) {
+  const lines = readFileSync(CI_YML, 'utf8').split(/\r?\n/)
+  const start = lines.findIndex((l) => l === `  ${jobName}:`)
+  assert.ok(start !== -1, `ci.yml 缺 job「${jobName}」`)
+  const blocks = []
+  let cur = null
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^  \S/.test(lines[i])) break
+    if (/^      - /.test(lines[i])) {
+      cur = []
+      blocks.push(cur)
+    }
+    if (cur) cur.push(lines[i])
+  }
+  return blocks.map((b) => b.join('\n'))
+}
+
+test('rehearse --list 与 ci.yml 对齐：test job 全步骤按序一致 + ssr-fixtures（含 Astro / nuxt-firefox）不丢步', () => {
+  const r = spawnSync(process.execPath, [REHEARSE, '--list', '--with-e2e', '--with-ssr-e2e'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+  assert.equal(r.status, 0, `rehearse --list 应成功退出：${r.stderr}`)
+  const planLines = r.stdout.split(/\r?\n/).filter((l) => /^\s+\d+\. \[/.test(l))
+
+  // 1) test job：rehearse 的 [ci.yml test job] 行与 ci.yml test job run 清单严格同序一致
+  const ciTestSteps = parseJobRunSteps(readFileSync(CI_YML, 'utf8'), 'test')
+  const rehearseTestCmds = planLines
+    .filter((l) => l.includes('[ci.yml test job]'))
+    .map((l) => l.replace(/^\s+\d+\. \[ci\.yml test job\] /, ''))
+  assert.deepEqual(rehearseTestCmds, ciTestSteps, 'test job 步骤必须直接跟随 ci.yml，不手工维护副本')
+
+  // 2) ssr-fixtures：ci.yml 的 fixture install/build/typecheck（带 working-directory）逐项在清单内
+  const ssrLines = planLines.filter((l) => l.includes('[ssr-fixtures job]'))
+  for (const block of jobStepBlocks('ssr-fixtures')) {
+    const wd = block.match(/^\s+working-directory:\s*(\S+)\s*$/m)?.[1]
+    const run = block.match(/^\s+run:\s*(.+?)\s*$/m)?.[1]
+    if (!run) continue
+    if (wd) {
+      const found = ssrLines.some((l) => l.includes(`@${wd} `) && l.endsWith(` ${run}`))
+      assert.ok(found, `ssrE2e 缺 fixture 步骤（${wd} → ${run}）——ci.yml 有而 rehearse 漏跑`)
+      continue
+    }
+    const m = run.match(/^SSR_FIXTURE=(\w+)\s+pnpm test:e2e:ssr --project=([\w-]+)$/)
+    if (m) {
+      const found = ssrLines.some(
+        (l) => l.includes(`SSR_FIXTURE=${m[1]} `) && l.endsWith(`pnpm test:e2e:ssr --project=${m[2]}`),
+      )
+      assert.ok(found, `ssrE2e 缺 e2e 轮次（SSR_FIXTURE=${m[1]} --project=${m[2]}）——ci.yml 有而 rehearse 漏跑`)
+    }
+  }
+
+  // 3) 关键项显式点名（防 ci.yml 解析口径退化导致上面循环空转假绿）
+  for (const [cwdPart, cmdSuffix] of [
+    ['@packages/ssr/fixtures/astro ', 'pnpm install --frozen-lockfile'],
+    ['@packages/ssr/fixtures/astro ', 'pnpm build'],
+    ['', 'SSR_FIXTURE=astro pnpm test:e2e:ssr --project=astro'],
+    ['', 'SSR_FIXTURE=nuxt pnpm test:e2e:ssr --project=nuxt-firefox'],
+  ]) {
+    assert.ok(
+      ssrLines.some((l) => (!cwdPart || l.includes(cwdPart)) && l.endsWith(cmdSuffix)),
+      `清单须显式含「${cwdPart}${cmdSuffix}」`,
+    )
+  }
+  assert.ok(
+    !ssrLines.some((l) => l.includes('@packages/ssr/fixtures/astro') && l.includes('pnpm typecheck')),
+    'astro fixture 无 typecheck 脚本（ci.yml 也不跑），不得硬塞 astro typecheck',
+  )
 })

@@ -24,6 +24,8 @@
  * R10 表格数据行的批名必须加粗——否则会被长度/状态/链接等规则整行跳过（静默逃逸）
  * R11 表格块必须「表头 + 分隔行」齐全——压缩脚本合并段落时曾留下孤立数据行，
  *    GitHub 上会原样显示成一行带竖线的普通文本（R1–R10 与 markdownlint 都放行）
+ * R12 CHANGELOG 代码段外不得含字面 `\n`——批次追加把换行写成两字符转义序列，导致多条目
+ *    黏在一行或行尾残留 `\n`（白名单：围栏代码块与行内反引号代码段里的转义语法示例）
  *
  * 运行：`pnpm docs:check`
  */
@@ -279,6 +281,28 @@ export function checkDocs({ roadmap, prd, changelog }) {
     }
     if (expected && m[1] !== expected) {
       add('docs/ROADMAP.md', section.line, 'R9', `v${version} 标注 ${m[1]}，CHANGELOG 为 ${expected}`)
+    }
+  }
+
+  // R12：CHANGELOG 代码段外不得残留字面 \n（反斜杠 + n 两字符）；转义语法示例须在反引号代码段或围栏内
+  const clLines = changelog.split(/\r?\n/)
+  let inFence = false
+  for (let i = 0; i < clLines.length; i++) {
+    const line = clLines[i]
+    if (/^\s*(```|~~~)/.test(line)) {
+      inFence = !inFence
+      continue
+    }
+    if (inFence) continue
+    const withoutCode = line.replace(/(`+)[\s\S]*?\1/g, '')
+    const hits = withoutCode.match(/\\n/g)
+    if (hits) {
+      add(
+        'docs/CHANGELOG.md',
+        i + 1,
+        'R12',
+        `代码段外含 ${hits.length} 处字面 \\n（断行须用真实换行；若为转义语法示例请放入反引号或代码围栏）`,
+      )
     }
   }
 

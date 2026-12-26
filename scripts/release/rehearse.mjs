@@ -11,9 +11,11 @@
  * - e2e     ← `pnpm test:e2e`（= ci.yml `e2e` + `e2e-webkit` 两个 job 合并本地跑；
  *   CI 分 6 片 + webkit 单 job，本地合并一次跑完）
  * - ssrE2e  ← ci.yml `ssr-fixtures` job 的复刻：去重根 install/build（testJob 层已跑）、
- *   跳过 `playwright install --with-deps`（环境相关；浏览器需本机已安装 `playwright install`，
- *   缺失时由 playwright 自身报错）；保留 fixture 的 install/build/typecheck（带 cwd）与
- *   Next/Nuxt 两轮 e2e（SSR_FIXTURE 经 spawnSync env 注入，不用 `VAR=x cmd` 前缀——Windows cmd 下无效）。
+ *   跳过 `playwright install --with-deps`（环境相关；浏览器需本机已安装 `playwright install`
+ *   与 firefox，缺失时由 playwright 自身报错）；保留 fixture 的 install/build（next/nuxt/astro）、
+ *   typecheck（next/nuxt；astro 无 typecheck 脚本，ci.yml 亦不跑）与 ci.yml 四条 e2e
+ *   （Next/Nuxt/Astro Chromium + Nuxt Firefox DSD；SSR_FIXTURE 经 spawnSync env 注入，不用
+ *   `VAR=x cmd` 前缀——Windows cmd 下无效），并带 ci.yml 同 job 的 telemetry 关闭 env。
  *   注意 `playwright.ssr.config.ts` 的 webServer 只启动已构建产物、不做 install/build，
  *   所以 fixture 步骤必须先跑，否则干净环境必然失败。
  *
@@ -78,17 +80,43 @@ try {
   process.exit(1)
 }
 
-// ssrE2e 层：复刻 ci.yml `ssr-fixtures` job（去重根 install/build、跳过 playwright install --with-deps）。
-// fixture 的 install/build/typecheck 在各 fixture 目录跑；e2e 的 SSR_FIXTURE 走 spawnSync env 注入。
-const SSR_FIXTURES = ['next', 'nuxt']
+// ssrE2e 层：复刻 ci.yml `ssr-fixtures` job（去重根 install/build、跳过 playwright install --with-deps
+// 等浏览器安装步）。该 job 采用 `- name:` + 缩进 `run:` 写法（ci-steps.mjs 显式拒解析，防静默丢步），
+// 故本层按 ci.yml 当前清单显式复刻，并由 ci-steps.test.mjs 对 ci.yml 逐步骤核对防漏：
+// - install/build：next / nuxt / astro；typecheck：仅 next / nuxt（astro 无 typecheck 脚本）
+// - e2e：next / nuxt / astro（Chromium）+ nuxt-firefox（Firefox DSD），与 ci.yml 四条 Fixture e2e 一致
+//   （playwright.ssr.config.ts 的 next-firefox project 不在 ci.yml 本 job 内，故此处同样不跑）
+// - telemetry 关闭 env 对齐 ci.yml job 级 env；fixture 的 install/build/typecheck 在各 fixture 目录跑，
+//   e2e 的 SSR_FIXTURE 走 spawnSync env 注入（Windows cmd 不支持 `VAR=x cmd` 前缀）
+const SSR_BUILD_FIXTURES = ['next', 'nuxt', 'astro']
+const SSR_TYPECHECK_FIXTURES = ['next', 'nuxt']
+const SSR_E2E_RUNS = [
+  { fixture: 'next', project: 'next' },
+  { fixture: 'nuxt', project: 'nuxt' },
+  { fixture: 'astro', project: 'astro' },
+  { fixture: 'nuxt', project: 'nuxt-firefox' },
+]
+const SSR_TELEMETRY_ENV = {
+  NEXT_TELEMETRY_DISABLED: '1',
+  NUXT_TELEMETRY_DISABLED: '1',
+  ASTRO_TELEMETRY_DISABLED: '1',
+}
 const ssrSteps = [
-  ...SSR_FIXTURES.flatMap((f) => [
+  ...SSR_BUILD_FIXTURES.flatMap((f) => [
     { cmd: 'pnpm install --frozen-lockfile', cwd: `packages/ssr/fixtures/${f}` },
     { cmd: 'pnpm build', cwd: `packages/ssr/fixtures/${f}` },
   ]),
-  ...SSR_FIXTURES.map((f) => ({ cmd: 'pnpm typecheck', cwd: `packages/ssr/fixtures/${f}` })),
-  ...SSR_FIXTURES.map((f) => ({ cmd: `pnpm test:e2e:ssr --project=${f}`, env: { SSR_FIXTURE: f } })),
-].map((s) => ({ ...s, source: 'ssr-fixtures job', layer: 'ssrE2e' }))
+  ...SSR_TYPECHECK_FIXTURES.map((f) => ({ cmd: 'pnpm typecheck', cwd: `packages/ssr/fixtures/${f}` })),
+  ...SSR_E2E_RUNS.map(({ fixture, project }) => ({
+    cmd: `pnpm test:e2e:ssr --project=${project}`,
+    env: { SSR_FIXTURE: fixture },
+  })),
+].map((s) => ({
+  ...s,
+  env: { ...SSR_TELEMETRY_ENV, ...(s.env ?? {}) },
+  source: 'ssr-fixtures job',
+  layer: 'ssrE2e',
+}))
 
 const plan = [
   ...ciSteps.map((cmd) => ({ cmd, source: 'ci.yml test job', layer: 'testJob' })),

@@ -448,6 +448,124 @@ test('非 semver 版本直接失败（含 prerelease / 短版本 / 任意文本�
   }
 })
 
+// ---------- 适配层（next/nuxt）「有源码改动未 bump」硬拦与 --ref 树读取 ----------
+
+function setPkgVersion(dir, pkg, version) {
+  const file = join(dir, 'packages', pkg, 'package.json')
+  const j = JSON.parse(readFileSync(file, 'utf8'))
+  writeFileSync(file, JSON.stringify({ ...j, version }))
+}
+
+function writePkgFile(dir, pkg, rel, content) {
+  const file = join(dir, 'packages', pkg, rel)
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, content)
+}
+
+/** 造「基线 release tag v2.6.4（nuxt 2.4.3 / next 2.4.2）」仓库；主包与定版文档已是 2.6.5 就绪态 */
+function initAdapterBaseline() {
+  const dir = initRepo()
+  setPkgVersion(dir, 'nuxt', '2.4.3')
+  setPkgVersion(dir, 'next', '2.4.2')
+  git(dir, 'add', '-A')
+  git(dir, 'commit', '-q', '-m', 'baseline adapters')
+  git(dir, 'tag', 'v2.6.4')
+  return dir
+}
+
+function commitAll(dir, message) {
+  git(dir, 'add', '-A')
+  git(dir, 'commit', '-q', '-m', message)
+}
+
+test('适配层硬拦：源码改动未 bump → exit 1（非警告）；bump 后放行且逐适配层判定不误伤', () => {
+  const dir = initAdapterBaseline()
+  writePkgFile(dir, 'nuxt', 'src/module.ts', 'export const x = 1\n')
+  commitAll(dir, 'nuxt source change')
+
+  const stale = runScript([FIXTURE_VERSION], { dir })
+  assert.equal(stale.status, 1, `适配层未 bump 必须硬拦 exit 1：\n${stale.stderr}`)
+  assert.match(stale.stderr, /适配层自 v2\.6\.4 以来有改动但版本未 bump：nuxt/)
+  assert.doesNotMatch(stale.stderr, /未 bump：[^\n]*next/, 'next 未改动不得误报')
+  assert.doesNotMatch(stale.stderr, /⚠ \[release-check\] 适配层/, '不得再停留在 warn 通道')
+  assert.match(stale.stderr, /禁止打 tag\/发布/)
+  assert.doesNotMatch(stale.stdout, /通过/, '硬拦时不得打印通过')
+
+  setPkgVersion(dir, 'nuxt', '2.4.4')
+  commitAll(dir, 'bump nuxt')
+  const bumped = runScript([FIXTURE_VERSION], { dir })
+  assert.equal(bumped.status, 0, `bump 后应放行：\n${bumped.stderr}`)
+  assert.match(bumped.stdout, /通过/)
+})
+
+test('适配层既有排除口径保留：仅 *.test.ts 改动未 bump 不触发', () => {
+  const dir = initAdapterBaseline()
+  writePkgFile(dir, 'nuxt', 'src/module.test.ts', 'test only\n')
+  commitAll(dir, 'nuxt test only change')
+  const r = runScript([FIXTURE_VERSION], { dir })
+  assert.equal(r.status, 0, `仅测试文件改动不应拦：\n${r.stderr}`)
+})
+
+test('适配层硬拦不被前序失败提前 exit 掩盖：主检查已失败仍报告适配层原因', () => {
+  const dir = initAdapterBaseline()
+  writePkgFile(dir, 'nuxt', 'src/ssr.ts', 'export const y = 2\n')
+  commitAll(dir, 'nuxt source change')
+  writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n')
+  const r = runScript([FIXTURE_VERSION], { dir })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /CHANGELOG\.md 缺 \[2\.6\.5\] 段/, '前序失败原因仍应打印')
+  assert.match(r.stderr, /适配层自 v2\.6\.4 以来有改动但版本未 bump：nuxt/, '适配层失败原因不得被提前 exit 吞掉')
+})
+
+test('适配层 --ref 读 tag 树 package.json：工作树未提交造假 bump 与 tag 后 HEAD 补 bump 均拦', () => {
+  const dir = initAdapterBaseline()
+  writePkgFile(dir, 'nuxt', 'src/module.ts', 'export const x = 1\n')
+  commitAll(dir, 'nuxt source change')
+  git(dir, 'tag', `v${FIXTURE_VERSION}`) // 目标 tag 打在未 bump 提交上
+  const tagSha = revParse(dir, `v${FIXTURE_VERSION}^{commit}`)
+
+  // 1) 工作树未提交造假 bump（磁盘 nuxt 已改 2.4.4，tag 树仍 2.4.3）
+  setPkgVersion(dir, 'nuxt', '2.4.4')
+  const dirty = runScript([FIXTURE_VERSION, '--ref', tagSha], { dir })
+  assert.equal(dirty.status, 1, `--ref 不得读工作树 package.json：\n${dirty.stderr}`)
+  assert.match(dirty.stderr, /适配层自 v2\.6\.4 以来有改动但版本未 bump：nuxt/)
+  const diskOnly = runScript([FIXTURE_VERSION], { dir })
+  assert.equal(diskOnly.status, 0, `对照：无 --ref 读工作树 2.4.4 应过适配层（tag≠HEAD 仅警告）：\n${diskOnly.stderr}`)
+
+  // 2) bump 提交到 tag 之后的分支 HEAD，--ref tag 提交仍须拦 tag 树
+  commitAll(dir, 'bump after tag')
+  const afterTag = runScript([FIXTURE_VERSION, '--ref', tagSha], { dir })
+  assert.equal(afterTag.status, 1, `--ref 不得读 HEAD 上后补的 bump：\n${afterTag.stderr}`)
+  assert.match(afterTag.stderr, /未 bump：nuxt/)
+
+  // 3) 反向：tag 树已 bump，工作树改回旧版本 → --ref 读 tag 树放行适配层
+  const dir2 = initAdapterBaseline()
+  writePkgFile(dir2, 'nuxt', 'src/module.ts', 'export const x = 1\n')
+  setPkgVersion(dir2, 'nuxt', '2.4.4')
+  commitAll(dir2, 'nuxt change with bump')
+  git(dir2, 'tag', `v${FIXTURE_VERSION}`)
+  const tagSha2 = revParse(dir2, `v${FIXTURE_VERSION}^{commit}`)
+  setPkgVersion(dir2, 'nuxt', '2.4.3') // 工作树改回旧版本（不提交）
+  const refOk = runScript([FIXTURE_VERSION, '--ref', tagSha2], { dir: dir2 })
+  assert.equal(refOk.status, 0, `--ref 应读 tag 树的已 bump 版本而非工作树：\n${refOk.stderr}`)
+})
+
+test('适配层 --ref diff 终点为 ref 提交而非 HEAD：tag 之后分支上的未 bump 改动不误伤已打 tag', () => {
+  const dir = initAdapterBaseline()
+  commitMore(dir) // 基线 tag 与目标 tag 之间的非适配层提交，保证 v<目标>^ 可解析到 v2.6.4
+  git(dir, 'tag', `v${FIXTURE_VERSION}`)
+  const tagSha = revParse(dir, `v${FIXTURE_VERSION}^{commit}`)
+  writePkgFile(dir, 'nuxt', 'src/after-tag.ts', 'export const z = 3\n')
+  commitAll(dir, 'nuxt change after tag')
+
+  const headCheck = runScript([FIXTURE_VERSION], { dir })
+  assert.equal(headCheck.status, 1, '本地无 --ref 应核 HEAD：HEAD 有未 bump 改动须拦')
+  assert.match(headCheck.stderr, /未 bump：nuxt/)
+
+  const refCheck = runScript([FIXTURE_VERSION, '--ref', tagSha], { dir })
+  assert.equal(refCheck.status, 0, `--ref 只核 ref 树范围（v2.6.4..ref），tag 后新工作不误伤：\n${refCheck.stderr}`)
+})
+
 // ---------- release-check.mjs CLI：--verify-ci 环境契约（fail closed） ----------
 
 test('--verify-ci：缺 GITHUB_REPOSITORY / GITHUB_SHA → fail closed', () => {
