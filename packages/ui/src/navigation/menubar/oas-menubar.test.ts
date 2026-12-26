@@ -2132,3 +2132,64 @@ describe('OASMenubar visualViewport 可视带', () => {
     expect(sub.classList.contains('flip-up')).toBe(true)
   })
 })
+
+describe('OASMenubar resolveRtl 方向门控与短路', () => {
+  afterEach(() => {
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    delete w.__OAS_SSR__
+    vi.restoreAllMocks()
+    document.body.focus()
+    document.body.innerHTML = ''
+  })
+
+  it('__OAS_SSR__ 段不走 computed 分支；[dir] 命中短路不读 computed；未命中非 SSR 回退 computed rtl', () => {
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    const prevDocDir = document.documentElement.getAttribute('dir')
+    document.documentElement.removeAttribute('dir')
+    const spy = vi.spyOn(globalThis, 'getComputedStyle')
+    try {
+      const bareWrap = document.createElement('div')
+      document.body.appendChild(bareWrap)
+      const bare = new OASMenubar()
+      bare.setAttribute('items', ITEMS)
+      bare.style.direction = 'rtl'
+      bareWrap.appendChild(bare)
+      expect(getComputedStyle(bare).direction).toBe('rtl')
+
+      w.__OAS_SSR__ = true
+      spy.mockClear()
+      expect((bare as unknown as { resolveRtl: () => boolean }).resolveRtl()).toBe(false)
+      expect(spy.mock.calls.length).toBe(0)
+
+      w.__OAS_SSR__ = false
+      const rtlWrap = document.createElement('div')
+      rtlWrap.setAttribute('dir', 'rtl')
+      document.body.appendChild(rtlWrap)
+      const inRtl = new OASMenubar()
+      inRtl.setAttribute('items', ITEMS)
+      rtlWrap.appendChild(inRtl)
+      spy.mockClear()
+      expect((inRtl as unknown as { resolveRtl: () => boolean }).resolveRtl()).toBe(true)
+      expect(spy.mock.calls.length).toBe(0)
+
+      const ltrWrap = document.createElement('div')
+      ltrWrap.setAttribute('dir', 'ltr')
+      document.body.appendChild(ltrWrap)
+      const inLtr = new OASMenubar()
+      inLtr.setAttribute('items', ITEMS)
+      ltrWrap.appendChild(inLtr)
+      spy.mockClear()
+      expect((inLtr as unknown as { resolveRtl: () => boolean }).resolveRtl()).toBe(false)
+      expect(spy.mock.calls.length).toBe(0)
+
+      spy.mockClear()
+      expect((bare as unknown as { resolveRtl: () => boolean }).resolveRtl()).toBe(true)
+      expect(spy.mock.calls.length).toBe(1)
+    } finally {
+      spy.mockRestore()
+      delete w.__OAS_SSR__
+      if (prevDocDir !== null) document.documentElement.setAttribute('dir', prevDocDir)
+      else document.documentElement.removeAttribute('dir')
+    }
+  })
+})

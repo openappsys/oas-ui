@@ -7,6 +7,7 @@ import { safeUrl } from '../../shared/safe-url.js'
 import { lookupIcon } from '@oas-ui/icons/runtime'
 import { TOUCH_TARGET_CSS } from '../../shared/touch-target.js'
 import { isRtl } from '../../shared/direction.js'
+import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 import { getViewportRect } from '../../overlay/floating/index.js'
 import { syncCrossRootAccessibleName } from '../../shared/aria-named.js'
 // 数据载体类：前置媒体（slot="leading"）的提取/判定工具挂在其类上（插槽标记归属载体，api:scan 归属正确）
@@ -707,9 +708,27 @@ export class OASMenu extends OASElement {
     super.attributeChangedCallback(name, oldValue, newValue)
   }
 
+  private rtlCalibrateQueued = false
+
+  /** 方向判定：[dir] 命中优先、跨 shadow / portal 漏判时回退 computed（仅客户端）；SSR 段不读 computed */
+  private resolveRtl(): boolean {
+    return isSsrRuntime() ? isRtl(this) : isRtl(this, { computed: true })
+  }
+
   protected override update(): void {
     // RTL 镜像开关：子菜单展开侧/翻转判定与 CSS 镜像（chevron 等）消费
-    this.toggleAttribute('data-rtl', isRtl(this))
+    this.toggleAttribute('data-rtl', this.resolveRtl())
+    // 首帧收敛校准：portal 会话在同一同步栈尾部才由 forwardVars 写入继承 direction，栈内首次 update
+    // 读到的 computed 仍是搬移前旧值；栈退出后的微任务里 computed 才是终值。此处只按终值对齐属性
+    // （不调 update，同值 toggleAttribute 幂等不改写），SSR 段不排微任务。
+    if (!isSsrRuntime() && !this.rtlCalibrateQueued) {
+      this.rtlCalibrateQueued = true
+      queueMicrotask(() => {
+        this.rtlCalibrateQueued = false
+        if (isSsrRuntime() || !this.isConnected) return
+        this.toggleAttribute('data-rtl', this.resolveRtl())
+      })
+    }
     // 整单禁用：宿主 aria-disabled 同步（视觉降饱和走 CSS :host([disabled])，同 dropdown 惯例）
     this.setAttribute('aria-disabled', String(this.hasAttr('disabled')))
     // 子元素通道观察器（重连后重建；items 属性显式时子元素被忽略，观察器空转无副作用）
@@ -1416,7 +1435,7 @@ export class OASMenu extends OASElement {
     const bandLeft = vp.offsetLeft
     const bandRight = vp.offsetLeft + vp.width
     const bandBottom = vp.offsetTop + vp.height
-    const rtl = isRtl(this)
+    const rtl = this.resolveRtl()
     const horizontal = this.getAttr('mode') === 'horizontal'
     const menuRect = horizontal ? this.menuEl.getBoundingClientRect() : null
     const inBox = menuRect != null && menuRect.width > 0
@@ -2101,7 +2120,7 @@ export class OASMenu extends OASElement {
     if (enabled.length === 0) return
     const atTop = this.activeStack.length === 0
     const horizontal = this.getAttr('mode') === 'horizontal'
-    const rtl = isRtl(this)
+    const rtl = this.resolveRtl()
     // 物理方向 → DOM 顺序：RTL 横排首项在物理右侧，左右键语义随书写方向镜像
     const rowDir = (key: string): 1 | -1 => (key === 'ArrowRight' ? (rtl ? -1 : 1) : rtl ? 1 : -1)
     const enterKey = rtl ? 'ArrowLeft' : 'ArrowRight'

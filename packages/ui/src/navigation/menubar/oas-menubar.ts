@@ -8,6 +8,7 @@ import type { MenuItem, MenuItemKind } from '../menu/index.js'
 import { lookupIcon } from '@oas-ui/icons/runtime'
 import { menuPath } from '@oas-ui/icons/icons/menu'
 import { isRtl } from '../../shared/direction.js'
+import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 import { getViewportRect } from '../../overlay/floating/index.js'
 import { devWarn } from '../../shared/dev-warn.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
@@ -795,6 +796,11 @@ export class OASMenubar extends OASElement {
     return true
   }
 
+  /** 方向判定：[dir] 命中优先、跨 shadow / portal 漏判时回退 computed（仅客户端）；SSR 段不读 computed */
+  private resolveRtl(): boolean {
+    return isSsrRuntime() ? isRtl(this) : isRtl(this, { computed: true })
+  }
+
   protected override update(): void {
     // 子元素通道观察器（重连后重建；items 属性显式时子元素被忽略，观察器空转无副作用）
     this.ensureChildObserver()
@@ -822,7 +828,7 @@ export class OASMenubar extends OASElement {
     this.barEl?.setAttribute('aria-label', this.t('menubar.label'))
     this.barEl?.setAttribute('aria-disabled', String(this.isBarDisabled()))
     // RTL 逻辑方向化钩子：CSS :host([data-rtl]) 写镜像规则（chevron 翻转等）
-    this.toggleAttribute('data-rtl', isRtl(this))
+    this.toggleAttribute('data-rtl', this.resolveRtl())
     this.syncOrientation()
     this.syncBarSlots()
     this.syncOpenFromAttr()
@@ -1072,7 +1078,7 @@ export class OASMenubar extends OASElement {
   private popupSide(): string {
     const s = this.getAttr('side', '')
     if (s) return s
-    if (this.getAttr('orientation') === 'vertical') return isRtl(this) ? 'left' : 'right'
+    if (this.getAttr('orientation') === 'vertical') return this.resolveRtl() ? 'left' : 'right'
     return 'bottom'
   }
 
@@ -2000,7 +2006,7 @@ export class OASMenubar extends OASElement {
     const bandRight = vp.offsetLeft + vp.width
     const bandTop = vp.offsetTop
     const bandBottom = vp.offsetTop + vp.height
-    const rtl = isRtl(this)
+    const rtl = this.resolveRtl()
     // 运行时切方向（根级/祖先 dir 变化不触发本组件 update）→ 面板同步时刷新镜像开关，
     // 保证 CSS 逻辑 inset 按 RTL/LTR 正确应用（否则沿用上次形态，顶级面板会溢出视口）
     this.toggleAttribute('data-rtl', rtl)
@@ -2128,7 +2134,7 @@ export class OASMenubar extends OASElement {
     const bandRight = vp.offsetLeft + vp.width
     const bandTop = vp.offsetTop
     const bandBottom = vp.offsetTop + vp.height
-    const rtl = isRtl(this)
+    const rtl = this.resolveRtl()
     const rect = anchor.getBoundingClientRect()
     const anchorW = anchor.offsetWidth || rect.width
     const anchorH = anchor.offsetHeight || rect.height
@@ -2256,7 +2262,7 @@ export class OASMenubar extends OASElement {
   /** 弹出动画开口方向：一级按 side/align，级联向浮出侧（flip 回折反向）；翻转后开口反向；
       收纳弹层固定对齐书写终点缘。RTL 下逻辑侧镜像（收纳弹层左端、级联浮出侧向左） */
   private popupOrigin(sub: HTMLElement): string {
-    const rtl = isRtl(this)
+    const rtl = this.resolveRtl()
     if (sub.dataset.parent === '__more__') {
       const endSide = rtl ? 'left' : 'right'
       return sub.classList.contains('flip-up') ? `bottom ${endSide}` : `top ${endSide}`
@@ -2283,7 +2289,7 @@ export class OASMenubar extends OASElement {
     const a = this.popupAlign()
     if (a === 'center') return 'center'
     const end = a === 'end'
-    return isRtl(this) ? (end ? 'left' : 'right') : end ? 'right' : 'left'
+    return this.resolveRtl() ? (end ? 'left' : 'right') : end ? 'right' : 'left'
   }
 
   /**

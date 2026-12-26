@@ -2762,3 +2762,65 @@ describe('OASMenu prefers-reduced-motion 降级', () => {
     expect(joined).toMatch(/animation:\s*none/)
   })
 })
+
+describe('OASMenu resolveRtl 方向门控与短路', () => {
+  afterEach(() => {
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    delete w.__OAS_SSR__
+    vi.restoreAllMocks()
+    document.body.innerHTML = ''
+  })
+
+  it('__OAS_SSR__ 段不走 computed 分支；[dir] 命中短路不读 computed；未命中非 SSR 回退 computed rtl', () => {
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    const prevDocDir = document.documentElement.getAttribute('dir')
+    document.documentElement.removeAttribute('dir')
+    const spy = vi.spyOn(globalThis, 'getComputedStyle')
+    try {
+      const bareWrap = document.createElement('div')
+      document.body.appendChild(bareWrap)
+      const bare = new OASMenu()
+      bare.setAttribute('items', ITEMS)
+      // 内联 style.direction='rtl' 在 happy-dom 中 getComputedStyle 可读回 'rtl'：证明 computed 通道真实可用
+      bare.style.direction = 'rtl'
+      bareWrap.appendChild(bare)
+      expect(getComputedStyle(bare).direction).toBe('rtl')
+
+      w.__OAS_SSR__ = true
+      spy.mockClear()
+      expect((bare as unknown as { resolveRtl: () => boolean }).resolveRtl()).toBe(false)
+      expect(spy.mock.calls.length).toBe(0)
+
+      w.__OAS_SSR__ = false
+      const rtlWrap = document.createElement('div')
+      rtlWrap.setAttribute('dir', 'rtl')
+      document.body.appendChild(rtlWrap)
+      const inRtl = new OASMenu()
+      inRtl.setAttribute('items', ITEMS)
+      rtlWrap.appendChild(inRtl)
+      spy.mockClear()
+      expect((inRtl as unknown as { resolveRtl: () => boolean }).resolveRtl()).toBe(true)
+      expect(spy.mock.calls.length).toBe(0)
+
+      const ltrWrap = document.createElement('div')
+      ltrWrap.setAttribute('dir', 'ltr')
+      document.body.appendChild(ltrWrap)
+      const inLtr = new OASMenu()
+      inLtr.setAttribute('items', ITEMS)
+      ltrWrap.appendChild(inLtr)
+      spy.mockClear()
+      expect((inLtr as unknown as { resolveRtl: () => boolean }).resolveRtl()).toBe(false)
+      expect(spy.mock.calls.length).toBe(0)
+
+      // [dir] 未命中且非 SSR：回退 computed（bare 内联 direction:rtl → 返回 true 且调用 computed）
+      spy.mockClear()
+      expect((bare as unknown as { resolveRtl: () => boolean }).resolveRtl()).toBe(true)
+      expect(spy.mock.calls.length).toBe(1)
+    } finally {
+      spy.mockRestore()
+      delete w.__OAS_SSR__
+      if (prevDocDir !== null) document.documentElement.setAttribute('dir', prevDocDir)
+      else document.documentElement.removeAttribute('dir')
+    }
+  })
+})
