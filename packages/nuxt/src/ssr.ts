@@ -1,8 +1,8 @@
 /**
  * @oas-ui/nuxt SSR helper —— `renderOasToString` / `useOasRender`。
  *
- * `renderToString` 的薄包装：渲染器首次调用时会自行装载 happy-dom DOM shim（进程级副作用，
- * 见 @oas-ui/ssr 的声明）并动态装载白名单组件目录，后续调用仅为渲染本身。显式 `locale` 选项
+ * `renderToString` 的薄包装：渲染器在渲染窗口内装载 happy-dom DOM shim（计数作用域，渲染结束即恢复、
+ * 无进程级残留；见 @oas-ui/ssr 的声明）并动态装载白名单组件目录，后续调用仅为渲染本身。显式 `locale` 选项
  * 只影响本次调用及嵌套子树（渲染器内部用本次调用独立的临时 config-provider，渲染段同步、
  * 不改全局 locale、不广播）；未传 locale 沿用调用时全局 locale。并发请求各自独立，无交错窗口。
  *

@@ -528,7 +528,7 @@ export interface OverlayPortalSession {
   /** 完整回收：面板移回组件 shadow、slot 节点移回宿主、portal 宿主移除（幂等） */
   destroy(): void
 }
-export interface OverlayPortalOptions {
+interface OverlayPortalOptions {
   /** 组件标识：宿主标记 `data-oas-<component>-portal` + 类名 `oas-portal-<component>` */
   component: string
   /** 组件 STYLE 全文（注入 portal 宿主 open shadow 保样式作用域；变量抽取同源） */
@@ -1283,7 +1283,7 @@ export function collectLogicalPortalHosts(anchors: Iterable<Element>): HTMLEleme
 }
 
 /** getActiveOverlayMaxZ 的可选行为开关 */
-export interface OverlayMaxZOptions {
+interface OverlayMaxZOptions {
   /**
    * 跳过可见 modal 的全部层级与其内部宿主（modal 层 / owner 落在可见 modal 子树内的
    * portal 宿主）。drawer 层级协调专用：modal 档位恒高于 drawer 档位（产品语义），drawer
@@ -1382,7 +1382,7 @@ export function portalHostClass(component: string): string {
 }
 
 /** 浮层 portal 挂载目标解析结果 */
-export interface PortalTargetResolution {
+interface PortalTargetResolution {
   /** 是否由显式 append-to 指定目标 */
   explicit: boolean
   /** 显式目标元素（未设 append-to、选择器未命中或非法时为 null） */

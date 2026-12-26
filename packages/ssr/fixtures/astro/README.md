@@ -41,7 +41,8 @@ SSR_FIXTURE=astro pnpm test:e2e:ssr --project=astro
 - 页面由 Astro 编译期组件（`.astro`）声明，HTML 由 Astro 的 SSR 管线输出；`set:html` 只做一次性
   字符串注入，**不存在** Vue `v-html` 那样的客户端 innerHTML 重设，因此 DSD 在水合后原样保留。
 - 主题 token 走 `@oas-ui/theme` 的 CSS 入口（Astro 的 CSS 管线注入 `<head>`），不手抄 CSS。
-- `@oas-ui/ssr` 与 Astro 服务端同进程运行，首次渲染安装的 DOM shim 不影响 Astro 的请求处理
+- `@oas-ui/ssr` 与 Astro 服务端同进程运行，渲染窗口内的 DOM shim 在请求间完全恢复（计数作用域、
+  无残留），不影响 Astro 的请求处理
   （与 nuxt 不同，无需 worker 隔离；Nuxt 的 `history is not defined` 事故来自 Vue SSR 对 shim 的误判）。
 
 ## 注意

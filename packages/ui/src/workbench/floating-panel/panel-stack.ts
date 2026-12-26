@@ -16,7 +16,7 @@ export interface PanelStackMember {
   applyFront(front: boolean): void
 }
 
-export interface PanelStackOptions {
+interface PanelStackOptions {
   /** 最前变化通知（含 null = 族内暂无最前） */
   onFrontChange?: (front: PanelStackMember | null, previous: PanelStackMember | null) => void
 }

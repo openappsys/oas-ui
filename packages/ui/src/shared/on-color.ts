@@ -28,7 +28,7 @@ export function resolveRgb(color: string): { r: number; g: number; b: number } |
 }
 
 /** on 色返回约定：dark=亮底取深字、light=暗底取浅字、fallback=不可解析时（走调用方 CSS token） */
-export interface OnColorArgs {
+interface OnColorArgs {
   dark: string
   light: string
   fallback: string

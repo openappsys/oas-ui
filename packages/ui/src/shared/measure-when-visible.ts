@@ -21,7 +21,7 @@
  */
 
 /** 测量回调：读尺寸并写状态，返回是否测到有效值（true=已写入） */
-export type MeasureFn = () => boolean
+type MeasureFn = () => boolean
 
 /** 幂等释放函数 */
 export type MeasureDisposer = () => void
@@ -33,7 +33,7 @@ export interface MeasureWhenVisibleEnv {
   cancelAnimationFrame: ((id: number) => void) | undefined
 }
 
-export interface MeasureWhenVisibleOptions {
+interface MeasureWhenVisibleOptions {
   /**
    * 是否由助手创建 ResizeObserver 观察 host（默认 true，懒建）。
    * 宿主已有自己的尺寸观察器、且其回调会调用同一 `measure` 时置 false，复用其触发信号，

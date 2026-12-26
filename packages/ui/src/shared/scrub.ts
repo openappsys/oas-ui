@@ -31,7 +31,7 @@ export interface ScrubAnchor {
 }
 
 /** 值夹取与修约选项（调用方按组件语义传入，缺省不夹取不修约） */
-export interface ScrubClampOptions {
+interface ScrubClampOptions {
   min?: number
   max?: number
   /** 小数位修约（仅作用于位移后的值；0 步恢复基准时不修约） */

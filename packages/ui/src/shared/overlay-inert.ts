@@ -39,7 +39,7 @@ import { collectLogicalPortalHosts } from './overlay-portal.js'
 import { isSsrRuntime } from './ssr-runtime.js'
 
 /** 获取选项：消费方注册 portal 宿主读取器（append-to 会话挂载态返回宿主元素） */
-export interface ModalInertOptions {
+interface ModalInertOptions {
   /**
    * 返回组件当前的 portal 宿主（append-to 挂载态）；原位形态返回 null。
    * 每次重算实时调用——动态挂载/迁移后豁免路径自动跟随，无需重取句柄。

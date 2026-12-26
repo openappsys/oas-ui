@@ -10,15 +10,9 @@
  * 重新同步形态（含展开态的承载方式）。
  */
 
-/** 窄视口断点（与 isMobileSheet 的 innerWidth<768 等价，用 MQL 以便 change 订阅） */
+/** 窄视口断点（宽度 <768px，用 MQL 以便 change 订阅） */
 const NARROW_QUERY = '(max-width: 767px)'
 const COARSE_QUERY = '(pointer: coarse)'
-
-/** 当前是否移动形态：coarse pointer（触屏）或窄视口（<768px） */
-export function isMobileSheetMode(win: Window = window): boolean {
-  if (typeof win === 'undefined' || typeof win.matchMedia !== 'function') return false
-  return win.matchMedia(COARSE_QUERY).matches || win.matchMedia(NARROW_QUERY).matches
-}
 
 /**
  * 订阅移动形态条件变化（仅在越界时触发，非每帧）。返回清理函数。

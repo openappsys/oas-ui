@@ -88,11 +88,13 @@
  * 旧行为（沿用调用时全局 locale）。多请求并发（含冷加载）逐请求语言正确，无需加锁。
  * RenderLocale 覆盖内置语言名子集（含 ar / he / fa 三种 RTL），按需装载语言包；未注册 locale
  * devWarn 一次并回退内置 en（不借用可能变化的全局 locale）。
- * 自定义语言包建议在**首次 renderToString 之后**再 registerLocale（首次渲染会安装 DOM shim
- * 并装载 registry，宿主无需自管装载顺序）。`@oas-ui/i18n` 主入口本身裸 Node 安全——仅依赖
- * 翻译器核心，可直接 import 与 registerLocale；需要 DOM 环境（`class extends HTMLElement`，
- * 裸 Node 下求值会抛 `HTMLElement is not defined`）的是 `@oas-ui/core` / `@oas-ui/ui` 主入口
- * 与组件模块。渲染器内部即按「先装 shim、再动态 import i18n/组件」的顺序装载。
+ * 自定义语言包建议在**首次 renderToString 之后**再 registerLocale（首次渲染会建立 shim 单例
+ * 并装载 registry，宿主无需自管装载顺序；DOM 全局仅在渲染在途窗口内挂载到 globalThis，全部
+ * 在途调用完成后按原描述符恢复，不常驻污染宿主进程的 Event/navigator/window 等全局）。`@oas-ui/i18n`
+ * 主入口本身裸 Node 安全——仅依赖翻译器核心，可直接 import 与 registerLocale；需要 DOM 环境
+ * （`class extends HTMLElement`，裸 Node 下求值会抛 `HTMLElement is not defined`）的是
+ * `@oas-ui/core` / `@oas-ui/ui` 主入口与组件模块。渲染器内部即按「先进入 shim 作用域、再动态 import
+ * i18n/组件、最后同步渲染」的顺序执行。
  *
  * Node 安全说明：本模块的静态导入只含纯数据（i18n 语言包）与 happy-dom（shim），
  * 不经过 `@oas-ui/core` 主入口——它求值 `class extends HTMLElement`，需要全局
@@ -105,7 +107,7 @@ import type { Locale } from '@oas-ui/i18n'
 // 服务端（DSD 快照）与客户端全量入口保持一致——否则 <oas-icon name>/icon="check" 等快照为空。
 import '@oas-ui/icons/register'
 import { SSR_SNAPSHOT_VERSION } from '@oas-ui/core/ssr-version'
-import { ensureShim } from './shim.js'
+import { ensureShim, enterShimScope, exitShimScope } from './shim.js'
 
 /**
  * 渲染器开放的白名单 tag。
@@ -861,73 +863,81 @@ export async function renderToString(
     )
   }
 
-  await ensureTag(tag)
-  // 嵌套序列化前置：slotHTML 里出现的白名单子组件 tag 也需已装载（否则子组件不 upgrade，
-  // shadowRoot 为空 → 无法序列化其 shadow 内容）。非白名单子组件不装载、按原始标记输出。
-  await ensureNestedTags(slotHTML)
-  let effectiveLocale: string | null = null
-  if (opts.locale) {
-    // 内置语言包按需装载；未注册 locale 显式 devWarn 并回退 en（不静默借用全局 locale）
-    effectiveLocale = await resolveRenderLocale(opts.locale)
-    // 本次调用的临时 provider 依赖 config-provider 组件已注册（findConfigProvider 按 tag 名就近查找）
-    await ensureTag('oas-config-provider')
-  }
-
-  // 显式 locale 路径（本轮改动语义）：locale 只影响本次请求及嵌套子树——在共享 document 内
-  // 创建本次调用独立的临时 <oas-config-provider locale>，目标元素挂其下，组件 t() 就近读取
-  // provider 的 locale 翻译器。渲染前后的准备（临时 provider 创建 / 装载）都在 await 之后完成，
-  // 下面的临界区全程同步、无 await（create → 挂载 → render/update → 嵌套 DSD → 快照提取），
-  // 且每个请求的临时 provider 相互独立，单线程下多请求交错调用互不串语言，无需全局 mutex。
-  // 未传 locale 保持旧行为：沿用调用时全局 locale（i18n registry 的全局 translator），不建 provider。
-  const { document } = ensureShim()
-  let el: HTMLElement | null = null
-  let provider: HTMLElement | null = null
+  // 全局 shim 仅在「动态装载（含 await import）+ 同步渲染临界区」在途期间挂到 globalThis：
+  // 计数跨全部并发在途调用，未全部落定前不提前恢复（冷动态 import 求值仍需 HTMLElement/customElements）；
+  // 归零后在 finally 恢复原描述符，使宿主原生 EventTarget 在随后的定时器回调里用原生 Event 派发。
+  enterShimScope()
   try {
-    if (effectiveLocale) {
-      provider = document.createElement('oas-config-provider')
-      provider.setAttribute('locale', effectiveLocale)
-    }
-    el = document.createElement(tag)
-    for (const [name, value] of Object.entries(attrs)) {
-      el.setAttribute(name, value)
-    }
-    if (slotHTML) {
-      el.innerHTML = slotHTML
+    await ensureTag(tag)
+    // 嵌套序列化前置：slotHTML 里出现的白名单子组件 tag 也需已装载（否则子组件不 upgrade，
+    // shadowRoot 为空 → 无法序列化其 shadow 内容）。非白名单子组件不装载、按原始标记输出。
+    await ensureNestedTags(slotHTML)
+    let effectiveLocale: string | null = null
+    if (opts.locale) {
+      // 内置语言包按需装载；未注册 locale 显式 devWarn 并回退 en（不静默借用全局 locale）
+      effectiveLocale = await resolveRenderLocale(opts.locale)
+      // 本次调用的临时 provider 依赖 config-provider 组件已注册（findConfigProvider 按 tag 名就近查找）
+      await ensureTag('oas-config-provider')
     }
 
-    // appendChild 触发 connectedCallback → render() + update()（与浏览器首帧行为一致）
-    const host = document.body ?? document.documentElement
-    // 目标必须挂在 provider 之下：t() 沿祖先链就近读取 locale 注入（含 slot 内嵌套子组件）
-    host.appendChild(provider ?? el)
-    if (provider) provider.appendChild(el)
+    // 显式 locale 路径（本轮改动语义）：locale 只影响本次请求及嵌套子树——在共享 document 内
+    // 创建本次调用独立的临时 <oas-config-provider locale>，目标元素挂其下，组件 t() 就近读取
+    // provider 的 locale 翻译器。渲染前后的准备（临时 provider 创建 / 装载）都在 await 之后完成，
+    // 下面的临界区全程同步、无 await（create → 挂载 → render/update → 嵌套 DSD → 快照提取），
+    // 且每个请求的临时 provider 相互独立，单线程下多请求交错调用互不串语言，无需全局 mutex。
+    // 未传 locale 保持旧行为：沿用调用时全局 locale（i18n registry 的全局 translator），不建 provider。
+    const { document } = ensureShim()
+    let el: HTMLElement | null = null
+    let provider: HTMLElement | null = null
+    try {
+      if (effectiveLocale) {
+        provider = document.createElement('oas-config-provider')
+        provider.setAttribute('locale', effectiveLocale)
+      }
+      el = document.createElement(tag)
+      for (const [name, value] of Object.entries(attrs)) {
+        el.setAttribute(name, value)
+      }
+      if (slotHTML) {
+        el.innerHTML = slotHTML
+      }
 
-    // 嵌套递归序列化：不再向 live DOM 插入 <template>（旧实现「shadowRoot.innerHTML →
-    // 临时 template 的 innerHTML 重解析 → el.innerHTML 再序列化」三段式已移除），改由
-    // serializeLightDom 在提取输出时单遍字符串直拼——每个子组件的 shadow 只序列化一次，
-    // 输出与旧实现逐字节一致（浏览器解析该 HTML 时子组件由 HTML 解析器附加 shadow root）。
+      // appendChild 触发 connectedCallback → render() + update()（与浏览器首帧行为一致）
+      const host = document.body ?? document.documentElement
+      // 目标必须挂在 provider 之下：t() 沿祖先链就近读取 locale 注入（含 slot 内嵌套子组件）
+      host.appendChild(provider ?? el)
+      if (provider) provider.appendChild(el)
 
-    // shadowRoot 序列化为 DSD template 内容；宿主标签手动序列化：
-    // happy-dom 的属性序列化只转义 & 与 "，不转义 < / >（属性值内的 < 可逃逸出属性），
-    // 故这里自行做完整转义，同时保留组件在宿主侧同步的属性（如 oas-tag 的 role/tabindex）。
-    const shadowHtml = serializeHostShadowHtml(el)
-    const attrsHtml: string[] = []
-    for (let i = 0; i < el.attributes.length; i++) {
-      const attr = el.attributes.item(i)
-      if (!attr) continue
-      attrsHtml.push(` ${attr.name}="${escapeAttr(attr.value)}"`)
+      // 嵌套递归序列化：不再向 live DOM 插入 <template>（旧实现「shadowRoot.innerHTML →
+      // 临时 template 的 innerHTML 重解析 → el.innerHTML 再序列化」三段式已移除），改由
+      // serializeLightDom 在提取输出时单遍字符串直拼——每个子组件的 shadow 只序列化一次，
+      // 输出与旧实现逐字节一致（浏览器解析该 HTML 时子组件由 HTML 解析器附加 shadow root）。
+
+      // shadowRoot 序列化为 DSD template 内容；宿主标签手动序列化：
+      // happy-dom 的属性序列化只转义 & 与 "，不转义 < / >（属性值内的 < 可逃逸出属性），
+      // 故这里自行做完整转义，同时保留组件在宿主侧同步的属性（如 oas-tag 的 role/tabindex）。
+      const shadowHtml = serializeHostShadowHtml(el)
+      const attrsHtml: string[] = []
+      for (let i = 0; i < el.attributes.length; i++) {
+        const attr = el.attributes.item(i)
+        if (!attr) continue
+        attrsHtml.push(` ${attr.name}="${escapeAttr(attr.value)}"`)
+      }
+      const tagName = el.tagName.toLowerCase()
+      // light DOM 用处理后的实时序列化结果（保留组件对 light DOM 的同步，如 tabs 给非激活
+      // panel 加 hidden、checkbox-group 给子项同步 checked），而非原始 slotHTML 入参；
+      // 序列化在字符串直拼时完成，不经「解析回 DOM」往返
+      const lightHtml = serializeLightDom(el)
+      // 前瞻：若基类未来启用 shadowrootdelegatesfocus / shadowrootclonable / shadowrootserializable
+      // 等声明式 shadow 属性，此处模板属性、@oas-ui/ssr/polyfill 映射与 SSR_SNAPSHOT_VERSION 须三者同步递增
+      return `<${tagName}${attrsHtml.join('')}><template shadowrootmode="open">${fingerprintFor(tagName)}${shadowHtml}</template>${lightHtml}</${tagName}>`
+    } finally {
+      // try/finally 清理本次调用的临时 DOM（含异常中断路径），绝不把 provider / 目标宿主留在共享 document
+      el?.remove()
+      provider?.remove()
     }
-    const tagName = el.tagName.toLowerCase()
-    // light DOM 用处理后的实时序列化结果（保留组件对 light DOM 的同步，如 tabs 给非激活
-    // panel 加 hidden、checkbox-group 给子项同步 checked），而非原始 slotHTML 入参；
-    // 序列化在字符串直拼时完成，不经「解析回 DOM」往返
-    const lightHtml = serializeLightDom(el)
-    // 前瞻：若基类未来启用 shadowrootdelegatesfocus / shadowrootclonable / shadowrootserializable
-    // 等声明式 shadow 属性，此处模板属性、@oas-ui/ssr/polyfill 映射与 SSR_SNAPSHOT_VERSION 须三者同步递增
-    return `<${tagName}${attrsHtml.join('')}><template shadowrootmode="open">${fingerprintFor(tagName)}${shadowHtml}</template>${lightHtml}</${tagName}>`
   } finally {
-    // try/finally 清理本次调用的临时 DOM（含异常中断路径），绝不把 provider / 目标宿主留在共享 document
-    el?.remove()
-    provider?.remove()
+    exitShimScope()
   }
 }
 

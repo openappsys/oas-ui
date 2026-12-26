@@ -87,7 +87,7 @@ const html = await renderToString('oas-button', { type: 'primary', size: 'large'
 
 > 注意：DSD 模板由浏览器 **HTML 解析器**附加 shadow root，`innerHTML` 等运行时字符串注入不会触发附加。产出字符串应经由 SSR 输出流（服务端渲染的 HTML 响应）送达浏览器。
 >
-> 进程级副作用声明：渲染器首次调用会把 happy-dom 的 `document` / `customElements` / `HTMLElement` 等全局安装到 `globalThis`（组件类求值与注册的必需环境）。若你的 Node 进程另有全局 DOM 方案（其他 SSR 库、测试框架环境），请先评估共存——无法覆盖全局时渲染器会抛明确错误。
+> 全局作用域声明：渲染器以**计数作用域**方式使用 happy-dom——`renderToString` 进入时把 `document` / `customElements` / `HTMLElement` 等全局安装到 `globalThis`（组件类求值与注册的必需环境），渲染结束（含全部在途并发渲染落定）即按原描述符恢复，**不留进程级残留**。若你的 Node 进程另有全局 DOM 方案，在途渲染窗口内（全局暂为 shim 域）仍可能互相探测——并发混跑场景见下方 worker 隔离结论；无法安装全局时渲染器会抛明确错误。
 >
 > **locale 参数**：`RenderLocale` 为内置语言名子集 `zh-CN` / `zh-Hant` / `en` / `ja` / `ko` / `de` / `fr` / `es` / `pt`（指向 `pt-BR` 的兼容别名） / `pt-BR` / `ru` / `ar` / `hi` / `th` / `uk` / `he` / `fa`（`ar` / `he` / `fa` 为 RTL），并接受 BCP 47 别名（`zh-TW` → `zh-Hant`、`en_US` → `en`、`zh-Hans` → `zh-CN`）。渲染器按需装载对应语言包并注册到 i18n registry，宿主无需手工 `registerLocale`。`locale` 的类型是 `RenderLocale | (string & {})`：内置名保留字面量补全，自定义 locale 名可直接传入、无需 `as` 断言。**自定义语言包建议在首次 `renderToString` 之后再 `registerLocale()`**，再按名传入——先渲染一次即完成 shim 安装与 registry 装载，宿主无需自管装载顺序。`@oas-ui/i18n` 主入口本身裸 Node 安全（仅依赖翻译器核心，可直接 import 与 `registerLocale()`）；需要 DOM 环境（`class extends HTMLElement`，裸 Node 下求值会抛 `HTMLElement is not defined`）的是 `@oas-ui/core` / `@oas-ui/ui` 主入口与组件模块。**未注册的 locale 会 `devWarn` 一次并回退内置 `en`**（不静默借用可能变化的全局 locale）；`devWarn` 在 `NODE_ENV === 'production'` 时静默，回退行为不变。
 >
