@@ -614,3 +614,37 @@ test('aria-labelledby 跨 shadow：真实 Chromium AX 树内层控件 name 等�
       .toBe(true)
   }
 })
+
+test('首页桥接卡：href oas-card 内部链接与 body 不塌缩、桥接名横排', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', '首页桥接卡几何回归在 chromium 验证（任务口径）')
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-card.hcode-bridge')
+  await expect(page.locator('oas-card.hcode-bridge'), '首页桥接卡应有 6 张').toHaveCount(6)
+  await page.locator('oas-card.hcode-bridge').first().scrollIntoViewIfNeeded()
+  // 等 shadow 内锚点包装与 body part 就位（oas-card 升级渲染完成后再量几何）
+  await page.waitForFunction(
+    () => !!document.querySelector('oas-card.hcode-bridge')?.shadowRoot?.querySelector('a.card-link [part="body"]'),
+    null,
+    { polling: 250 },
+  )
+  const m = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('oas-card.hcode-bridge')
+    const link = host?.shadowRoot?.querySelector<HTMLElement>('a.card-link')
+    const body = host?.shadowRoot?.querySelector<HTMLElement>('[part="body"]')
+    const nm = host?.querySelector<HTMLElement>('.hcode-bridge-nm')
+    return {
+      hostW: host?.getBoundingClientRect().width ?? 0,
+      linkW: link?.getBoundingClientRect().width ?? 0,
+      bodyW: body?.getBoundingClientRect().width ?? 0,
+      nmW: nm?.getBoundingClientRect().width ?? 0,
+    }
+  })
+  expect(m.hostW, '桥接卡宿主应有正常网格宽度（先排除选择器未命中）').toBeGreaterThan(100)
+  expect(m.linkW, `a.card-link 宽度（${m.linkW}）应 ≥ 宿主宽 80%（${m.hostW * 0.8}）`).toBeGreaterThanOrEqual(
+    m.hostW * 0.8,
+  )
+  expect(m.bodyW, `::part(body) 宽度（${m.bodyW}）应 ≥ 宿主宽 80%（${m.hostW * 0.8}）`).toBeGreaterThanOrEqual(
+    m.hostW * 0.8,
+  )
+  expect(m.nmW, `桥接名 .hcode-bridge-nm 宽度（${m.nmW}）应 > 30px（不竖排）`).toBeGreaterThan(30)
+})

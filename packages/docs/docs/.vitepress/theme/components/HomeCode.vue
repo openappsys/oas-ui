@@ -36,7 +36,7 @@
             class="hcode-bridge"
           >
             <span class="hcode-bridge-ic">{{ b.ic }}</span>
-            <div>
+            <div class="hcode-bridge-txt">
               <div class="hcode-bridge-nm">{{ b.name }}</div>
               <div class="hcode-bridge-ht">{{ b.hint }}</div>
             </div>
@@ -221,10 +221,9 @@ const bridges = computed(() =>
 }
 .hcode-bridge {
   position: relative;
-  /* 外壳（描边/圆角/底色/锚点）由 oas-card 提供；宿主保留布局、hover 动效与辉光裁切 */
-  display: flex;
-  align-items: center;
-  gap: 13px;
+  /* 外壳（描边/圆角/底色/锚点）由 oas-card 提供；宿主保持 block（回落 :host{display:block}），
+     不挂 flex——否则宿主成为 shrink-to-fit 上下文，href 卡内部锚点 .card-link 带 inline-size
+     尺寸包含而固有宽度贡献归零、整卡内容塌缩；横排布局经 ::part(body) 落到 shadow 内 .body */
   border-radius: var(--oas-radius-lg);
   transition: transform 0.18s var(--oas-ease-out), box-shadow 0.18s var(--oas-ease-out);
   overflow: hidden;
@@ -261,6 +260,9 @@ const bridges = computed(() =>
   font-family: var(--oas-font-family-mono, ui-monospace, Consolas, monospace);
   font-weight: 700;
   flex-shrink: 0;
+}
+.hcode-bridge-txt {
+  min-width: 0;
 }
 .hcode-bridge-nm {
   position: relative;
@@ -370,8 +372,11 @@ const bridges = computed(() =>
 
 <!-- ::part 规则必须放非 scoped 块（scoped 会把 [data-v] 追加到伪元素后，产物非法） -->
 <style>
-/* 桥接卡紧凑内边距（oas-card 默认 body padding 偏大，对齐原手绘 16px） */
-.hcode-bridge::part(body) {
+/* 桥接卡紧凑内边距（对齐原手绘 16px）+ 图标左、名称/提示右横排（落在 shadow 内 .body，宿主不挂 flex） */
+oas-card.hcode-bridge::part(body) {
+  display: flex;
+  align-items: center;
+  gap: 13px;
   padding: var(--oas-space-4);
 }
 </style>

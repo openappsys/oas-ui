@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(docs-theme)：首页框架桥接卡塌缩修复（容器查询契约违规消费方）**：`552d40dca` 起卡片 href 形态 `<a class="card-link">` 带 `container-type: inline-size`（inline-size 封壳使子树固有宽度贡献为 0，源码注释明确记载 shrink-to-fit 宿主须显式给宽）；首页主题 `.hcode-bridge` 恰是给 `<oas-card>` 宿主 `display:flex` 的违规场景——`<a>` 成 flex item 后宽度塌 0，卡片文字竖排单字。修法不动组件契约：宿主收回 flex（回落 block），「图标左名称右」布局经卡片既有 `part="body"` 以 `::part()` 落进 shadow 内实现；真实浏览器探针实证修前 linkW=0 → 修后 99.2% 宿主宽、横排单行、明暗/宽窄四组合零 pageError；新增首页几何回归用例（qa-regression misc：链接与 body 宽 ≥ 宿主 80% + 桥接名横排）
+
 - **feat(anchor)：新增链接行首内距公开变量 `--oas-anchor-link-padding-inline-start`**：目录文字与竖向轨道的行首间距此前只能经 `oas-anchor::part(link)` 或全局 spacing token 间接调整，现提供专用变量——缺省随 size 档位回退 8px / 8px / 12px（与原先逐像素一致），设置后只调整行首一侧内距、行尾不变，逻辑属性在 RTL 下自动作用于行首侧；粗指针触摸抬升块不写 padding 简写、不会覆盖该变量；anchor 页「标题插槽」章节说明与 DemoBlock 同步演示（示例设 16px 观察宽松行首间距）
 
 - **feat(anchor)：新增可选 `heading` 标题插槽（`part="heading"`）+ 轨道上下内缩公开变量 + 拆分 anchor-target 独立源文件**：标题经 `slot="heading"` 投影进导航容器、渲染在列表之前并纳入竖向轨道范围——标题与目录条目同处一条轨道、活动墨水条相对同一 `<nav>` 坐标系定位（链接 `offsetTop` 自动后移，定位算法零改动）；插槽为空时容器 `hidden` 零占位、行为与原先逐像素一致；`--oas-anchor-rail-inset-top` / `--oas-anchor-rail-inset-bottom`（缺省回退 `--oas-space-1`）供消费者收为 `0px` 使轨道从标题行顶贯通到最后一条目录；旧 SSR 快照缺 `.heading` 节点时水合安全回退完整重建；`slot="heading"` 内容不参与子元素锚点项解析（数据通道天然隔离）；横向模式下标题独占一行不挤压横向条目；`OASAnchorTarget` 拆出独立源文件（组件源码扫描按文件归属收集 part/CSS 变量，分文件避免彼此 API 面串扰，公开 API 不变）；zh/en 文档补「标题插槽」章节与 API 描述（slot/cssVars）；anchor 全量单测 81 例（新增 8 例覆盖插槽显隐/两模式隔离/动态增删/新旧快照水合/变量缺省）
