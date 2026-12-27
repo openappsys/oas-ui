@@ -1678,6 +1678,65 @@ describe('OASAnchor focus-visible 焦点环', () => {
   })
 })
 
+// ===== 链接行首侧内距公开变量 =====
+// 背景：目录文字与竖向轨道的行首间距此前只能经 ::part(link) 或全局 spacing token 间接调整；
+// 现提供专用公开变量 --oas-anchor-link-padding-inline-start：缺省随 size 档位回退
+// 8px / 8px / 12px（逐像素与原先一致），设置后只调整行首一侧内距、行尾不变；
+// 逻辑属性在 RTL 下自动作用于行首侧。
+describe('OASAnchor 链接行首内距公开变量', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('基础 / size-small / size-large 三条规则均声明 padding-inline-start 公开变量（缺省回退 8/8/12px 与原先一致）', () => {
+    const el = new OASAnchor()
+    document.body.appendChild(el)
+    const css = readShadowStyleText(el.shadowRoot!)
+    const ruleOf = (selector: string): string => {
+      const start = css.indexOf(`${selector} {`)
+      expect(start, `应存在规则 ${selector}`).toBeGreaterThanOrEqual(0)
+      return css.slice(start, css.indexOf('}', start))
+    }
+    expect(ruleOf("[part='link']")).toContain(
+      'padding-inline-start: var(--oas-anchor-link-padding-inline-start, var(--oas-space-2))',
+    )
+    expect(ruleOf("nav.size-small [part='link']")).toContain(
+      'padding-inline-start: var(--oas-anchor-link-padding-inline-start, var(--oas-space-2))',
+    )
+    expect(ruleOf("nav.size-large [part='link']")).toContain(
+      'padding-inline-start: var(--oas-anchor-link-padding-inline-start, var(--oas-space-3))',
+    )
+    el.remove()
+  })
+
+  it('coarse pointer 触摸块不写 padding 简写（触摸抬升不会覆盖行首内距公开变量）', () => {
+    const el = new OASAnchor()
+    document.body.appendChild(el)
+    const css = readShadowStyleText(el.shadowRoot!)
+    const coarse = css.slice(css.indexOf('@media (pointer: coarse)'), css.indexOf('@media (forced-colors'))
+    expect(coarse).toContain("[part='link']")
+    expect(coarse, '触摸块内不得出现 padding 声明以避免覆盖行首内距变量').not.toContain('padding')
+    el.remove()
+  })
+
+  // happy-dom 实测：可解析宿主直接设置的字面量自定义属性（设 20px → computed 20px），
+  // 但不解析嵌套 var() 回退（未设变量时 computed 为空串）——缺省 8/8/12px 的计算值
+  // 逐像素复核放在真浏览器（用户视角验证门禁），此处断言变量确实接到行首内距链路。
+  it('宿主设 --oas-anchor-link-padding-inline-start: 20px 时行首内距解析为 20px', () => {
+    const el = new OASAnchor()
+    el.setAttribute('items', ITEMS)
+    el.style.setProperty('--oas-anchor-link-padding-inline-start', '20px')
+    document.body.appendChild(el)
+    const link = el.shadowRoot!.querySelector<HTMLElement>('[part="link"]')!
+    expect(getComputedStyle(link).paddingInlineStart).toBe('20px')
+    el.remove()
+  })
+})
+
 describe('size 别名等价（anchor）', () => {
   it('sm/md/lg 切换相同档位 class', () => {
     const el = mount({ size: 'sm' })

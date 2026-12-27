@@ -75,6 +75,9 @@ nav.horizontal .anchor-children {
 [part='link'] {
   display: block;
   padding: var(--oas-space-1) var(--oas-space-2);
+  /* 链接行首侧内距公开变量：缺省随 size 档位回退 8px / 8px / 12px（与原先逐像素一致）；设置后只调整
+     靠轨道/行首一侧内距以改变文字与轨道的间距，不改变行尾侧内距；逻辑属性在 RTL 下自动作用于行首侧 */
+  padding-inline-start: var(--oas-anchor-link-padding-inline-start, var(--oas-space-2));
   border-radius: var(--oas-radius-sm);
   text-decoration: none;
   font-size: var(--oas-font-size-sm);
@@ -156,10 +159,13 @@ nav.variant-block [part='link'][aria-current='true'] {
 nav.size-small [part='link'] {
   font-size: var(--oas-font-size-xs);
   padding: calc(var(--oas-space-1) / 2) var(--oas-space-2);
+  padding-inline-start: var(--oas-anchor-link-padding-inline-start, var(--oas-space-2));
 }
 nav.size-large [part='link'] {
   font-size: var(--oas-font-size-md);
   padding: var(--oas-space-2) var(--oas-space-3);
+  /* large 档行首缺省回退 12px（--oas-space-3），其余同基础规则说明 */
+  padding-inline-start: var(--oas-anchor-link-padding-inline-start, var(--oas-space-3));
 }
 /* 标题插槽容器：无内容时 hidden 零占位（flex 布局下显式补回 display:none 确保
    hidden 生效）；样式由消费者经插槽内容自带，组件保持中性不注入字体/间距 */

@@ -214,16 +214,16 @@ description: 滚动监听当前章节并自动高亮，点击锚点平滑滚动�
 
 ## 标题插槽（heading）
 
-目录标题可作为 `slot="heading"` 子元素直接放进 `<oas-anchor>`：标题渲染在目录列表之前，与条目同处一条竖向轨道（活动指示条相对同一导航容器定位，含标题后指示条对齐不受影响）。插槽为空时容器隐藏、零占位，行为与不使用标题完全一致；轨道上下内缩可用公开变量 `--oas-anchor-rail-inset-top` / `--oas-anchor-rail-inset-bottom` 微调（缺省回退 `--oas-space-1`，收为 `0px` 可让竖线从标题行顶贯通到最后一条目录的盒底）。
+目录标题可作为 `slot="heading"` 子元素直接放进 `<oas-anchor>`：标题渲染在目录列表之前，与条目同处一条竖向轨道（活动指示条相对同一导航容器定位，含标题后指示条对齐不受影响）。插槽为空时容器隐藏、零占位，行为与不使用标题完全一致；轨道上下内缩可用公开变量 `--oas-anchor-rail-inset-top` / `--oas-anchor-rail-inset-bottom` 微调（缺省回退 `--oas-space-1`，收为 `0px` 可让竖线从标题行顶贯通到最后一条目录的盒底）。文字与轨道的行首间距由公开变量 `--oas-anchor-link-padding-inline-start` 控制（缺省随 size 档位为 8px / 8px / 12px，只调行首侧、不改行尾内距，RTL 下自动对应右侧行首），也可经 `oas-anchor::part(link)` 定制。
 
 <DemoBlock title="带标题的贯通轨道（slot=&quot;heading&quot;）">
   <div style="display: flex; gap: 16px; width: 100%; align-items: stretch">
-    <oas-anchor style="width: 168px; flex-shrink: 0; --oas-anchor-rail-inset-top: 0px; --oas-anchor-rail-inset-bottom: 0px" scroll-container="#anchor-hd-sc" items='[{"href":"#anchor-hd-1","title":"基础能力"},{"href":"#anchor-hd-2","title":"轨道样式"},{"href":"#anchor-hd-3","title":"常见问题"}]'>
-      <div slot="heading" style="font-weight: 600; font-size: 14px; margin-bottom: 4px; margin-inline-start: 12px">本页目录</div>
+    <oas-anchor style="width: 168px; flex-shrink: 0; --oas-anchor-rail-inset-top: 0px; --oas-anchor-rail-inset-bottom: 0px; --oas-anchor-link-padding-inline-start: 16px" scroll-container="#anchor-hd-sc" items='[{"href":"#anchor-hd-1","title":"基础能力"},{"href":"#anchor-hd-2","title":"轨道样式"},{"href":"#anchor-hd-3","title":"常见问题"}]'>
+      <div slot="heading" style="font-weight: 600; font-size: 14px; margin-bottom: 4px; margin-inline-start: 16px">本页目录</div>
     </oas-anchor>
     <div id="anchor-hd-sc" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-hd-1" style="margin-top: 0">基础能力</h4>
-      <p style="color: var(--oas-color-text-secondary); min-height: 56px">标题经 heading 插槽放进组件内部，与下方条目同处一条竖向轨道。</p>
+      <p style="color: var(--oas-color-text-secondary); min-height: 56px">标题经 heading 插槽放进组件内部，与下方条目同处一条竖向轨道。示例把行首内距设为 16px，目录文字与竖向轨道的行首间距更宽松。</p>
       <h4 id="anchor-hd-2">轨道样式</h4>
       <p style="color: var(--oas-color-text-secondary); min-height: 56px">示例将轨道上下内缩变量设为 0px，竖线从标题行顶贯通到末项底部；滚动本框可观察活动指示条沿轨道移动。</p>
       <h4 id="anchor-hd-3">常见问题</h4>
@@ -451,6 +451,7 @@ onMounted(() => {
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
+| `--oas-anchor-link-padding-inline-start`（派生） | 链接行首侧内距，默认随 size 档位为 8px / 8px / 12px（`--oas-space-2` / `--oas-space-2` / `--oas-space-3`）；用于调整文字与竖向轨道的行首间距，RTL 下自动对应右侧行首；不改行尾内距 | `var(--oas-space-2)` |
 | `--oas-anchor-rail-inset-bottom`（派生） | 轨道底端内缩（px），缺省 `var(--oas-space-1)`（4px）；可设为 `0px`，使竖线延伸到最后一条目录的盒底 | `var(--oas-space-1)` |
 | `--oas-anchor-rail-inset-top`（派生） | 轨道顶端内缩（px），缺省 `var(--oas-space-1)`（4px）；标题纳入轨道范围时可设为 `0px`，使竖线从标题行顶起贯通 | `var(--oas-space-1)` |
 

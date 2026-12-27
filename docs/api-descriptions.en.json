@@ -136,6 +136,7 @@
       "heading": "Optional heading slot for the anchor list: rendered before the list and included in the component\u2019s vertical rail span; the active indicator is positioned against the same nav container. When empty it takes no space and behavior is unchanged"
     },
     "cssVars": {
+      "--oas-anchor-link-padding-inline-start": "Link inline-start padding; defaults per size tier are 8px / 8px / 12px (`--oas-space-2` / `--oas-space-2` / `--oas-space-3`); adjusts the inline-start gap between the text and the vertical rail (maps to the right side in RTL); inline-end padding is unchanged",
       "--oas-anchor-rail-inset-top": "Rail top inset (px), defaults to `var(--oas-space-1)` (4px); set to `0px` when a heading is slotted so the rail spans from the heading line",
       "--oas-anchor-rail-inset-bottom": "Rail bottom inset (px), defaults to `var(--oas-space-1)` (4px); set to `0px` to extend the rail to the last item\u2019s box edge"
     },

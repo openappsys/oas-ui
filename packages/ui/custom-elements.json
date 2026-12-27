@@ -26807,6 +26807,14 @@
           ],
           "cssProperties": [
             {
+              "name": "--oas-anchor-link-padding-inline-start",
+              "description": "默认 var(--oas-space-2)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-space-2)",
+              "defaultToken": "--oas-space-2"
+            },
+            {
               "name": "--oas-anchor-rail-inset-top",
               "description": "默认 var(--oas-space-1)",
               "visibility": "public",

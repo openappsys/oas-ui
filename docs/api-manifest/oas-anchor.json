@@ -165,6 +165,14 @@
   ],
   "cssVars": [
     {
+      "name": "--oas-anchor-link-padding-inline-start",
+      "default": "var(--oas-space-2)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-2)",
+      "defaultToken": "--oas-space-2"
+    },
+    {
       "name": "--oas-anchor-rail-inset-top",
       "default": "var(--oas-space-1)",
       "visibility": "public",

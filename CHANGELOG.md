@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **feat(anchor)：新增链接行首内距公开变量 `--oas-anchor-link-padding-inline-start`**：目录文字与竖向轨道的行首间距此前只能经 `oas-anchor::part(link)` 或全局 spacing token 间接调整，现提供专用变量——缺省随 size 档位回退 8px / 8px / 12px（与原先逐像素一致），设置后只调整行首一侧内距、行尾不变，逻辑属性在 RTL 下自动作用于行首侧；粗指针触摸抬升块不写 padding 简写、不会覆盖该变量；anchor 页「标题插槽」章节说明与 DemoBlock 同步演示（示例设 16px 观察宽松行首间距）
+
 - **feat(anchor)：新增可选 `heading` 标题插槽（`part="heading"`）+ 轨道上下内缩公开变量 + 拆分 anchor-target 独立源文件**：标题经 `slot="heading"` 投影进导航容器、渲染在列表之前并纳入竖向轨道范围——标题与目录条目同处一条轨道、活动墨水条相对同一 `<nav>` 坐标系定位（链接 `offsetTop` 自动后移，定位算法零改动）；插槽为空时容器 `hidden` 零占位、行为与原先逐像素一致；`--oas-anchor-rail-inset-top` / `--oas-anchor-rail-inset-bottom`（缺省回退 `--oas-space-1`）供消费者收为 `0px` 使轨道从标题行顶贯通到最后一条目录；旧 SSR 快照缺 `.heading` 节点时水合安全回退完整重建；`slot="heading"` 内容不参与子元素锚点项解析（数据通道天然隔离）；横向模式下标题独占一行不挤压横向条目；`OASAnchorTarget` 拆出独立源文件（组件源码扫描按文件归属收集 part/CSS 变量，分文件避免彼此 API 面串扰，公开 API 不变）；zh/en 文档补「标题插槽」章节与 API 描述（slot/cssVars）；anchor 全量单测 81 例（新增 8 例覆盖插槽显隐/两模式隔离/动态增删/新旧快照水合/变量缺省）
 
 - **feat(ui)：size 词表全库统一——`sm/md/lg` 与 `small/medium/large` 任何组件等价接受（ui-spec §112 承诺兑现）**：83 个含 size 属性标签全覆盖（39 JS 归一走共享 normalizeSize/normalizeShortSize、10 CSS 层全称缩写选择器同规则块同体、28 已等价补锁测试、3 纯数值/长度语义记录不适用）；根治 `input-number` 只认 sm/lg 致 small/large 落默认、`price` 全称非法、form 表级下发拦缩写等存量错位——`size="sm"` 时 button/input/select 等同高一致；特殊词表逐项定制（modal 预设映射/drawer 查表前归一/progress 仅 line 形态/popover 响应式解析后归一/avatar 补 sm·md·lg=24·32·40px），内部 data-size/token 键零漂移；api-descriptions 71 处 size 说明补别名口径（zh/en）；TDD RED（48 文件 50 用例红）→ GREEN 17,466 单测全过，cdn 档内余量 73 B（THREE_SIZES 收敛/ALIASES 恒等映射移除/normalizeShortSize 内部共享三件零功能减重贴档）；异模型交叉审 7 项怀疑全排除收口
