@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **feat(anchor)：新增可选 `heading` 标题插槽（`part="heading"`）+ 轨道上下内缩公开变量 + 拆分 anchor-target 独立源文件**：标题经 `slot="heading"` 投影进导航容器、渲染在列表之前并纳入竖向轨道范围——标题与目录条目同处一条轨道、活动墨水条相对同一 `<nav>` 坐标系定位（链接 `offsetTop` 自动后移，定位算法零改动）；插槽为空时容器 `hidden` 零占位、行为与原先逐像素一致；`--oas-anchor-rail-inset-top` / `--oas-anchor-rail-inset-bottom`（缺省回退 `--oas-space-1`）供消费者收为 `0px` 使轨道从标题行顶贯通到最后一条目录；旧 SSR 快照缺 `.heading` 节点时水合安全回退完整重建；`slot="heading"` 内容不参与子元素锚点项解析（数据通道天然隔离）；横向模式下标题独占一行不挤压横向条目；`OASAnchorTarget` 拆出独立源文件（组件源码扫描按文件归属收集 part/CSS 变量，分文件避免彼此 API 面串扰，公开 API 不变）；zh/en 文档补「标题插槽」章节与 API 描述（slot/cssVars）；anchor 全量单测 81 例（新增 8 例覆盖插槽显隐/两模式隔离/动态增删/新旧快照水合/变量缺省）
+
 - **feat(ui)：size 词表全库统一——`sm/md/lg` 与 `small/medium/large` 任何组件等价接受（ui-spec §112 承诺兑现）**：83 个含 size 属性标签全覆盖（39 JS 归一走共享 normalizeSize/normalizeShortSize、10 CSS 层全称缩写选择器同规则块同体、28 已等价补锁测试、3 纯数值/长度语义记录不适用）；根治 `input-number` 只认 sm/lg 致 small/large 落默认、`price` 全称非法、form 表级下发拦缩写等存量错位——`size="sm"` 时 button/input/select 等同高一致；特殊词表逐项定制（modal 预设映射/drawer 查表前归一/progress 仅 line 形态/popover 响应式解析后归一/avatar 补 sm·md·lg=24·32·40px），内部 data-size/token 键零漂移；api-descriptions 71 处 size 说明补别名口径（zh/en）；TDD RED（48 文件 50 用例红）→ GREEN 17,466 单测全过，cdn 档内余量 73 B（THREE_SIZES 收敛/ALIASES 恒等映射移除/normalizeShortSize 内部共享三件零功能减重贴档）；异模型交叉审 7 项怀疑全排除收口
 
 - **feat(drawer)：增量支持逻辑方向 placement="start"/"end"（物理 left/right 契约不变）+ 修复 start/end 入参塌陷**：浏览器探针定性——物理 `left/right` 在 RTL 下落位本就正确（PRD「显式物理 API 保留」契约，不可翻转）；真 bug 是 `start`/`end` 入参匹配不到任何四向 CSS 规则且横向尺寸轴失效，退化成静态位悬空小盒（LTR/RTL 落点还相同）。修法 = `resolvedPlacement()` 单源解析（`start`→LTR left/RTL right，`end` 反之，走共享 isRtl 优先级链含 config-provider 注入），8 处读取统一收编、data-placement 写解析后物理值（既有 CSS 把手/阴影/滑入方向零新增规则零漂移），observedAttributes 增 `dir` 运行时切换重解析，portal on/off 天然一致；16 组几何三引擎 e2e + 开态切 dir 动态换边

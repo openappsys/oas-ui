@@ -96,12 +96,14 @@ nav.horizontal .anchor-children {
   color: var(--oas-color-primary-text);
   font-weight: 500;
 }
-/* 轨道（rail）：default 变体左侧竖线 / 横向模式顶部横线 */
+/* 轨道（rail）：default 变体左侧竖线 / 横向模式顶部横线。
+   上下内距走公开变量（缺省回退原值，不配置时外观逐像素不变）：标题插槽纳入
+   轨道范围后，消费者可把内距收为 0 使轨道从标题行顶贯通到最后一条目录 */
 nav::before {
   content: '';
   position: absolute;
-  top: var(--oas-space-1);
-  bottom: var(--oas-space-1);
+  top: var(--oas-anchor-rail-inset-top, var(--oas-space-1));
+  bottom: var(--oas-anchor-rail-inset-bottom, var(--oas-space-1));
   left: 0;
   width: 2px;
   border-radius: 1px;
@@ -158,6 +160,18 @@ nav.size-small [part='link'] {
 nav.size-large [part='link'] {
   font-size: var(--oas-font-size-md);
   padding: var(--oas-space-2) var(--oas-space-3);
+}
+/* 标题插槽容器：无内容时 hidden 零占位（flex 布局下显式补回 display:none 确保
+   hidden 生效）；样式由消费者经插槽内容自带，组件保持中性不注入字体/间距 */
+.heading {
+  min-width: 0;
+}
+.heading[hidden] {
+  display: none;
+}
+/* 横向模式：标题独占一行排在横排目录上方，不挤压横向条目 */
+nav.horizontal .heading {
+  flex-basis: 100%;
 }
 /* ===== 移动端触摸目标：coarse pointer 下链接行最小高度抬到 --oas-touch-target-min（默认 44px） ===== */
 @media (pointer: coarse) {
@@ -255,12 +269,16 @@ export class OASAnchor extends OASElement {
   /** 墨水条尺寸自愈链路（零尺寸守卫 + 宿主 0→非 0 / 连接后一次性 rAF 复测） */
   private inkMeasurer: MeasureDisposer | null = null
 
+  /** 当前已绑定 slotchange 的标题插槽引用（换新 slot 节点才重绑，防重复监听） */
+  private headingSlot: HTMLSlotElement | null = null
+
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
   private template(): string {
     return `
       <style>${STYLE}</style>
       <nav part="nav" class="nav">
         <div part="ink" class="ink" aria-hidden="true"></div>
+        <div part="heading" class="heading" hidden><slot name="heading"></slot></div>
         <ul part="list" class="list"></ul>
       </nav>
     `
@@ -271,10 +289,12 @@ export class OASAnchor extends OASElement {
     this.update()
   }
 
-  /** 真水合：校验 SSR 快照结构（nav 存在）后直接接管，跳过 shadow 重建；
-   *  预置 items 指纹（含子元素通道的稳定序列化），使 update 跳过列表重建，保留快照中的链接节点（无闪动） */
+  /** 真水合：校验 SSR 快照结构（nav 与 heading 容器都在）后直接接管，跳过 shadow 重建；
+   *  预置 items 指纹（含子元素通道的稳定序列化），使 update 跳过列表重建，保留快照中的链接节点（无闪动）。
+   *  页面拿着不含 .heading 的旧快照配新 JS 时返回 false，走 render() 全量重建避免引用不到节点 */
   protected override hydrate(): boolean {
     if (!this.shadow.querySelector('nav')) return false
+    if (!this.shadow.querySelector('.heading')) return false
     this.itemsFingerprint = this.computeFingerprint()
     return true
   }
@@ -305,9 +325,31 @@ export class OASAnchor extends OASElement {
       this.bindExistingList()
     }
     this.syncModifiers(nav)
+    this.syncHeadingSlot()
     this.applyActive()
     this.attachSpy()
     this.applyAffix()
+  }
+
+  /**
+   * 标题插槽同步（首连 / 水合 / 重连 / 属性变化各路径都经 update() 收敛到这里）：
+   * 投影内容含元素节点或非空白文本 → 显示容器，否则 hidden 零占位。
+   * slotchange 监听按 slot 节点引用守卫幂等绑定（render 重建产生新 slot 才重绑；
+   * 节点随 shadow 销毁、无全局泄漏），light DOM 变化另有子元素通道 MutationObserver
+   * 双保险收敛到 update()。
+   */
+  private syncHeadingSlot(): void {
+    const slot = this.shadow.querySelector<HTMLSlotElement>('slot[name="heading"]')
+    const heading = this.shadow.querySelector<HTMLElement>('.heading')
+    if (!slot || !heading) return
+    if (this.headingSlot !== slot) {
+      this.headingSlot = slot
+      slot.addEventListener('slotchange', () => this.syncHeadingSlot())
+    }
+    const hasContent = slot
+      .assignedNodes({ flatten: true })
+      .some((node) => node.nodeType === 1 || (node.textContent?.trim() ?? '') !== '')
+    heading.hidden = !hasContent
   }
 
   /** 双通道指纹：items 属性显式设置时数据驱动优先；否则子元素通道稳定序列化（避免每次 update 重建） */
@@ -710,7 +752,9 @@ export class OASAnchor extends OASElement {
     return this.collectAnchorItems(this)
   }
 
-  /** 递归收集容器内的锚点项载体（宿主 / 项元素通用）：直接子 oas-anchor-item 递归为 children */
+  /** 递归收集容器内的锚点项载体（宿主 / 项元素通用）：直接子 oas-anchor-item 递归为 children。
+   *  只认 OAS-ANCHOR-ITEM 标签——slot="heading" 等其它子节点（标题、装饰元素）天然不会
+   *  被误收进锚点项模型，标题插槽与列表数据通道天然隔离 */
   private collectAnchorItems(container: Element): AnchorItem[] {
     const items: AnchorItem[] = []
     for (const child of Array.from(container.children)) {
@@ -845,49 +889,5 @@ export class OASAnchor extends OASElement {
       }
     }
     walk(list)
-  }
-}
-
-/** AnchorTarget 目标标记组件：`<oas-anchor-target id="x">` 包裹真实多级标题，
- *  作为锚点项的滚动定位目标（id 同步到内部 part=target 元素） */
-const TARGET_STYLE = `
-:host {
-  display: block;
-}
-:host([hidden]) {
-  display: none;
-}
-`
-
-export class OASAnchorTarget extends OASElement {
-  static override get observedAttributes(): string[] {
-    return ['id']
-  }
-
-  private template(): string {
-    return `<style>${TARGET_STYLE}</style><div part="target" class="target"><slot></slot></div>`
-  }
-
-  protected override render(): void {
-    this.shadow.innerHTML = this.template()
-    this.syncId()
-  }
-
-  protected override hydrate(): boolean {
-    if (!this.shadow.querySelector('.target')) return false
-    this.syncId()
-    return true
-  }
-
-  protected override update(): void {
-    this.syncId()
-  }
-
-  private syncId(): void {
-    const target = this.shadow.querySelector<HTMLElement>('.target')
-    if (!target) return
-    const id = this.getAttribute('id')
-    if (id) target.setAttribute('id', id)
-    else target.removeAttribute('id')
   }
 }

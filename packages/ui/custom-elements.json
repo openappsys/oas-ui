@@ -18458,10 +18458,7 @@
               "name": "trigger"
             },
             {
-              "name": "size",
-              "type": {
-                "text": "ModalSizePreset"
-              }
+              "name": "size"
             },
             {
               "name": "fullscreen-breakpoint"
@@ -24751,7 +24748,19 @@
               "name": "top-item"
             }
           ],
-          "members": []
+          "members": [],
+          "cssProperties": [
+            {
+              "name": "--oas-glass-blur",
+              "description": "默认 none",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-glass-ring",
+              "description": "默认 transparent",
+              "visibility": "public"
+            }
+          ]
         }
       ],
       "exports": [
@@ -25114,6 +25123,16 @@
             }
           ],
           "cssProperties": [
+            {
+              "name": "--oas-glass-blur",
+              "description": "默认 none",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-glass-ring",
+              "description": "默认 transparent",
+              "visibility": "public"
+            },
             {
               "name": "--oas-nav-panel-max-height",
               "description": "默认 60vh",
@@ -26734,8 +26753,15 @@
               "description": "{ href: item.href, item }"
             }
           ],
-          "slots": [],
+          "slots": [
+            {
+              "name": "heading"
+            }
+          ],
           "parts": [
+            {
+              "name": "heading"
+            },
             {
               "name": "ink"
             },
@@ -26747,9 +26773,6 @@
             },
             {
               "name": "nav"
-            },
-            {
-              "name": "target"
             }
           ],
           "members": [
@@ -26781,6 +26804,24 @@
               "kind": "method",
               "name": "scrollTo"
             }
+          ],
+          "cssProperties": [
+            {
+              "name": "--oas-anchor-rail-inset-top",
+              "description": "默认 var(--oas-space-1)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-space-1)",
+              "defaultToken": "--oas-space-1"
+            },
+            {
+              "name": "--oas-anchor-rail-inset-bottom",
+              "description": "默认 var(--oas-space-1)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-space-1)",
+              "defaultToken": "--oas-space-1"
+            }
           ]
         },
         {
@@ -26800,18 +26841,6 @@
             }
           ],
           "parts": [
-            {
-              "name": "ink"
-            },
-            {
-              "name": "link"
-            },
-            {
-              "name": "list"
-            },
-            {
-              "name": "nav"
-            },
             {
               "name": "target"
             }
@@ -40362,10 +40391,7 @@
               "name": "precision"
             },
             {
-              "name": "size",
-              "type": {
-                "text": "PriceSize"
-              }
+              "name": "size"
             },
             {
               "name": "trend"

@@ -141,8 +141,15 @@
       "detail": "{ href: item.href, item }"
     }
   ],
-  "slots": [],
+  "slots": [
+    {
+      "name": "heading"
+    }
+  ],
   "parts": [
+    {
+      "name": "heading"
+    },
     {
       "name": "ink"
     },
@@ -154,11 +161,25 @@
     },
     {
       "name": "nav"
-    },
-    {
-      "name": "target"
     }
   ],
-  "cssVars": [],
+  "cssVars": [
+    {
+      "name": "--oas-anchor-rail-inset-top",
+      "default": "var(--oas-space-1)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-1)",
+      "defaultToken": "--oas-space-1"
+    },
+    {
+      "name": "--oas-anchor-rail-inset-bottom",
+      "default": "var(--oas-space-1)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-1)",
+      "defaultToken": "--oas-space-1"
+    }
+  ],
   "unresolved": []
 }

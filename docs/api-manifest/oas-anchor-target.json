@@ -1,6 +1,6 @@
 {
   "className": "OASAnchorTarget",
-  "sourceFile": "packages/ui/src/navigation/anchor/oas-anchor.ts",
+  "sourceFile": "packages/ui/src/navigation/anchor/oas-anchor-target.ts",
   "attrs": [
     {
       "name": "id",
@@ -16,18 +16,6 @@
     }
   ],
   "parts": [
-    {
-      "name": "ink"
-    },
-    {
-      "name": "link"
-    },
-    {
-      "name": "list"
-    },
-    {
-      "name": "nav"
-    },
     {
       "name": "target"
     }

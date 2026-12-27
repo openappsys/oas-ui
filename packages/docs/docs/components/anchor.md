@@ -212,6 +212,16 @@ description: 滚动监听当前章节并自动高亮，点击锚点平滑滚动�
   </div>
 </DemoBlock>
 
+## 标题插槽（heading）
+
+目录标题可作为 `slot="heading"` 子元素直接放进 `<oas-anchor>`：标题渲染在目录列表之前，与条目同处一条竖向轨道（活动指示条相对同一导航容器定位，含标题后指示条对齐不受影响）。插槽为空时容器隐藏、零占位，行为与不使用标题完全一致；轨道上下内缩可用公开变量 `--oas-anchor-rail-inset-top` / `--oas-anchor-rail-inset-bottom` 微调（缺省回退 `--oas-space-1`，收为 `0px` 可让竖线从标题行顶贯通到最后一条目录的盒底）。
+
+```html
+<oas-anchor items='...'>
+  <div slot="heading">本页目录</div>
+</oas-anchor>
+```
+
 ## 吸附
 
 `affix` 开启后锚点栏随滚动吸附（sticky 定位），`affix-offset` 控制吸附后距视口顶的距离；本 demo 锚点监听视口滚动。
@@ -419,6 +429,19 @@ onMounted(() => {
 | --- | --- |
 | `oas-change` | 高亮切换（点击或滚动联动均派发），`detail: { href, prevHref }` |
 | `oas-click` | 用户点击锚点项（与滚动联动的 `oas-change` 分离，宿主可只响应用户操作；外部链接 `target` 项同样派发），`detail: { href, item }` |
+
+#### 插槽
+
+| 名称 | 说明 |
+| --- | --- |
+| `heading` | 可选目录标题插槽：渲染在目录列表之前并纳入组件竖向轨道范围，活动高亮指示相对同一导航容器定位；不传时不占位、行为与原先一致 |
+
+#### CSS 变量
+
+| CSS 变量 | 说明 | 默认值 |
+| --- | --- | --- |
+| `--oas-anchor-rail-inset-bottom`（派生） | 轨道底端内缩（px），缺省 `var(--oas-space-1)`（4px）；可设为 `0px`，使竖线延伸到最后一条目录的盒底 | `var(--oas-space-1)` |
+| `--oas-anchor-rail-inset-top`（派生） | 轨道顶端内缩（px），缺省 `var(--oas-space-1)`（4px）；标题纳入轨道范围时可设为 `0px`，使竖线从标题行顶起贯通 | `var(--oas-space-1)` |
 
 ### oas-anchor-target
 

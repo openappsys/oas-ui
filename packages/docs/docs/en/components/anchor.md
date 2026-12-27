@@ -212,6 +212,16 @@ Tracks the current section on scroll and highlights it automatically; clicking a
   </div>
 </DemoBlock>
 
+## Heading slot
+
+A section heading can be placed directly inside `<oas-anchor>` as a `slot="heading"` child: it renders before the anchor list and shares the same vertical rail as the items (the active indicator is positioned against the same nav container, so its alignment is unaffected by the heading). When the slot is empty the container is hidden and takes no space, identical to not using a heading. The rail insets can be tuned with the public variables `--oas-anchor-rail-inset-top` / `--oas-anchor-rail-inset-bottom` (falling back to `--oas-space-1`; set them to `0px` to span the rail from the heading line down to the last item's box edge).
+
+```html
+<oas-anchor items='...'>
+  <div slot="heading">On this page</div>
+</oas-anchor>
+```
+
 ## Affix
 
 `affix` pins the anchor bar while scrolling (sticky positioning); `affix-offset` is the distance from the viewport top when affixed. This demo watches the viewport scroll.
@@ -419,6 +429,19 @@ onMounted(() => {
 | --- | --- |
 | `oas-change` | Fired on highlight change (both click and scroll-driven), `detail: { href, prevHref }` |
 | `oas-click` | Fired when a user clicks an anchor item (separate from the scroll-driven `oas-change`, so hosts can react to user actions only; also fires for external-link `target` items), `detail: { href, item }` |
+
+#### Slots
+
+| Name | Description |
+| --- | --- |
+| `heading` | Optional heading slot for the anchor list: rendered before the list and included in the component’s vertical rail span; the active indicator is positioned against the same nav container. When empty it takes no space and behavior is unchanged |
+
+#### CSS Variables
+
+| CSS Variable | Description | Default |
+| --- | --- | --- |
+| `--oas-anchor-rail-inset-bottom` (derived) | Rail bottom inset (px), defaults to `var(--oas-space-1)` (4px); set to `0px` to extend the rail to the last item’s box edge | `var(--oas-space-1)` |
+| `--oas-anchor-rail-inset-top` (derived) | Rail top inset (px), defaults to `var(--oas-space-1)` (4px); set to `0px` when a heading is slotted so the rail spans from the heading line | `var(--oas-space-1)` |
 
 ### oas-anchor-target
 

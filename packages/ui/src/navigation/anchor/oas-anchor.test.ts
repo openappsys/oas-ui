@@ -964,6 +964,7 @@ describe('OASAnchor', () => {
         <style>.probe { color: red; }</style>
         <nav part="nav" class="nav" aria-label="锚点导航">
           <div part="ink" class="ink" aria-hidden="true"></div>
+          <div part="heading" class="heading" hidden><slot name="heading"></slot></div>
           <ul part="list" class="list">
             <li class="anchor-item" data-level="1"><a part="link" href="#section1" aria-current="false">第一节</a></li>
             <li class="anchor-item" data-level="1"><a part="link" href="#section2" aria-current="false">第二节</a></li>
@@ -988,6 +989,145 @@ describe('OASAnchor', () => {
       el.addEventListener('oas-change', () => fired++)
       ;(links[2] as HTMLElement).click()
       expect(fired).toBe(1)
+      el.remove()
+    })
+  })
+
+  describe('heading 标题插槽', () => {
+    it('无插槽内容时容器存在且 hidden 零占位', () => {
+      const el = mount()
+      const heading = el.shadowRoot!.querySelector<HTMLElement>('[part="heading"]')
+      expect(heading).not.toBeNull()
+      expect(heading!.hidden).toBe(true)
+      // 位置约定：标题容器在墨水条之后、列表之前（轨道一体延伸的文档顺序）
+      const nav = el.shadowRoot!.querySelector('nav')!
+      const children = Array.from(nav.children).map((c) => (c as HTMLElement).getAttribute('part'))
+      expect(children.indexOf('heading')).toBeGreaterThan(children.indexOf('ink'))
+      expect(children.indexOf('heading')).toBeLessThan(children.indexOf('list'))
+      el.remove()
+    })
+
+    it('items 模式：slot="heading" 内容显示容器、assignedElements 恰 1、列表不受影响', () => {
+      const el = new OASAnchor()
+      el.setAttribute('items', ITEMS)
+      const title = document.createElement('div')
+      title.setAttribute('slot', 'heading')
+      title.textContent = '本页目录'
+      el.appendChild(title)
+      document.body.appendChild(el)
+      const heading = el.shadowRoot!.querySelector<HTMLElement>('[part="heading"]')
+      expect(heading).not.toBeNull()
+      expect(heading!.hidden).toBe(false)
+      const slot = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="heading"]')
+      expect(slot).not.toBeNull()
+      expect(slot!.assignedElements().length).toBe(1)
+      expect(linksOf(el).length).toBe(3)
+      el.remove()
+    })
+
+    it('子元素声明式模式：slot="heading" 内容不混入锚点项解析', () => {
+      const el = new OASAnchor()
+      const title = document.createElement('div')
+      title.setAttribute('slot', 'heading')
+      title.textContent = '标题'
+      el.appendChild(title)
+      const item = document.createElement('oas-anchor-item')
+      item.setAttribute('href', '#a')
+      item.textContent = 'A'
+      el.appendChild(item)
+      document.body.appendChild(el)
+      expect(el.items.length).toBe(1)
+      expect(el.items[0]!.href).toBe('#a')
+      expect(linksOf(el).length).toBe(1)
+      const heading = el.shadowRoot!.querySelector<HTMLElement>('[part="heading"]')
+      expect(heading!.hidden).toBe(false)
+      el.remove()
+    })
+
+    it('动态插入/移除插槽内容：容器显隐同步（happy-dom 经 MutationObserver/slotchange 路径）', async () => {
+      const el = mount()
+      const heading = el.shadowRoot!.querySelector<HTMLElement>('[part="heading"]')
+      expect(heading!.hidden).toBe(true)
+      const title = document.createElement('div')
+      title.setAttribute('slot', 'heading')
+      title.textContent = '标题'
+      el.appendChild(title)
+      // happy-dom 对 slot 分配变化不保证自动派发 slotchange：手动触发与浏览器事件路径
+      // 一致（组件内部 slotchange 与 MutationObserver 两条通道都会收敛到同一同步入口）
+      const slot = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="heading"]')
+      slot!.dispatchEvent(new Event('slotchange'))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(heading!.hidden).toBe(false)
+      el.removeChild(title)
+      slot!.dispatchEvent(new Event('slotchange'))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(heading!.hidden).toBe(true)
+      el.remove()
+    })
+
+    it('旧快照（不含 .heading）：hydrate 回退重建为新结构', () => {
+      const el = new OASAnchor()
+      el.setAttribute('items', ITEMS)
+      el.shadowRoot!.innerHTML = `
+        <meta data-oas-ssr="oas-anchor" data-oas-ssr-v="1">
+        <nav part="nav" class="nav">
+          <div part="ink" class="ink" aria-hidden="true"></div>
+          <ul part="list" class="list">
+            <li class="anchor-item" data-level="1"><a part="link" href="#section1" aria-current="false">第一节</a></li>
+          </ul>
+        </nav>
+      `
+      document.body.appendChild(el)
+      // 旧快照缺 .heading 节点 → 水合放弃、回退 render() 全量重建（新模板含 heading 容器）
+      expect(el.shadowRoot!.querySelector('[part="heading"]')).not.toBeNull()
+      expect(linksOf(el).length).toBe(3)
+      el.remove()
+    })
+
+    it('新快照（含 .heading）：水合接管成功且 update 同步标题显隐', () => {
+      const el = new OASAnchor()
+      el.setAttribute('items', ITEMS)
+      el.shadowRoot!.innerHTML = `
+        <meta data-oas-ssr="oas-anchor" data-oas-ssr-v="1">
+        <nav part="nav" class="nav">
+          <div part="ink" class="ink" aria-hidden="true"></div>
+          <div part="heading" class="heading" hidden><slot name="heading"></slot></div>
+          <ul part="list" class="list">
+            <li class="anchor-item" data-level="1"><a part="link" href="#section1" aria-current="false">第一节</a></li>
+          </ul>
+        </nav>
+      `
+      const navRef = el.shadowRoot!.querySelector('nav')
+      document.body.appendChild(el)
+      // 水合接管：nav 节点同一对象（未重建）
+      expect(el.shadowRoot!.querySelector('nav')).toBe(navRef)
+      // light DOM 无插槽内容 → hidden 保持；再放内容并触发同步 → 显示
+      const heading = el.shadowRoot!.querySelector<HTMLElement>('[part="heading"]')
+      expect(heading!.hidden).toBe(true)
+      const title = document.createElement('div')
+      title.setAttribute('slot', 'heading')
+      title.textContent = '标题'
+      el.appendChild(title)
+      el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="heading"]')!.dispatchEvent(new Event('slotchange'))
+      expect(heading!.hidden).toBe(false)
+      el.remove()
+    })
+
+    it('横向模式：标题独占一行（flex-basis 100%）排在横排目录上方', () => {
+      const el = new OASAnchor()
+      document.body.appendChild(el)
+      const styleText = readShadowStyleText(el.shadowRoot!)
+      expect(styleText).toContain('nav.horizontal .heading')
+      expect(styleText).toContain('flex-basis: 100%')
+      el.remove()
+    })
+
+    it('轨道上下内距走公开变量（缺省回退 --oas-space-1，不传时外观不变）', () => {
+      const el = new OASAnchor()
+      document.body.appendChild(el)
+      const styleText = readShadowStyleText(el.shadowRoot!)
+      expect(styleText).toContain('var(--oas-anchor-rail-inset-top, var(--oas-space-1))')
+      expect(styleText).toContain('var(--oas-anchor-rail-inset-bottom, var(--oas-space-1))')
       el.remove()
     })
   })

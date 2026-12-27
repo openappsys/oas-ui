@@ -132,11 +132,16 @@
       "oas-change": "Fired on highlight change (both click and scroll-driven), `detail: { href, prevHref }`",
       "oas-click": "Fired when a user clicks an anchor item (separate from the scroll-driven `oas-change`, so hosts can react to user actions only; also fires for external-link `target` items), `detail: { href, item }`"
     },
-    "slots": {},
+    "slots": {
+      "heading": "Optional heading slot for the anchor list: rendered before the list and included in the component\u2019s vertical rail span; the active indicator is positioned against the same nav container. When empty it takes no space and behavior is unchanged"
+    },
+    "cssVars": {
+      "--oas-anchor-rail-inset-top": "Rail top inset (px), defaults to `var(--oas-space-1)` (4px); set to `0px` when a heading is slotted so the rail spans from the heading line",
+      "--oas-anchor-rail-inset-bottom": "Rail bottom inset (px), defaults to `var(--oas-space-1)` (4px); set to `0px` to extend the rail to the last item\u2019s box edge"
+    },
     "methods": {
       "scrollTo": "Programmatic positioning (exposes scrollTo semantics); scroll-triggered highlight sync and events are handled by scroll spy automatically"
-    }
-  },
+    }  },
   "oas-anchor-item": {
     "attrs": {
       "href": "Anchor target: `#id` (or an external URL; combine with `target` for external links)",
