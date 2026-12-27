@@ -216,11 +216,22 @@ description: 滚动监听当前章节并自动高亮，点击锚点平滑滚动�
 
 目录标题可作为 `slot="heading"` 子元素直接放进 `<oas-anchor>`：标题渲染在目录列表之前，与条目同处一条竖向轨道（活动指示条相对同一导航容器定位，含标题后指示条对齐不受影响）。插槽为空时容器隐藏、零占位，行为与不使用标题完全一致；轨道上下内缩可用公开变量 `--oas-anchor-rail-inset-top` / `--oas-anchor-rail-inset-bottom` 微调（缺省回退 `--oas-space-1`，收为 `0px` 可让竖线从标题行顶贯通到最后一条目录的盒底）。
 
-```html
-<oas-anchor items='...'>
-  <div slot="heading">本页目录</div>
-</oas-anchor>
-```
+<DemoBlock title="带标题的贯通轨道（slot=&quot;heading&quot;）">
+  <div style="display: flex; gap: 16px; width: 100%; align-items: stretch">
+    <oas-anchor style="width: 168px; flex-shrink: 0; --oas-anchor-rail-inset-top: 0px; --oas-anchor-rail-inset-bottom: 0px" scroll-container="#anchor-hd-sc" items='[{"href":"#anchor-hd-1","title":"基础能力"},{"href":"#anchor-hd-2","title":"轨道样式"},{"href":"#anchor-hd-3","title":"常见问题"}]'>
+      <div slot="heading" style="font-weight: 600; font-size: 14px; margin-bottom: 4px; margin-inline-start: 12px">本页目录</div>
+    </oas-anchor>
+    <div id="anchor-hd-sc" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
+      <h4 id="anchor-hd-1" style="margin-top: 0">基础能力</h4>
+      <p style="color: var(--oas-color-text-secondary); min-height: 56px">标题经 heading 插槽放进组件内部，与下方条目同处一条竖向轨道。</p>
+      <h4 id="anchor-hd-2">轨道样式</h4>
+      <p style="color: var(--oas-color-text-secondary); min-height: 56px">示例将轨道上下内缩变量设为 0px，竖线从标题行顶贯通到末项底部；滚动本框可观察活动指示条沿轨道移动。</p>
+      <h4 id="anchor-hd-3">常见问题</h4>
+      <p style="color: var(--oas-color-text-secondary); min-height: 56px">点击左侧条目可平滑定位到对应小节；不插标题时标题容器自动隐藏、零占位。</p>
+      <div style="height: 480px"></div>
+    </div>
+  </div>
+</DemoBlock>
 
 ## 吸附
 

@@ -216,11 +216,22 @@ Tracks the current section on scroll and highlights it automatically; clicking a
 
 A section heading can be placed directly inside `<oas-anchor>` as a `slot="heading"` child: it renders before the anchor list and shares the same vertical rail as the items (the active indicator is positioned against the same nav container, so its alignment is unaffected by the heading). When the slot is empty the container is hidden and takes no space, identical to not using a heading. The rail insets can be tuned with the public variables `--oas-anchor-rail-inset-top` / `--oas-anchor-rail-inset-bottom` (falling back to `--oas-space-1`; set them to `0px` to span the rail from the heading line down to the last item's box edge).
 
-```html
-<oas-anchor items='...'>
-  <div slot="heading">On this page</div>
-</oas-anchor>
-```
+<DemoBlock title="Unified rail with heading slot">
+  <div style="display: flex; gap: 16px; width: 100%; align-items: stretch">
+    <oas-anchor style="width: 168px; flex-shrink: 0; --oas-anchor-rail-inset-top: 0px; --oas-anchor-rail-inset-bottom: 0px" scroll-container="#anchor-hd-sc" items='[{"href":"#anchor-hd-1","title":"Basics"},{"href":"#anchor-hd-2","title":"Rail style"},{"href":"#anchor-hd-3","title":"FAQ"}]'>
+      <div slot="heading" style="font-weight: 600; font-size: 14px; margin-bottom: 4px; margin-inline-start: 12px">On this page</div>
+    </oas-anchor>
+    <div id="anchor-hd-sc" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
+      <h4 id="anchor-hd-1" style="margin-top: 0">Basics</h4>
+      <p style="color: var(--oas-color-text-secondary); min-height: 56px">Pass the heading via the heading slot inside the component so it shares one vertical rail with the items below.</p>
+      <h4 id="anchor-hd-2">Rail style</h4>
+      <p style="color: var(--oas-color-text-secondary); min-height: 56px">This demo sets the rail inset variables to 0px so the rail runs from the top of the heading row to the bottom of the last item. Scroll this box to see the active indicator move along the rail.</p>
+      <h4 id="anchor-hd-3">FAQ</h4>
+      <p style="color: var(--oas-color-text-secondary); min-height: 56px">Click an item on the left to jump smoothly to its section. Without slotted heading content the heading wrapper stays hidden and takes no space.</p>
+      <div style="height: 480px"></div>
+    </div>
+  </div>
+</DemoBlock>
 
 ## Affix
 
