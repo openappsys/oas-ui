@@ -420,7 +420,7 @@ export class OASBackTop extends OASElement {
   private template(): string {
     return `
       <style>${STYLE}</style>
-      <button class="btn" part="btn" type="button" aria-hidden="true">
+      <button class="btn" part="btn" type="button" aria-hidden="true" tabindex="-1">
         <span class="icon" part="icon" aria-hidden="true">
           <svg width="16" height="16" viewBox="0 0 16 16" focusable="false">
             <path d="M8 13 V3 M4 7 L8 3 L12 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -676,6 +676,12 @@ export class OASBackTop extends OASElement {
     const btn = this.btn
     if (!btn) return
     btn.setAttribute('aria-hidden', String(!shown))
+    // 聚焦性与 aria-hidden 永远一致（ARIA 规范：aria-hidden=true 的元素必不可聚焦）。
+    // 稳态由 CSS visibility:hidden 兜底不可聚焦，但渐出动画期间 visibility 经
+    // transition 延迟生效，窗口内按钮仍可 Tab——tabindex 即时切换补上该窗口；
+    // 显示时移除 tabindex 恢复原生可聚焦（不残留 -1）。
+    if (shown) btn.removeAttribute('tabindex')
+    else btn.setAttribute('tabindex', '-1')
     if (this.firstApply) {
       btn.classList.add('no-anim')
       const el = btn

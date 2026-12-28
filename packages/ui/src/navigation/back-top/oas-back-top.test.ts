@@ -648,6 +648,27 @@ describe('OASBackTop', () => {
     expect(el.shadowRoot!.querySelector('[part="btn"]')!.getAttribute('aria-label')).toBe('回到顶部')
   })
 
+  it('a11y 一致性：隐藏态 tabindex=-1 不可聚焦（aria-hidden=true 时必不可聚焦），显示态恢复原生可聚焦且带可读名称', () => {
+    // 违规窗口回归：渐出动画期间 CSS visibility 延迟生效（transition 延迟切换），
+    // aria-hidden 已即时翻 true 而 visibility 仍 visible 可 Tab——tabindex=-1 即时
+    // 切换补上该窗口，保证 aria-hidden 语义与聚焦性永远一致
+    const el = new OASBackTop()
+    document.body.appendChild(el)
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="btn"]')!
+    // 隐藏态：aria-hidden=true 与 tabindex=-1 一致（不可聚焦）
+    expect(btn.getAttribute('aria-hidden')).toBe('true')
+    expect(btn.getAttribute('tabindex')).toBe('-1')
+    // 显示态：aria-hidden=false + 原生可聚焦（tabindex 移除，不残留 -1）+ 可读名称
+    el.setAttribute('visible', '')
+    expect(btn.getAttribute('aria-hidden')).toBe('false')
+    expect(btn.hasAttribute('tabindex')).toBe(false)
+    expect(btn.getAttribute('aria-label')).toBe('回到顶部')
+    // 显隐往复：再隐藏时 tabindex 回到 -1（受控属性移除回滚动判定，scrollY=0 → 隐藏）
+    el.removeAttribute('visible')
+    expect(btn.getAttribute('aria-hidden')).toBe('true')
+    expect(btn.getAttribute('tabindex')).toBe('-1')
+  })
+
   it('断开连接移除滚动监听，重连恢复', () => {
     const el = new OASBackTop()
     document.body.appendChild(el)
