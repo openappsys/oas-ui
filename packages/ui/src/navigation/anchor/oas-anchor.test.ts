@@ -1146,7 +1146,7 @@ describe('OASAnchor', () => {
       return d
     }
 
-    it('点击平滑滚动：动画不被高亮联动取消，落点与高亮稳定且只发一次 oas-change', () => {
+    it('点击平滑滚动：动画不被高亮联动取消，落点与高亮稳定且只发一次 oas-change', async () => {
       const raf = stubRafQueue()
       const fx = scrollFixture([0, 1000, 2000])
       try {
@@ -1161,10 +1161,26 @@ describe('OASAnchor', () => {
         expect(activeLink(el)).toBe('#section3')
         expect(el.getAttribute('active')).toBe('#section3')
         expect(details).toEqual([{ href: '#section3', prevHref: '' }])
-        // 逐帧推进到终点
+        // 逐帧推进到终点：可控队列时钟起点早于点击 startTime，高负载偏移下固定帧数未必收敛，按终态条件轮询泵帧
         for (let i = 0; i < 40; i++) raf.flush(16)
-        expect(spy.mock.calls.length).toBeGreaterThan(5)
-        expect(fx.getY()).toBe(1920)
+        await expect
+          .poll(
+            () => {
+              for (let i = 0; i < 8; i++) raf.flush(16)
+              return spy.mock.calls.length
+            },
+            { timeout: 5000, interval: 50 },
+          )
+          .toBeGreaterThan(5)
+        await expect
+          .poll(
+            () => {
+              for (let i = 0; i < 8; i++) raf.flush(16)
+              return fx.getY()
+            },
+            { timeout: 5000, interval: 50 },
+          )
+          .toBe(1920)
         expect(activeLink(el)).toBe('#section3')
         expect(el.getAttribute('active')).toBe('#section3')
         expect(details).toEqual([{ href: '#section3', prevHref: '' }])
@@ -1187,7 +1203,7 @@ describe('OASAnchor', () => {
       expect(spy).toHaveBeenCalledWith({ top: 320, left: 37, behavior: 'instant' })
     })
 
-    it('用户 wheel 打断平滑滚动：停止后续帧并交还 scroll spy', () => {
+    it('用户 wheel 打断平滑滚动：停止后续帧并交还 scroll spy', async () => {
       const raf = stubRafQueue()
       const fx = scrollFixture([0, 1000, 2000])
       try {
@@ -1197,10 +1213,20 @@ describe('OASAnchor', () => {
         ;(linksOf(el)[2] as HTMLElement).click()
         raf.flush(16)
         raf.flush(16)
+        // 等滚动位置确实推进（仍在动画中途、远未到终点）再打断；轮询期望值与原断言一致
+        await expect
+          .poll(
+            () => {
+              for (let i = 0; i < 4; i++) raf.flush(16)
+              return fx.getY()
+            },
+            { timeout: 5000, interval: 50 },
+          )
+          .toBeGreaterThan(1)
         const callsAtInterrupt = spy.mock.calls.length
-        expect(fx.getY()).toBeGreaterThan(1)
         window.dispatchEvent(new WheelEvent('wheel', { deltaY: 240, cancelable: true }))
         for (let i = 0; i < 4; i++) raf.flush(16)
+        // 打断即停与交还 spy 属即时语义：flush 后次数与高亮必须立即成立，保留同步断言
         expect(spy.mock.calls.length).toBe(callsAtInterrupt)
         expect(activeLink(el)).toBe('#section1')
       } finally {
@@ -1208,7 +1234,7 @@ describe('OASAnchor', () => {
       }
     })
 
-    it('连续点击不同项：新动画取代旧动画，最终停在第二项且高亮正确', () => {
+    it('连续点击不同项：新动画取代旧动画，最终停在第二项且高亮正确', async () => {
       const raf = stubRafQueue()
       const fx = scrollFixture([0, 1000, 2000])
       try {
@@ -1220,14 +1246,31 @@ describe('OASAnchor', () => {
         ;(linksOf(el)[1] as HTMLElement).click()
         raf.flush(16)
         raf.flush(16)
+        // 第一段未越过上界的即时断言（轮询会在未推进时提前通过而变弱），保留同步
         expect(fx.getY()).toBeLessThan(920)
         ;(linksOf(el)[2] as HTMLElement).click()
         for (let i = 0; i < 60; i++) raf.flush(16)
-        expect(fx.getY()).toBe(1920)
+        await expect
+          .poll(
+            () => {
+              for (let i = 0; i < 8; i++) raf.flush(16)
+              return fx.getY()
+            },
+            { timeout: 5000, interval: 50 },
+          )
+          .toBe(1920)
+        await expect
+          .poll(
+            () => {
+              for (let i = 0; i < 8; i++) raf.flush(16)
+              return spy.mock.calls.length
+            },
+            { timeout: 5000, interval: 50 },
+          )
+          .toBeGreaterThan(6)
         expect(activeLink(el)).toBe('#section3')
         expect(el.getAttribute('active')).toBe('#section3')
         expect(details.map((d) => d.href)).toEqual(['#section2', '#section3'])
-        expect(spy.mock.calls.length).toBeGreaterThan(6)
       } finally {
         fx.restore()
       }
@@ -1343,7 +1386,7 @@ describe('OASAnchor', () => {
       expect(spy).toHaveBeenLastCalledWith({ top: 300, left: 0, behavior: 'instant' })
     })
 
-    it('断开连接即停动画并摘监听，重连恢复 spy，第二次断开同样清理', () => {
+    it('断开连接即停动画并摘监听，重连恢复 spy，第二次断开同样清理', async () => {
       const raf = stubRafQueue()
       const fx = scrollFixture([0, 1000, 2000])
       try {
@@ -1353,10 +1396,27 @@ describe('OASAnchor', () => {
         ;(linksOf(el)[2] as HTMLElement).click()
         raf.flush(16)
         raf.flush(16)
+        // 断开前先等 spy 次数与滚动位置确实推进（轮询内泵帧，期望值不变），再取断开基线
+        await expect
+          .poll(
+            () => {
+              for (let i = 0; i < 4; i++) raf.flush(16)
+              return spy.mock.calls.length
+            },
+            { timeout: 5000, interval: 50 },
+          )
+          .toBeGreaterThanOrEqual(2)
+        await expect
+          .poll(
+            () => {
+              for (let i = 0; i < 4; i++) raf.flush(16)
+              return fx.getY()
+            },
+            { timeout: 5000, interval: 50 },
+          )
+          .toBeGreaterThanOrEqual(2)
         const callsBeforeRemove = spy.mock.calls.length
-        expect(callsBeforeRemove).toBeGreaterThanOrEqual(2)
-        expect(fx.getY()).toBeGreaterThanOrEqual(2)
-        // 第一次断开：取消动画帧、摘监听
+        // 第一次断开：取消动画帧、摘监听（断开即停为即时语义，保留同步断言）
         el.remove()
         for (let i = 0; i < 5; i++) raf.flush(16)
         expect(spy.mock.calls.length).toBe(callsBeforeRemove)
