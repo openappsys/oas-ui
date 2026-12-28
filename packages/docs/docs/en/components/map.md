@@ -69,10 +69,18 @@ The `colors` property (`[from, to]`) overrides the gradient endpoints: it is pas
 ```
 
 ```ts
-const el = document.getElementById('map')
-el.geojson = featureCollection
-el.values = values
-el.colors = ['#e6f4ff', '#0958d9'] // any expressible CSS color (including var(--x))
+import type { MapValues, OASMap } from '@oas-ui/ui/data/map'
+
+const el = document.getElementById('map') as OASMap | null
+// featureCollection and values are host-prepared (type declarations only here): GeoJSON polygon boundaries and region-key → value map
+declare const featureCollection: NonNullable<OASMap['geojson']>
+declare const values: MapValues
+
+if (el) {
+  el.geojson = featureCollection
+  el.values = values
+  el.colors = ['#e6f4ff', '#0958d9'] // any expressible CSS color (including var(--x))
+}
 ```
 
 ## Drill-down orchestration (oas-map-drill)

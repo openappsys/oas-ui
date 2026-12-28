@@ -71,10 +71,18 @@ description: 分区着色数据地图（choropleth，自研纯 SVG 渲染零第�
 ```
 
 ```ts
-const el = document.getElementById('map')
-el.geojson = featureCollection
-el.values = values
-el.colors = ['#e6f4ff', '#0958d9'] // 任意可表达的 CSS 颜色（含 var(--x)）
+import type { MapValues, OASMap } from '@oas-ui/ui/data/map'
+
+const el = document.getElementById('map') as OASMap | null
+// featureCollection 与 values 由宿主准备（此处仅作类型声明）：GeoJSON 面要素边界与区域键 → 数值映射
+declare const featureCollection: NonNullable<OASMap['geojson']>
+declare const values: MapValues
+
+if (el) {
+  el.geojson = featureCollection
+  el.values = values
+  el.colors = ['#e6f4ff', '#0958d9'] // 任意可表达的 CSS 颜色（含 var(--x)）
+}
 ```
 
 ## 钻取编排（oas-map-drill）

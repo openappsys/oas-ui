@@ -11,9 +11,12 @@ A **Light-DOM enhanced Web Component**: `<oas-sidenav>` extends `HTMLElement` di
 Render on the server or at build time with the pure render entry (plain-Node safe, zero DOM dependency):
 
 ```ts
-import { renderSidenavHtml, renderSidenavStyleTag } from '@oas-ui/ui/navigation/sidenav/render'
+import { renderSidenavHtml, renderSidenavStyleTag, type SidenavItem } from '@oas-ui/ui/navigation/sidenav/render'
 
-// items / expanded are serialized into attributes and shipped with the nav subtree
+// items / expanded are supplied by the host (type declarations only here), serialized into attributes and shipped with the nav subtree
+declare const items: SidenavItem[]
+declare const expanded: string[]
+
 const html =
   `<oas-sidenav items='${JSON.stringify(items)}' value="sidenav" expanded='${JSON.stringify(expanded)}'>` +
   renderSidenavHtml({ items, value: 'sidenav', expanded, idPrefix: 'sidenav-ssr' }) +

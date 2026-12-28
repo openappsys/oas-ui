@@ -11,9 +11,12 @@ description: 站点导航链接树：Light-DOM 增强型文档/站点侧边导�
 服务端或构建期用纯渲染出口直出（裸 Node 可执行，零 DOM 依赖）：
 
 ```ts
-import { renderSidenavHtml, renderSidenavStyleTag } from '@oas-ui/ui/navigation/sidenav/render'
+import { renderSidenavHtml, renderSidenavStyleTag, type SidenavItem } from '@oas-ui/ui/navigation/sidenav/render'
 
-// items / expanded 由宿主序列化为 attribute，随导航子树一起进入 SSR 输出流
+// items / expanded 由宿主提供（此处仅作类型声明），序列化为 attribute 随导航子树一起进入 SSR 输出流
+declare const items: SidenavItem[]
+declare const expanded: string[]
+
 const html =
   `<oas-sidenav items='${JSON.stringify(items)}' value="sidenav" expanded='${JSON.stringify(expanded)}'>` +
   renderSidenavHtml({ items, value: 'sidenav', expanded, idPrefix: 'sidenav-ssr' }) +
