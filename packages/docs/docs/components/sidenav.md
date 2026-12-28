@@ -62,6 +62,24 @@ const html =
       </nav>
     </oas-sidenav>
   </div>
+  <div style="flex: 1; min-width: 220px; display: grid; gap: var(--oas-space-3)">
+    <div id="install" style="scroll-margin-top: calc(var(--vp-nav-height, 64px) + 16px); padding: var(--oas-space-3); border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg)">
+      <strong style="font-size: var(--oas-font-size-sm)">安装</strong>
+      <p style="margin: var(--oas-space-1) 0 0; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">落点块 #install：点击侧边导航中指向该锚点的链接（如上方「安装」）即滚动到这里。</p>
+    </div>
+    <div id="tokens" style="scroll-margin-top: calc(var(--vp-nav-height, 64px) + 16px); padding: var(--oas-space-3); border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg)">
+      <strong style="font-size: var(--oas-font-size-sm)">主题与 Token</strong>
+      <p style="margin: var(--oas-space-1) 0 0; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">落点块 #tokens：点击指向该锚点的「主题与 Token」链接即滚动到这里。</p>
+    </div>
+    <div id="button" style="scroll-margin-top: calc(var(--vp-nav-height, 64px) + 16px); padding: var(--oas-space-3); border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg)">
+      <strong style="font-size: var(--oas-font-size-sm)">按钮</strong>
+      <p style="margin: var(--oas-space-1) 0 0; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">落点块 #button：点击指向该锚点的「按钮」链接即滚动到这里。</p>
+    </div>
+    <div id="sidenav" style="scroll-margin-top: calc(var(--vp-nav-height, 64px) + 16px); padding: var(--oas-space-3); border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg)">
+      <strong style="font-size: var(--oas-font-size-sm)">站点导航</strong>
+      <p style="margin: var(--oas-space-1) 0 0; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">落点块 #sidenav：当前页高亮项「站点导航」对应的演示落地锚点。</p>
+    </div>
+  </div>
 </DemoBlock>
 
 组件加载后**原位接管**：不重建 DOM、节点身份不变；挂 `.is-enhanced` 升级类启用折叠动画与 chevron 旋转，收起面板补 `inert`，样式 `<style data-oas-sidenav-style>` 全文档只注入一份。无 JS 时所有面板展开可见、链接原生可点——导航功能完整。

@@ -62,6 +62,24 @@ The `<nav>` subtree in the demo below is the real output of `renderSidenavHtml` 
       </nav>
     </oas-sidenav>
   </div>
+  <div style="flex: 1; min-width: 220px; display: grid; gap: var(--oas-space-3)">
+    <div id="install" style="scroll-margin-top: calc(var(--vp-nav-height, 64px) + 16px); padding: var(--oas-space-3); border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg)">
+      <strong style="font-size: var(--oas-font-size-sm)">Install</strong>
+      <p style="margin: var(--oas-space-1) 0 0; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">Landing block for the #install fragment: clicking a sidenav link with this target scrolls here.</p>
+    </div>
+    <div id="tokens" style="scroll-margin-top: calc(var(--vp-nav-height, 64px) + 16px); padding: var(--oas-space-3); border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg)">
+      <strong style="font-size: var(--oas-font-size-sm)">Theme &amp; Tokens</strong>
+      <p style="margin: var(--oas-space-1) 0 0; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">Landing block for the #tokens fragment: clicking a sidenav link with this target scrolls here.</p>
+    </div>
+    <div id="button" style="scroll-margin-top: calc(var(--vp-nav-height, 64px) + 16px); padding: var(--oas-space-3); border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg)">
+      <strong style="font-size: var(--oas-font-size-sm)">Button</strong>
+      <p style="margin: var(--oas-space-1) 0 0; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">Landing block for the #button fragment: clicking a sidenav link with this target scrolls here.</p>
+    </div>
+    <div id="sidenav" style="scroll-margin-top: calc(var(--vp-nav-height, 64px) + 16px); padding: var(--oas-space-3); border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg)">
+      <strong style="font-size: var(--oas-font-size-sm)">Sidenav</strong>
+      <p style="margin: var(--oas-space-1) 0 0; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">Landing block for the #sidenav fragment and the active-page highlight target in the demo.</p>
+    </div>
+  </div>
 </DemoBlock>
 
 After the component loads it **takes over in place**: no DOM rebuild, node identity preserved; the `.is-enhanced` class enables collapse animation and chevron rotation, collapsed panels get `inert`, and the `<style data-oas-sidenav-style>` tag is injected at most once per document. Without JavaScript all panels are expanded and links are natively clickable — navigation remains fully functional.
