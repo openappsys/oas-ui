@@ -1118,8 +1118,10 @@ describe('@oas-ui/ssr renderToString', () => {
     // 操作按钮文案走 locale（zh-CN）
     expect(html).toContain('确定')
     expect(html).toContain('取消')
-    // 焦点管理：trigger 带 aria-expanded/aria-controls 关联（uid 全局计数，只断前缀与结尾）
-    expect(html).toContain('</template><button aria-expanded="false" aria-controls="oas-popconfirm-pop-')
+    // 焦点管理：trigger 带 aria-haspopup/aria-expanded/aria-controls 关联（id 哈希派生，只断前缀与结尾）
+    expect(html).toContain(
+      '</template><button aria-haspopup="dialog" aria-expanded="false" aria-controls="oas-popconfirm-pop-',
+    )
     expect(html).toContain('>删除</button></oas-popconfirm>')
   })
 

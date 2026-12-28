@@ -440,6 +440,31 @@ describe('OASPopconfirm', () => {
       expect(btn.getAttribute('aria-expanded')).toBe('true')
     })
 
+    it('trigger 同步 aria-haspopup="dialog"（开/关态保持，面板 role="alertdialog" 不变）', async () => {
+      const el = mount({})
+      await Promise.resolve()
+      const btn = el.querySelector('button') as HTMLElement
+      // 关闭态即写入弹层类型语义（与 popover 触发器同模式）
+      expect(btn.getAttribute('aria-haspopup')).toBe('dialog')
+      btn.click()
+      expect(el.hasAttribute('open')).toBe(true)
+      expect(btn.getAttribute('aria-haspopup')).toBe('dialog')
+      expect(pop(el).getAttribute('role')).toBe('alertdialog')
+      btn.click()
+      expect(el.hasAttribute('open')).toBe(false)
+      expect(btn.getAttribute('aria-haspopup')).toBe('dialog')
+
+      // 锚点为 oas-button 宿主时同样写入宿主（内部原生按钮由 oas-button 自身转发承接）
+      const hostEl = mount({}, '<oas-button>删除</oas-button>')
+      await Promise.resolve()
+      const hostBtn = hostEl.querySelector('oas-button') as HTMLElement
+      hostEl.setAttribute('open', '')
+      await Promise.resolve()
+      expect(hostEl.hasAttribute('open')).toBe(true)
+      expect(hostBtn.getAttribute('aria-haspopup')).toBe('dialog')
+      expect(hostBtn.getAttribute('aria-controls')).toBe(pop(hostEl).id)
+    })
+
     it('面板 aria-labelledby 关联标题区（有标题时）', async () => {
       const el = mount({ open: '', title: '确认' })
       await Promise.resolve()

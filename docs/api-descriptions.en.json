@@ -625,7 +625,8 @@
       "wave": "Press feedback: slight sink + darken (on by default); `wave=\"false\"` disables",
       "wrap": "Long-text wrapping: single-line nowrap by default; when enabled, content wraps within constrained widths and the box grows with it",
       "aria-controls": "Controls forwarding: the host aria-controls (id list of controlled elements) is mirrored onto the inner native button, letting screen readers associate the button with its controlled panel (same pattern as aria-expanded); removing the host attribute removes it from the inner button too",
-      "aria-expanded": "Expanded-state forwarding: the host aria-expanded value is mirrored onto the inner native button (screen readers announce expanded/collapsed state for toggles); removing the host attribute removes it from the inner button too"
+      "aria-expanded": "Expanded-state forwarding: the host aria-expanded value is mirrored onto the inner native button (screen readers announce expanded/collapsed state for toggles); removing the host attribute removes it from the inner button too",
+      "aria-haspopup": "Popup type forwarding: the host aria-haspopup is mirrored onto the inner native button (identifies the popup type opened by the trigger, paired with aria-expanded/aria-controls); removing the host attribute removes it from the inner button too"
     },
     "events": {
       "oas-click": "Click, `detail: { originalEvent }`"

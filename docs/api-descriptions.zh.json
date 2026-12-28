@@ -613,7 +613,8 @@
       "wave": "按下反馈：轻微下沉 + 加深（默认开）；`wave=\"false\"` 关闭",
       "wrap": "长文换行：默认单行不换行（nowrap）；开启后受限宽内容换行、高度随内容增长",
       "aria-controls": "受控区域转发：宿主 aria-controls（受控元素 id 列表）同步到内部原生按钮，读屏经此建立按钮与受控面板的关联（与 aria-expanded 同模式）；宿主移除属性时一并移除",
-      "aria-expanded": "展开态转发：宿主 aria-expanded 同步到内部原生按钮（折叠钮等场景读屏可见展开态；宿主移除属性时一并移除）"
+      "aria-expanded": "展开态转发：宿主 aria-expanded 同步到内部原生按钮（折叠钮等场景读屏可见展开态；宿主移除属性时一并移除）",
+      "aria-haspopup": "弹出层类型转发：宿主 aria-haspopup 同步到内部原生按钮（标识触发器打开的弹出层类型，与 aria-expanded/aria-controls 配套）；宿主移除属性时一并移除"
     },
     "events": {
       "oas-click": "点击，`detail: { originalEvent }`"

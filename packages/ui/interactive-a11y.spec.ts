@@ -311,10 +311,13 @@ interface NodeRuleExemption {
   demoMarker?: string
   reason: string
 }
-// 三条都是同一类 axe 已知误报：aria-controls 指向另一棵树（跨 shadow/跨树）里的面板 id——
+// 两条都是同一类 axe 已知误报：aria-controls 指向另一棵树（跨 shadow/跨树）里的面板 id——
 // axe 静态分析不跨树解析 IDREF（与静态 a11y.spec 的 stepper 豁免同源；stepper 在默认态就炸
-// 所以静态早已登记，popconfirm/app-bar 面板关闭时 display:none 不进 a11y 树、引用检查被跳过，
+// 所以静态早已登记，app-bar 面板关闭时 display:none 不进 a11y 树、引用检查被跳过，
 // 打开态才暴露——由本 spec 兜住）。真实性校验见 verifyExemptedRefs。
+// 注：popconfirm 原 aria-controls 跨树豁免已移除——触发器锚点现同步 aria-haspopup="dialog"
+// （oas-button 内部原生按钮同步转发该属性），axe 按弹层上下文走 incomplete 分支不再报 serious，
+// 组件侧已根除该误报，保留豁免会触发下方陈旧登记未命中硬红。
 const NODE_EXEMPTIONS: NodeRuleExemption[] = [
   {
     rule: 'aria-valid-attr-value',
@@ -324,17 +327,6 @@ const NODE_EXEMPTIONS: NodeRuleExemption[] = [
     refHostTag: 'oas-stepper',
     reason:
       'stepper tab 的 aria-controls 指向 light DOM 的 oas-stepper-panel，axe 不跨树解析 IDREF（实测目标存在；静态 spec 同款豁免）',
-  },
-  {
-    rule: 'aria-valid-attr-value',
-    // axe 的 target 末段可能是完整路径（如 #pc-basic > oas-button[aria-controls="…"][type="danger"]），
-    // 锚定 oas-button[aria-controls=…] 形态起点（summary + verifyExemptedRefs 双保险兜放行面）
-    target: /(^|\s|>)oas-button\[aria-controls="oas-popconfirm-pop-[0-9a-z]+"/,
-    summary: /Invalid ARIA attribute value: aria-controls="(oas-popconfirm-pop-[0-9a-z]+)"/,
-    page: /popconfirm\.html$/,
-    targetHostTag: 'oas-popconfirm',
-    reason:
-      'popconfirm 触发器（light DOM 宿主）的 aria-controls 指向 oas-popconfirm shadow 内面板，axe 不跨树解析 IDREF（实测目标存在）',
   },
   {
     rule: 'aria-valid-attr-value',
@@ -643,7 +635,7 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
           }
         }
         // 台账活性：登记的误报豁免必须在登记页实际命中过（陈旧登记即红，防静默放行其它违规）；
-        // page 作用域之外的页面跳过（豁免是按页登记的，stepper 页不欠 popconfirm 的命中）
+        // page 作用域之外的页面跳过（豁免是按页登记的，stepper 页不欠 app-bar 的命中）
         for (const e of NODE_EXEMPTIONS) {
           if (!e.page.test(name)) continue
           // 分片页（chunks>1）：豁免节点所属 demo 若不在本片范围，活性断言不适用——

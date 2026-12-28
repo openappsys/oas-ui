@@ -354,6 +354,7 @@ Clicking "Submit" fires the native `submit` event (the demo calls `preventDefaul
 | `active-tint` | Selected-state tint: the 11 preset names resolve to --oas-preset-*-text tokens (one set per theme); any CSS color is injected as-is; solid selected text color (primary etc.) adapts to WCAG contrast, contrast is the host’s responsibility | `string` | — |
 | `aria-controls` | Controls forwarding: the host aria-controls (id list of controlled elements) is mirrored onto the inner native button, letting screen readers associate the button with its controlled panel (same pattern as aria-expanded); removing the host attribute removes it from the inner button too | — | — |
 | `aria-expanded` | Expanded-state forwarding: the host aria-expanded value is mirrored onto the inner native button (screen readers announce expanded/collapsed state for toggles); removing the host attribute removes it from the inner button too | — | — |
+| `aria-haspopup` | Popup type forwarding: the host aria-haspopup is mirrored onto the inner native button (identifies the popup type opened by the trigger, paired with aria-expanded/aria-controls); removing the host attribute removes it from the inner button too | — | — |
 | `auto-insert-space` | CJK auto spacing: inserts a space between two consecutive CJK characters (off by default) | `string` | — |
 | `autofocus` | Autofocus: focuses the inner button on mount (native autofocus does not pierce Shadow DOM; the component forwards it) | `boolean` | — |
 | `block` | Fill the full width of the parent container (block level) | `boolean` | — |

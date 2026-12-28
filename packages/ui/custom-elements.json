@@ -177,6 +177,12 @@
               "name": "aria-expanded"
             },
             {
+              "name": "aria-controls"
+            },
+            {
+              "name": "aria-haspopup"
+            },
+            {
               "name": "html-type",
               "type": {
                 "text": "string"

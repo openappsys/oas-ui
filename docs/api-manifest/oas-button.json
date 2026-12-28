@@ -150,6 +150,10 @@
       "observed": true
     },
     {
+      "name": "aria-haspopup",
+      "observed": true
+    },
+    {
       "name": "html-type",
       "type": "string",
       "default": "button",

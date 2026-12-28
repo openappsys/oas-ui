@@ -218,6 +218,77 @@ describe('OASButton', () => {
     expect(shadowBtn(plain).hasAttribute('aria-controls')).toBe(false)
   })
 
+  it('宿主 aria-haspopup 转发到内部 button（弹层触发器语义同步读屏）', async () => {
+    expect(OASButton.observedAttributes).toContain('aria-haspopup')
+    // 初始转发
+    const el = mount({ 'aria-haspopup': 'dialog' })
+    await flush()
+    expect(shadowBtn(el).getAttribute('aria-haspopup')).toBe('dialog')
+    // 动态变更（observedAttributes → update 同步）
+    el.setAttribute('aria-haspopup', 'menu')
+    await flush()
+    expect(shadowBtn(el).getAttribute('aria-haspopup')).toBe('menu')
+    // 宿主移除后内部同步移除（不留陈旧值）
+    el.removeAttribute('aria-haspopup')
+    await flush()
+    expect(shadowBtn(el).hasAttribute('aria-haspopup')).toBe(false)
+    // 未设置时内部不得擅自携带 aria-haspopup（仅带 expanded/controls 也不连带生成 haspopup）
+    const plain = mount({ 'aria-expanded': 'false', 'aria-controls': 'panel-1' })
+    await flush()
+    expect(shadowBtn(plain).hasAttribute('aria-haspopup')).toBe(false)
+  })
+
+  it('宿主 aria-haspopup 与 aria-expanded/aria-controls 齐发同步（断连重连、水合与链接模式同路径）', async () => {
+    const trio = { 'aria-haspopup': 'dialog', 'aria-expanded': 'true', 'aria-controls': 'panel-1' }
+    const el = mount(trio)
+    await flush()
+    const btn = shadowBtn(el)
+    expect(btn.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(btn.getAttribute('aria-expanded')).toBe('true')
+    expect(btn.getAttribute('aria-controls')).toBe('panel-1')
+
+    // 断连重连后仍按宿主当前属性同步（重连走 update，无需依赖 observedAttributes 触发）
+    el.setAttribute('aria-haspopup', 'listbox')
+    el.removeAttribute('aria-controls')
+    el.remove()
+    document.body.appendChild(el)
+    expect(shadowBtn(el)).toBe(btn)
+    expect(btn.getAttribute('aria-haspopup')).toBe('listbox')
+    expect(btn.hasAttribute('aria-controls')).toBe(false)
+    expect(btn.getAttribute('aria-expanded')).toBe('true')
+
+    // 宿主移除剩余属性后内部同步清空
+    el.removeAttribute('aria-haspopup')
+    el.removeAttribute('aria-expanded')
+    expect(btn.hasAttribute('aria-haspopup')).toBe(false)
+    expect(btn.hasAttribute('aria-expanded')).toBe(false)
+    expect(btn.hasAttribute('aria-controls')).toBe(false)
+
+    // DSD 水合接管快照（模板无预置 aria-*）：update 后三属性落到同一内部节点
+    const hyd = new OASButton()
+    for (const [k, v] of Object.entries(trio)) hyd.setAttribute(k, v)
+    const template = (hyd as unknown as { template(): string }).template()
+    hyd.shadowRoot!.innerHTML = `<meta data-oas-ssr="oas-button" data-oas-ssr-v="1">${template}`
+    const preBtn = hyd.shadowRoot!.querySelector('button')!
+    document.body.appendChild(hyd)
+    expect(hyd.shadowRoot!.querySelector('button')).toBe(preBtn)
+    expect(preBtn.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(preBtn.getAttribute('aria-expanded')).toBe('true')
+    expect(preBtn.getAttribute('aria-controls')).toBe('panel-1')
+    hyd.removeAttribute('aria-haspopup')
+    expect(preBtn.hasAttribute('aria-haspopup')).toBe(false)
+
+    // 链接模式（内部 a[part=button]）同走 this.btn 转发
+    const link = mount({ href: '/docs', ...trio })
+    await flush()
+    const anchor = link.shadowRoot!.querySelector('a[part="button"]')!
+    expect(anchor.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(anchor.getAttribute('aria-expanded')).toBe('true')
+    expect(anchor.getAttribute('aria-controls')).toBe('panel-1')
+    link.removeAttribute('aria-haspopup')
+    expect(anchor.hasAttribute('aria-haspopup')).toBe(false)
+  })
+
   it('block 宽度：button 带 block 类，host 声明块级布局', () => {
     const el = mount({ block: '' })
     const btn = shadowBtn(el)

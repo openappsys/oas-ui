@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(a11y)：button 转发 aria-haspopup + popconfirm 锚点补 aria-haspopup="dialog"——修 axe idref 跨 shadow 解析引发的四红 a11y 单元（CI run 3065 main-1/2/3 + 本地第 4 红）**：ffb6bbf6e 转发 aria-controls/expanded 到内部原生按钮但缺 haspopup 一角，axe preCheck 对无 haspopup 元素走 serious fail（面板在 shadow/portal，getRootNode idref 必失败）；button 侧与 aria-controls 同模式镜像转发（水合/重连/链接模式全路径覆盖 + 2 用例），popconfirm 侧按 APG 三角补锚点 haspopup="dialog"（token 合法口径，面板 role=alertdialog 不变）→ 宿主与内部按钮同走 axe incomplete 分支，interactive-a11y 194/194 全首次过、陈旧豁免条目同步清除；SSR 快照三元组钉值断言同步（与既有 expanded/controls SSR 行为一致）
+
 - **test(anchor)：平滑滚动动画用例轮询化硬化——修 CI 共享 runner 高负载红（run 3061 红因之三）**：根因为测试虚拟时钟基线早于组件 startTime（其间 mount/定位等真实开销在负载下形成 15~50ms 偏移），固定帧数泵帧后插值进度近乎 0、cubic 前段舍入为 0-1px；「等待达成」类断言改 expect.poll 泵帧轮询（期望值逐字不变）、「打断即停」类即时语义保留同步（断言不变弱），20 轮 CPU 满载压测 0 失败
 
 

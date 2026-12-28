@@ -354,6 +354,7 @@ description: 基础按钮组件，原生 <button> 增强。
 | `active-tint` | 选中态着色：11 预设名解析为 --oas-preset-*-text 档（明暗主题各一份），任意 CSS 色值原样注入；实底选中（primary 等）文字色按 WCAG 对比度自适应，对比度由宿主负责 | `string` | — |
 | `aria-controls` | 受控区域转发：宿主 aria-controls（受控元素 id 列表）同步到内部原生按钮，读屏经此建立按钮与受控面板的关联（与 aria-expanded 同模式）；宿主移除属性时一并移除 | — | — |
 | `aria-expanded` | 展开态转发：宿主 aria-expanded 同步到内部原生按钮（折叠钮等场景读屏可见展开态；宿主移除属性时一并移除） | — | — |
+| `aria-haspopup` | 弹出层类型转发：宿主 aria-haspopup 同步到内部原生按钮（标识触发器打开的弹出层类型，与 aria-expanded/aria-controls 配套）；宿主移除属性时一并移除 | — | — |
 | `auto-insert-space` | 中文间自动空格：两个连续汉字间插入空格（排版优化，默认关） | `string` | — |
 | `autofocus` | 自动聚焦：挂载后聚焦内部按钮（原生 autofocus 不穿透 Shadow DOM，组件转发） | `boolean` | — |
 | `block` | 占满父容器宽度（块级） | `boolean` | — |
