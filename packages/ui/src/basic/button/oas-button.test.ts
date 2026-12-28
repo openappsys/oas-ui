@@ -199,6 +199,25 @@ describe('OASButton', () => {
     expect(shadowBtn(plain).hasAttribute('aria-expanded')).toBe(false)
   })
 
+  it('宿主 aria-controls 转发到内部 button（读屏经 aria-controls 关联受控区域）', async () => {
+    // 初始转发
+    const el = mount({ 'aria-controls': 'panel-1' })
+    await flush()
+    expect(shadowBtn(el).getAttribute('aria-controls')).toBe('panel-1')
+    // 动态变更（observedAttributes → render 同步）
+    el.setAttribute('aria-controls', 'panel-2')
+    await flush()
+    expect(shadowBtn(el).getAttribute('aria-controls')).toBe('panel-2')
+    // 宿主移除后内部同步移除（不留陈旧值）
+    el.removeAttribute('aria-controls')
+    await flush()
+    expect(shadowBtn(el).hasAttribute('aria-controls')).toBe(false)
+    // 未设置时内部不得擅自携带 aria-controls
+    const plain = mount({})
+    await flush()
+    expect(shadowBtn(plain).hasAttribute('aria-controls')).toBe(false)
+  })
+
   it('block 宽度：button 带 block 类，host 声明块级布局', () => {
     const el = mount({ block: '' })
     const btn = shadowBtn(el)

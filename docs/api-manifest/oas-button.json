@@ -146,6 +146,10 @@
       "observed": true
     },
     {
+      "name": "aria-controls",
+      "observed": true
+    },
+    {
       "name": "html-type",
       "type": "string",
       "default": "button",

@@ -804,6 +804,7 @@ export class OASButton extends OASElement {
       'disabled-skip',
       // a11y 转发通道：折叠钮等场景宿主态翻转需实时同步到内部按钮
       'aria-expanded',
+      'aria-controls',
       // 原生表单提交属性组（shadow 内 button 不参与原生表单提交，经 light DOM 代理桥接）
       'html-type',
       'form',
@@ -1255,6 +1256,12 @@ export class OASButton extends OASElement {
     const hostExpanded = this.getAttribute('aria-expanded')
     if (hostExpanded !== null) this.btn.setAttribute('aria-expanded', hostExpanded)
     else this.btn.removeAttribute('aria-expanded')
+
+    // 受控区域转发：宿主 aria-controls 同步到内部原生按钮（读屏经此关联受控面板），
+    // 与 aria-expanded 同模式；值不存在时移除（严格遵循 ARIA 允许属性）
+    const hostControls = this.getAttribute('aria-controls')
+    if (hostControls !== null) this.btn.setAttribute('aria-controls', hostControls)
+    else this.btn.removeAttribute('aria-controls')
 
     // 中文间自动空格（默认关，opt-in）：两个连续汉字之间插入空格（中文排版优化）
     this.applyAutoInsertSpace()
