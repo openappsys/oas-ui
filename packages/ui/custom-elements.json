@@ -26831,7 +26831,29 @@
               "defaultToken": "--oas-space-1"
             }
           ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "oas-anchor",
+          "declaration": {
+            "name": "OASAnchor"
+          }
         },
+        {
+          "kind": "js",
+          "name": "OASAnchor",
+          "declaration": {
+            "name": "OASAnchor"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "./dist/navigation/anchor/oas-anchor-target.js",
+      "declarations": [
         {
           "kind": "class",
           "name": "OASAnchorTarget",
@@ -26857,20 +26879,6 @@
         }
       ],
       "exports": [
-        {
-          "kind": "custom-element-definition",
-          "name": "oas-anchor",
-          "declaration": {
-            "name": "OASAnchor"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "OASAnchor",
-          "declaration": {
-            "name": "OASAnchor"
-          }
-        },
         {
           "kind": "custom-element-definition",
           "name": "oas-anchor-target",
