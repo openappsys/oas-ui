@@ -1918,30 +1918,221 @@ describe('computeResourceConflicts 扫描线等价性与性能（千级任务防
     expect(fastPeaks).toEqual(naivePeaks)
   })
 
-  it('性能：两万任务稀疏数据耗时防 O(n²) 回归（预热后取 min；规模增长比 + 绝对宽松上限双保险）', async () => {
+  /**
+   * 性能闸环境自适应常量与公式推导（防共享 CI runner 高负载墙钟虚高误红，同时保住 O(n²) 抓力）：
+   *
+   * 1) 校准探针负载：500 任务（与性能对同生成器/同 5 资源分布），每批连续调用 20 次，取 min-of-3 批次总耗时。
+   *    本机健康基线（Node 26 空载实测）：单批 20 次耗时 ~6.4–6.8ms（单次 500 任务 ~0.33ms）。
+   *    不取「单次几百任务」的原因：单次 ~0.33ms 计时抖动占比高达 ±30%，且整个突发能塞进一个 OS 调度时间片——
+   *    min-of-3 极易完全逃逸 CPU 抢占（测出 factor≈1），而 ~23ms 的 large 窗口在同一负载下却次次被抢占拉长，
+   *    导致「探针说很轻载、实际比值已爆」的漏判。~6.5ms 批次既保留几百任务同函数口径，又抗抖动且更接近 large 窗口的抢占统计。
+   *
+   * 2) 慢速因子 factor = calibrationMs / PERF_CALIBRATION_BASELINE_MS（基线 7.5ms，较空载实测上沿预留 ~10% 余量，
+   *    保证空载/轻载机器 factor ≤ 1）。scale = max(1, factor) 作为统一放宽倍率：factor ≤ 1 时 scale 恒为 1，
+   *    比值阈值严格为原值 20、灾难上限严格为原值 600ms（空载/轻载行为与旧版逐字节一致）。
+   *
+   * 3) 比值上限公式：ratioLimit = 20 × sqrt(scale)（在 factor ≥ 5 跳过比值闸的边界内生效）。
+   *    推导与为什么选 sqrt 而非线性：
+   *    - 实测信号两侧间距（本机 Node 26 预热 min-of-5）：线性扫描线 large ≈ 23ms / small ≈ 2ms → 比值 ~12×；
+   *      真 O(n²) 双循环回归 large ≈ 100–116ms / small ≈ 2.4ms → 比值 ~40×。
+   *    - 高负载误红根因不是整体等比变慢（等比拉伸分子分母抵消），而是「小窗口 ~2ms 的 min-of-5 能挑出未被打断的样本
+   *      使 s_S≈1，大窗口 ~23ms 的 min-of-5 在 CPU 超订时几乎每个样本都叠上调度时间片尾巴使 s_L>1」，实测比值 ≈ 真实比值 × (s_L/s_S)。
+   *      共享 runner 并发 20 job 实测曾出现 ratio=25.8×（对应 s_L/s_S≈2.1），而算法复杂度完全正常。
+   *    - 若用线性 20 × scale：factor 刚到 2（共享 runner 最常见的轻中度争抢）阈值就升到 40，直接追平 O(n²) 的 ~40× 信号，抓力报废。
+   *    - 若用 20 × scale^0.5（sqrt）：factor=1.66 时阈值已到 25.8（覆盖上述争抢实测虚高），factor=2 时阈值 28.3（仍远低于 40，
+   *      O(n²) 真回归照样红），factor=3 时阈值 34.6（仍 < 40）；且 O(n²) 的 large 窗口本身长 4–5 倍，争抢下被拉长的 s_L 只大不小，
+   *      其受载实测比值只会比空载 40× 更高。sqrt 只负责吸收中度争抢，重度失真交由下面的 skip 线处理，不在高因子区硬拉阈值。
+   *
+   * 4) 明显抢 CPU 跳过线：factor ≥ 5（校准批次 ≥ 37.5ms，环境已慢 ≥5 倍）时 skipRatio=true（「负载环境不测性能比」），
+   *    不再对比值做断言——该负载下 min-of-5 墙钟比值信噪比已物理性崩溃（附加停顿可超过 O(n²) 信号余量），硬测只会误红。
+   *    但绝对灾难兜底绝不一起跳过，且按 scale 线性放宽：disasterLimitMs = 600 × scale（墙钟耗时随 CPU 配额受限近似线性膨胀），
+   *    继续拦下大忙等 / 百倍级常量退化 / 秒级卡顿等灾难（空载 scale=1 时仍严格为 600ms）。
+   */
+  const PERF_CALIBRATION_TASKS = 500
+  const PERF_CALIBRATION_BATCH_REPS = 20
+  const PERF_CALIBRATION_BASELINE_MS = 7.5
+  const PERF_RATIO_BASE_LIMIT = 20
+  const PERF_DISASTER_BASE_LIMIT_MS = 600
+  const PERF_RATIO_SKIP_FACTOR = 5
+
+  interface PerfGateMeasurers {
+    /** 校准批次（20 次 500 任务调用）min-of-3 总耗时（ms），返回口径固定，便于纯函数注入 */
+    measureCalibration: () => number
+    measureSmall: () => number
+    measureLarge: () => number
+  }
+
+  /** 真实计时测量器：数据集构建 → JIT/首轮 GC 预热 → 校准 min-of-3 与性能对 min-of-5 背靠背采样 */
+  function createDefaultPerfMeasurers(): PerfGateMeasurers {
     const registered = new Set(['r0', 'r1', 'r2', 'r3', 'r4'])
+    const calData = genConflictsDataset(PERF_CALIBRATION_TASKS, 5, 20260301)
     const dataSmall = genConflictsDataset(2000, 5, 20260301)
     const dataLarge = genConflictsDataset(20000, 5, 20260301)
-    // 预热一轮（热 JIT + 单态化内层路径），计时丢弃
+    // 预热一轮（热 JIT + 单态化内层路径 + 提前触发数据集构建产生的首轮 GC），计时丢弃
     computeResourceConflicts(dataLarge, registered)
+    for (let i = 0; i < PERF_CALIBRATION_BATCH_REPS; i++) computeResourceConflicts(calData, registered)
     const timeIt = (tasks: TG[]): number => {
       const t0 = performance.now()
       computeResourceConflicts(tasks, registered)
       return performance.now() - t0
     }
-    // min-of-5：取「理想运行时间」估计，滤掉 GC / 调度单次长尾，抗 happy-dom 抖动
-    const small = Math.min(...Array.from({ length: 5 }, () => timeIt(dataSmall)))
-    const large = Math.min(...Array.from({ length: 5 }, () => timeIt(dataLarge)))
+    const calBatchTime = (): number => {
+      const t0 = performance.now()
+      for (let r = 0; r < PERF_CALIBRATION_BATCH_REPS; r++) computeResourceConflicts(calData, registered)
+      return performance.now() - t0
+    }
+    return {
+      measureCalibration: () => Math.min(calBatchTime(), calBatchTime(), calBatchTime()),
+      // min-of-5：取「理想运行时间」估计，滤掉 GC / 调度单次长尾
+      measureSmall: () => Math.min(...Array.from({ length: 5 }, () => timeIt(dataSmall))),
+      measureLarge: () => Math.min(...Array.from({ length: 5 }, () => timeIt(dataLarge))),
+    }
+  }
+
+  /**
+   * 执行负载自适应性能闸（测量函数可注入用于确定性策略单测；默认走真实计时）。
+   * 返回实际生效的阈值与 skip 状态，供调用方与回归测试核验当前分支。
+   */
+  function runResourcePerfGate(overrides: Partial<PerfGateMeasurers> = {}) {
+    // 懒构造默认测量器：三个测量函数全部注入时零真实数据集构建/计时，纯走策略与断言分支
+    let defaults: PerfGateMeasurers | null = null
+    const getDefaults = (): PerfGateMeasurers => (defaults ??= createDefaultPerfMeasurers())
+
+    const calibrationMs = (overrides.measureCalibration ?? (() => getDefaults().measureCalibration()))()
+    const rawFactor = calibrationMs / PERF_CALIBRATION_BASELINE_MS
+    // 异常读数（NaN / 0 / 负数 / Infinity）一律回退 factor=1（原阈值 20 / 600ms），绝不因坏读数放大阈值造成假绿
+    const factor = Number.isFinite(rawFactor) && rawFactor > 0 ? rawFactor : 1
+    const scale = Math.max(1, factor)
+    const ratioLimit = PERF_RATIO_BASE_LIMIT * Math.sqrt(scale)
+    const disasterLimitMs = PERF_DISASTER_BASE_LIMIT_MS * scale
+    const skipRatio = factor >= PERF_RATIO_SKIP_FACTOR
+    const skipReason = skipRatio
+      ? `负载环境不测性能比（校准慢速因子 ${factor.toFixed(2)}× ≥ ${PERF_RATIO_SKIP_FACTOR}×，仅保留绝对灾难兜底）`
+      : ''
+
+    const small = (overrides.measureSmall ?? (() => getDefaults().measureSmall()))()
+    const large = (overrides.measureLarge ?? (() => getDefaults().measureLarge()))()
     const ratio = large / Math.max(small, 0.5)
-    // 扫描线 O(n log n + P)：10× 规模实测增长 ~10×（O(n) 分组底噪主导比值的下界）；
-    // O(n²) 回归实测增长 ~34×（同底噪同样压低）。界限 20 在两侧各留 ~2× 余量。
-    expect(ratio, `规模增长比 ${ratio.toFixed(1)}× 应接近线性（O(n²) 回归时 ~34×+）`).toBeLessThan(20)
-    // 绝对灾难级兜底（固定 600ms，不承担抓 O(n²) 主责——主闸门是上方 ratio）：
-    // 本机两万任务正常 min-of-5 耗时 ~22.7ms，600ms = ~26× 余量，可容忍共享 runner ~20× 瞬时 CPU 争抢
-    // （CI 7× 争抢实测 212.9ms 仍远在界内）；由于取 min-of-5 已滤掉单次 GC/调度长尾，固定上界可稳定容忍负载；
-    // O(n²) 回归时两万任务为秒级且 ratio ~34×+ 仍真红，固定大忙等/百倍级常量退化则由该绝对兜底拦下。
-    expect(large, `两万任务实际耗时 ${large.toFixed(1)}ms（灾难级兜底上限 600ms）`).toBeLessThan(600)
-  }, 15000)
+
+    if (!skipRatio) {
+      expect(
+        ratio,
+        `规模增长比 ${ratio.toFixed(1)}× 应接近线性（O(n²) 回归空载 ~40×；校准慢速因子 ${factor.toFixed(2)}×，自适应上限 ${ratioLimit.toFixed(1)}×）`,
+      ).toBeLessThan(ratioLimit)
+    }
+    // 绝对灾难级兜底：任何负载分支都强制执行（不承担抓 O(n²) 主责——轻中度负载主闸门是上方 ratio）
+    expect(
+      large,
+      `灾难级兜底：两万任务实际耗时 ${large.toFixed(1)}ms 应小于上限 ${disasterLimitMs.toFixed(0)}ms（基线 600ms × 因子倍率 ${scale.toFixed(2)}${skipReason ? `；${skipReason}` : ''}）`,
+    ).toBeLessThan(disasterLimitMs)
+
+    return { factor, ratioLimit, disasterLimitMs, skipRatio, skipReason, small, large, ratio }
+  }
+
+  it('性能：两万任务稀疏数据耗时防 O(n²) 回归（预热后取 min；校准探针自适应比值闸 + 按因子放宽灾难兜底双保险）', () => {
+    runResourcePerfGate()
+  }, 30000)
+
+  it('性能闸环境自适应：校准正常走原阈值（25.8× 仍红）、校准极慢走跳过比值 + 按因子放宽灾难兜底（注入测量函数，不实测等待）', () => {
+    const baseCal = PERF_CALIBRATION_BASELINE_MS
+
+    // 1) 校准正常 / 轻载（因子 ≤ 1）：严格保持原阈值 20 与 600ms，行为零放宽
+    const idle = runResourcePerfGate({
+      measureCalibration: () => baseCal * 0.85,
+      measureSmall: () => 2.0,
+      measureLarge: () => 24.0,
+    })
+    expect(idle.factor).toBeLessThan(1)
+    expect(idle.ratioLimit).toBe(20)
+    expect(idle.disasterLimitMs).toBe(600)
+    expect(idle.skipRatio).toBe(false)
+
+    // 校准正常时，共享 runner 争抢曾出现的 25.8× 比值仍必须判红（证明轻载没有变摆设）
+    expect(() =>
+      runResourcePerfGate({
+        measureCalibration: () => baseCal,
+        measureSmall: () => 2.0,
+        measureLarge: () => 51.6,
+      }),
+    ).toThrow(/规模增长比/)
+    // 校准正常时，O(n²) 回归（本机实测 min-of-5 比值 ~40×）仍判红
+    expect(() =>
+      runResourcePerfGate({
+        measureCalibration: () => baseCal * 0.9,
+        measureSmall: () => 2.4,
+        measureLarge: () => 96,
+      }),
+    ).toThrow(/规模增长比/)
+    // 灾难兜底独立生效：比值正常（16.25× < 20）但两万任务耗时 650ms ≥ 600ms 仍判红
+    expect(() =>
+      runResourcePerfGate({
+        measureCalibration: () => baseCal,
+        measureSmall: () => 40,
+        measureLarge: () => 650,
+      }),
+    ).toThrow(/灾难级兜底/)
+
+    // 2) 校准中度慢（因子 = 2）：比值阈值 sqrt 温和放宽，但仍低于 O(n²) 的 ~40× 信号
+    const moderate = runResourcePerfGate({
+      measureCalibration: () => baseCal * 2,
+      measureSmall: () => 2.0,
+      measureLarge: () => 51.6, // ratio = 25.8×，在因子 2 下被容忍
+    })
+    expect(moderate.factor).toBe(2)
+    expect(moderate.skipRatio).toBe(false)
+    expect(moderate.ratioLimit).toBeCloseTo(20 * Math.SQRT2, 8)
+    expect(moderate.disasterLimitMs).toBe(1200)
+    expect(moderate.ratioLimit).toBeLessThan(40)
+    // 中度争抢下 O(n²) ~40× 仍被比值闸抓红（O(n²) 抓力不因 sqrt 放宽丢失）
+    expect(() =>
+      runResourcePerfGate({
+        measureCalibration: () => baseCal * 2,
+        measureSmall: () => 2.4,
+        measureLarge: () => 96,
+      }),
+    ).toThrow(/规模增长比/)
+
+    // 3) 校准极慢（因子 = 12 ≥ 跳过线 5）：跳过比值闸并注明负载原因，灾难兜底按因子放宽且仍强制断言
+    const heavy = runResourcePerfGate({
+      measureCalibration: () => baseCal * 12,
+      measureSmall: () => 1.2,
+      measureLarge: () => 180, // ratio = 150×（远大于 sqrt 阈值 ~69，若不 skip 必红，可严格证明走了 skip）
+    })
+    expect(heavy.factor).toBe(12)
+    expect(heavy.skipRatio).toBe(true)
+    expect(heavy.skipReason).toContain('负载环境不测性能比')
+    expect(heavy.disasterLimitMs).toBe(7200)
+    // 比值被跳过，但 180ms 远小于放宽后的 7200ms 灾难上限 → 通过
+    expect(heavy.large).toBe(180)
+    // 灾难兜底按因子放宽验证：2000ms（超原 600ms 三倍）在因子 12 下仍不触线
+    expect(() =>
+      runResourcePerfGate({
+        measureCalibration: () => baseCal * 12,
+        measureSmall: () => 1.2,
+        measureLarge: () => 2000,
+      }),
+    ).not.toThrow()
+    // 灾难兜底并未随比值闸一起跳过：达到放宽后上限（7200ms）仍立即判红
+    expect(() =>
+      runResourcePerfGate({
+        measureCalibration: () => baseCal * 12,
+        measureSmall: () => 1.2,
+        measureLarge: () => 7200,
+      }),
+    ).toThrow(/灾难级兜底/)
+
+    // 4) 异常校准读数（NaN / 0 / Infinity）不得放大阈值造成假绿：回退健康基线走原阈值
+    for (const bad of [Number.NaN, 0, Number.POSITIVE_INFINITY]) {
+      const guard = runResourcePerfGate({
+        measureCalibration: () => bad,
+        measureSmall: () => 2.0,
+        measureLarge: () => 24.0,
+      })
+      expect(guard.ratioLimit).toBe(20)
+      expect(guard.disasterLimitMs).toBe(600)
+      expect(guard.skipRatio).toBe(false)
+    }
+  })
 })
 
 describe('OASGantt 资源负荷面板（show-resource-load，opt-in）', () => {
