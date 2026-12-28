@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { Window as HappyWindow } from 'happy-dom'
 import { renderToString } from './index.js'
-import { ensureShim } from './shim.js'
+import { ensureShim, enterShimScope, exitShimScope } from './shim.js'
 
 /**
  * 渲染全局作用域隔离回归（Next 服务端 `CloseController` 噪音根因）：
@@ -239,5 +240,257 @@ describe('@oas-ui/ssr shim 全局作用域跨模块实例共享（防双实例�
     m2.exitShimScope()
     expectDescriptorsRestored(before)
     expect(ensureShim()).toBe(m1.ensureShim())
+  })
+})
+
+describe('@oas-ui/ssr shim 全局作用域：宿主已有 DOM 环境收养模式', () => {
+  interface ScopeStateLike {
+    depth: number
+    snapshot: Array<[string, PropertyDescriptor | undefined]> | null
+    markerSnapshot?: unknown
+    shim: { window: unknown; document: Document; customElements: CustomElementRegistry } | null
+  }
+
+  const scopeKey = Symbol.for('@oas-ui/ssr/shim-scope/v1')
+  const getState = () =>
+    (globalThis as unknown as Record<symbol, ScopeStateLike | undefined>)[scopeKey] as ScopeStateLike | undefined
+
+  let before: Map<string, PropertyDescriptor | undefined>
+  let beforeMarkerDesc: PropertyDescriptor | undefined
+  let createdWindows: HappyWindow[]
+
+  function readGlobal(name: string): unknown {
+    return (globalThis as unknown as Record<string, unknown>)[name]
+  }
+
+  function defineOnGlobal(name: string, value: unknown): void {
+    Object.defineProperty(globalThis, name, {
+      value,
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    })
+  }
+
+  /** 把 winA 的 DOM 全局挂到 globalThis，模拟宿主已有 happy-dom 环境（vitest 风格 window===globalThis 或原生 Window 风格） */
+  function mountAmbientWindow(win: HappyWindow, mode: 'raw-window' | 'vitest-global'): void {
+    defineOnGlobal('window', mode === 'vitest-global' ? globalThis : win)
+    for (const name of SHIM_GLOBAL_NAMES) {
+      if (name === 'window') continue
+      const value = (win as unknown as Record<string, unknown>)[name]
+      if (value === undefined) continue
+      defineOnGlobal(name, value)
+    }
+    if (mode === 'vitest-global') {
+      Object.defineProperty(win.document, 'defaultView', {
+        get: () => globalThis,
+        enumerable: true,
+        configurable: true,
+      })
+    }
+  }
+
+  beforeEach(() => {
+    before = snapshotDescriptors()
+    beforeMarkerDesc = Object.getOwnPropertyDescriptor(globalThis, '__OAS_SSR__')
+    createdWindows = []
+    const st = getState()
+    expect(st?.depth ?? 0, '前置：进入用例前共享作用域计数应为 0').toBe(0)
+  })
+
+  afterEach(() => {
+    const st = getState()
+    while (st && st.depth > 0) exitShimScope()
+    for (const [name, desc] of before) {
+      if (desc) Object.defineProperty(globalThis, name, desc)
+      else Reflect.deleteProperty(globalThis, name)
+    }
+    if (beforeMarkerDesc) Object.defineProperty(globalThis, '__OAS_SSR__', beforeMarkerDesc)
+    else Reflect.deleteProperty(globalThis, '__OAS_SSR__')
+    if (st) {
+      st.snapshot = null
+      st.markerSnapshot = null
+      st.shim = null
+    }
+    for (const win of createdWindows) {
+      ;(win as unknown as { happyDOM?: { cancelAsync?: () => void } }).happyDOM?.cancelAsync?.()
+    }
+    expectDescriptorsRestored(before)
+  })
+
+  function makeWindow(): HappyWindow {
+    const win = new HappyWindow({ url: 'http://localhost/' })
+    createdWindows.push(win)
+    return win
+  }
+
+  it('vitest 风格宿主 happy-dom：进入作用域不替换既有全局，shim 收养宿主 window/document/customElements，退出精确恢复原描述符', () => {
+    const winA = makeWindow()
+    mountAmbientWindow(winA, 'vitest-global')
+    defineOnGlobal('__OAS_SSR__', false)
+    const ambientBefore = snapshotDescriptors()
+    const ambientMarkerDesc = Object.getOwnPropertyDescriptor(globalThis, '__OAS_SSR__')
+    const ambientCustomElements = readGlobal('customElements')
+
+    enterShimScope()
+    try {
+      expect(readGlobal('window'), 'window 已存在，收养模式不得替换').toBe(globalThis)
+      expect(readGlobal('document'), 'document 已存在，收养模式不得替换').toBe(winA.document)
+      expect(readGlobal('customElements'), 'customElements 已存在，注册表身份不得改变').toBe(ambientCustomElements)
+      expect(readGlobal('customElements')).toBe(winA.customElements)
+      expect(readGlobal('HTMLElement')).toBe(winA.HTMLElement)
+      expect(readGlobal('Event')).toBe(winA.Event)
+      expect(readGlobal('CustomEvent')).toBe(winA.CustomEvent)
+
+      const shim = ensureShim()
+      expect(shim.document, 'shim.document 应收养宿主 document').toBe(winA.document)
+      expect(shim.customElements, 'shim.customElements 应收养宿主注册表').toBe(winA.customElements)
+      expect(shim.window, 'shim.window 应与宿主 window 一致').toBe(readGlobal('window'))
+      expect((readGlobal('window') as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__).toBe(true)
+    } finally {
+      exitShimScope()
+    }
+
+    expectDescriptorsRestored(ambientBefore)
+    expect(Object.getOwnPropertyDescriptor(globalThis, '__OAS_SSR__')).toEqual(ambientMarkerDesc)
+    expect(readGlobal('__OAS_SSR__')).toBe(false)
+  })
+
+  it('两个不同 Window 实例交叠：SSR 在途作用域内宿主客户端异步模块求值仍注册进原注册表，组件升级同域不分裂', async () => {
+    const winA = makeWindow() // 宿主客户端 ambient Window
+    const winB = makeWindow() // 另一个无关 Window（自建/其他作用域对照）
+    expect(winA.customElements).not.toBe(winB.customElements)
+
+    // 预占一个仅存在于宿主注册表、与稍后 SSR 渲染无关的 tag
+    class PreExisting extends winA.HTMLElement {}
+    winA.customElements.define('x-pre-existing', PreExisting)
+
+    // 在挂载宿主 DOM 全局前预热自建 shim（确保进程内确有另一个自建 Window 注册表存在，不是空对照）
+    const ownedShim = ensureShim()
+    expect(ownedShim.customElements).not.toBe(winA.customElements)
+    mountAmbientWindow(winA, 'raw-window')
+    const ambientBefore = snapshotDescriptors()
+
+    let releaseClient!: () => void
+    const clientGate = new Promise<void>((resolve) => {
+      releaseClient = resolve
+    })
+    // 模拟 client.test.ts 在途 `import('@oas-ui/ui')`：先 await，待 SSR 作用域在途后才求值类并注册
+    const inflightClientModule = (async () => {
+      await clientGate
+      const Ctor = class extends globalThis.HTMLElement {}
+      globalThis.customElements.define('x-inflight-client', Ctor)
+      return Ctor
+    })()
+
+    enterShimScope()
+    try {
+      expect(readGlobal('window')).toBe(winA)
+      expect(readGlobal('document')).toBe(winA.document)
+      expect(readGlobal('customElements'), '在途窗口内全局 customElements 不得被换成另一个 Window 的注册表').toBe(
+        winA.customElements,
+      )
+      expect(readGlobal('customElements')).not.toBe(ownedShim.customElements)
+      expect(ensureShim().customElements, 'shim.customElements 必须与宿主注册表统一').toBe(winA.customElements)
+      expect(ensureShim().document).toBe(winA.document)
+
+      releaseClient()
+      const ClientComp = await inflightClientModule
+      expect(winA.customElements.get('x-inflight-client'), '宿主注册表必须直接拿到在途注册的组件').toBe(ClientComp)
+      expect(ensureShim().customElements.get('x-inflight-client')).toBe(ClientComp)
+      expect(ownedShim.customElements.get('x-inflight-client'), '组件注册不得劈进自建 shim 注册表').toBeUndefined()
+
+      // SSR 侧经收养后的 document/customElements 定义并实例化组件，与客户端同域可升级
+      const SsrComp = class extends globalThis.HTMLElement {}
+      ensureShim().customElements.define('x-inflight-ssr', SsrComp)
+      const el = ensureShim().document.createElement('x-inflight-ssr')
+      expect(el).toBeInstanceOf(SsrComp)
+      expect(el).toBeInstanceOf(winA.HTMLElement)
+      expect(winA.customElements.get('x-pre-existing')).toBe(PreExisting)
+    } finally {
+      releaseClient()
+      exitShimScope()
+    }
+
+    const ClientCompAfter = winA.customElements.get('x-inflight-client')
+    expect(ClientCompAfter, '作用域退出后组件仍留在宿主原注册表，未困在被丢弃的 shim 注册表').toBeDefined()
+    expect(winB.customElements.get('x-inflight-client')).toBeUndefined()
+    expectDescriptorsRestored(ambientBefore)
+  })
+
+  it('半成品环境防混装：仅有 document 缺少 customElements/window/HTMLElement 时走收养路径，从同一 realm 补齐且只恢复安装项', () => {
+    const winA = makeWindow()
+    expect(Object.getOwnPropertyDescriptor(globalThis, 'customElements')).toBeUndefined()
+    expect(Object.getOwnPropertyDescriptor(globalThis, 'window')).toBeUndefined()
+    expect(Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement')).toBeUndefined()
+
+    // 只放 document（不放入 window/customElements/HTMLElement）：怪异半成品态不得触发整窗自建替换 document
+    defineOnGlobal('document', winA.document)
+    const beforeDocDesc = Object.getOwnPropertyDescriptor(globalThis, 'document')
+    const nativeEventDesc = Object.getOwnPropertyDescriptor(globalThis, 'Event')
+
+    enterShimScope()
+    try {
+      expect(readGlobal('document'), '已存在的 document 不得被自建 shim document 替换').toBe(winA.document)
+      expect(readGlobal('customElements'), '缺失的 customElements 应从 document 所属 Window 补齐').toBe(
+        winA.customElements,
+      )
+      expect(readGlobal('HTMLElement')).toBe(winA.HTMLElement)
+      expect(ensureShim().document).toBe(winA.document)
+      expect(ensureShim().customElements).toBe(winA.customElements)
+
+      const HalfComp = class extends globalThis.HTMLElement {}
+      globalThis.customElements.define('x-half-baked', HalfComp)
+      const el = globalThis.document.createElement('x-half-baked')
+      expect(el).toBeInstanceOf(HalfComp)
+      expect(winA.customElements.get('x-half-baked')).toBe(HalfComp)
+    } finally {
+      exitShimScope()
+    }
+
+    expect(Object.getOwnPropertyDescriptor(globalThis, 'document'), '未安装过的 document 不应被恢复逻辑改动').toEqual(
+      beforeDocDesc,
+    )
+    expect(readGlobal('document')).toBe(winA.document)
+    expect(
+      Object.getOwnPropertyDescriptor(globalThis, 'customElements'),
+      '本次安装过的 customElements 退出后应恢复缺失',
+    ).toBeUndefined()
+    expect(Object.getOwnPropertyDescriptor(globalThis, 'window')).toBeUndefined()
+    expect(Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement')).toBeUndefined()
+    expect(Object.getOwnPropertyDescriptor(globalThis, 'Event')).toEqual(nativeEventDesc)
+  })
+
+  it('收养模式下跨副本共享计数交错退出：B 未退出前不提前恢复全局与 __OAS_SSR__ 标记', async () => {
+    const winA = makeWindow()
+    mountAmbientWindow(winA, 'vitest-global')
+    const ambientBefore = snapshotDescriptors()
+    const ambientMarkerDesc = Object.getOwnPropertyDescriptor(globalThis, '__OAS_SSR__')
+
+    vi.resetModules()
+    const m1 = (await import('./shim.js')) as unknown as {
+      enterShimScope: () => void
+      exitShimScope: () => void
+    }
+    vi.resetModules()
+    const m2 = (await import('./shim.js')) as unknown as {
+      enterShimScope: () => void
+      exitShimScope: () => void
+    }
+
+    m1.enterShimScope()
+    m2.enterShimScope()
+    try {
+      expect((readGlobal('window') as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__).toBe(true)
+      m1.exitShimScope()
+      expect(readGlobal('customElements'), 'A 先退出但 B 仍在途：全局注册表保持收养态').toBe(winA.customElements)
+      expect((readGlobal('window') as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__).toBe(true)
+      m2.exitShimScope()
+    } finally {
+      while ((getState()?.depth ?? 0) > 0) exitShimScope()
+    }
+
+    expectDescriptorsRestored(ambientBefore)
+    expect(Object.getOwnPropertyDescriptor(globalThis, '__OAS_SSR__')).toEqual(ambientMarkerDesc)
   })
 })

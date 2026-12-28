@@ -997,7 +997,7 @@ describe('OASAnchor', () => {
     it('无插槽内容时容器存在且 hidden 零占位', () => {
       const el = mount()
       const heading = el.shadowRoot!.querySelector<HTMLElement>('[part="heading"]')
-      expect(heading).not.toBeNull()
+      expect(heading?.localName).toBe('div')
       expect(heading!.hidden).toBe(true)
       // 位置约定：标题容器在墨水条之后、列表之前（轨道一体延伸的文档顺序）
       const nav = el.shadowRoot!.querySelector('nav')!
@@ -1016,10 +1016,10 @@ describe('OASAnchor', () => {
       el.appendChild(title)
       document.body.appendChild(el)
       const heading = el.shadowRoot!.querySelector<HTMLElement>('[part="heading"]')
-      expect(heading).not.toBeNull()
+      expect(heading?.localName).toBe('div')
       expect(heading!.hidden).toBe(false)
       const slot = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="heading"]')
-      expect(slot).not.toBeNull()
+      expect(slot?.name).toBe('heading')
       expect(slot!.assignedElements().length).toBe(1)
       expect(linksOf(el).length).toBe(3)
       el.remove()
@@ -1079,7 +1079,7 @@ describe('OASAnchor', () => {
       `
       document.body.appendChild(el)
       // 旧快照缺 .heading 节点 → 水合放弃、回退 render() 全量重建（新模板含 heading 容器）
-      expect(el.shadowRoot!.querySelector('[part="heading"]')).not.toBeNull()
+      expect(el.shadowRoot!.querySelector('[part="heading"]')?.localName).toBe('div')
       expect(linksOf(el).length).toBe(3)
       el.remove()
     })
