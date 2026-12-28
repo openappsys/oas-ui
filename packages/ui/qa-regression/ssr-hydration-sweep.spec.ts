@@ -18,7 +18,8 @@
 // （该文件未导出、本批禁止改动它）——更新一侧时必须同步另一侧，避免双份样本漂移。
 // 唯一单侧例外：oas-schema-form 仅本文件补最小合法 schema——空 schema 会按既定 devWarn
 // 口径告警，本文件的「console 零告警」断言因此需要合法 schema，而 determinism 测试不收
-// console，无需该条。
+// console，无需该条。oas-coupon 同理（空属性走卡片模式缺 amount 告警），但其样本与
+// determinism 侧逐字段一致（合法 list 列表模式），属双侧同源同步而非单侧差异。
 //
 // 注意：renderToString 必须从 `../../ssr/src/index.js` 导入（与 slider.spec.ts 同一解析
 // 路径、同一模块实例）——ssr 的 shim 安装的是 globalThis 全局（HTMLElement/customElements/
@@ -65,6 +66,13 @@ const SAMPLE_ATTRS: Partial<Record<Tag, Record<string, string>>> = {
   // 保证「console 零告警」断言对全部组件严格成立
   'oas-schema-form': {
     schema: '{"type":"object","properties":{"name":{"type":"string","title":"姓名"}}}',
+  },
+  // 空属性默认走卡片模式、缺合法 amount 会按既定 devWarn 口径告警——与 determinism 侧逐字段
+  // 对齐补同一合法 list 列表模式样本，既走主输出路径又保证「console 零告警」断言严格成立
+  'oas-coupon': {
+    list: '[{"code":"c10","amount":10,"threshold":50,"validity":"本月有效"},{"code":"c20","amount":20,"validity":"长期有效","status":"used"}]',
+    currency: 'CNY',
+    locale: 'zh-CN',
   },
 }
 

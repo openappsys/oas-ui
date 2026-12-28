@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(e2e)：SSR 水合对拍扫掠补 `oas-coupon` 合法样本——解 CI 三个红分片（chromium/firefox/webkit 同源）**：白名单批二（60968411d）把 oas-coupon 转正并加 hydrate 时漏同步 `ssr-hydration-sweep.spec.ts` 的 SAMPLE_ATTRS——空属性水合走卡片模式缺 amount 触发既定 devWarn，console 零告警断言三引擎必红；按 determinism 侧逐字段对齐补 list 列表模式样本（双侧同源同步），三引擎 RED→GREEN 实测闭环
+
 - **fix(ssr)：shim 全局安装改「收养已存在」模式——根治 Node 低并发/版本调度下的注册表分裂 flake（CI node-compat 双红根因）**：`enterShimScope` 原把 globalThis 的 window/document/customElements 等 17 项整体替换为 shim 自建 Window——在途窗口（渲染段内 await 动态装载）与客户端全量注册链（684 模块秒级导入）交叠时组件注册被劈进两个注册表，`packages/next` 客户端注册测试轮询超时（Node 24 + CI self-hosted 低并发下交叠概率升高，Node 26 本地全绿故潜伏两日）。改法：环境已有 DOM 关键全局时跳过替换、收养进 shim 状态（renderToString 与组件同一 realm，反消旧实现跨 Window instanceof 风险）、仅补齐缺失项（裸 Node SSR 路径字节级等价）；新增 4 个确定性用例（环境收养/双 Window 交叠门控/半成品环境/交错退出）；anchor 测试 4 处弱断言强化为具体 DOM 事实（修另一来源的 qa:audit 红）；next 客户端测试轮询加共享注册表兜底——Node 24/26 双版本全量 17,481 单测绿 + release:check:test 358/358 双绿，异模型交叉审 6 项怀疑全排除收口
 
 - **fix(docs-theme)：首页框架桥接卡塌缩修复（容器查询契约违规消费方）**：`552d40dca` 起卡片 href 形态 `<a class="card-link">` 带 `container-type: inline-size`（inline-size 封壳使子树固有宽度贡献为 0，源码注释明确记载 shrink-to-fit 宿主须显式给宽）；首页主题 `.hcode-bridge` 恰是给 `<oas-card>` 宿主 `display:flex` 的违规场景——`<a>` 成 flex item 后宽度塌 0，卡片文字竖排单字。修法不动组件契约：宿主收回 flex（回落 block），「图标左名称右」布局经卡片既有 `part="body"` 以 `::part()` 落进 shadow 内实现；真实浏览器探针实证修前 linkW=0 → 修后 99.2% 宿主宽、横排单行、明暗/宽窄四组合零 pageError；新增首页几何回归用例（qa-regression misc：链接与 body 宽 ≥ 宿主 80% + 桥接名横排）
