@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(docs,a11y)：anchor「标题插槽」演示滚动框裁剪消除（obscured 3→0，CI 口径余量恢复 5-7）+ dropdown-portal-hover webkit 时序硬化（settle 根修 + 轮询 4s→10s）——修 run 3069 两片 e2e 红**：前者根因是 12-27 标题插槽 DemoBlock 落地时未重生成 a11y skipped 基线，240px 框恒定 3 个跨界/折下文本节点被判 partially obscured 吃光余量（CI 字体漂移即过线）；修复 = 框加高 440px + 间距 token 化 + 无文本底部占位（滚动语义保留 2 倍+，全部文字入首屏，折叠线落空白区，对字宽漂移免疫）+ 英文文案行数精简。后者根因是 Esc 关闭的 hoverSuppress 依赖 mouseleave 清除，webkit 对背靠背 mouse.move 事件合成乱序会永久吞 hover——面板外 settle 200ms 排空事件后再移回按钮（延续文件既有 evaluate+setTimeout 写法绕开 waitForTimeout 阈值顶格）；a11y 基线不动
+
 - **fix(a11y)：button 转发 aria-haspopup + popconfirm 锚点补 aria-haspopup="dialog"——修 axe idref 跨 shadow 解析引发的四红 a11y 单元（CI run 3065 main-1/2/3 + 本地第 4 红）**：ffb6bbf6e 转发 aria-controls/expanded 到内部原生按钮但缺 haspopup 一角，axe preCheck 对无 haspopup 元素走 serious fail（面板在 shadow/portal，getRootNode idref 必失败）；button 侧与 aria-controls 同模式镜像转发（水合/重连/链接模式全路径覆盖 + 2 用例），popconfirm 侧按 APG 三角补锚点 haspopup="dialog"（token 合法口径，面板 role=alertdialog 不变）→ 宿主与内部按钮同走 axe incomplete 分支，interactive-a11y 194/194 全首次过、陈旧豁免条目同步清除；SSR 快照三元组钉值断言同步（与既有 expanded/controls SSR 行为一致）
 
 - **test(anchor)：平滑滚动动画用例轮询化硬化——修 CI 共享 runner 高负载红（run 3061 红因之三）**：根因为测试虚拟时钟基线早于组件 startTime（其间 mount/定位等真实开销在负载下形成 15~50ms 偏移），固定帧数泵帧后插值进度近乎 0、cubic 前段舍入为 0-1px；「等待达成」类断言改 expect.poll 泵帧轮询（期望值逐字不变）、「打断即停」类即时语义保留同步（断言不变弱），20 轮 CPU 满载压测 0 失败

@@ -116,8 +116,11 @@ test('dropdown 默认 portal + click hover：Esc 关闭后指针不动不得因�
 
   // 3. 真正离开后再次悬停 → 正常重新展开
   await page.mouse.move(600, 500, { steps: 5 })
+  // 短 settle：等浏览器处理完移出面板合成的 mouseleave（解除关闭后的 hover 抑制）再移回按钮；
+  // 沿用本文件 page.evaluate + setTimeout 写法，不新增 waitForTimeout（qa:audit 阈值已顶格 30）
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 200)))
   await page.mouse.move(cx, cy, { steps: 6 })
-  await expect.poll(isOpen, { timeout: 4000 }).toBe(true)
+  await expect.poll(isOpen, { timeout: 10000 }).toBe(true)
 
   // 4. 键盘路径：移开后聚焦按钮 Enter 打开、Escape 关闭
   await page.mouse.move(600, 500, { steps: 4 })

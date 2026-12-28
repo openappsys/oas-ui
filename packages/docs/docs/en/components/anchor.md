@@ -221,14 +221,15 @@ A section heading can be placed directly inside `<oas-anchor>` as a `slot="headi
     <oas-anchor style="width: 168px; flex-shrink: 0; --oas-anchor-rail-inset-top: 0px; --oas-anchor-rail-inset-bottom: 0px; --oas-anchor-link-padding-inline-start: 16px" scroll-container="#anchor-hd-sc" items='[{"href":"#anchor-hd-1","title":"Basics"},{"href":"#anchor-hd-2","title":"Rail style"},{"href":"#anchor-hd-3","title":"FAQ"}]'>
       <div slot="heading" style="font-weight: 600; font-size: 14px; margin-bottom: 4px; margin-inline-start: 16px">On this page</div>
     </oas-anchor>
-    <div id="anchor-hd-sc" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
+    <div id="anchor-hd-sc" tabindex="0" style="flex: 1; height: 440px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-hd-1" style="margin-top: 0">Basics</h4>
-      <p style="color: var(--oas-color-text-secondary); min-height: 56px">Pass the heading via the heading slot inside the component so it shares one vertical rail with the items below. The demo sets the inline-start padding to 16px for a roomier gap between the text and the rail.</p>
-      <h4 id="anchor-hd-2">Rail style</h4>
-      <p style="color: var(--oas-color-text-secondary); min-height: 56px">This demo sets the rail inset variables to 0px so the rail runs from the top of the heading row to the bottom of the last item. Scroll this box to see the active indicator move along the rail.</p>
-      <h4 id="anchor-hd-3">FAQ</h4>
-      <p style="color: var(--oas-color-text-secondary); min-height: 56px">Click an item on the left to jump smoothly to its section. Without slotted heading content the heading wrapper stays hidden and takes no space.</p>
-      <div style="height: 480px"></div>
+      <p style="color: var(--oas-color-text-secondary); min-height: 56px; margin: var(--oas-space-3) 0">Pass the heading via the heading slot to share one rail; inline-start padding is 16px.</p>
+      <h4 id="anchor-hd-2" style="margin-top: var(--oas-space-4)">Rail style</h4>
+      <p style="color: var(--oas-color-text-secondary); min-height: 56px; margin: var(--oas-space-3) 0">Rail insets are 0px so the rail spans top to bottom. Scroll to see the indicator move.</p>
+      <h4 id="anchor-hd-3" style="margin-top: var(--oas-space-4)">FAQ</h4>
+      <p style="color: var(--oas-color-text-secondary); min-height: 56px; margin: var(--oas-space-3) 0">Click an item to jump smoothly to its section. An empty heading slot takes zero space.</p>
+      <!-- 无文本底部占位提供滚动余量（首屏文字完整可见，折叠线落在无文字空白区） -->
+      <div style="height: 560px"></div>
     </div>
   </div>
 </DemoBlock>

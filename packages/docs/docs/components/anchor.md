@@ -221,14 +221,15 @@ description: 滚动监听当前章节并自动高亮，点击锚点平滑滚动�
     <oas-anchor style="width: 168px; flex-shrink: 0; --oas-anchor-rail-inset-top: 0px; --oas-anchor-rail-inset-bottom: 0px; --oas-anchor-link-padding-inline-start: 16px" scroll-container="#anchor-hd-sc" items='[{"href":"#anchor-hd-1","title":"基础能力"},{"href":"#anchor-hd-2","title":"轨道样式"},{"href":"#anchor-hd-3","title":"常见问题"}]'>
       <div slot="heading" style="font-weight: 600; font-size: 14px; margin-bottom: 4px; margin-inline-start: 16px">本页目录</div>
     </oas-anchor>
-    <div id="anchor-hd-sc" tabindex="0" style="flex: 1; height: 240px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
+    <div id="anchor-hd-sc" tabindex="0" style="flex: 1; height: 440px; overflow: auto; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: var(--oas-space-4)">
       <h4 id="anchor-hd-1" style="margin-top: 0">基础能力</h4>
-      <p style="color: var(--oas-color-text-secondary); min-height: 56px">标题经 heading 插槽放进组件内部，与下方条目同处一条竖向轨道。示例把行首内距设为 16px，目录文字与竖向轨道的行首间距更宽松。</p>
-      <h4 id="anchor-hd-2">轨道样式</h4>
-      <p style="color: var(--oas-color-text-secondary); min-height: 56px">示例将轨道上下内缩变量设为 0px，竖线从标题行顶贯通到末项底部；滚动本框可观察活动指示条沿轨道移动。</p>
-      <h4 id="anchor-hd-3">常见问题</h4>
-      <p style="color: var(--oas-color-text-secondary); min-height: 56px">点击左侧条目可平滑定位到对应小节；不插标题时标题容器自动隐藏、零占位。</p>
-      <div style="height: 480px"></div>
+      <p style="color: var(--oas-color-text-secondary); min-height: 56px; margin: var(--oas-space-3) 0">标题经 heading 插槽放进组件内部，与下方条目同处一条竖向轨道。示例把行首内距设为 16px，目录文字与竖向轨道的行首间距更宽松。</p>
+      <h4 id="anchor-hd-2" style="margin-top: var(--oas-space-4)">轨道样式</h4>
+      <p style="color: var(--oas-color-text-secondary); min-height: 56px; margin: var(--oas-space-3) 0">示例将轨道上下内缩变量设为 0px，竖线从标题行顶贯通到末项底部；滚动本框可观察活动指示条沿轨道移动。</p>
+      <h4 id="anchor-hd-3" style="margin-top: var(--oas-space-4)">常见问题</h4>
+      <p style="color: var(--oas-color-text-secondary); min-height: 56px; margin: var(--oas-space-3) 0">点击左侧条目可平滑定位到对应小节；不插标题时标题容器自动隐藏、零占位。</p>
+      <!-- 无文本底部占位提供滚动余量（首屏文字完整可见，折叠线落在无文字空白区） -->
+      <div style="height: 560px"></div>
     </div>
   </div>
 </DemoBlock>
