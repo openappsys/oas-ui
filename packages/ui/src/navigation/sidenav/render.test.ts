@@ -6,11 +6,12 @@
  * renderSidenavStyleTag / expandedKeysForValue，证明 SSR 构建期（oas-docs 等纯 Node
  * 场景直接 import `@oas-ui/ui/navigation/sidenav/render`）零 DOM 依赖可用。
  */
-import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { execSync, spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 // 本文件多处断言依赖内置图标名（menu / external-link 等）：渲染内核已改为按需兜底（不再代注册
 // 全量图标集），测试按契约「按需使用内置名自行注册一次」显式声明自己的图标依赖
 import '@oas-ui/icons/register'
@@ -490,12 +491,98 @@ describe('样式常量与注入', () => {
   })
 })
 
+/** sidenav 渲染内核编译产物与 icons 运行时产物路径（子进程直接 import 真实 dist，不走 vitest alias） */
+const RENDER_DIST = resolve(import.meta.dirname, '../../../dist/navigation/sidenav/render.js')
+const ICONS_DIST = resolve(import.meta.dirname, '../../../../icons/dist')
+const RUNTIME_JS = resolve(ICONS_DIST, 'runtime.js')
+const REGISTRY_JS = resolve(ICONS_DIST, 'registry.js')
+const CHEVRON_ICON_DIST = resolve(ICONS_DIST, 'icons/chevron-down.js')
+const CORE_ESCAPE_DIST = resolve(import.meta.dirname, '../../../../core/dist/escape.js')
+const REPO_ROOT = resolve(import.meta.dirname, '../../../../..')
+
+const ICONS_REQUIRED_DIST = [RUNTIME_JS, REGISTRY_JS, CHEVRON_ICON_DIST]
+// RENDER_DIST 顶层还经包导出 import '@oas-ui/core/escape'，core dist 也必须在子进程启动前就位
+const UI_REQUIRED_DIST = [CORE_ESCAPE_DIST, RENDER_DIST]
+const ALL_REQUIRED_DIST = [...ICONS_REQUIRED_DIST, ...UI_REQUIRED_DIST]
+
+const ICONS_BUILD_COMMAND = 'pnpm --filter @oas-ui/icons build'
+// ui 声明构建读取 core/i18n 的 dist d.ts，子进程运行时又加载 core dist，单跑 @oas-ui/ui build 在全新 checkout 无法闭环；
+// 用根 predev 的拓扑过滤器一次构建 ui 及其全部 workspace 依赖（含 core/i18n/icons），构建后统一复检 fail loud
+const UI_BUILD_COMMAND = 'pnpm -r --filter @oas-ui/ui... build'
+const ICONS_BUILD_TIMEOUT_MS = 180_000
+const UI_BUILD_TIMEOUT_MS = 300_000
+const SELF_BUILD_HOOK_TIMEOUT_MS = 360_000
+
+function tailText(value: unknown, maxLength = 2000): string {
+  const text = typeof value === 'string' ? value : value == null ? '' : String(value)
+  return text.length > maxLength ? text.slice(-maxLength) : text
+}
+
+/** 静默执行固定构建命令字符串（无外部输入拼接）；失败仅保留 stderr/stdout 尾部摘要，防日志洪水 */
+function runBuildCommand(command: string, timeoutMs: number, extraEnv?: Record<string, string>): void {
+  try {
+    execSync(command, {
+      cwd: REPO_ROOT,
+      timeout: timeoutMs,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
+      env: extraEnv ? { ...process.env, ...extraEnv } : process.env,
+    })
+  } catch (error) {
+    const failure = error as {
+      code?: string | number
+      status?: number | null
+      signal?: string | null
+      stderr?: unknown
+      stdout?: unknown
+      message?: string
+    }
+    const detail =
+      [tailText(failure.stderr), tailText(failure.stdout)].filter(Boolean).join('\n') || tailText(failure.message)
+    const code = failure.status ?? failure.code ?? 'unknown'
+    throw new Error(
+      `自动构建命令失败（${command}，退出码=${String(code)}，signal=${String(failure.signal ?? 'none')}）：\n${detail}`,
+    )
+  }
+}
+
+interface EnsureDistOptions {
+  exists?: (file: string) => boolean
+  execBuild?: (command: string, timeoutMs: number) => void
+  log?: (message: string) => void
+}
+
+/**
+ * 测试前置补齐 dist（CI test 先于 build 执行）：任一必需产物缺失或 OAS_SIDENAV_TEST_FORCE_BUILD=1 时才构建；
+ * 产物已齐时只做几次 existsSync，零构建开销。同文件 beforeAll 串行执行一次，且本文件只在 node project 运行，
+ * 无跨文件并发触发源，不引入易残留死锁的临时锁文件。
+ */
+function ensureSidenavDist(options: EnsureDistOptions = {}): void {
+  const exists = options.exists ?? existsSync
+  const execBuild = options.execBuild ?? runBuildCommand
+  const log = options.log ?? ((message: string) => console.info(message))
+  const forceBuild = process.env.OAS_SIDENAV_TEST_FORCE_BUILD === '1'
+
+  if (forceBuild || UI_REQUIRED_DIST.some((file) => !exists(file))) {
+    log(`[sidenav 自构建] 执行 ${UI_BUILD_COMMAND}`)
+    execBuild(UI_BUILD_COMMAND, UI_BUILD_TIMEOUT_MS)
+  } else if (ICONS_REQUIRED_DIST.some((file) => !exists(file))) {
+    log(`[sidenav 自构建] 执行 ${ICONS_BUILD_COMMAND}`)
+    execBuild(ICONS_BUILD_COMMAND, ICONS_BUILD_TIMEOUT_MS)
+  }
+
+  for (const file of ALL_REQUIRED_DIST) {
+    if (!exists(file)) {
+      throw new Error(`缺少构建产物 ${file}（先 build @oas-ui/icons 与 @oas-ui/ui）`)
+    }
+  }
+}
+
 describe('按需图标兜底（渲染内核不再代注册全量图标集）', () => {
-  /** sidenav 渲染内核编译产物与 icons 运行时产物路径（子进程直接 import 真实 dist，不走 vitest alias） */
-  const RENDER_DIST = resolve(import.meta.dirname, '../../../dist/navigation/sidenav/render.js')
-  const ICONS_DIST = resolve(import.meta.dirname, '../../../../icons/dist')
-  const RUNTIME_JS = resolve(ICONS_DIST, 'runtime.js')
-  const REGISTRY_JS = resolve(ICONS_DIST, 'registry.js')
+  beforeAll(() => {
+    ensureSidenavDist()
+  }, SELF_BUILD_HOOK_TIMEOUT_MS)
 
   /** 独立 Node 子进程：globalThis 与 vitest 进程完全隔离，同进程其它测试 import 过全量 register 也不影响结果 */
   function runIsolated(script: string): ReturnType<typeof spawnSync> {
@@ -591,5 +678,174 @@ console.log('OAS_ICON_PROBE_CUSTOM_OK')
     })
     expect(html).not.toContain('oas-sidenav-link-icon')
     expect(html).toContain('<a class="oas-sidenav-link" href="/x"')
+  })
+})
+
+describe('sidenav 自构建分支（缺则构建，已有零开销）', () => {
+  function withForceBuildEnv<T>(value: string | undefined, run: () => T): T {
+    const previous = process.env.OAS_SIDENAV_TEST_FORCE_BUILD
+    if (value === undefined) delete process.env.OAS_SIDENAV_TEST_FORCE_BUILD
+    else process.env.OAS_SIDENAV_TEST_FORCE_BUILD = value
+    try {
+      return run()
+    } finally {
+      if (previous === undefined) delete process.env.OAS_SIDENAV_TEST_FORCE_BUILD
+      else process.env.OAS_SIDENAV_TEST_FORCE_BUILD = previous
+    }
+  }
+
+  it('构建 cwd 锚定仓库根目录', () => {
+    expect(existsSync(resolve(REPO_ROOT, 'pnpm-workspace.yaml'))).toBe(true)
+    expect(existsSync(resolve(REPO_ROOT, 'package.json'))).toBe(true)
+  })
+
+  it('产物齐全且未开启强制开关：不执行任何构建命令（零构建开销）', () => {
+    withForceBuildEnv(undefined, () => {
+      const calls: string[] = []
+      ensureSidenavDist({
+        exists: () => true,
+        execBuild: (command) => {
+          calls.push(command)
+        },
+      })
+      expect(calls).toEqual([])
+    })
+  })
+
+  it('fresh 缺产物：执行一次含拓扑依赖的 ui 构建命令补齐全部产物（不重复单跑 icons）', () => {
+    withForceBuildEnv(undefined, () => {
+      const present = new Set<string>()
+      const calls: Array<{ command: string; timeoutMs: number }> = []
+      ensureSidenavDist({
+        exists: (file) => present.has(file),
+        execBuild: (command, timeoutMs) => {
+          calls.push({ command, timeoutMs })
+          for (const file of ALL_REQUIRED_DIST) present.add(file)
+        },
+        log: () => {},
+      })
+      expect(calls).toEqual([{ command: UI_BUILD_COMMAND, timeoutMs: UI_BUILD_TIMEOUT_MS }])
+      expect(UI_BUILD_COMMAND).toContain('--filter @oas-ui/ui...')
+    })
+  })
+
+  it('仅 icons 产物缺失而 ui/core 产物已在：只跑 icons 构建命令（180s 超时）', () => {
+    withForceBuildEnv(undefined, () => {
+      const present = new Set<string>(UI_REQUIRED_DIST)
+      const calls: Array<{ command: string; timeoutMs: number }> = []
+      ensureSidenavDist({
+        exists: (file) => present.has(file),
+        execBuild: (command, timeoutMs) => {
+          calls.push({ command, timeoutMs })
+          for (const file of ICONS_REQUIRED_DIST) present.add(file)
+        },
+        log: () => {},
+      })
+      expect(calls).toEqual([{ command: ICONS_BUILD_COMMAND, timeoutMs: ICONS_BUILD_TIMEOUT_MS }])
+    })
+  })
+
+  it('OAS_SIDENAV_TEST_FORCE_BUILD=1 门控：产物已存在也进入自构建分支；非 1 不强制', () => {
+    const forcedCalls: string[] = []
+    withForceBuildEnv('1', () => {
+      ensureSidenavDist({
+        exists: () => true,
+        execBuild: (command) => {
+          forcedCalls.push(command)
+        },
+        log: () => {},
+      })
+    })
+    expect(forcedCalls).toEqual([UI_BUILD_COMMAND])
+
+    const nonForcedCalls: string[] = []
+    withForceBuildEnv('0', () => {
+      ensureSidenavDist({
+        exists: () => true,
+        execBuild: (command) => {
+          nonForcedCalls.push(command)
+        },
+        log: () => {},
+      })
+    })
+    expect(nonForcedCalls).toEqual([])
+  })
+
+  it('FORCE_BUILD 门控 + 真实 execSync 执行链路：子进程真实写出临时产物后复检通过（不触碰仓库 dist）', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'oas-sidenav-selfbuild-'))
+    const markerFile = join(tempDir, 'built.marker')
+    const receivedCommands: string[] = []
+    try {
+      withForceBuildEnv('1', () => {
+        ensureSidenavDist({
+          exists: () => existsSync(markerFile),
+          execBuild: (command, timeoutMs) => {
+            receivedCommands.push(command)
+            const nodeBin = `"${process.execPath.replaceAll('"', '')}"`
+            runBuildCommand(
+              `${nodeBin} -e "require('node:fs').writeFileSync(process.env.OAS_TEST_MARKER, 'ok')"`,
+              timeoutMs,
+              { OAS_TEST_MARKER: markerFile },
+            )
+          },
+          log: () => {},
+        })
+      })
+      expect(receivedCommands).toEqual([UI_BUILD_COMMAND])
+      expect(readFileSync(markerFile, 'utf8')).toBe('ok')
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
+
+  it('runBuildCommand 静默执行成功命令，并在非零退出时摘要截断 stderr（保留退出码与尾部）', () => {
+    const nodeBin = `"${process.execPath.replaceAll('"', '')}"`
+    expect(() => runBuildCommand(`${nodeBin} -e "process.stdout.write('ok')"`, 30_000)).not.toThrow()
+
+    let caught: unknown
+    try {
+      runBuildCommand(
+        `${nodeBin} -e "process.stderr.write('x'.repeat(8000) + 'TAIL_SENTINEL'); process.exit(7)"`,
+        30_000,
+      )
+    } catch (error) {
+      caught = error
+    }
+    expect(caught).toBeInstanceOf(Error)
+    const message = (caught as Error).message
+    expect(message).toContain('自动构建命令失败')
+    expect(message).toContain('退出码=7')
+    expect(message).toContain('TAIL_SENTINEL')
+    expect(message.length).toBeLessThan(2500)
+  })
+
+  it('构建执行后仍缺产物：fail loud 抛出原缺产物报错语义', () => {
+    withForceBuildEnv(undefined, () => {
+      const calls: string[] = []
+      expect(() =>
+        ensureSidenavDist({
+          exists: (file) => file !== RUNTIME_JS,
+          execBuild: (command) => {
+            calls.push(command)
+          },
+          log: () => {},
+        }),
+      ).toThrowError(`缺少构建产物 ${RUNTIME_JS}（先 build @oas-ui/icons 与 @oas-ui/ui）`)
+      expect(calls).toEqual([ICONS_BUILD_COMMAND])
+    })
+  })
+
+  it('构建命令本身失败：错误原样向外抛出，不吞错也不继续复检假绿', () => {
+    withForceBuildEnv(undefined, () => {
+      expect(() =>
+        ensureSidenavDist({
+          exists: () => false,
+          execBuild: () => {
+            throw new Error('模拟构建非零退出')
+          },
+          log: () => {},
+        }),
+      ).toThrowError('模拟构建非零退出')
+    })
   })
 })

@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+
+- **fix(test)：sidenav 子进程测试缺则自构建——修 CI 三 job `pnpm test` 红（fresh checkout 产物依赖）**：`render.test.ts` 的独立 Node 子进程用例直接 import 真实 dist（icons runtime + ui render + core escape），本地 dev watch 使产物恒在故永不触发；CI test 先于 build 且 fresh 检出无 dist 必红。修法：beforeAll 缺产物（或 FORCE_BUILD 门控）时自构建——ui/core 缺走 `pnpm -r --filter @oas-ui/ui... build`（与 predev 同拓扑过滤器，一次含 core/icons/i18n；单跑 ui build 在全新检出闭环不了有实证），仅 icons 缺走 icons build；构建后复检 fail loud；产物已齐零开销。9 条分支用例 + 假 pnpm 端到端 hook 验证（Node 24/26 双版本 6 场景全过），全量单测 17,490 绿
 - **fix(e2e)：SSR 水合对拍扫掠补 `oas-coupon` 合法样本——解 CI 三个红分片（chromium/firefox/webkit 同源）**：白名单批二（60968411d）把 oas-coupon 转正并加 hydrate 时漏同步 `ssr-hydration-sweep.spec.ts` 的 SAMPLE_ATTRS——空属性水合走卡片模式缺 amount 触发既定 devWarn，console 零告警断言三引擎必红；按 determinism 侧逐字段对齐补 list 列表模式样本（双侧同源同步），三引擎 RED→GREEN 实测闭环
 
 - **fix(ssr)：shim 全局安装改「收养已存在」模式——根治 Node 低并发/版本调度下的注册表分裂 flake（CI node-compat 双红根因）**：`enterShimScope` 原把 globalThis 的 window/document/customElements 等 17 项整体替换为 shim 自建 Window——在途窗口（渲染段内 await 动态装载）与客户端全量注册链（684 模块秒级导入）交叠时组件注册被劈进两个注册表，`packages/next` 客户端注册测试轮询超时（Node 24 + CI self-hosted 低并发下交叠概率升高，Node 26 本地全绿故潜伏两日）。改法：环境已有 DOM 关键全局时跳过替换、收养进 shim 状态（renderToString 与组件同一 realm，反消旧实现跨 Window instanceof 风险）、仅补齐缺失项（裸 Node SSR 路径字节级等价）；新增 4 个确定性用例（环境收养/双 Window 交叠门控/半成品环境/交错退出）；anchor 测试 4 处弱断言强化为具体 DOM 事实（修另一来源的 qa:audit 红）；next 客户端测试轮询加共享注册表兜底——Node 24/26 双版本全量 17,481 单测绿 + release:check:test 358/358 双绿，异模型交叉审 6 项怀疑全排除收口
