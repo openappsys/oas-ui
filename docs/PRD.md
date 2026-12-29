@@ -25,16 +25,16 @@
 
 ---
 
-## 未发布：oas-dropdown 箭头默认跟随触发器中心投影
+## v2.7.3：oas-dropdown 箭头默认跟随触发器中心投影
 
 - 目标：`oas-dropdown` 箭头（`arrow` 默认显示）在 `-start`/`-end` 后缀对齐或面板被视口避让偏移时仍准确指向触发器。此前默认把箭头放在面板正中，窄触发器配宽菜单右对齐时面板中心落在触发器投影区间之外，箭头指向空白；同时文档与 API 描述把 `arrow-point-at-center` 的含义写反（写成「固定指向面板中心、默认按触发器投影」，与实现相反），导致使用者与业务模板误判默认行为。
 - 形态：默认（只要 `arrow !== 'false'`）即把箭头对准触发器中心在面板交叉轴上的投影，并按面板安全边距（`ARROW_PAD`）夹取；与面板居中重合（差值 ≤0.5px）时不写内联 `--arrow-x`/`--arrow-y`、走 CSS 居中兜底；写一轴时清另一轴，避免主轴切换后残留；`arrow="false"` 隐藏箭头并清空内联偏移。`arrow-point-at-center` 作为公开属性保留（不移除、不报错），行为与默认一致，文档明确标注「兼容保留，设与不设行为一致」。中英文组件文档「箭头」小节正文改写为真实行为，demo 改为 `bottom-end` 短按钮宽菜单默认跟随示例 + `auto-adjust-overflow="false"` + 兼容属性演示。
 - 边界与不做项：不删除 `arrow-point-at-center`（遵守非 major 不移除公开属性的废弃政策，也不走墓碑流程）；不改 `oas-tooltip` 的箭头口径（其另有 `arrow-position` 的 `center`/`side`/`merge` 三态语义，若需调整另行立项）；不改 `ARROW_PAD` 安全边距常量值；不为让扫描器推断类型而加无运行时意义的 `hasAttr` 假调用（`api-manifest` 按扫描器原生规则保留 `name` 与 `observed`，CEM 类型仍输出 `boolean`）；不改动其它浮层组件既有定位行为。
-- 验收：组件单测覆盖默认 `bottom-end` 投影、居中零内联守卫、视口挤偏跟随、左右夹取边界、token 宽高、属性等价、`arrow` 开关清理、主轴切换清理、各基向交叉轴归属与极窄面板确定性，且桩矩形与组件实算 `style.left`/`style.top` 硬断言一致；新增 `qa-regression/dropdown-arrow.spec.ts` 三引擎真实浏览器几何回归（`bottom-end` 浅/暗、右缘 shift 后 `bottom`、普通居中 `bottom`、`arrow="false"`、RTL `bottom-start`）全过；中英文 `dropdown.md` 与 `api-descriptions` 文案准确且表格经 `api:gen` 生成；`api:check` 中 `oas-dropdown` 零漂移；浅/暗截图人工核对箭头指向与排版；`build`、`typecheck`、`format:check`、`qa:audit:check`、`docs:check`、`llms:check`、`stats:check`、`perf:size` 通过，`CHANGELOG` 落 `[未发布]`（版本号由用户定）。
+- 验收：组件单测覆盖默认 `bottom-end` 投影、居中零内联守卫、视口挤偏跟随、左右夹取边界、token 宽高、属性等价、`arrow` 开关清理、主轴切换清理、各基向交叉轴归属与极窄面板确定性，且桩矩形与组件实算 `style.left`/`style.top` 硬断言一致；新增 `qa-regression/dropdown-arrow.spec.ts` 三引擎真实浏览器几何回归（`bottom-end` 浅/暗、右缘 shift 后 `bottom`、普通居中 `bottom`、`arrow="false"`、RTL `bottom-start`）全过；中英文 `dropdown.md` 与 `api-descriptions` 文案准确且表格经 `api:gen` 生成；`api:check` 中 `oas-dropdown` 零漂移；浅/暗截图人工核对箭头指向与排版；`build`、`typecheck`、`format:check`、`qa:audit:check`、`docs:check`、`llms:check`、`stats:check`、`perf:size` 通过，`CHANGELOG` 落 `[2.7.3]`（版本号由用户定）。
 
 ---
 
-## 未发布：oas-map 数据地图（choropleth）
+## v2.7.3：oas-map 数据地图（choropleth）
 
 - 目标：为统计看板与报表场景补齐数据可视化的地理维度——分区着色地图（choropleth）。与 oas-chart 同族的自研纯 SVG 渲染、零第三方依赖；区划 GeoJSON 与数值序列全部宿主注入（组合组件准入三门槛：数据契约外置——边界数据/业务数值均不内置；模式可裁剪——钻取编排、投影选项、标注层均为独立子路径按需；品类成熟稳定——分区着色是 BI/报表稳定形态）。
 - 形态（一批 MVP，基础链最小闭环）：
@@ -48,7 +48,7 @@
 
 ---
 
-## 未发布：CDN 双形态——cdn.all.js 新增 + v2.8.0 cdn.js 语义翻转（v2.8.0）
+## v2.7.3：CDN 双形态——cdn.all.js 新增 + v2.8.0 cdn.js 语义翻转（v2.8.0）
 
 - 目标：为 CDN 用户提供「全量 / 通用」双形态单文件——**v2.7.3 先行新增 `dist/cdn.all.js`（= 现 cdn.js 全量 11 族，行为等价，纯增量零风险）**，并同期发布 cdn.js 语义翻转迁移预告；**v2.8.0 将 `dist/cdn.js` 语义翻转为通用集**（= 全量 − commerce/workbench/conversation，约 785 KB gzip），全量让位 cdn.all.js。命名取点式变体修饰惯例（单修饰词点分隔）。场景族不自包含（深度依赖 core 族浮层/吐司/按钮），不提供独立场景包。方案选择（B'）：A 不做、B 排期 v2.8.0；已评估 minor 破坏面（npm @2/^2 引用、下游 oas-ui-templates 需同步）并批准单点豁免。
 - 形态：构建侧 `vite.cdn.config.ts` 增 cdn.all 入口（IIFE，与 cdn.js 同管线同 sourcemap 口径）；`perf:size` 为 cdn.all.js 设独立预算档（ceiling 927 KB 同档口径，与 `size.mjs` 现行 `cdn.js` / `cdn.all.js` 的 `limit: 927 * 1024` 一致，`headroomWarn: true` 接 ⑥ 余量预警）；发布物清单、CDN 引入文档、llms/stats 同步；迁移预告已登记（surface package-export，state announced，removeIn 2.8.0，经批准的 minor 单点豁免，见 docs/deprecations.md）。
@@ -57,7 +57,7 @@
 
 ---
 
-## 未发布：SSR 条件 B 类收口 2 件转正（207 白名单，A/B 类可转正清单清零）
+## v2.7.3：SSR 条件 B 类收口 2 件转正（207 白名单，A/B 类可转正清单清零）
 
 - 目标：把仅剩的 2 件「条件可转正」组件按用户授权的三标尺语义决定落地转正（205 → 207）——至此 `not-ssr.ts` 不再存在「可转正」类别，只剩 C 类 50 件（真不能 SSR）与 enhancement 1 件。
 - 形态：① `oas-number-keyboard` = 方案甲（通行做法「服务端确定性 + 客户端增强」）：SSR 渲染段 `isSsrRuntime()` 闸门跳过 `Math.random` 洗牌直出自然序（照 `oas-ecard` 先例），快照逐字节一致；浏览器 upgrade 后 `update()` 真随机洗牌（安全语义 = 每次客户端挂载真随机，SSR 不参与；无 JS 时键盘完整可用）。② `oas-page-loading` = 方案甲（与 `oas-modal` open 直出同构）：核实既有 `mountOverlayPortal` SSR 拒挂守卫已使 open 快照按 `portal="off"` 语义原位直出（`.mask` 留 shadow、不建会话），仅补最小 `hydrate()`（仅 `bind()` 缓存节点引用复用骨架、不含结构校验守卫——该守卫已因预算冲突撤回；open 态与客户端 portal 会话由紧随的 `update()` 同步）。
@@ -66,7 +66,7 @@
 
 ---
 
-## 未发布：SSR 白名单扩批二——表单与交易收尾 12 件转正（205 白名单，A 类清零）
+## v2.7.3：SSR 白名单扩批二——表单与交易收尾 12 件转正（205 白名单，A 类清零）
 
 - 目标：完成 A 类剩余 12 件转正（193 → 205），`not-ssr.ts` 的 A 类（可转正）登记清零——至此不 SSR 清单只剩 B 类 2 件（待语义决定）、C 类 50 件（真不能 SSR）与 enhancement 1 件，白名单覆盖达 205/258。
 - 形态：coupon/sku/filter 只承诺**关闭态**直出（排序栏/触发条/隐藏面板骨架；open 态与 sku 缺省窄屏自动切 popup 不承诺——sku 需显式 `layout="embedded"`）；`time-select` 未传 `start-date` 取服务端本地当天（跨时区须显式传参）；`rolling-text` 承诺静止数字帧（动画升级后接管）；新增共享助手 `packages/ui/src/shared/native-state.ts`（`syncInputValue`/`syncInputChecked`/`syncOptionsSelected`，表单初值内容属性同步单一真源，address/invoice/sku/matrix 复用 TDD 落地）——「表单初值必须经组件 `update()` 同步内容属性」成为新契约（SSR 序列化器反射方案已被实验证伪撤回）；`address`/`invoice` 固定 uid 去自增（shadow 内隔离无全局污染）；`matrix` 顺手修复 roving tabindex 按旧 `input.checked` 计算的首帧错位 bug（改按 `rowValue` 单遍）。
@@ -75,7 +75,7 @@
 
 ---
 
-## 未发布：SSR 白名单扩批一——commerce 12 件 + 布局占位 2 件转正（193 白名单）
+## v2.7.3：SSR 白名单扩批一——commerce 12 件 + 布局占位 2 件转正（193 白名单）
 
 - 目标：把已完成 JSON attribute 双通道 / 纯 attribute 通道核查的 14 件组件转正进 `@oas-ui/ssr` 白名单（179 → 193），兑现「SSR 开箱即用」承诺的 commerce 首屏场景（无 JS 可见价格/卡片/表单初值）。
 - 形态：`packages/ssr/src/index.ts` WHITELIST + TAG_ENTRY 同步 14 项；新增 opt-in `ssrNestedShadowTags` 序列化器（5 件 shadow 内嵌 `oas-price` 的宿主按显式名单输出嵌套 DSD——未声明名单的既有 179 件走原 `innerHTML` 路径字节零漂移）；14 件各补最小 `hydrate()` 覆写（校验骨架 + `bind()`，行子树由 `update()` 物化，`oas-upload` 同构）；`oas-cart`/`oas-ecard` 同步原生 `checked`/`value` 属性（无 JS 初值准确）；`oas-ecard` 按 `oas-radio-group`/`oas-segmented` 先例用 `isSsrRuntime()` 闸门使 SSR 快照不写 radio `name`、升级后补写恢复原生互斥。
@@ -84,7 +84,7 @@
 
 ---
 
-## 未发布：内置图标增补——主题切换三件套（sun / moon / monitor）
+## v2.7.3：内置图标增补——主题切换三件套（sun / moon / monitor）
 
 - 目标：`@oas-ui/icons` 内置集（现 54 个 → 57）补齐主题开关场景的标准三态图标——`sun`（浅色）/ `moon`（暗色）/ `monitor`（跟随系统，对应 config-provider `theme="system"`），使宿主做三态主题切换不必自绘 SVG。全部原创 path，风格对齐既有集（16 网格、`currentColor` 着色；`sun`/`monitor` 为单描边 1.5、`fill="none"`、round 连接，`moon` 为实心 `fill="currentColor"`）。
 - 形态：三个新 SVG 源文件（`svg/sun.svg` / `svg/moon.svg` / `svg/monitor.svg`）经 `generate` 生成 `src/icons/{sun,moon,monitor}.ts` + barrel 导出 + `iconRegistry` 登记（kebab 名）+ `iconNames` + `IconName` 类型自动扩（总计 54 → 57）。几何定稿：`sun` 为 `cx=8 cy=8 r=3.2` 圆 + 内径 4.9 / 外径 6.6 的 45° 均布 8 短射线（单 path 8 段 M…L，round linecap）；`moon` 为双弧单 path 实心月牙（`fill="currentColor"`，由外弧 `A6.4 6.4 0 1 0` + 内弧 `A5.6 5.6 0 0 1` 绕中心 `(8,8)` 斜置 40°，弧半径与 large-arc/sweep flags 不变、端点按旋转公式重算：角端点 `(11.6,2.4)`/`(11.6,13.6)` → `(14.36,6.02)`/`(7.16,14.60)`，双角连线相对竖直向右上倾 40°，`Z` 闭合；沿 40° 倾斜对称轴两交点相对 `(8,8)` 投影 t≈-5.90/-2.00、沿轴厚度约 3.9（旋转保距），bbox 约 12.4×12.7 落在 16 网格内，qa-regression 以 `getPointAtLength` 沿倾斜对称轴采样锁内凹厚度与斜置姿态防退化为圆环/透镜）；`monitor` 为圆角矩形屏（(2,2.5)–(14,10.5)，rx=1.5，4 圆角弧）+ 支架 `M8 10.5 V12.8` 与底座 `M5.5 13.8 H10.5`。oas-icon `name` 属性即刻可用；文档 icon 页内置集画廊随 `iconNames` 自动带出，中英文 icon 页名称清单一并补三项。
@@ -93,7 +93,7 @@
 
 ---
 
-## 未发布：oas-sidenav 站点导航链接树
+## v2.7.3：oas-sidenav 站点导航链接树
 
 - 目标：为站点/文档站场景补齐**链接导航树**组件——分组可折叠、当前页高亮、无 JS 可用的侧边导航。采用 Light-DOM 增强型终态架构：组件直接 `extends HTMLElement`（无 Shadow DOM），服务端由组件包导出的纯渲染函数 `renderSidenavHtml` + `renderSidenavStyleTag` 直出语义 DOM（裸 Node 可执行），浏览器加载后原位接管已有 DOM（节点身份不变、不重建）；纯 CSR 空标签用法复用同一模板，SSR 与 CSR 结构完全一致。
 - 形态：
@@ -108,7 +108,7 @@
 
 ---
 
-## 未发布：theme-editor 降按需（族包自包含语义收窄）
+## v2.7.3：theme-editor 降按需（族包自包含语义收窄）
 
 - 目标：CDN 族包瘦身——「框架级三件」中的 theme-editor（运行时主题调参面板，每族内联约 7.4 KB gzip）自 10 个非 framework 族包移除，仅保留 framework 族与 `@oas-ui/ui/framework/theme-editor` 子路径按需引入；i18n 与 config-provider/app 为运行时必需，维持框架级内联不变。
 - 形态：10 个非 framework 族入口（basic/commerce/conversation/data/feedback/form/layout/navigation/overlay/workbench）移除 `framework/theme-editor` import；族构成断言（families.test.ts）同步；deprecations 台账登记行为变更；组件文档与 CDN 指南（中英）补「theme-editor 需经 framework 族或子路径显式引入」。

@@ -1,6 +1,6 @@
 # Changelog
 
-## [未发布]
+## [2.7.3] - 2026-12-29
 
 - **fix(dropdown)：hover 抑制改「时间盒 + 原面板矩形」双判定——根治 Esc 后 hover 重开的引擎事件时序死锁（run 3071 webkit-4 红）**：原 suppress 仅靠面板 mouseleave 清除，webkit 未合成 enter 时无 leave → 抑制永久卡死重开永不发生；纯时间盒方案经 CPU 满载探针实证会被晚到合成 mouseenter（携带真实面板内坐标）打穿致菜单原地重开——最终双判定：指针在原面板矩形内继续拦截（不论时延），出矩形且过 hover-hide-delay 即过期放行；不新增定时器，复用既有 hover-delay 常量与清理路径；3 条可控时钟单测 + webkit 16 核满载 ×3 首过实证。附 table 分页条 landmark 用例 firefox 挂载超时 5s→15s（runner 饥饿第三起实证）
 
