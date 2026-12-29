@@ -10,7 +10,6 @@
 
 - **test(anchor)：平滑滚动动画用例轮询化硬化——修 CI 共享 runner 高负载红（run 3061 红因之三）**：根因为测试虚拟时钟基线早于组件 startTime（其间 mount/定位等真实开销在负载下形成 15~50ms 偏移），固定帧数泵帧后插值进度近乎 0、cubic 前段舍入为 0-1px；「等待达成」类断言改 expect.poll 泵帧轮询（期望值逐字不变）、「打断即停」类即时语义保留同步（断言不变弱），20 轮 CPU 满载压测 0 失败
 
-
 - **test(gantt)：资源冲突性能闸负载自适应硬化——根治共享 runner 高负载下的墙钟比值误红（CI run 3061 红因之二）**：两万任务 min-of-5 增长比闸在 CPU 超订下大小窗口非对称拉伸（small ~2ms 可挑出未打断样本、large ~23ms 必叠时间片尾巴），比值虚高与算法无关（实测 CI 25.8× 对应拉伸 2.1×，真 O(n²) ~40×+）。改法：500 任务×20 次/批校准探针取 min-of-3 得慢速因子（基线 7.5ms 本机实测留余量，防「探针报轻载、大窗已爆」漏判）；比值阈值 20×√因子（factor=2→28.3、3→34.6 均仍 <40 抓得住 O(n²)，线性会追平信号故弃）；因子 ≥5 跳过比值闸但灾难兜底 600ms×因子强制在线；非法校准读数回退 factor=1 防假绿。新增注入式分支单测（正常/中度/极慢/NaN 四分支）+ 3 处变异验证全抓红，10 连跑 0 失败
 
 - **fix(test)：sidenav 子进程测试缺则自构建——修 CI 三 job `pnpm test` 红（fresh checkout 产物依赖）**：`render.test.ts` 的独立 Node 子进程用例直接 import 真实 dist（icons runtime + ui render + core escape），本地 dev watch 使产物恒在故永不触发；CI test 先于 build 且 fresh 检出无 dist 必红。修法：beforeAll 缺产物（或 FORCE_BUILD 门控）时自构建——ui/core 缺走 `pnpm -r --filter @oas-ui/ui... build`（与 predev 同拓扑过滤器，一次含 core/icons/i18n；单跑 ui build 在全新检出闭环不了有实证），仅 icons 缺走 icons build；构建后复检 fail loud；产物已齐零开销。9 条分支用例 + 假 pnpm 端到端 hook 验证（Node 24/26 双版本 6 场景全过），全量单测 17,490 绿
