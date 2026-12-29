@@ -1927,9 +1927,10 @@ describe('computeResourceConflicts 扫描线等价性与性能（千级任务防
    *    min-of-3 极易完全逃逸 CPU 抢占（测出 factor≈1），而 ~23ms 的 large 窗口在同一负载下却次次被抢占拉长，
    *    导致「探针说很轻载、实际比值已爆」的漏判。~6.5ms 批次既保留几百任务同函数口径，又抗抖动且更接近 large 窗口的抢占统计。
    *
-   * 2) 慢速因子 factor = calibrationMs / PERF_CALIBRATION_BASELINE_MS（基线 7.5ms，较空载实测上沿预留 ~10% 余量，
-   *    保证空载/轻载机器 factor ≤ 1）。scale = max(1, factor) 作为统一放宽倍率：factor ≤ 1 时 scale 恒为 1，
-   *    比值阈值严格为原值 20、灾难上限严格为原值 600ms（空载/轻载行为与旧版逐字节一致）。
+   * 2) 慢速因子 factor = calibrationMs / PERF_CALIBRATION_BASELINE_MS（基线 7.5ms，较本机空载实测上沿预留 ~10% 余量，
+   *    使校准批次 ≤ 7.5ms 的基线机在空载/轻载下落在 factor ≤ 1 区间；校准更慢的机器 factor > 1 时同样进入缩放，
+   *    不承诺任意硬件空载 factor 都 ≤ 1）。scale = max(1, factor) 作为统一放宽倍率：factor ≤ 1 时 scale 恒为 1，
+   *    比值阈值严格为原值 20、灾难上限严格为原值 600ms（factor ≤ 1 时行为与旧版一致）。
    *
    * 3) 比值上限公式：ratioLimit = 20 × sqrt(scale)（在 factor ≥ 5 跳过比值闸的边界内生效）。
    *    推导与为什么选 sqrt 而非线性：

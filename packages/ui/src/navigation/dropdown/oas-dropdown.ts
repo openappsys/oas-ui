@@ -1017,7 +1017,8 @@ export class OASDropdown extends OASElement {
       this.openedByHover = false
       this.focusOnOpen = false
       if (this.wasOpen) {
-        // 真实由开到关：抑制指针仍在原面板区域内的合成 mouseenter 重开（退场 hidden 前先快照面板矩形）
+        // 真实由开到关：置位重开抑制（原面板矩形内持续拦截；指针出矩形后覆盖 hover-hide-delay 宽限窗，超时放行；
+        // 离开宿主/面板联合区也会经 onHoverLeave/onPanelLeave 提前清除——退场 hidden 前先快照面板矩形）
         this.hoverSuppress = true
         this.hoverSuppressAt = Date.now()
         const rect = this.anchorEl?.getBoundingClientRect()

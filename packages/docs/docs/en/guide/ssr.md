@@ -34,8 +34,9 @@ Shipped capabilities:
   (see "Server rendering").
 - True hydration: on upgrade the component detects the DSD snapshot fingerprint,
   skips the shadow rebuild, and only caches nodes, binds events, plus runs
-  incremental `update()`. If the snapshot structure mismatches, it falls back to
-  a full re-render (correctness first).
+  incremental `update()`. If the fingerprint version attribute (`data-oas-ssr-v`)
+  is missing or differs from the runtime `SSR_SNAPSHOT_VERSION`, or the snapshot
+  structure mismatches, it falls back to a full re-render (correctness first).
 - A declarative data channel for data components: table / tree / select /
   transfer / toggle-group take `columns` / `data` / `options` / `items` through
   the JSON attribute channel (property assignment reflects to the attribute in
@@ -96,10 +97,14 @@ Shipped capabilities:
   `<OasRegistry>` client registration bootstrap (see "Nuxt (recommended)" /
   "Next.js (recommended)" below).
 
-Whitelisted components can be rendered on the server directly; the rest keep the
-"client-only" approach below. Components outside the whitelist are intentionally
-excluded (imperative APIs, dev tools, host-controlled overlays, etc.), not
-unfinished work.
+The **207 whitelisted tags** render on the server directly through `renderToString`
+from `@oas-ui/ssr`. Outside the DSD whitelist are **51 settled non-DSD entries**
+(category-A and category-B promotion candidates are both 0): 50 category-C entries
+plus **1 `enhancement` entry (`oas-sidenav`)**. `oas-sidenav` is **not** client-only
+— it server-renders via its own pure Light DOM render export and is taken over in
+place on the client; it simply does not go through DSD `renderToString` (calling it
+throws a non-whitelist error). See "Whitelist and boundaries" below for the full
+breakdown of the remaining entries.
 
 ### Vue (Nuxt / Vite SSR)
 
@@ -206,12 +211,25 @@ for the rendering itself.
 > should reach the browser through the SSR output stream (the server-rendered
 > HTML response).
 >
-> Process-level side effect: on first call the renderer installs happy-dom's
-> `document` / `customElements` / `HTMLElement` and other globals onto
-> `globalThis` (required for component class evaluation and registration). If
-> your Node process uses another global DOM solution (other SSR libraries, test
-> framework environments), evaluate coexistence first — the renderer throws a
-> clear error when globals cannot be installed.
+> **Global scope (counted scope with two modes)**: `renderToString` manages render
+> globals through a refcounted state shared across module copies (`Symbol.for` key)
+> and keeps one environment active until all in-flight concurrent renders settle
+> and the count returns to 0: ① **Self-built mode** (bare Node with `window` /
+> `document` / `customElements` / `HTMLElement` all absent): reuses a process-level
+> happy-dom `Window` singleton, installs 17 globals onto `globalThis` (including
+> same-realm `Event` / `CustomEvent` / `navigator`), and restores the original
+> property descriptors exactly when the count hits 0. ② **Adoption mode** (any of
+> those 4 DOM core globals already exists, e.g. a host happy-dom / jsdom test
+> environment or a partial DOM): **does not replace existing host globals or the
+> host `customElements` registry identity** (so SSR and concurrent client dynamic
+> imports stay in one registry); it fills only missing globals from the host's own
+> Window realm and temporarily sets `window.__OAS_SSR__` (restored from its
+> original descriptor on exit). Only globals actually installed by the scope are
+> restored. If no valid `document` / `customElements` target can be provided, the
+> renderer throws a clear error rather than mixing in a self-built Window. Even
+> with counted restoration and adoption, bare-Node servers (such as Nitro)
+> temporarily hold DOM globals during the in-flight render window — the worker
+> isolation rule for sharing a process with Vue SSR still applies (warning below).
 >
 > **`locale` values**: `RenderLocale` is the built-in subset `zh-CN` / `zh-Hant` /
 > `en` / `ja` / `ko` / `de` / `fr` / `es` / `pt` (alias of `pt-BR`) / `pt-BR` /
@@ -436,7 +454,7 @@ import '@oas-ui/ui' // then: register components; upgrade reuses the DSD snapsho
 ```
 
 ::: warning Worker isolation is not optional (this integration is the poisoning trigger)
-The first `renderOasToString` call mounts a happy-dom DOM shim onto `globalThis`. This integration renders DSD inside the same Nitro process — if that process also serves Vue pages and the shim lands before the **first Vue page render**, vue-router's `isBrowser` (fixed at module first evaluation) misdetects a browser environment: every subsequent Vue page fails with 500 `history is not defined` (still reproduced on Nuxt 4.7; a process whose first render is a Vue page is immune). Production traffic makes the first request uncontrollable — **run DSD rendering in a worker / subprocess / separate service** (the fixture's `server/dsd-worker.mjs` is the complete reference); a process serving only DSD fragment routes is exempt. Also note: the DSD page's client script is a separate chunk, so the component library loads twice when Vue pages coexist.
+In bare-Node Nitro, `renderOasToString` installs a happy-dom DOM shim onto `globalThis` for the **render scope window** (restored once all in-flight concurrent renders settle; no process-level residue afterwards). If that same process also serves Vue pages and a Vue page module (such as `vue-router`) is **first evaluated while a DSD render is still in flight**, `vue-router`'s `isBrowser` (fixed at module first evaluation) misdetects a browser environment: every subsequent Vue page fails with 500 `history is not defined` (still reproduced on Nuxt 4.7; only modules evaluated outside every render window avoid the race, which production traffic cannot guarantee). **Run DSD rendering in a worker / subprocess / separate service** (the fixture's `server/dsd-worker.mjs` is the complete reference); a process serving only DSD fragment routes is exempt. Also note: the DSD page's client script is a separate chunk, so the component library loads twice when Vue pages coexist.
 :::
 
 Other production notes (the repo's `packages/ssr/fixtures/nuxt` fixture is the
@@ -629,15 +647,17 @@ into the SSR output stream and the browser parser attaches the DSD templates.
 
 ### Caching and concurrency (host-side recipes)
 
-- **Output is safely cacheable**: `renderToString` output is a
-  deterministic function of its inputs (guarded byte-for-byte by the
-  full-whitelist snapshot determinism gate), so same-source fragment or
-  full-page caching never serves stale-wrong HTML. A cache key must
-  include at least: tag + a normalized attribute sequence (attribute
-  order affects output bytes — use the serialization order or a
-  normalized sort) + light DOM + the **effective locale** + the snapshot
-  version (the output embeds `data-oas-ssr-v`, so stale entries from an
-  upgraded library are detectable).
+- **Output is safely cacheable (under fixed environment and clock)**: for the same
+  environment inputs (locale, `TZ`, icon registry, locale-pack message overlays)
+  and clock instant, `renderToString` output is deterministic
+  (`whitelist-determinism.test.ts` renders every whitelist tag twice back-to-back
+  with sample attributes and compares bytes to catch self-incrementing IDs). Caching
+  under those fixed conditions never serves cross-request polluted HTML. A cache
+  key must include at least: tag + a normalized attribute sequence (attribute
+  order affects output bytes — use the serialization order or a normalized sort),
+  light DOM, the **effective locale**, and the snapshot version (the output embeds
+  `data-oas-ssr-v`) — handle time-dependent components per the rule below (or do
+  not cache them).
 - **Host-side memoization**: nested DSD is serialized in a single pass (each
   child component's shadow is serialized once) and the renderer stays a
   stateless pure function; for high-concurrency or large-fragment workloads,
@@ -692,6 +712,8 @@ into the SSR output stream and the browser parser attaches the DSD templates.
 
 ### Whitelist and boundaries
 
+- **Current settled totals (v2.7.3)**: 258 component tags = 207 DSD-whitelisted + 51 `NOT_SSR` (category A: **0**, category B: **0**; 50 category-C settled + 1 `enhancement`). Numbers such as `179 / 193 / 205` and `65 / 53` in the batch notes below are historical mid-rollout snapshots — always use **207 + 51** for current coverage.
+- **⚠️ Known bare-Node SSR defect in v2.7.3 (`<oas-button>` inside `slotHTML` as trigger) — verified workaround**: isolated bare-Node runs confirm all 207 whitelist tags render successfully with `slotHTML=""` (both minimal and sample attributes). **However**, passing a slotted **`<oas-button>` trigger** to `oas-dropdown` / `oas-popconfirm` / `oas-popover` / `oas-tooltip` (e.g. `renderToString('oas-dropdown', { items }, '<oas-button type="primary">Open</oas-button>')`) throws `TypeError: Value of "this" must be of type EventTarget` on the first render. Root cause: `shim.ts` installs 17 globals and omits `EventTarget`, so global `EventTarget.prototype.addEventListener` is Node's native brand-checked method while element instances belong to happy-dom; `oas-button`'s `patchEventListener` (`oas-button.ts:992`) captures global `EventTarget.prototype.addEventListener`, and the parent's `bind()` calls it on the slotted button (e.g. `oas-dropdown.ts:380` calling `bindCoarseTap(this.anchor, …)`). Existing gates miss it because the determinism gate hardcodes `slotHTML=''` and unit tests run in a happy-dom environment where global `EventTarget` matches. **Verified workaround today**: in bare-Node SSR pass a **native `<button type="button">` (or `<span>`)** as the slotted trigger for these four components (all four verified succeeding, byte-identical across repeated renders, with DSD templates and `aria-expanded`/`aria-controls`/`aria-haspopup` synced), or render in a host DOM environment with a matching `EventTarget`. Maintainer fix direction: add `'EventTarget'` to the shim `GLOBALS` (in a test-only probe, pointing `globalThis.EventTarget` at happy-dom `Window.EventTarget` turned all 5 failing cases green with byte-identical repeated output), make `patchEventListener` read the method from the element's own prototype chain, and add `@vitest-environment node` non-empty-`slotHTML` regressions.
 - Whitelist (pure-presentation components, declarative-data components, the layout-measuring pilot, form components, feedback components, data-display components, navigation/layout components, pure-presentation and framework-container components, navigation additions (app-bar app bar + stepper step panel), the highlight text-highlight component, backfill batch (scheduler / gantt / barcode / resource data components), backfill batch 2 (form wrap-up knob / questionnaire, the five conversation components, and the workbench widget family), oas-kanban (data family), the final nine-component batch (remaining conversation / form / feedback / data / navigation standalone components), the data map (oas-map), and the commerce/layout batch (12 commerce components + 2 layout placeholders), and the final transaction/form/utility batch (12 components, clearing the remaining category-A candidates), and the category-B wrap-up batch (2 components clearing all remaining category-B candidates) — 207 tags in total):
   `oas-button`, `oas-tag`, `oas-tag-group`, `oas-compact`, `oas-empty`, `oas-divider`, `oas-text`, `oas-title`, `oas-paragraph`, `oas-table`, `oas-kanban`, `oas-affix`, `oas-ellipsis`, `oas-scroll-area`, `oas-tree`, `oas-select`, `oas-input`, `oas-textarea`, `oas-checkbox`, `oas-checkbox-group`, `oas-radio`, `oas-radio-group`, `oas-switch`, `oas-slider`, `oas-input-number`, `oas-rate`, `oas-auto-complete`, `oas-combobox`, `oas-cascader`, `oas-tree-select`, `oas-mentions`, `oas-date-picker`, `oas-time-picker`, `oas-calendar`, `oas-upload`, `oas-transfer`, `oas-color-picker`, `oas-toggle-button`, `oas-toggle-group`, `oas-pin-input`, `oas-dynamic-input`, `oas-dynamic-tags`, `oas-editable`, `oas-form`, `oas-form-item`, `oas-form-list`, `oas-array-table`, `oas-alert`, `oas-progress`, `oas-spin`, `oas-skeleton`, `oas-skeleton-item`, `oas-result`, `oas-backdrop`, `oas-modal`, `oas-drawer`, `oas-popconfirm`, `oas-card`, `oas-avatar`, `oas-avatar-group`, `oas-image`, `oas-qrcode`, `oas-watermark`, `oas-collapse`, `oas-collapse-item`, `oas-collapsible`, `oas-descriptions`, `oas-descriptions-item`, `oas-timeline`, `oas-timeline-item`, `oas-list`, `oas-list-item`, `oas-carousel`, `oas-statistic`, `oas-countdown`, `oas-relative-time`, `oas-chart`, `oas-code`, `oas-equation`, `oas-log`, `oas-masonry`, `oas-comment`, `oas-marquee`, `oas-number-animation`, `oas-gradient-text`, `oas-aspect-ratio`, `oas-virtual-list`, `oas-json-viewer`, `oas-diff-viewer`, `oas-tabs`, `oas-tab-panel`, `oas-bottom-navigation`, `oas-pagination`, `oas-steps`, `oas-segmented`, `oas-breadcrumb`, `oas-anchor`, `oas-back-top`, `oas-menu`, `oas-dropdown`, `oas-context-menu`, `oas-menubar`, `oas-navigation-menu`, `oas-toolbar`, `oas-scope-bar`, `oas-command`, `oas-tour`, `oas-hover-card`, `oas-splitter`, `oas-flex`, `oas-page-header`, `oas-float-button`, `oas-speed-dial`, `oas-layout`, `oas-header`, `oas-sider`, `oas-content`, `oas-footer`, `oas-sidebar`, `oas-container`, `oas-grid`, `oas-grid-item`, `oas-badge`, `oas-button-group`, `oas-icon`, `oas-kbd`, `oas-label`, `oas-link`, `oas-space`, `oas-visually-hidden`, `oas-tooltip`, `oas-popover`, `oas-config-provider`, `oas-app`, `oas-app-bar`, `oas-stepper`, `oas-stepper-panel`, `oas-highlight`, `oas-scheduler`, `oas-gantt`, `oas-barcode`, `oas-resource`, `oas-knob`, `oas-questionnaire`, `oas-bubble`, `oas-attachment`, `oas-attachment-group`, `oas-citation`, `oas-message-scroller`, `oas-marker`, `oas-message-row`, `oas-prompt-input`, `oas-titlebar`, `oas-traffic-lights`, `oas-statusbar`, `oas-statusbar-item`, `oas-inspector`, `oas-inspector-tabs`, `oas-inspector-section`, `oas-inspector-row`, `oas-action-bar`, `oas-action-bar-button`, `oas-action-bar-well`, `oas-statistic-well`, `oas-task-progress-well`, `oas-transport-well`, `oas-music-well`, `oas-message-actions`, `oas-tool-call`, `oas-swatch`, `oas-picker`, `oas-pull-refresh`, `oas-notice-bar`, `oas-image-group`, `oas-swipe-cell`, `oas-index-bar`, `oas-floating-panel`, `oas-schema-form`, `oas-map`, `oas-price`, `oas-submit-bar`, `oas-product-card`, `oas-member-card`, `oas-safe-area`, `oas-status-bar`, `oas-cart`, `oas-goods-list`, `oas-order-list`, `oas-order-card`, `oas-category`, `oas-ecard`, `oas-logistics`, `oas-goods-action`, `oas-coupon`, `oas-sku`, `oas-filter`, `oas-address`, `oas-invoice`, `oas-time-select`, `oas-matrix`, `oas-rank`, `oas-chips-input`, `oas-code-button`, `oas-search-bar`, `oas-rolling-text`, `oas-number-keyboard`, `oas-page-loading`.
 - Calling `renderToString` with a non-whitelisted tag throws an explicit error;
@@ -716,17 +738,40 @@ into the SSR output stream and the browser parser attaches the DSD templates.
 - `oas-theme-editor` (a dev-tool component, a theme-editing panel for
   development) has little SSR value — it stays out of the whitelist and remains
   client-only.
-- Other non-whitelisted components: (1) sub-components (e.g. `oas-menu-item` /
-  `oas-dropdown-group` / `oas-toolbar-toggle`) are carried by their parent —
-  `renderToString` ignores nested non-whitelisted tags, so they need no separate
-  entry; `oas-swatch-group` remains listed as a sub-component (group selection
-  semantics); (2) the host-controlled overlay container `oas-bottom-sheet` above
-  stays client-only; (3) all other standalone components are now covered,
-  including `oas-index-bar` / `oas-picker` / `oas-pull-refresh` /
-  `oas-notice-bar` / `oas-swipe-cell` / `oas-swatch` / `oas-image-group` /
-  `oas-message-actions` / `oas-tool-call`. Coverage is guarded by
-  `packages/ssr/src/whitelist-coverage.test.ts`: a new component that is neither
-  whitelisted nor listed as intentionally non-SSR turns the gate red.
+- **Category-C breakdown (1 of 2) — 31 subcomponents + 5 imperative tags**:
+  (1) 31 `subcomponent` tags (e.g. `oas-menu-item` / `oas-dropdown-item` /
+  `oas-dropdown-group` / `oas-toolbar-toggle`, plus `oas-swatch-group`): no
+  standalone top-level `renderToString` entry (calling it at top level throws as
+  non-whitelisted) — designed to be carried by parent components. Nested in light
+  DOM, DSD wrapping follows **whether the child is upgraded with a non-empty
+  `shadowRoot`**, not a strict whitelist filter: subcomponents registered as a
+  side effect of a loaded directory entry (verified `<oas-menu-item>` inside
+  `oas-menu`) **do** emit a nested `<template>` with their own fingerprint meta;
+  only non-upgraded / shadowless children stay as plain markup. On upgrade,
+  children without a `hydrate()` override safely fall back to a full `render()`.
+  (2) Five
+  `imperative` custom-element tags: `oas-message` / `oas-notification` /
+  `oas-toast` / `oas-snackbar` / `oas-loading-bar`, created dynamically by JS
+  APIs. `confirm()` is likewise a client-side imperative function reusing the
+  whitelisted `oas-modal` tag, not a separate custom-element tag.
+- **Category-C breakdown (2 of 2) — 1 dev tool + 10 `client-only` + 3 `pending`-labelled settled items**:
+  the single `dev-tool` is `oas-theme-editor`. The 10 `client-only` tags are
+  `oas-bottom-sheet` (the host-controlled overlay container whose `passive`
+  passthrough boundary above still applies), `oas-scanner` / `oas-signature` /
+  `oas-image-picker` / `oas-image-cropper` / `oas-share-sheet` / `oas-curtain` /
+  `oas-drag` / `oas-offline` / `oas-barrage` (host-controlled overlays, or
+  components fundamentally tied to browser runtime capabilities such as camera,
+  canvas, local files, or element references — per-item reasons in the `note`
+  fields of `packages/ssr/src/not-ssr.ts`). In addition, **3 standalone entries
+  carry `reason: 'pending'` in source yet are settled in category C**:
+  `oas-password-strength` (`for` points to a runtime password-input DOM
+  reference and `scoreFn` is a function handle), `oas-map-drill` (`loadLevel`
+  function property), and `oas-map-points` (`map` element-reference property).
+  They are **not** backlog items awaiting promotion — category A/B candidate
+  lists are both 0. The 51 non-DSD entries equal 31 + 5 + 1 + 10 + 3 (= 50 category-C)
+  plus the 1 `enhancement` entry below. Coverage is guarded by
+  `packages/ssr/src/whitelist-coverage.test.ts` and `scripts/ssr/matrix.mjs`:
+  a new component that is neither whitelisted nor in `NOT_SSR` turns the gate red.
 - `oas-table` / `oas-tree` / `oas-select` / `oas-transfer` / `oas-toggle-group`
   take `columns` / `data` / `options` / `items` through the JSON attribute
   channel (property assignment reflects to the attribute; invalid JSON falls
@@ -745,8 +790,9 @@ into the SSR output stream and the browser parser attaches the DSD templates.
   the shadow). `oas-map-drill` (`loadLevel` is a function handle and cannot be
   serialized) and `oas-map-points` (`map` is an element-reference attribute
   with no bound object in the snapshot; its SSR form is an empty layer that is
-  repositioned via `oas-map-render` after hydration) remain registered as
-  intentionally non-SSR (pending).
+  repositioned via `oas-map-render` after hydration) belong to the settled
+  category-C group in `NOT_SSR` (their source `reason` label is `'pending'`, but
+  they are settled non-SSR items, not backlog work).
 - Commerce and layout placeholder batch (14 components: `oas-price`,
   `oas-submit-bar`, `oas-product-card`, `oas-member-card`, `oas-cart`,
   `oas-goods-list`, `oas-order-list`, `oas-order-card`, `oas-category`,
@@ -775,11 +821,16 @@ into the SSR output stream and the browser parser attaches the DSD templates.
   `oas-filter`, `oas-address`, `oas-invoice`, `oas-time-select`, `oas-matrix`,
   `oas-rank`, `oas-chips-input`, `oas-code-button`, `oas-search-bar`,
   `oas-rolling-text` — clearing all remaining category-A `NOT_SSR` candidates,
-  which drops from 12 to 0 and `NOT_SSR` from 65 to 53 items): all support real
-  `hydrate()` and deterministic synchronous rendering. Boundaries: `coupon`
-  (list mode) and `filter` only promise the **closed state** (visible trigger /
-  sort bar / selected badge & chips; overlay and panel skeletons stay `hidden`,
-  no portal session; open-state SSR is not promised). `sku` only promises the
+  which drops from 12 to 0 and `NOT_SSR` from 65 to 53 items at that stage — current
+  total is 51 as noted above): all support real `hydrate()` and deterministic
+  synchronous rendering. Boundaries: `coupon` (list mode) only promises the
+  **closed state** (visible trigger button with default label plus the hidden
+  list overlay skeleton `hidden`, no portal session; list selection is
+  interaction-only in-memory state with no attribute preselection channel —
+  `selected` is a card marker only and does not select list items; open-state SSR
+  is not promised). `filter` likewise only promises the **closed state** (visible
+  trigger / sort bar with hidden overlay and panel skeletons `hidden`, no portal
+  session; open-state SSR is not promised). `sku` only promises the
   explicit `layout="embedded"` form (embedded SKU panel with nested `oas-price`
   DSD; `layout="popup"` moves into a non-whitelisted `bottom-sheet` and is not
   promised). `time-select` renders an explicit `start-date` anchor directly; when
@@ -819,6 +870,49 @@ into the SSR output stream and the browser parser attaches the DSD templates.
   hosts. Embedded mixed-page fixtures use explicit `portal="off"`
   (transparent mask variable and pointer-events disabled) so a full-screen
   mask never covers sibling components on the test page.
+**Enhancement SSR mode (1 entry, non-DSD): `oas-sidenav`** — the only non-DSD entry
+that **can** server-render, so "not in the DSD whitelist" does not mean
+"client-only". On the server in bare Node, use the pure render export
+`renderSidenavHtml` (returns the inner `<nav>` subtree only) and
+`renderSidenavStyleTag()` (returns a `<style data-oas-sidenav-style>` tag) from
+`@oas-ui/ui/navigation/sidenav/render`, and wrap the inner markup in an
+`<oas-sidenav>` host carrying matching `items` / `value` / `expanded` / `label`
+attributes. Once the client loads `@oas-ui/ui/navigation/sidenav` (or the full
+entry), it compares `data-items-sig` and takes over in place — when signatures
+match it **does not rebuild DOM** and node identity is preserved. Calling
+`renderToString('oas-sidenav', …)` throws a non-whitelist error:
+
+```ts
+import { renderSidenavHtml, renderSidenavStyleTag, type SidenavItem } from '@oas-ui/ui/navigation/sidenav/render'
+
+declare const items: SidenavItem[]
+declare const expanded: string[]
+
+const label = 'Documentation'
+const jsonAttr = (value: unknown) => JSON.stringify(value).replace(/'/g, '&#39;')
+const inner = renderSidenavHtml({ items, value: '/en/guide/getting-started', expanded, idPrefix: 'docs-nav', label })
+const html =
+  renderSidenavStyleTag() +
+  `<oas-sidenav label="${label}" items='${jsonAttr(items)}' value="/en/guide/getting-started" expanded='${jsonAttr(expanded)}'>${inner}</oas-sidenav>`
+void html
+// Send html as raw HTML in the server response stream (do not expect v-html / innerHTML to attach DSD); hydration takes over on upgrade
+```
+
+Two easy-to-miss details: ① **Register item icons on the server first** — the
+`render` subpath alone only guarantees `chevron-down` and deliberately avoids
+pulling in the full icon set. If `items` use `icon` names, run
+`import '@oas-ui/icons/register'` (or targeted `registerIcon` calls) **before**
+`renderSidenavHtml` on the server. Because `data-items-sig` hashes only items and
+the id prefix (not icon-registry state), an SSR tree missing item icons still has
+a matching signature on the client, so upgrade keeps the SSR DOM as-is and does
+not fill the missing icons. ② **Keep `label` identical on both ends** — pass the
+same value to `<oas-sidenav label="…">` and `renderSidenavHtml({ label })` (omit
+on both to use the default `'Site navigation'`); otherwise `syncLabel` on upgrade
+resets the SSR `aria-label` to the default label. Use `jsonAttr` above to escape
+`'` inside single-quoted JSON attributes. Pure CSR from an empty
+`<oas-sidenav items="…">` also renders the same template on first connection
+(item icons are looked up from the client icon registry).
+
 - Form components: dropdown-panel components (auto-complete / combobox /
   cascader / tree-select / mentions / date-picker / time-picker / color-picker)
   snapshot the closed state (the panel skeleton carries no popup content; the
@@ -860,18 +954,23 @@ into the SSR output stream and the browser parser attaches the DSD templates.
   positioning is computed only when triggered); config-provider / app snapshot
   the subtree as-is with their container attributes in place, with nested
   children covered by the nested recursive serialization.
-- Nested recursive serialization: whitelisted child components upgraded in the
-  light DOM (form > form-item > oas-input, tabs > tab-panel,
-  descriptions > descriptions-item, layout > sider/header, grid > grid-item,
-  timeline > timeline-item, etc.) are recursively wrapped into nested
-  `<template shadowrootmode="open">` blocks (including the child fingerprint)
-  inserted at the start of each child's content — child shadow content (label
-  text, etc.) is visible without JS, and both parent and child go through true
-  hydration by fingerprint after upgrade. Child tags are loaded on demand before
-  rendering (non-whitelisted children are left as raw markup); the light DOM
-  part is emitted from a live serialization taken after component sync, so
-  component light-DOM sync (e.g. tabs hiding inactive panels, collapse open
-  state) is preserved.
+- Nested recursive serialization: light-DOM child elements that are **upgraded
+  and have a non-empty `shadowRoot`** are wrapped into nested
+  `<template shadowrootmode="open">` blocks (with `data-oas-ssr` and `data-oas-ssr-v`
+  fingerprint meta) at the start of their content. Preloading (`ensureNestedTags`)
+  only preloads `WHITELIST` tags found in `slotHTML`, but loading a parent's
+  directory entry also registers same-directory non-whitelist sibling tags (in
+  an isolated bare-Node run, `<oas-menu-item>` inside `oas-menu` was registered by
+  the menu directory entry, upgraded, and emitted as nested DSD). Unregistered /
+  non-upgraded children without a `shadowRoot` are emitted as normal open/close
+  tags + light DOM (no DSD `<template>`); `<template>` `.content` is not traversed;
+  children inside a component's **shadow** are wrapped only for tags in that
+  component's `static ssrNestedShadowTags` list. On browser upgrade, after tag and
+  `data-oas-ssr-v` checks, subclass `hydrate()` runs; tags that do not override
+  `hydrate()` inherit the base default (`false`) and safely fall back to a full
+  `render()`. Light DOM uses live post-sync serialization (e.g. `hidden` on
+  inactive tabs panels). Exact boundaries are detailed under "Whitelist and
+  boundaries" below.
 - Final whitelist batch (nine components): conversation `message-actions` /
   `tool-call`, form `swatch` / `picker`, feedback `pull-refresh` / `notice-bar`,
   data `image-group` / `swipe-cell`, and navigation `index-bar`. Snapshot

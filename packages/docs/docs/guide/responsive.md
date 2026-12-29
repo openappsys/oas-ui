@@ -67,7 +67,7 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 
 下拉、弹层这类「锚定/全屏」浮层，原位 `position: fixed` 会被 transform / filter / backdrop-filter / contain 祖先捕获包含块（审计实测：偏移 +17~+670px、全屏遮罩退化成祖先盒）——本库 modal 自带 backdrop-filter，**玻璃容器里嵌表单即可触发**，不是罕见边角；`overflow: hidden` 的圆角卡片还会把溢出面板直接裁掉。
 
-**当前状态**：浮层面板**默认 portal**——打开时移入 body 级宿主（`position: fixed; inset: 0; pointer-events: none` 的空 div + 独立 open Shadow DOM 注入同一份组件样式），关闭时按原位锚点还原；CSS 变量 / 主题（打开期间切 `.dark` / `data-theme` 自动跟随）/ 宿主状态属性镜像 / 继承排版上下文（`direction`、字号、`color-scheme` 等）由设施自动转发，跨 Shadow DOM 的 config-provider 注入（disabled / locale / size）经锚点保持可达。`portal="off"` 回退原位。
+**当前状态**：浮层面板**默认 portal**——打开时移入 body 级宿主（默认后端为 `position: fixed; inset: 0; pointer-events: none` 的 `div` + 独立 open Shadow DOM 注入同一份组件样式；opt-in `top-layer` 后端的 `<dialog>` / `popover` 宿主见下文），**会话销毁时**（普通关闭过渡结束后、切换 `portal="off"` 或断连时立即）按原位父级与位次还原面板及桥接节点，并移除 portal 宿主。CSS 变量（`forwardVars` 缺省开）/ 主题（打开期间切 `.dark` / `data-theme` 自动跟随）/ 经 `mirrorHostAttrs` 配置的宿主状态属性镜像 / 继承排版上下文（`direction`、font 系列、`color`、`color-scheme` 等 `inheritContext` 通道，现有共享 portal 调用点均已开启）由设施转发，跨 Shadow DOM 的 config-provider 注入（disabled / locale / size）经逻辑锚点保持可达。`portal="off"` 回退原位（`append-to` 优先级与嵌套 shadow 例外见下）。
 
 ### 默认 portal 覆盖清单（`portal="off"` 可逐实例回退）
 
@@ -75,18 +75,22 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 | --- | --- |
 | 表单下拉 | `oas-select` / `oas-combobox` / `oas-tree-select` / `oas-cascader` / `oas-date-picker` / `oas-time-picker` 的下拉面板（PC 展开形态；移动端底部抽屉形态见下方豁免表）、`oas-auto-complete` / `oas-mentions` 建议面板、`oas-color-picker` 取色面板（`inline` 内嵌形态不 portal） |
 | 锚定下拉与提示 | `oas-dropdown` 菜单面板、`oas-popconfirm` 气泡、`oas-context-menu` 右键菜单、`oas-popover` 面板、`oas-tooltip` 提示、`oas-hover-card` 预览卡片 |
-| 导航与命令 | `oas-tabs` 的「更多」下拉与标签右键菜单（共用 `portal` 属性）、`oas-navigation-menu` 的 viewport 大面板 / overflow-panel 收纳弹层 / backdrop 遮罩（backdrop 随属性启用）、`oas-sidebar` 的移动抽屉层（遮罩 + 面板）/ 折叠态 flyout 悬浮面板 / 移动端触发钮、`oas-breadcrumb` 折叠「…」与项级下拉菜单、`oas-menubar` 桌面模式的一级下拉 /「···」收纳弹层 / 多级嵌套子菜单（移动端汉堡面板恒原位）、`oas-command` 命令面板、`oas-tour` 引导浮层 |
+| 导航与命令 | `oas-tabs` 的「更多」下拉与标签右键菜单（共用 `portal` 属性）、`oas-navigation-menu` 的 viewport 大面板 / overflow-panel 收纳弹层 / backdrop 遮罩（backdrop 随属性启用）、`oas-sidebar` 的移动抽屉层（遮罩 + 面板）/ 折叠态 flyout 悬浮面板 / 移动端触发钮、`oas-breadcrumb` 折叠「…」与项级下拉菜单、`oas-menubar` 桌面模式的一级下拉 /「···」收纳弹层 / 多级嵌套子菜单（移动端汉堡面板恒原位）、`oas-command` 命令面板、`oas-tour` 引导浮层、`oas-citation` 出处预览卡 |
 | 高层浮层 | `oas-modal` 对话框与遮罩、`oas-drawer` 面板与遮罩（未设 `append-to` 时默认挂 body/全屏宿主，显式 `append-to` 优先）、`oas-upload` 图片预览与裁剪对话框（窄容器舞台缩放经 `data-crop-scale` 镜像保持）、`oas-bottom-sheet`（`passive` 内嵌驱动模式不 portal）、`oas-share-sheet`、`oas-backdrop`、`oas-curtain`、`oas-page-loading` |
 | 数据与业务 | `oas-table` 的过滤面板与单元格溢出提示（共用 `portal` 属性）、`oas-avatar-group` 折叠弹层、`oas-chart` 悬停浮层、`oas-kanban` 卡片移动菜单、`oas-coupon` 列表浮层（`list` 形态）、`oas-filter` 抽屉形态面板 |
 
-上表组件缺省 `portal="on"`（空串/非法值按 `on` 处理，`off` 大小写不敏感回退原位）；显式 `append-to` 优先于 `portal` 开关；SSR 渲染段与内嵌他组件 shadow（`getRootNode() !== document`）恒原位。
+上表组件缺省 `portal="on"`（空串/非法值按 `on` 处理，`off` 大小写不敏感回退原位），但边界条件按以下分层规则执行（并非全表一刀切）：
+
+- **`append-to` 只存在于声明了它的组件**：v2.7.3 的 `portal` 组件中，只有以下 10 个同时声明 `append-to`（后续以各组件 API 表是否列出 `append-to` 为准）——`oas-modal` / `oas-drawer` / `oas-tooltip` / `oas-popover` / `oas-hover-card` / `oas-command` / `oas-menubar` / `oas-breadcrumb` / `oas-tour` / `oas-citation`。对这 10 个组件，显式 `append-to` 选择器**命中有效目标**时优先于 `portal="off"`；选择器非法或未命中时回落原位（不挂 portal）。其余 `portal` 组件没有 `append-to` 属性（写了也会被忽略），此时 `portal="off"` 恒回退原位。
+- **SSR 渲染段**：共享 `mountOverlayPortal` 在 `isSsrRuntime()` 下统一拒挂（返回 `null`），面板保持原位参与快照序列化（内嵌 `passive` 等豁免形态另见下表）。
+- **内嵌他组件 shadow（`getRootNode() !== document`）**：按各组件挂载前导判定，不全是原位——`oas-modal` / `oas-drawer` / `oas-tooltip` / `oas-popover` / `oas-color-picker` / `oas-tabs` / `oas-navigation-menu` / `oas-breadcrumb` / `oas-citation` 及 `oas-sidebar` 触发钮等显式要求直连 `document` 的组件（部位）会保持原位；而 `oas-popconfirm` / `oas-dropdown` / `oas-page-loading` 等只判 `open && portalOn()` 的面板仍可挂到默认 portal 目标（body / 全屏宿主）。需要局部原位时，请显式给该实例设 `portal="off"`。
 
 ### 恒原位与豁免清单
 
 | 组件 / 部位 | 为何原位 |
 | --- | --- |
 | 表单族的移动端底部抽屉 | `oas-date-picker` / `oas-time-picker` / `oas-select` / `oas-cascader` / `oas-tree-select` / `oas-combobox` 的移动形态由组件 Shadow DOM 内内嵌的 `oas-bottom-sheet` 承载——搬移会把消费方面板物理搬出其 shadow（样式全丢），内嵌承载件恒原位 |
-| 内嵌于其他组件 shadow 的宿主 | 组件元素被承载进其他组件 shadow（`getRootNode() !== document`）时不搬出：`oas-bottom-sheet` 内嵌形态、`oas-sidebar` 触发钮、`oas-tabs` 下拉、`oas-navigation-menu` 面板、`oas-modal` / `oas-drawer` 等同此口径 |
+| 内嵌于其他组件 shadow 的宿主（部分示例，非全表通用） | 组件元素被承载进其他组件 shadow（`getRootNode() !== document`）时不搬出：`oas-bottom-sheet` 内嵌形态、`oas-sidebar` 触发钮、`oas-tabs` 下拉、`oas-navigation-menu` 面板、`oas-modal` / `oas-drawer` 等同此口径（`popconfirm` / `dropdown` / `page-loading` 等不在这条豁免内，见上段） |
 | 视口锚定组件 | `oas-back-top` / `oas-affix` / `oas-app-bar` / `oas-float-button` / `oas-speed-dial` / `oas-bottom-navigation` / `oas-offline`：`fixed` 视口锚定是功能本身；保留原位以支持放进抽屉 / 卡片等局部作用域并继承局部层叠上下文。祖先入场动画结束须归 `transform: none`，否则 `fixed` 会被捕获到该祖先。其中 `oas-float-button`（含 `group` / `menu` 模式）与 `oas-speed-dial` 的展开层 / 气泡相对固定宿主定位，天然不被文档流 `overflow: hidden` 裁剪、无需 portal；祖先 `transform` / `filter` 捕获约束同视口锚定组件 |
 | 全屏水印与全屏加载 | `oas-watermark[fullscreen]` / `oas-spin[fullscreen]`：保留原位以支持局部容器作用域（非 `fullscreen` 时为容器内 `absolute`）；同样要求祖先动画结束归 `transform: none` |
 | `oas-modal` / `oas-drawer` 的回退开关 | 两者未设 `append-to` 时默认 portal；仅当显式设 `portal="off"`（或 SSR 渲染段直出快照）时保持组件 shadow 原位 |
@@ -99,12 +103,12 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 三个使用约定：
 
 - **回退**：默认 portal 组件在问题实例上可 `portal="off"` 回退原位（大小写不敏感）；
-- **`::part` 定位**：portal 态面板搬入宿主 shadow，组件级 `oas-x::part(y)` 不再解析——改用文档作用域的宿主类选择器 `.oas-portal-<component>::part(y)`（如 `.oas-portal-select::part(...)`）；样式定制首选 CSS 变量通道（变量随面板转发，不受搬移影响）；
+- **`::part` 样式定位**：portal 态面板搬入 portal 宿主的 shadow，`oas-x::part(y)` 不再匹配——CSS 改用文档作用域选择器 `.oas-portal-<component>::part(y)`（如 `.oas-portal-select::part(panel)`）。`::part()` 只用于 CSS 规则，不能传给 `querySelector`；JS 查节点见下一条。样式定制首选 CSS 变量通道（变量随面板转发，不受搬移影响）；
 - **滚动跟随**：`oas-tabs`（more 下拉）与 `oas-navigation-menu`（面板）的 portal 开态跟随 window `scroll`（capture，覆盖嵌套滚动容器）+ `resize` 重定位（rAF 节流）——口径是「跟随重定位」而非「滚动即关」；触发钮 / 导航栏滚出视口时面板夹在视口安全边距内，外点 / Esc 照常收起。
 
 ### 已知边界与组合配方
 
-- **桥接插槽事件冒泡**：`oas-modal` / `oas-drawer` / `oas-curtain` / `oas-popover` 等带插槽的浮层 portal 化后，命中桥接的 light DOM 子树冒泡事件（原生冒泡事件与本库 `oas-*` 事件）会克隆回传组件元素——`组件.addEventListener('oas-change', …)` 与框架根容器事件委托照常可达，`detail` / `target` / `composedPath()` 与 `preventDefault` / `stopPropagation` 语义保留，冒泡阶段公共祖先恰收 1 次（挂载目标缺省 body，亦可按全屏元素 / 显式 `append-to` / 组件自身 shadowRoot 解析）。边界：① **选择器迁移**——portal 前面板在组件 shadow 内（`组件.shadowRoot.querySelector('[part=…]')`）、桥接 light 子节点在组件 light DOM（`组件.querySelector('.slotted-node')`）；portal 后二者均迁至 `.oas-portal-<component>`（面板在其 shadowRoot 内，用 `.oas-portal-<component>::part(...)` 或宿主 shadowRoot 查询，light 子节点直接在宿主上查询），测试优先按 ARIA role 定位，未设 `append-to` 时可对该实例设 `portal="off"` 回退原位；② **仅桥接子树转发**——只有桥接的 light DOM 子树事件回传组件元素，面板自身（portal 宿主 shadow 内模板节点）的交互事件留在 `.oas-portal-<component>` 宿主、不再冒泡到组件元素，需监听请挂宿主或设 `portal="off"`；③ **祖先捕获多重到达**——命中转发的事件会被任意祖先（含框架根容器、`document` / `window`）的捕获阶段监听先收到原事件、再收到各层转发克隆（嵌套 N 层 portal 转发共到达 N+1 次；冒泡阶段公共祖先恰收 1 次），未命中转发的事件（如 `Tab` `keydown`、面板自身事件）捕获阶段仅到达 1 次——自挂捕获委托请在同步派发链内按 `event.type` + `event.target` 去重并以微任务复位，或优先改用冒泡监听 / ARIA 语义断言；④ `Tab` `keydown` 走原生事件路径（不克隆转发），以兼容 WebKit 下焦点陷阱的 `preventDefault` 取消；业务自定义元素派发的清单外自定义事件名不转发，此类场景请改在 `.oas-portal-<component>` 宿主上监听或设 `portal="off"`。
+- **桥接插槽事件冒泡**：`oas-modal` / `oas-drawer` / `oas-curtain` / `oas-popover` 等带插槽的浮层 portal 化后，命中桥接的 light DOM 子树冒泡事件（原生冒泡事件与本库 `oas-*` 事件）会克隆回传组件元素——`组件.addEventListener('oas-change', …)` 与框架根容器事件委托照常可达，`detail` / `target` / `composedPath()` 与 `preventDefault` / `stopPropagation` 语义保留，冒泡阶段公共祖先恰收 1 次（挂载目标缺省 body，亦可按全屏元素 / 显式 `append-to` / 组件自身 shadowRoot 解析）。边界：① **选择器与 DOM 查询迁移**——portal 前面板在组件 shadow 内（`component.shadowRoot.querySelector('[part=…]')`）、被桥接的 light 子节点在组件 light DOM（`component.querySelector('.slotted-node')`）；portal 会话期间二者都被物理搬入 `.oas-portal-<component>` 宿主（`const portalHost = document.querySelector('.oas-portal-<component>')`）——面板在 `portalHost.shadowRoot` 内（JS 用 `portalHost.shadowRoot.querySelector('[part=…]')`，CSS 用 `.oas-portal-<component>::part(...)`），被桥接的 light 节点在 portal 宿主的 light DOM 侧（JS 用 `portalHost.querySelector('.slotted-node')`）；此期间 `component.querySelector(...)` 对面板与被桥接节点都查不到，会话 `destroy()` 后二者按原父级原位次归还组件。测试优先在 `document` 或 `.oas-portal-<component>` 作用域按 ARIA role 定位，或对该实例设 `portal="off"` 回退原位；② **仅桥接子树转发**——只有桥接的 light DOM 子树事件回传组件元素，面板自身（portal 宿主 shadow 内模板节点）的交互事件留在 `.oas-portal-<component>` 宿主、不再冒泡到组件元素，需监听请挂宿主或设 `portal="off"`；③ **祖先捕获多重到达**——命中转发的事件会被任意祖先（含框架根容器、`document` / `window`）的捕获阶段监听先收到原事件、再收到各层转发克隆（嵌套 N 层 portal 转发共到达 N+1 次；冒泡阶段公共祖先恰收 1 次），未命中转发的事件（如 `Tab` `keydown`、面板自身事件）捕获阶段仅到达 1 次——自挂捕获委托请在同步派发链内按 `event.type` + `event.target` 去重并以微任务复位，或优先改用冒泡监听 / ARIA 语义断言；④ `Tab` `keydown` 走原生事件路径（不克隆转发），以兼容 WebKit 下焦点陷阱的 `preventDefault` 取消；业务自定义元素派发的清单外自定义事件名不转发，此类场景请改在 `.oas-portal-<component>` 宿主上监听或设 `portal="off"`。
 - **`oas-watermark` × 默认 portal 的 `Modal` / `Drawer`**：水印层与 portal 面板分属不同子树，局部水印无法跨树自动覆盖 portal 出去的弹窗；需在弹窗内容内组合 `<oas-watermark>`，或按业务使用 `fullscreen` 水印。
 - **父模态关闭级联收起**：父 `oas-modal` 关闭边沿按逻辑子树静默收起非模态子浮层（不派发 `oas-open-change` / `oas-cancel` / `oas-finish`；`oas-tour` 按既有契约派发 `oas-destroy`；嵌套 `oas-modal` / `oas-drawer` 不连带关闭）；受控宿主应在父模态关闭后同步清理本地 `open` 状态，避免后续重渲染回写重开。
 - **缩放画布与竖排书写**：`zoom` / `transform: scale()` 缩放画布内浮层保持 1× 尺寸（不随画布等比缩放）；`writing-mode: vertical-rl` 下物理方位（`left` / `right` / `top` / `bottom`）不自动翻转，均为当前已知边界。

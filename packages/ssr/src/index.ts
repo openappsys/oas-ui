@@ -42,7 +42,7 @@
  * 同步确定性渲染——投影/色阶/图例全部纯计算，无测量依赖；RO 只用于升级后按真实容器宽
  * 校正，SSR 段不挂载，快照走默认 520 渲染帧；oas-map-render 事件 SSR 段无监听者、
  * 快照属性契约不受污染；oas-map-drill（loadLevel 函数字柄不可序列化）与
- * oas-map-points（map 元素引用属性）维持 NOT_SSR pending 登记）+ commerce 与布局占位批次
+ * oas-map-points 的 map 为元素引用属性：两者归入 NOT_SSR 的 C 类定态，源码 reason 字段名为 'pending'）+ commerce 与布局占位批次
  * （commerce 12 件 price/submit-bar/product-card/member-card/cart/goods-list/order-list/
  * order-card/category/ecard/logistics/goods-action + layout 2 件 safe-area/status-bar：
  * 纯 attribute / JSON attribute 声明式通道，全部补齐 hydrate() 真水合；内嵌 oas-price 的
@@ -50,20 +50,25 @@
  * 文本可见且升级后宿主高度零漂移；ecard 互斥 radio name 按 isSsrRuntime 闸门不进快照、
  * 升级后补写；cart/ecard 原生 input 同步 checked/value 属性使无 JS 表单初值可见）。
  *
- * 嵌套递归序列化：light DOM 里已 upgrade 的子组件（如 form>form-item>oas-input、tabs>tab-panel、
- * layout>sider）会被递归包成嵌套 `<template shadowrootmode="open">`（含子组件指纹），
- * 禁 JS 时子组件 shadow 内容同样可见；浏览器 upgrade 后父子均按指纹走真水合。
- * 实现为单遍字符串直拼（serializeLightDom）：每个子组件 shadow 只序列化一次，
- * 不经 live DOM 插模板与重解析往返。
+ * 嵌套递归序列化：serializeLightDom 对 light DOM 中 shadow 内容非空的子元素（不论其 tag 是否在
+ * WHITELIST）都包嵌套 `<template shadowrootmode="open">`（含 fingerprintFor 的 meta 指纹）；
+ * 无 shadowRoot / shadow 为空的子节点按普通标签 + 递归 light DOM 输出。注意目录入口副作用：
+ * 装载某白名单目录 index.ts 也会注册同目录的非白名单子件（如 menu 目录注册 oas-menu-item），
+ * 这类子件一旦在 DOM 中 upgrade 出非空 shadow 也会走嵌套 DSD；未注册子件不 upgrade、按普通标记输出。
+ * `<template>` 元素 children.length 恒为 0，走 outerHTML 不深入 .content 注入嵌套 DSD。
+ * 浏览器 upgrade 时基类 tryHydrate 核 tag 与 data-oas-ssr-v 后调子类 hydrate()；未覆写 hydrate()
+ * 的类基类默认返回 false，回退 render() 全量重建（安全兜底，非全部子件都走真水合接管）。
+ * 实现为单遍字符串直拼（serializeLightDom）：每个子组件 shadow 只序列化一次，不经 live DOM 插模板往返。
  *
  * 为什么按需装载（而不是 `import('@oas-ui/ui')` 全量）：
- * - 全量入口会求值全部组件目录（当前 153 个 index.ts / 209 个 tag；每个目录 index.ts 的
- *   define 副作用 + 各自依赖图），测试环境首次 renderToString 实测约 1.8~3.5s；
+ * - 全量入口会求值全部组件目录（早期方案评估时快照为 153 个 index.ts / 209 个 tag——仅作历史
+ *   体积/装载背景记录，当前组件目录与 tag 数以源码与 manifest 实测为准；每个目录 index.ts 的
+ *   define 副作用 + 各自依赖图），当时测试环境首次 renderToString 实测约 1.8~3.5s；
  * - 本渲染器按 tag 只动态 import 对应组件目录（如 `@oas-ui/ui/basic/button`），白名单组件
- *   首载实测 < 200ms。目录 index.ts 的 define 副作用注册到 shim 的 customElements 上
- *   （shim 在 import 之前先装好），无需手动 define，安全；
- * - 嵌套场景（slotHTML 里含其他白名单子组件，如 form>form-item）会在渲染前把子组件 tag
- *   一并按需装载——子组件不 upgrade 就没有 shadowRoot 可序列化，禁 JS 快照会丢失子组件内容。
+ *   早期首载实测 < 200ms（同上，历史参考值）。目录 index.ts 的 define 副作用注册到 shim 的
+ *   customElements 上（shim 在 import 之前先装好），无需手动 define，安全；目录内其他子件也会一并 define；
+ * - 嵌套场景预装载（ensureNestedTags）把 slotHTML 中出现的 WHITELIST tag 按需 import 装载，
+ *   确保其目录入口已执行、元素可 upgrade 出 shadowRoot 供序列化。
  * - 为什么不走 `@oas-ui/ui/ssr`（Node-safe 类导出入口）：该入口 re-export 全部组件类，
  *   import 任一具名导出都会求值全部类文件（模块装载量不降，只是不 define）；
  *   单独 `@oas-ui/ui/basic/button/oas-button` 子路径与 ui exports 的 `./*` 通配
@@ -847,8 +852,11 @@ function devWarn(message: string): void {
  * @param tag 白名单组件标签（完整清单见 `WHITELIST` 与 `docs/ssr-matrix.md`），
  *   非白名单标签抛错
  * @param attrs 宿主 attributes（kebab-case 键），值在序列化时做 & " < > 完整 HTML 转义
- * @param slotHTML 注入 light DOM 的 HTML 片段（默认插槽内容）；内部含白名单子组件时
- *   会被递归序列化为嵌套 DSD（子组件 shadowRoot + 指纹包成 template 插到内容最前）
+ * @param slotHTML 注入 light DOM 的 HTML 片段（默认插槽内容）；内部已 upgrade 且 shadow 非空的
+ *   子元素会被递归序列化为嵌套 DSD（shadowRoot innerHTML + 指纹 meta 包成 template 插到内容最前）；
+ *   无 shadow / 未 upgrade 子元素保留普通标记。另注：当前 shim GLOBALS 未含 EventTarget，
+ *   slotHTML 内嵌 `<oas-button>` 作为需要挂宿主监听组件（dropdown/popconfirm/popover/tooltip）的触发器时
+ *   会触发按钮 addEventListener 包装捕获 Node 原生 EventTarget 方法的 ERR_INVALID_THIS（已知缺陷）。
  * @param opts 选项（locale 为内置语言名或已注册的自定义 locale 名；未注册时 devWarn 并回退 en）
  */
 export async function renderToString(
@@ -869,8 +877,9 @@ export async function renderToString(
   enterShimScope()
   try {
     await ensureTag(tag)
-    // 嵌套序列化前置：slotHTML 里出现的白名单子组件 tag 也需已装载（否则子组件不 upgrade，
-    // shadowRoot 为空 → 无法序列化其 shadow 内容）。非白名单子组件不装载、按原始标记输出。
+    // 嵌套序列化前置：ensureNestedTags 只主动预装载 slotHTML 里出现的 WHITELIST tag（否则不 upgrade、
+    // 无 shadowRoot 可序列化）。非白名单 tag 不在此预装载，但若已被目录入口副作用 define（同目录兄弟子件），
+    // 仍会在 innerHTML 解析挂载时 upgrade 并由 serializeLightDom 按「shadow 非空」规则包进嵌套 DSD。
     await ensureNestedTags(slotHTML)
     let effectiveLocale: string | null = null
     if (opts.locale) {
@@ -942,8 +951,9 @@ export async function renderToString(
 }
 
 /**
- * 装载 slotHTML 里出现的白名单子组件 tag（嵌套序列化需要子组件已 upgrade）。
- * 幂等：只调用 ensureTag（内部按 tag 缓存）；非白名单/非自定义元素 tag 忽略。
+ * 预装载 slotHTML 里出现的 WHITELIST tag（确保嵌套白名单子组件已 upgrade）。
+ * 幂等：只调用 ensureTag（内部按 tag 缓存）；不在 WHITELIST 的 tag 此处不主动装载
+ * （但可能已被先前装载的目录入口副作用注册——序列化层按 shadow 是否存在处理，见 serializeLightDom）。
  */
 async function ensureNestedTags(slotHTML: string): Promise<void> {
   if (!slotHTML) return
@@ -959,13 +969,12 @@ async function ensureNestedTags(slotHTML: string): Promise<void> {
 }
 
 /**
- * 嵌套递归序列化（单遍字符串直拼）：遍历 el 的 light DOM，把已 upgrade 的自定义元素
- * （shadowRoot 非空者）的 shadowRoot.innerHTML + 指纹直接拼成
- * `<template shadowrootmode="open">…</template>` 写进输出字符串——子组件 shadow 只序列化
- * 一次，不经「临时 template 的 innerHTML 重解析」往返。多层级嵌套
- * （form > form-item > oas-input）由递归天然覆盖（内层元素先序列化完毕，外层模板只包其
- * 自身 shadow）。浏览器解析该 HTML 时子组件由 HTML 解析器附加 shadow root，upgrade 后
- * 据指纹走真水合（基类 tryHydrate 已具备）。
+ * 嵌套递归序列化（单遍字符串直拼）：遍历 el 的 light DOM，把 shadowRoot.innerHTML 非空的子元素
+ * （由 serializeHostShadowHtml 返回非空串判定，不检查 WHITELIST_SET）包成
+ * `<template shadowrootmode="open">…</template>`（含 fingerprintFor(childTag)）写进输出字符串——
+ * 子元素 shadow 只序列化一次，不经临时 template 重解析往返。多层级嵌套递归覆盖。
+ * 浏览器解析该 HTML 时由 HTML 解析器附加 shadow root；upgrade 时 tryHydrate 核对 tag/version 后调
+ * hydrate()，未覆写 hydrate() 的子件基类默认返回 false，安全回退 render() 全量重建。
  *
  * 语义与旧 querySelectorAll('*') 方案一致：
  * - void 元素与 `<template>` 的 `children.length` 恒为 0，天然走原生 `outerHTML` 分支

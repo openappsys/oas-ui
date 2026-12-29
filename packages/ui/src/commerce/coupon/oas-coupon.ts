@@ -26,7 +26,7 @@ import { devWarn } from '../../shared/dev-warn.js'
  * - `reason`：不可用原因文案（`status="unavailable"` 时展示）
  * - `code`：券标识（事件 detail 回传）
  * - `selected`：选中态标记（供外层组合排版）
- * - `list`：JSON 数组——选择列表 `[{ code, amount, threshold?, start?, end?, validity?, status?, reason? }]`
+ * - `list`：JSON 数组——选择列表 `[{ code, amount, threshold?, start?, end?, validity?, status?, reason?, exclusiveGroup? }]`
  * - `trigger-text`：触发按钮文案（缺省 i18n `coupon.select`；已选券时显示所选面额）
  * - `open`：弹层开合（受控：宿主写 attribute / property 即生效且静默；用户交互与命令式
  *   `openOverlay()` / `closeOverlay()` 改变开合时派发 `oas-open-change`）
@@ -61,7 +61,7 @@ import { devWarn } from '../../shared/dev-warn.js'
  * - `oas-open-change`：交互/命令式开合，detail `{ open }`（受控属性写入不派发）
  *
  * a11y：触发按钮 `aria-haspopup="dialog"` + `aria-expanded`；弹层 `role="dialog"` +
- * `aria-modal` + 标题关联；列表用原生 radio（方向键切换）；Esc 关闭并归还焦点；
+ * `aria-modal` + 标题关联；单选列表用原生 radio（方向键切换）、multiple 模式用原生 checkbox（容器 group/radiogroup 语义见 renderListGroups）；Esc 关闭并归还焦点；
  * 遮罩点击关闭；打开时焦点移入弹层，Tab 在弹层内循环。
  *
  * 层叠协议（对齐 modal）：弹层打开即持 body 滚动锁（跨组件引用计数）并压入共享 Esc 层栈，
@@ -71,6 +71,11 @@ import { devWarn } from '../../shared/dev-warn.js'
 
 export type CouponStatus = 'available' | 'expired' | 'used' | 'unavailable'
 
+/**
+ * 归一后的券数据（normalizeCoupon 补齐全部字段后的内部/事件模型，故接口字段均为必填）。
+ * 注意：外部 JSON `list` 输入允许省略可选字段（status 默认 available 等）；当前 `list` setter/props 类型
+ * 仍标为 CouponData[] | string，导致 TS 调用方直接赋最小输入 `{ code, amount }` 报缺字段（已知类型面待收窄）。
+ */
 export interface CouponData {
   code: string
   amount: number

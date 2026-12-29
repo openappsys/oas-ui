@@ -1251,21 +1251,22 @@ export class OASButton extends OASElement {
       this.btn.removeAttribute('aria-label')
     }
 
-    // 展开态转发：宿主 aria-expanded（如 DemoBlock 折叠钮）同步到内部原生按钮——
-    // 宿主是无 role 的 generic 元素，读屏不消费其 aria-expanded（交叉审复核
-    // axe incomplete 实证）；值不存在时移除（严格遵循 ARIA 允许属性）
+    // 展开态转发：宿主 aria-expanded（如折叠钮）同步到内部原生控件 this.btn（button / href 模式 a）——
+    // 宿主是无 role 的 generic 元素，读屏不消费其 aria-expanded（axe incomplete 实证）；
+    // 值不存在时移除（严格遵循 ARIA 允许属性）
     const hostExpanded = this.getAttribute('aria-expanded')
     if (hostExpanded !== null) this.btn.setAttribute('aria-expanded', hostExpanded)
     else this.btn.removeAttribute('aria-expanded')
 
-    // 受控区域转发：宿主 aria-controls 同步到内部原生按钮（读屏经此关联受控面板），
-    // 与 aria-expanded 同模式；值不存在时移除（严格遵循 ARIA 允许属性）
+    // 受控区域转发：宿主 aria-controls 同步到内部原生控件（与 aria-expanded 同模式；idref 能否跨 shadow/portal
+    // 解析取决于目标所在根——跨根不可解析时 axe 走 incomplete 分支，haspopup 三元组配套降低误判），
+    // 值不存在时移除（严格遵循 ARIA 允许属性）
     const hostControls = this.getAttribute('aria-controls')
     if (hostControls !== null) this.btn.setAttribute('aria-controls', hostControls)
     else this.btn.removeAttribute('aria-controls')
 
-    // 弹出层类型转发：宿主 aria-haspopup 同步到内部原生按钮（与 aria-expanded/aria-controls
-    // 构成完整弹层触发器语义），与 aria-controls 同模式；值不存在时移除
+    // 弹出层类型转发：宿主 aria-haspopup 同步到内部原生控件（button / href 模式 a；与 aria-expanded/aria-controls
+    // 构成完整弹层触发器语义，链接模式同样经 this.btn 转发），值不存在时移除
     const hostHaspopup = this.getAttribute('aria-haspopup')
     if (hostHaspopup !== null) this.btn.setAttribute('aria-haspopup', hostHaspopup)
     else this.btn.removeAttribute('aria-haspopup')

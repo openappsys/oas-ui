@@ -15,31 +15,40 @@ State management, style isolation and performance have clear answers too: [State
 
 ## CDN usage
 
-**Full bundle (simplest, registers all components)**: `cdn.js` is a pre-bundled IIFE file; just load it via a `<script>` tag:
+**Fixed full bundle (unchanged semantics across v2.8.0)**: `cdn.all.js` is the pre-bundled IIFE file with all 11 families (available from v2.7.3); just load it via a `<script>` tag:
 
 ```html
 <link rel="stylesheet" href="https://unpkg.com/@oas-ui/theme@2/index.css" />
-<script src="https://unpkg.com/@oas-ui/ui@2/dist/cdn.js"></script>
+<script src="https://unpkg.com/@oas-ui/ui@2/dist/cdn.all.js"></script>
 <oas-button type="primary">Hello OAS-UI</oas-button>
 ```
 
-> `dist/cdn.all.js` = all 11 families (available from v2.7.3; from v2.8.0 `cdn.js` switches to the general set, so always use `cdn.all.js` for the full bundle): it is currently the same all-in-one IIFE file as `cdn.js` — just replace `cdn.js` with `cdn.all.js` in the snippet above.
+::: warning v2.8.0 `cdn.js` semantic switch (announced; not active yet in v2.7.3)
 
-**Per-family bundles (a middle ground between size and coverage)**: components are grouped into 11 feature families. Each family ships as its own IIFE file and inlines the base (runtime plus config-provider/app), so no extra script is required. The theme editor (`theme-editor`) is no longer bundled with other families — load `cdn/framework.js` or the `@oas-ui/ui/framework/theme-editor` subpath explicitly when needed:
+- **Today in v2.7.3**: `dist/cdn.all.js` (fixed full) and `dist/cdn.js` are both the full 11-family IIFE (built from the same entry and pipeline; browser checks show both registering the same 256 custom elements with 57 built-in icons).
+- **From v2.8.0**: `dist/cdn.js` switches to the **general set** (= full minus `commerce` / `workbench` / `conversation`, i.e. the other 8 families); `dist/cdn.all.js` stays fixed at all 11 families.
+- **Why act before then**: floating URLs such as `https://unpkg.com/@oas-ui/ui@2/dist/cdn.js` (`@2` or `latest`) automatically resolve to v2.8.0 once released. Full-bundle pages using `commerce` / `workbench` / `conversation` should switch `src` to `dist/cdn.all.js` ahead of the upgrade.
+- **Migration paths at v2.8.0**: ① Need the full set → switch to `dist/cdn.all.js` (works from v2.7.3 with zero behavior change today). ② General 8 families only → keep `dist/cdn.js` (no change needed, smaller bundle). ③ General set plus specific scenario families → per the migration ledger, combine `dist/cdn.js` with the needed `dist/cdn/<family>.js` files (`commerce.js` / `workbench.js` / `conversation.js`; scenario family bundles are not standalone general-page bundles on their own). Structured migration details: `/deprecations.json` at the site root (`docs/deprecations.json` in the repo).
 
-| Bundle | Components covered |
+:::
+
+**Per-family bundles (a middle ground between size and coverage)**: components are grouped into 11 feature families. Each family ships as its own IIFE file and inlines the base (runtime, config-provider/app, and all 57 built-in icons registered), so no extra script is required. Since v2.7.3, among family bundles `theme-editor` ships only with `cdn/framework.js` — the 10 non-framework family bundles no longer inline it (load `cdn/framework.js` or `@oas-ui/ui/framework/theme-editor` explicitly when needed; the full single-file bundle includes the framework family):
+
+The table below lists **representative components** per family (each family also registers base pieces and transitive dependencies — not an exhaustive tag list; `src/families/<family>.ts` and each component page are authoritative):
+
+| Bundle | Components covered (representative) |
 | --- | --- |
-| `cdn/basic.js` | Basic: button, icon, tag, badge, space, divider, link, typography, button-group, label, kbd, visually-hidden |
-| `cdn/layout.js` | Layout: layout, sidebar, container, grid, flex, splitter, scroll-area, masonry, aspect-ratio, safe-area, status-bar |
+| `cdn/basic.js` | Basic: button, icon, tag, badge, space, divider, link, typography, button-group, label, kbd, compact, visually-hidden, etc. |
+| `cdn/layout.js` | Layout: layout, sidebar, container, grid, flex, splitter, scroll-area, masonry, aspect-ratio, safe-area, status-bar, etc. |
 | `cdn/form.js` | Form: input, textarea, checkbox, radio, switch, segmented, slider, input-number, rate, select, auto-complete, combobox, cascader, tree-select, mentions, date-picker, time-picker, calendar, upload, transfer, color-picker, toggle-button, toggle-group, pin-input, dynamic-input, dynamic-tags, editable, form, etc. |
-| `cdn/feedback.js` | Feedback & Overlays: tooltip, popover, hover-card, message, notification, toast, snackbar, backdrop, modal, confirm, drawer, popconfirm, alert, progress, loading-bar, spin, skeleton, empty, result, bottom-sheet, notice-bar, pull-refresh, offline, page-loading |
-| `cdn/overlay.js` | Overlays: share-sheet, curtain, drag |
-| `cdn/navigation.js` | Navigation: menu, dropdown, contextmenu, command, menubar, navigation-menu, toolbar, breadcrumb, anchor, back-top, tour, tabs, bottom-navigation, pagination, steps, stepper, affix, page-header, float-button, speed-dial, app-bar, index-bar |
-| `cdn/data.js` | Data display: table, tree, virtual-list, card, avatar, avatar-group, image, qrcode, watermark, collapse, descriptions, timeline, list, carousel, statistic, countdown, ellipsis, chart, code, equation, log, marquee, number-animation, gradient-text, comment, rolling-text, barrage, etc. |
-| `cdn/conversation.js` | Conversation: bubble, attachment, message-scroller, marker, message-row |
-| `cdn/commerce.js` | Commerce: price, submit-bar, goods-action, coupon, sku, time-select, address, invoice, ecard, category |
-| `cdn/workbench.js` | Workbench: titlebar, statusbar, inspector, action-bar |
-| `cdn/framework.js` | Framework containers: config-provider, app, theme-editor |
+| `cdn/feedback.js` | Feedback & Overlays: tooltip, popover, hover-card, message, notification, toast, snackbar, backdrop, modal, drawer, popconfirm, alert, progress, loading-bar, spin, skeleton, empty, result, bottom-sheet, notice-bar, pull-refresh, offline, page-loading, etc. (`confirm()` is an imperative function reusing `oas-modal`, documented on the confirm page) |
+| `cdn/overlay.js` | Overlay wrappers & drag: share-sheet, curtain, drag, etc. |
+| `cdn/navigation.js` | Navigation: menu, sidenav, dropdown, contextmenu, command, menubar, navigation-menu, toolbar, breadcrumb, anchor, back-top, tour, tabs, bottom-navigation, pagination, steps, stepper, affix, page-header, float-button, speed-dial, app-bar, index-bar, etc. |
+| `cdn/data.js` | Data display: table, map, tree, virtual-list, kanban, card, avatar, avatar-group, image, qrcode, watermark, collapse, descriptions, timeline, list, carousel, statistic, countdown, ellipsis, chart, code, equation, log, marquee, number-animation, gradient-text, comment, rolling-text, barrage, etc. (`oas-map-drill` / `oas-map-points` are not in the full/family bundles — use their ESM subpaths) |
+| `cdn/conversation.js` | Conversation: bubble, attachment, message-scroller, marker, message-row, citation, prompt-input, message-actions, tool-call, etc. |
+| `cdn/commerce.js` | Commerce: price, submit-bar, goods-action, coupon, sku, time-select, address, invoice, ecard, category, cart, goods-list, order-list, order-card, member-card, product-card, filter, search-bar, logistics, etc. |
+| `cdn/workbench.js` | Workbench: titlebar, statusbar, inspector, action-bar, floating-panel, etc. |
+| `cdn/framework.js` | Framework containers: config-provider, app, theme-editor (the only family bundle that includes `theme-editor`) |
 
 Basic family only:
 
@@ -58,7 +67,7 @@ Add a feedback family (a page that combines forms and message toasts):
 <script src="https://unpkg.com/@oas-ui/ui@2/dist/cdn/feedback.js"></script>
 ```
 
-> **Choosing a rule**: load per-family bundles when the components you need span ≤ 2 families (smaller than the full bundle); when they span ≥ 3 families, load the single full `cdn.js` instead — every family inlines the base, so stacking multiple families costs more duplicated base code than the all-in-one file.
+> **Choosing a rule**: load per-family bundles when the components you need span ≤ 2 families (usually smaller than a single full/general bundle); when they span ≥ 3 families, a single bundle wins — every family inlines the base and icons, so stacking many families repeats that base. For a single bundle: use `cdn.all.js` for all 11 families; use `cdn.js` for the general set (currently full in v2.7.3, general set from v2.8.0).
 
 **Import a single component on demand**: use the esm.sh short path (resolves dependencies automatically), which registers only that one component:
 
@@ -69,7 +78,7 @@ Add a feedback family (a page that combines forms and message toasts):
 <oas-button type="primary">Hello OAS-UI</oas-button>
 ```
 
-For multiple components, add one short path each — **only the components you use and their dependency chains are downloaded** (e.g. the button chain is ≈ 27KB gzip, including the core runtime; on-demand mode **does not include the full icon set** — using built-in icon names needs `import '@oas-ui/icons/register'`, see above); unused components cost nothing:
+For multiple components, add one short path each — **only the components you use and their dependency chains are downloaded** (e.g. the button chain measures ≈ 22.8 KB gzip in our perf baseline, including the core runtime; ESM on-demand mode **does not include the full icon set**, so built-in icon names need `import '@oas-ui/icons/register'` — see below; CDN IIFE family bundles already inline all 57 icons), and unused components cost nothing:
 
 ```html
 <script type="module">
@@ -78,7 +87,7 @@ For multiple components, add one short path each — **only the components you u
 </script>
 ```
 
-> **CDN entry-point note**: the `oas-*.js` files under each component directory are pure class definitions (for bundler tree-shaking) and do **not** register anything; `customElements.define` runs in `index.js`. For direct CDN usage, use the full `cdn.js` above or the on-demand short path (resolved to `index.js` via the exports map). Do **not** import `dist/basic/button/oas-button.js` directly — the import succeeds but the element never registers, so nothing renders.
+> **CDN entry-point note**: the `oas-*.js` files under each component directory are pure class definitions (for bundler tree-shaking) and do **not** register anything; `customElements.define` runs in `index.js`. For direct CDN usage, use a bundle (`cdn.all.js` / `cdn.js` above, a family file) or the on-demand short path (resolved to `index.js` via the exports map). Do **not** fetch `dist/basic/button/oas-button.js` directly by URL — that file loads a class definition with no registration side effect (and as a bare package specifier it also falls outside the intended `./*` entry mapping).
 
 ### Switching built-in component texts on CDN (i18n)
 
@@ -170,22 +179,26 @@ function Demo() {
 
 For a single event use `useOasEvent<Detail>(ref, 'oas-submit', handler)`. Both hooks always run the latest closure after re-renders and unbind automatically on unmount; event names must carry the `oas-` prefix. Full details live in `packages/react/README.md`.
 
-**Capability sub-packages (heavy capabilities ship with the main entry)**: a few components split heavy optional capabilities into standalone sub-packages that are bundled into the component's **main entry** — importing `@oas-ui/ui/<group>/<component>` from any main path includes every capability by default (import registers it; no extra import needed):
+**Capability sub-packages (two main-entry conventions coexist — check per component)**: these five components ship capability subpaths, but whether the **main path includes the capability by default differs**: `tabs` / `modal` / `popover` / `color-picker` include theirs in the main entry (matching `@oas-ui/ui` full entry and CDN bundles; switch to `/core` only for a slim base-only chain), whereas **`table`'s main entry is the base table only** and requires `table/edit` for inline editing:
 
-| Component | Capability (shipped with the main entry) | Capability subpath (for `/core`) |
-| --------- | ---------------------------------------- | -------------------------------- |
-| `oas-table` | Inline editing (`editable` / `editor` / `actions`) | `@oas-ui/ui/data/table/edit` |
-| `oas-tabs` | Double-click rename / context menu / drag-sort (`editable` / `context-menu` / `sortable`) | `@oas-ui/ui/navigation/tabs/manager` |
-| `oas-modal` | Prompt dialog (`modal.prompt()`) | `@oas-ui/ui/feedback/modal/prompt` |
-| `oas-popover` | Cursor-anchored context menu / touch long-press / `placement`·`size` breakpoint shorthands | `@oas-ui/ui/feedback/popover/contextmenu` |
-| `oas-color-picker` | 2D color field / gradient designer (`mode="gradient"`) | `@oas-ui/ui/form/color-picker/designer` |
+| Component | Main path (`@oas-ui/ui/<group>/<component>`) default | Slim core entry (`/core`) | Standalone capability subpath (pair with `/core`; mandatory opt-in for `table` edit) |
+| --------- | ---------------------------------------- | -------------------------------- | -------------------------------- |
+| `oas-table` | Base table (**no** inline editing) | None (legacy `data/table/core` alias removed in v2.6.5) | `@oas-ui/ui/data/table/edit` (inline editing: `editable` / `editor` / `actions`) |
+| `oas-tabs` | Includes manager: double-click rename / context menu / drag-sort (`editable` / `context-menu` / `sortable`) | `@oas-ui/ui/navigation/tabs/core` | `@oas-ui/ui/navigation/tabs/manager` |
+| `oas-modal` | Includes prompt: prompt dialog (`modal.prompt()`) | `@oas-ui/ui/feedback/modal/core` | `@oas-ui/ui/feedback/modal/prompt` |
+| `oas-popover` | Includes contextmenu: cursor-anchored context menu / touch long-press / `placement`·`size` breakpoint shorthands | `@oas-ui/ui/feedback/popover/core` | `@oas-ui/ui/feedback/popover/contextmenu` |
+| `oas-color-picker` | Includes designer: 2D color field / gradient designer (`mode="gradient"`) | `@oas-ui/ui/form/color-picker/core` | `@oas-ui/ui/form/color-picker/designer` |
 
 ```ts
-import '@oas-ui/ui/data/table' // base table (no inline editing)
-import '@oas-ui/ui/data/table/edit' // add inline editing when needed
+// table: main path is the base table; opt in to inline editing explicitly (table/core is removed — do not use)
+import '@oas-ui/ui/data/table'
+import '@oas-ui/ui/data/table/edit'
+
+// tabs / modal / popover / color-picker: main path already includes the capability; use /core for a slim base-only chain
+import '@oas-ui/ui/navigation/tabs' // includes manager by default; slim core is '@oas-ui/ui/navigation/tabs/core'
 ```
 
-Since v2.6.4 the default entry only provides the base form; heavy capabilities are opt-in. The old alias `@oas-ui/ui/data/table/core` was removed in v2.6.5 — migrate by replacing `table/core` with `table` (add `table/edit` when you need editing). Import order does not matter: capabilities registered later are retroactively applied to **already-mounted** elements. The full entry `@oas-ui/ui` and the CDN family bundles already include every capability — no extra imports needed there.
+For the legacy `@oas-ui/ui/data/table/core` alias, replace `table/core` with `@oas-ui/ui/data/table` (and add `@oas-ui/ui/data/table/edit` when you need editing). Capability packages register on import, and a capability imported later also applies retroactively to **already-mounted** component elements (import order is flexible). The full entry `@oas-ui/ui` and CDN full/family bundles already include these capabilities — no extra imports needed there.
 
 > Want to see it live? The repo ships a [Playground](https://github.com/openappsys/oas-ui/tree/main/packages/playground) for React / Vue — run `pnpm dev:react` / `pnpm dev:vue` inside `packages/playground` (or `pnpm --filter @oas-ui/playground dev:react` from the repo root).
 

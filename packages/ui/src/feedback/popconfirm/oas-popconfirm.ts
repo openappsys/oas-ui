@@ -1119,7 +1119,7 @@ export class OASPopconfirm extends OASElement {
     if (builtin) builtin.hidden = hasSlotContent(actionsSlot)
   }
 
-  /** trigger aria 关联：aria-haspopup 弹层类型（dialog，面板 role="alertdialog" 不变）+ aria-expanded 开合同步 + aria-controls 指向面板 id */
+  /** trigger aria 关联：aria-haspopup 写合法 token "dialog"（aria-haspopup 取值域为 true/false/menu/listbox/tree/grid/dialog，无 alertdialog token；面板自身 role="alertdialog" 不变）+ aria-expanded 开合同步 + aria-controls 指向面板 id */
   private syncAnchorAria(open: boolean): void {
     const a = this.anchor
     if (!(a instanceof HTMLElement) || a === this) return

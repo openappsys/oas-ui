@@ -36,6 +36,10 @@ import { Window } from 'happy-dom'
  * - 实例期可选的浏览器 API（happy-dom 均有）：navigator、getComputedStyle、requestAnimationFrame、
  *   cancelAnimationFrame、ResizeObserver
  */
+// 注意：当前清单未含 EventTarget（17 项）。裸 Node 自建模式下全局 EventTarget.prototype.addEventListener
+// 仍为 Node 原生品牌校验方法，而元素属 happy-dom；若组件在渲染段从全局 EventTarget.prototype 取方法（如
+// oas-button patchEventListener）并作用于 happy-dom 元素，会抛 ERR_INVALID_THIS。补齐 EventTarget 属待修代码项，
+// 本注释如实记录当前边界，不代表该缺口为有意设计。
 const GLOBALS = [
   'window',
   'document',
@@ -177,8 +181,9 @@ function computeAdoptionTargets(): {
 /**
  * 获取当前应使用的 DOM shim 引用，不修改 `globalThis` 的具名 DOM 全局。
  * - 在途作用域内（depth > 0）：返回进入作用域时已确定并共享的活跃 shim；
- * - 作用域外：宿主已有完整 DOM 三元组时返回其收养视图（随宿主环境切换重新解析，不持有旧测试环境残留
- *   document/customElements），否则返回（必要时创建）自建 Window 单例。
+ * - 作用域外：任一 DOM 关键全局存在且 computeAdoptionTargets 可解析出完整目标三元组（缺失项可由宿主 Window
+ *   补齐）时返回其收养视图（随宿主环境切换重新解析，不持有旧测试环境残留 document/customElements）；
+ *   否则返回（必要时创建）自建 Window 单例。
  */
 export function ensureShim(): Shim {
   if (scopeState.depth > 0 && scopeState.shim) return scopeState.shim

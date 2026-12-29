@@ -47,7 +47,7 @@ export interface SidenavItem {
   icon?: string
   /** 图标固定色（显式时替换内置 path 的 currentColor；缺省随文字着色） */
   iconColor?: string
-  /** 禁用：叶子不可聚焦不可点；分组按钮禁用（无法开合） */
+  /** 禁用：叶子输出 aria-disabled 且 tabindex=-1（不进 Tab 序），拦截激活 click（保留 href；中/右键走 auxclick/contextmenu 不劫持）；分组按钮禁用用户开合 */
   disabled?: boolean
   /** 子条目（非空数组即视为分组） */
   children?: SidenavItem[]

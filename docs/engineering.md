@@ -75,7 +75,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 - [ ] **用户视角验证门禁**（见 AGENTS.md）：涉及交互的 demo 块真点/真输入看可见反馈；该组件支持的 hover / focus-visible / selected / disabled / loading 逐一过；console 零告警；截图识图核对颜色/圆角/间距；dark 主题同样过一遍
 - [ ] 发现的缺陷先在 `packages/ui/qa-regression/<组件>.spec.ts` 固化回归再提交
 
-> **分组约定（源码目录 = 文档站语义组，单一权威）**：`packages/ui/src/` 的顶层目录与文档站侧栏的语义组一一对应（basic / layout / form / feedback / navigation / data / framework / commerce / conversation / workbench / overlay），新组件按其语义放入对应顶层目录，不再另设"按旧目录"的组织；overlay/ 自未发布批起为公开语义族（含 oas-share-sheet / oas-curtain 公开组件），其浮层定位引擎等内部基建件仍居该目录但不单独成组。历史迁移（floating/layout/data 内 24 组件归位语义组）为 **breaking 变更，不保留旧路径别名**（早期消费方仅模板仓，迁移成本为 import 路径机械替换；变更记录与迁移说明随下个版本 CHANGELOG 给出）；改动目录结构后需同步更新 index.ts / families / CDN 族列表与 `packages/ssr/src/index.ts` 的 TAG_ENTRY 映射。
+> **分组约定（11 个源码族 vs 13 个文档语义分组，独立演化）**：`packages/ui/src/` 下的 **11 个组件源码族目录**为 basic / commerce / conversation / data / feedback / form / framework / layout / navigation / overlay / workbench（另有 `families/`、`shared/` 等非组件基建目录；组件目录计数口径与 `stats.json` 同源，当前 195 个含 `index.ts` 的非内部组件目录）；文档站侧栏与总览页按用户心智呈现为 **13 个语义分组**——文档分组与源码族不再强行一一对应（如文档「浮层」组跨源码 feedback/overlay 等族），新增组件先按源码依赖边界归入既有源码族（组件目录带 `index.ts`），文档分组归属按文档站信息架构登记，两套清单改动后分别同步 `src/index.ts` / `src/families/` / CDN 族列表 / `packages/ssr/src/index.ts` 的 `TAG_ENTRY` 映射与侧栏/总览。早期 floating/layout/data 归位迁移为 breaking 变更（不保留旧路径别名，事实记录见对应已发布 CHANGELOG 版本段）。
 
 ## 4. 质量命令（根目录）
 
@@ -110,7 +110,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 
 - **单一数据源纪律**：API 结构元数据（属性/property/事件/插槽/类型/默认值）的权威来源是组件源码；说明文案的权威来源是 `docs/api-descriptions.{zh,en}.json`；md 的 `## API` 章节是生成物，**禁止手改**
 - **工作流**：改组件 API → `pnpm api:scan && pnpm api:gen`；改说明文案 → 改 descriptions JSON → `pnpm api:gen`；新组件 → 跑 scan+gen 后说明缺失处渲染 `—`，需补录语料再 gen
-- **Property 通道（`@apiProperty`）**：只能走 JS property 的公开 API（回调/数组/对象，无法用 attribute 表达），在源码成员的前导 JSDoc 里加 `@apiProperty` 标记 + 一句话自述（详细文案仍以语料 `props` 分组为准，注释只留标记 + 一句话，例：`/** @apiProperty 已选文件列表（受控；赋值即刷新，不反射 attribute） */`）。scan 只把带标记的 property 写进 manifest（`props` 条目带 `api: true`），gen 渲染成 Property 小节（表头标注「仅 JS property，不反射 attribute」）；语料侧新增 `props` 分组（键与 attrs 同构）。未标记的 property 一律不进文档（`filterNode`、`customRequest` 这类内部实现通道不外宣）
+- **Property 通道（`@apiProperty`）**：公开 JS property 成员在前导 JSDoc 里加 `@apiProperty` 标记 + 一句话自述（详细文案仍以语料 `props` 分组为准，注释只留标记 + 一句话，例：`/** @apiProperty 已选文件列表（受控；赋值即刷新，不反射 attribute） */`）。`scan.mjs` 会把扫描到的 property setter/访问器写入 manifest `props`，其中带标记的条目带 `api: true`；`gen.mjs` 的 Property 小节取「manifest 中 `api: true` 的项 ∪ 语料 `props` 键」并集，小节标题为 `Property（JS property；是否写回 attribute 见各行说明）`（因此标记了 `@apiProperty` 的双通道属性如 `geojson`/`insets` 也会同时出现在属性表与 Property 表，由行说明写明反射关系）。语料 `props` 有键但 manifest 无 `api: true` 标记时列入 `blindSpots` 提示补标记或核对键名；无标记的内部 property（如 `filterNode`、`customRequest`）不进 Property 小节
 - **双向 0 门禁（CI 强制）**：`pnpm api:check` 的 gen `--check` 段对两个方向零容忍、违者非零退出。另有一道兜底闸：manifest 的 `unresolved` 字段零容忍（扫描解析盲区会静默丢属性）——**WIP 组件不豁免此项**（与 stale 检查不同）：本地在途改动重扫出 unresolved 同样拦 api:check，提醒先修扫描解析或补登记再提交——正向（manifest 有条目而语料无说明，渲染为 `—`）与反向（语料有行而 manifest 无条目，扫描盲区/失效残留）均打印可操作的键清单。WIP 豁免如实反映：组件源码有在途改动的页跳过校验，但会显著列出跳过页清单与数量——这些页的双向缺口本次未检，不能以全绿推断
 - **补文案摩擦消除**：`node scripts/api-docs/gen.mjs --write-missing` 把正向缺失键以 `TODO` 占位补进 zh/en 语料（键齐全、文案待替换）；反向盲区不盲目固化（可能是误留键），仍需人工核对后删行并记 CHANGELOG
 - **扫描边界补充**（scan.mjs）：跨目录继承类（如 dropdown-item ← menu-item）从 import 来源解析基类承载 API，逐层上溯（防环）；父组件读取子元素属性 / 纯 CSS 消费属性（AST 探不到）登记在 `SUPPLEMENT_ATTRS`；全局约定属性（`dir`、`disabled-skip`）不进 manifest，由 config-provider 文档统一说明
@@ -143,7 +143,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 
 ### 三层文档边界门禁（CI 强制）
 
-`pnpm docs:check`（自测 `pnpm docs:test`，脚本 `scripts/docs-sync/check.mjs`，`ci.yml` 紧随 `check:md-code` 之后）。**为什么**：三层文档各自回答不同问题——ROADMAP 答「哪一版有哪些批」（索引层，必须可扫读）、PRD 答「要什么行为 / 怎么算完成」（需求层，承载契约与验收）、CHANGELOG 答「发了什么 / 哪个提交」（事实层，只追加）。边界不靠人记：本批实测出四种侵蚀——① ROADMAP 内容列中位数 129 字、274 行里 230 行超 60 字、最长一行 3243 字（把 PRD 的契约抄了一遍）；② PRD 出现三条完全相同的二级标题（追加时手误，人眼扫不出来）；③ 6 项交付在 ROADMAP 有行、PRD 无段（有摘要无契约，验收标准无处可查）；④ 1 项（组合件准入三门槛）有 PRD 段、ROADMAP 无行。**规则**：R1 内容列 ≤ 60 字（索引表按「标题 + 状态 + 链接」组织，单句上限约 25 词，中文等义 40–60 字）；R2 状态列以 `✅` / `🚧` / `📋` 开头（三值即全部语义，自由文本必然腐化；emoji 是代理对，按码点取首字符）；R3 每行必须链到 PRD 或 CHANGELOG（「有摘要无契约」的解药，目标白名单防逃逸到任意文件）；R4 链接锚点必须能按 GitHub slug 解析（标题一改，锚点即红灯——脚本自带 `scripts/docs-sync/slug.mjs`，可测纯函数，代码围栏内的 `#` 不算标题）；R5 PRD 二级标题不得重名（三级以下的「功能定义 / 验收」在不同批里重复属正常结构，不在此列）；R6 ROADMAP → CHANGELOG 全量双向（ROADMAP 不得凭空记版本）+ CHANGELOG 最新版本必须有 ROADMAP 章节（旧补丁版允许归档进汇总章节，`v1.x–v2.5.x` / `早期版本` 即此形态）；R7 单元格内 `**` 与反引号必须成对（截断留下的半个标记会吞掉表格后续列，274 行压缩时实测 6 行中招）；R8 **同一版本只能有一个章节**（版本是章节层级、批次是 `###` 子章节——历史遗留把 v2.6.9 拆成 12 个章节、v2.6.5 出现两次；批次少的版本可平铺在同一张表里）；R9 版本章节日期须与 CHANGELOG 一致；R10 表格数据行的批名必须加粗（否则会被长度/状态/链接规则整行跳过——「忘加粗」等同静默关掉全部校验）。**链接语义**：已发布行链 CHANGELOG 版本段（交付事实），未发布行链 PRD 需求段（契约与验收）——索引层随手点开即落到对应层，不在索引里复述。**量化现状**：14 章节 / 38 批次子章节 / 277 批行 / 0 违规；内容列从平均 308 字降到 ≤60 字，全部行均可扫读。**新增批次的义务**：先写 PRD 段（含边界/不做项/验收）→ ROADMAP 一行范围 + 链接 → CHANGELOG 交付事实；三处状态只允许 CHANGELOG 写「已交付」，ROADMAP 只写进度三值。
+`pnpm docs:check`（自测 `pnpm docs:test`，脚本 `scripts/docs-sync/check.mjs`，`ci.yml` 紧随 `check:md-code` 之后）。**为什么**：三层文档各自回答不同问题——ROADMAP 答「哪一版有哪些批」（索引层，必须可扫读）、PRD 答「要什么行为 / 怎么算完成」（需求层，承载契约与验收）、CHANGELOG 答「发了什么 / 哪个提交」（事实层，只追加）。边界不靠人记：本批实测出四种侵蚀——① ROADMAP 内容列中位数 129 字、274 行里 230 行超 60 字、最长一行 3243 字（把 PRD 的契约抄了一遍）；② PRD 出现三条完全相同的二级标题（追加时手误，人眼扫不出来）；③ 6 项交付在 ROADMAP 有行、PRD 无段（有摘要无契约，验收标准无处可查）；④ 1 项（组合件准入三门槛）有 PRD 段、ROADMAP 无行。**规则**：R1 内容列 ≤ 60 字（索引表按「标题 + 状态 + 链接」组织，单句上限约 25 词，中文等义 40–60 字）；R2 状态列以 `✅` / `🚧` / `📋` 开头（三值即全部语义，自由文本必然腐化；emoji 是代理对，按码点取首字符）；R3 每行必须链到 PRD 或 CHANGELOG（「有摘要无契约」的解药，目标白名单防逃逸到任意文件）；R4 链接锚点必须能按 GitHub slug 解析（标题一改，锚点即红灯——脚本自带 `scripts/docs-sync/slug.mjs`，可测纯函数，代码围栏内的 `#` 不算标题）；R5 PRD 二级标题不得重名（三级以下的「功能定义 / 验收」在不同批里重复属正常结构，不在此列）；R6 ROADMAP → CHANGELOG 全量双向（ROADMAP 不得凭空记版本）+ CHANGELOG 最新版本必须有 ROADMAP 章节（旧补丁版允许归档进汇总章节，`v1.x–v2.5.x` / `早期版本` 即此形态）；R7 单元格内 `**` 与反引号必须成对（截断留下的半个标记会吞掉表格后续列，274 行压缩时实测 6 行中招）；R8 **同一版本只能有一个章节**（版本是章节层级、批次是 `###` 子章节——历史遗留把 v2.6.9 拆成 12 个章节、v2.6.5 出现两次；批次少的版本可平铺在同一张表里）；R9 版本章节日期须与 CHANGELOG 一致；R10 表格数据行的批名必须加粗（否则会被长度/状态/链接规则整行跳过——「忘加粗」等同静默关掉全部校验）。**链接语义**：已发布行链 CHANGELOG 版本段（交付事实），未发布行链 PRD 需求段（契约与验收）——索引层随手点开即落到对应层，不在索引里复述。**门禁上线时定稿基线快照（现况数字以 `pnpm docs:check` 实时输出为准，不在本文手维护）**：14 章节 / 38 批次子章节 / 277 批行 / 0 违规；内容列从平均 308 字降到 ≤60 字。**新增批次的义务**：先写 PRD 段（含边界/不做项/验收）→ ROADMAP 一行范围 + 链接 → CHANGELOG 交付事实；三处状态只允许 CHANGELOG 写「已交付」，ROADMAP 只写进度三值。
 
 ### 性能基准（vision §5.8 性能领先）
 
@@ -153,19 +153,19 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 - **自评摘要**：`docs/perf-baseline.md` §3（体积/渲染对自身基线与预算的自评；具体数字以生成块与 JSON 为准）。
 - **发布前核对流程**：改动组件/依赖/构建配置后，发布前依次跑 `pnpm build && pnpm perf:size && pnpm perf:bench`（需要刷新文档数据时再 `--update-baseline` + `pnpm perf:docs`）；超预算或渲染 p95 明显退化时，在发布说明中给出原因与后续优化计划。
 - **Node 兼容矩阵（CI 强制）**：`ci.yml` 的 `node-compat` job 在 `22.18.0`（engines 声明的最低线）/ `24.22.2`（上一 LTS）各跑 `pnpm test` + `pnpm build`，主 job 随 `.nvmrc` 跑 Node 26。依赖升级或改动 Node 相关代码后，确认该 job 绿；本地 `release:rehearse` 只覆盖当前 Node，不替代矩阵。
-- **打 tag 前必须本地完整重放 ci.yml（2026-10-31 起，v2.6.5 发布事故教训）**：tag 指向的树要与「已验证绿」的树完全一致——只在中间提交上跑过门禁、之后叠了新提交再打 tag，等于发布未验证状态（v2.6.5 实发：qa:audit:check 阈值超量 + fixture 语言包竞态两处红灯都在 tag 树上才暴露）。重放清单 = ci.yml test job 全部步骤（format:check / skill:check / release:check:test / test / qa:audit:check / family-deps:test+check / build / check:md-anchors / check:md-code / typecheck / stats:check / perf:size / perf:browser:selftest+check / api:check / deprecations:test+check / ssr:check / llms:check）+ 全量 e2e + ssr fixture e2e + webkit；全绿后才 `git tag`。tag 与 main 分开推：先推 main 等 CI 全绿，再推 tag（Release 的 verify-quality 在 CI queued 时会 fail closed）。
+- **打 tag 前必须本地完整重放 ci.yml（2026-10-31 起，v2.6.5 发布事故教训）**：tag 指向的树要与「已验证绿」的树完全一致——只在中间提交上跑过门禁、之后叠了新提交再打 tag，等于发布未验证状态（v2.6.5 实发：qa:audit:check 阈值超量 + fixture 语言包竞态两处红灯都在 tag 树上才暴露）。重放范围 = `release:rehearse` 三层全绿：`testJob`（实时解析 `ci.yml` test job 全部步骤 + 2 项本地加严，步数与命令以 `pnpm release:rehearse --list` 实时输出为准，不在本文手抄易腐清单）+ `e2e`（`--with-e2e`：`pnpm test:e2e` 全引擎口径 + CI e2e shard 1 的两道 `rtl:audit` 门禁）+ `ssrE2e`（`--with-ssr-e2e`：三个 SSR fixture 的 install/build、Next/Nuxt typecheck 与 CI 的四条 fixture e2e）。三层在同一 40 位 SHA 上 `ok: true` 后才 `git tag`（各层开关可独立分次补跑，同 SHA 按层累积）。tag 与 main 分开推：先推 main 等 CI 全绿，再推 tag（Release 的 verify-quality 在 CI queued/pending 时会 fail closed）。
 - **注意**：渲染基准用 happy-dom 合成环境（无排版/合成管线），数值只用于相对对比与退化监测，不代表真实浏览器首帧数字；真实浏览器口径见下一条。
 
-### SSR 集成 fixture（Next / Nuxt，独立安装）
+### SSR 集成 fixture（Next / Nuxt / Astro，独立安装）
 
-- **定位**：`packages/ssr/fixtures/{next,nuxt}` 是**验收 fixture，不是 workspace 成员、不随 npm 包分发**（`packages/ssr/package.json#files` 仍只有 `dist` + LICENSE）。根 `pnpm-workspace.yaml` 仍是 `packages/*`，目录层级不匹配，根 `pnpm install` / `pnpm build` 不会安装或构建 fixture。
-- **独立依赖图**：每个 fixture 自带 `package.json` + `pnpm-lock.yaml`（`--frozen-lockfile` 安装）+ 单包 `pnpm-workspace.yaml`（仅承载 pnpm 12 的 `allowBuilds` 设置，`packages` 省略 = 只含自身）。通过 `link:` 引用主仓 `packages/*` 的构建产物；**必须先 `pnpm build` 主仓**，否则 fixture 构建/启动失败。
-- **e2e 隔离**：fixture 用例命名 `*.e2e.ts`，由根 `playwright.ssr.config.ts` 收集（根 `playwright.config.ts` 的 `testMatch` 只收 `*.spec.ts`，不会纳入全量 e2e）。端口固定 4301（Next）/ 4302（Nuxt），与 4173 preview、5175 dev 隔离；`SSR_FIXTURE=next|nuxt` 可只起对应 webServer。本地默认 `reuseExistingServer: true`：端口若有陈旧进程会复用旧构建（旧 HTML 引用已删除 chunk → 批量 404），遇异常先杀端口进程；CI 恒为 `false`。
-- **命令**（fixture 目录内）：`pnpm install --frozen-lockfile` → `pnpm build` → `pnpm typecheck` → 根目录 `SSR_FIXTURE=next pnpm test:e2e:ssr --project=next`（Nuxt 同理）。CI 有独立 `ssr-fixtures` job（不并入现有 e2e job），两个 fixture 各自跑独立 typecheck。
-- **Next fixture 包边界**：Next fixture 不消费 `@oas-ui/next` 包入口，而是按绝对文件 URL 加载主仓 `packages/ssr/dist/index.js` 验证 SSR 行为；**fixture 不覆盖 npm 安装 / `exports` 路径**（包 `exports` / `react-server` 条件 / client reference / peer 解析均不在验收内），**当前无 pack smoke**。
+- **定位**：`packages/ssr/fixtures/{next,nuxt,astro}` 共 **3 个**验收 fixture（不是 2 个），均**不是根 workspace 成员、不随 npm 包分发**。根 `pnpm-workspace.yaml` 为 `packages/*`（不含四级深度的 fixture 目录），根 `pnpm install` / `pnpm build` 不会安装或构建 fixture。
+- **独立依赖图**：每个 fixture 自带 `package.json` + `pnpm-lock.yaml`（`--frozen-lockfile` 安装）与各自的 `pnpm-workspace.yaml`（pnpm 12 `allowBuilds` 配置等）。通过 `link:` 引用主仓 `packages/*` 目录（消费其 `dist` 构建产物）；**必须先构建主仓**（`pnpm build`），否则 fixture 构建/启动失败。
+- **e2e 隔离与端口**：fixture 用例命名 `*.e2e.ts`，由根 `playwright.ssr.config.ts` 收集（`testDir: './packages/ssr/fixtures'`、`testMatch: '**/*.e2e.ts'`、`workers: 1`、`retries: 0`、`timeout: 60_000`）；根 `playwright.config.ts` 为 `testDir: './packages'`、`testMatch: '**/*.spec.ts'`，不会把 `*.e2e.ts` 纳入常规 e2e。端口固定 `4301`（Next）/ `4302`（Nuxt）/ `4303`（Astro），与 4173 preview、5175 dev 隔离。`playwright.ssr.config.ts` 共 5 个 project（`next` / `next-firefox` / `nuxt` / `nuxt-firefox` / `astro`）与 3 个 `webServer`：`SSR_FIXTURE` 传 `next` / `nuxt` / `astro` 时同时筛选该 fixture 的 project（含其 Firefox project，如 `SSR_FIXTURE=next` 同时启用 `next` 与 `next-firefox`）和对应 `webServer`；不传则全启。`reuseExistingServer = !process.env.CI`（本地默认复用、CI 不复用）——本地若端口被陈旧构建占用会复用旧服务导致假结果，遇异常先核实 4301–4303 / 4173 端口进程归属并只清理确认的残留进程。
+- **命令与 CI 口径**：在各 fixture 目录执行 `pnpm install --frozen-lockfile` → `pnpm build`（`astro` 有 `build`；三个都有）；typecheck 只对 **Next / Nuxt** 跑（`astro/package.json` 无 `typecheck` 脚本，CI 与 rehearse 均不跑 astro typecheck）；e2e 在**仓库根目录**跑（`test:e2e:ssr` 定义在根 `package.json`，fixture 内无此 script；Windows PowerShell/cmd 不支持 `VAR=x cmd` 内联环境变量前缀，跨平台用根 devDep `cross-env`：如根目录 `pnpm exec cross-env SSR_FIXTURE=next pnpm test:e2e:ssr --project=next`）。CI `ssr-fixtures` job 跑 **3 组 install + build + Next/Nuxt 2 组 typecheck + 4 条 e2e**（`next` / `nuxt` / `astro` 的 Chromium + `nuxt-firefox`）；`next-firefox` project 存在于 config 供手动运行，不在 CI 本 job 与本地 rehearse 的 4 条清单内。
+- **Next fixture 包边界**：Next fixture **部分消费适配器入口、部分直取 dist**——客户端注册在 `app/layout.tsx` 通过 `import { OasRegistry } from '@oas-ui/next'` 消费 `@oas-ui/next` 入口；服务端 `renderToString` 运行时由 `lib/ssr-runtime.ts` 按主仓 dist 文件路径装载（`@oas-ui/ssr` 内部按 tag 动态 import 约 200 个目录入口，Turbopack/`link:` 下不适合走打包内解析，见 fixture README）。两个包均以 `link:` 指向工作区目录而非 npm registry tarball，因此 **fixture 不做已发布 tarball 的安装验收**（npm 安装后的 `exports` / `react-server` 条件在 tarball 内的完整闭环等不由它覆盖；`pnpm pack:check` 负责 `npm pack --dry-run` 文件清单与 exports 落点检查，二者互补，fixture 侧当前无 tarball pack smoke）。
 - **Nuxt peer**：`@oas-ui/nuxt` 的 `@nuxt/kit` peer 为 `^3.16.0 || ^4.0.0`，`@nuxt/schema` 为同范围 optional peer（仅类型引用）。仓库内 Nuxt 4 fixture 以 `--frozen-lockfile` 安装并跑通生产构建 + e2e，即真实 Nuxt 4 工程下 peer 可满足的证据。
 - **覆盖口径**：同一进程冷/热混合请求 `zh-CN` / `en-US`（归一到内置 `en`）/ `ar`，逐组件 ID 校验文案与请求互不串扰；`javaScriptEnabled:false` 下 DSD 快照文本/结构可见；延迟客户端脚本后给快照 style 打标，注册完成后标记仍在且指纹 meta 被消费（真水合、shadow root 不重建）；`oas-tool-call` 点击展开/收起各一次事件；console error/warning 与 pageerror 零。
-- **Nuxt 注意事项（真实约束）**：`@oas-ui/ssr` 首次渲染会把 happy-dom 的 `window`/`document`/`HTMLElement` 安装到 `globalThis`。**不能与 Vue SSR 同进程**（实测 DSD 请求之后 `/vue` 500：`history is not defined`）。fixture 把 DSD 渲染放在常驻 `worker_threads` worker 中（`server/dsd-worker.mjs`），Nuxt 主进程保持干净；worker 常驻复用模块/标签缓存，后续请求为热路径。生产接入若同进程渲染 DSD，必须自行隔离（worker/子进程/独立服务）。
+- **Nuxt 注意事项（真实约束）**：裸 Node 下 `@oas-ui/ssr` 在 `renderToString` 的**计数作用域渲染窗口内**把 happy-dom 的 `window`/`document`/`HTMLElement` 等 17 项全局安装到 `globalThis`（全部在途并发渲染落定、计数归零后恢复原描述符；若宿主已有任一 DOM 核心全局则走收养模式、不替换既有全局）。但**与 Vue SSR 同进程混跑仍会中毒**——在途渲染窗口内恰逢 `vue-router` 等框架模块首次求值时会把 `isBrowser` 定型为 true，后续 Vue 页 500 `history is not defined`（实测 Nuxt 4.7 仍复现）。fixture 把 DSD 渲染放在常驻 `worker_threads` worker 中（`server/dsd-worker.mjs`），Nuxt 主进程保持干净；worker 常驻复用模块/标签缓存，后续请求为热路径。生产接入若同进程可能服务 Vue 页面，DSD 渲染必须隔离到 worker/子进程/独立服务（只服务 DSD 片段、从不承载 Vue 页的进程可豁免）。
 
 ### 真实浏览器性能基线（只观测，不阻断）
 
@@ -201,59 +201,58 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 | 需求收件箱状态 | 发布状态行更新 |
 | 6 主包 bump | core / icons / theme / i18n / ssr / ui → 新版本 |
 | 适配层 bump | next / nuxt **有源码改动则 bump 其独立版本线**（不 bump 则 publish-skip-existing 永久跳过，改动发不出去） |
-| 生成物刷新 | `pnpm api:gen`（0 漂移）、`pnpm llms:gen` + `llms:check`、`pnpm stats:gen`、`pnpm deprecations:gen` |
+| 生成物刷新 | `pnpm api:gen`（0 漂移）、`pnpm llms:gen` + `llms:check`、`pnpm deprecations:gen`；白名单/`NOT_SSR` 变动须跑 `pnpm ssr:matrix` 刷新 `docs/ssr-matrix.{json,md}`（`ssr:check` 会核生成物一致）；`custom-elements.json` 等 IDE 三件套由 build 末尾生成器刷新、随定版提交入库（`node scripts/ide/generate.mjs --check` 锁）。**性能基线与 stats 顺序**：若本版收口需更新性能基线（如 v2.7.3 正式刷新 `perf-baseline` 入账），显式 `node scripts/perf/size.mjs --update-baseline` → `pnpm perf:docs` → `pnpm perf:size`（复验）→ `pnpm stats:gen` → 提交后 `pnpm stats:check`（`stats.json` 的 perf 数字读 `perf-baseline.json`；CI 里 `stats:check` 刻意排在 `perf:size` 之前） |
 | trace | 变更区 + `--all` 双查，0 命中 |
 
 ### 第 2 层：本地完整重放 ci.yml test job（同步骤同顺序，全绿才继续）
 
-> **权威执行方式**：`pnpm release:rehearse`——脚本直接解析 ci.yml 的 test job 步骤逐条执行，
+> **权威执行方式**：`pnpm release:rehearse`——脚本直接解析 `ci.yml` 的 test job 全部 `- run:` 步骤逐条执行，
 > CI 改步骤自动跟随（不再依赖手工清单同步），结果按层落盘 `<git-dir>/oas-release-rehearsal.json`
-> （`--quiet` 静默跑，失败步原样吐输出）。下面手工清单仅用于说明每步含义与脚本不可用时的兜底。
+> （`--quiet` 静默跑，失败步原样吐输出）。**实时清单一律用 `pnpm release:rehearse --list` 查看**（只打印不执行），
+> 下方说明只给分组口径，不维护会随 CI 增步而腐化的手抄编号表。
 
-按序执行，任何一步失败即停（修复后从头重跑本层）。CI 的**首步是 `pnpm install --frozen-lockfile`**（rehearse 同样执行），其后为：
+按序执行，任何一步失败即停（同一层修复并提交后，HEAD 变为新 SHA，须对新 SHA 重跑/累积证据；旧 SHA 的层结果不复用）。`testJob` 当前为 **29 个 CI 步 + 2 个本地加严步 = 31 步**：
 
-1. `pnpm format:check`
-2. `pnpm skill:check`
-3. `pnpm release:check:test`
-4. `pnpm test`（全量单测）
-5. `pnpm qa:audit:check`（⚠️ 阈值模式，不是 `qa:audit`——v2.6.5 事故：只跑了非 check 模式，阈值超量在 CI 才暴露）
-6. `pnpm family-deps:test`
-7. `pnpm family-deps:check`
-8. `pnpm build`
-9. `pnpm check:md-anchors`
-10. `pnpm check:md-code`
-11. `pnpm typecheck`
-12. `pnpm stats:check`
-13. `pnpm perf:size`
-14. `pnpm perf:browser:selftest`
-15. `pnpm perf:browser:check`
-16. `pnpm api:check`
-17. `pnpm deprecations:test`
-18. `pnpm deprecations:check`
-19. `pnpm ssr:check`
-20. `node scripts/ide/generate.mjs --check`（IDE 三件套防漂移：custom-elements.json / tag-names.d.ts / index.d.ts 引用行——build 末尾已生成，此处逐字节比对）
-21. `pnpm llms:check`
+- **29 个 CI 步（顺序与 `ci.yml` test job 一致）**：`pnpm install --frozen-lockfile`（首步）→ `format:check` → `skill:check` → `release:check:test` → `docs:test` → `docs:zh-en:test` → `scaffold:check` → `pnpm test`（全量单测）→ `qa:audit:check`（⚠️ 阈值模式，不是 `qa:audit`）→ `family-deps:test` + `family-deps:check` → `pnpm build`（排在 typecheck/锚点检查之前，产物与 d.ts 先就绪）→ `check:md-anchors` → `check:md-code` → `docs:check` → `docs:zh-en` → `typecheck` → `pack:check`（`npm pack --dry-run` 清单）→ `stats:check`（**刻意在 `perf:size` 前**：`stats.json` 读 `perf-baseline.json`，而 `perf:size` 会写基线）→ `perf:size` → `perf:browser:selftest` → `perf:browser:check` → `api:check` → `deprecations:test` + `deprecations:check` → `ssr:check` → `node scripts/ide/generate.mjs --check` → `git diff --exit-code -- packages/ui/custom-elements.json` → `pnpm llms:check`（以上未写 `pnpm` 前缀的脚本名均指 `pnpm <名>`）。
+- **2 个本地加严步（不进 `ci.yml`，但 `release:rehearse` 固定追加在 29 步之后）**：
+  1. `node .opencode/check-trace.mjs --all`（内部词表门禁全历史消息扫描，0 命中；`.opencode/` 不进 git，脚本要求该门禁文件存在，否则 fail closed 拒跑——无私有门禁文件的外部环境以公开 `ci.yml` 步骤为准）。
+  2. `pnpm lint:md`（markdownlint 全量文档检查，**rehearse 无条件执行，并非「仅文档改动时才跑」**）。
 
-本地加严（不在 ci.yml 但发布前必查，`pnpm release:rehearse` 已包含）：
+#### 第 2 层执行环境前置：dev server 冲突、worktree 与 node_modules / vue junction 纪律
 
-- `pnpm lint:md`（文档有改动时；`qa:audit` 的阈值模式已在上方第 5 步）
-- 内部词表门禁全历史消息扫描（0 命中）
+- **主检出跑 rehearse 必须避开运行中的 `pnpm dev`**：主检出 `pnpm dev` 的 `ui` watch（`vite build --watch`）持有 Vite 8 构建命令锁和 `dist` 句柄（实测对 `packages/icons/dist` 改名触发 `EPERM`），而 rehearse 内的全量 `pnpm build` 会跑 `icons` 的 `rmSync('dist')`、ui 非 watch 构建清输出目录与类型声明重生成；rehearse 首步 `pnpm install` 还会改写共享 `node_modules`。因此**在主检出跑 rehearse 前，须由 dev 所有者自行停掉 `pnpm dev`**（并确认 4173 preview、4301–4303 fixture 端口无残留服务）。**AI 不得自行启动、重启或终止用户 dev server（dev「三不」纪律）**。
+- **不打断 dev 的两条隔离路线（优先）**：
+  1. **独立 git worktree**：如 `git worktree add ../oas-ui-worktrees/release-<version> -b work/release-<version>`——独立目录、独立 `dist`、独立 Vite 构建锁，主检出的 dev 可继续运行。注意 linked worktree 里 `<git-dir>`（`git rev-parse --git-dir`）是主仓 `.git/worktrees/<name>/` 而非主仓 `.git/`：rehearse 证据会写到 worktree 的 git-dir；打 tag / 主仓 pre-push 前把 `oas-release-rehearsal.json` 拷回主仓 `.git/`（须对应同一 40 位 SHA，可用 `node scripts/release/verify-rehearsal.mjs <版本> <sha>` 先验）。私有门禁文件 `.opencode/check-trace.mjs` 与 `.opencode/trace-words.txt` 由 `.git/info/exclude` 忽略、fresh worktree 默认没有，须拷入 worktree（忽略规则在公共 git dir，拷入后确认 `git status --porcelain` 仍为空，否则过不了干净树守卫）。worktree 内根 `pnpm install` 由 rehearse 首步执行；若预热/自跑测试需提前 install，必须在 worktree 真实执行而非链接主仓目录。
+  2. **WSL `--volume` 卷模式（不是 `--container`）**：见下方 WSL 三模式说明——`--volume` 把源码（排除 `node_modules`）拷进一次性原生 ext4 卷 `/repo` 里 install/build，与 Windows dev 的 `node_modules` / `dist` 完全隔离，Windows 侧 dev 不用停；而 `--distro`（默认 `/mnt`）与 `--container`（`-v` 挂载到 `/repo`）都在**共享工作树**上跑，同样会重写共享 `node_modules`、撞构建锁，跑它们与在主检出跑 rehearse 一样须避开运行中的 dev。
+- **禁止用 junction / 软链接共享 `node_modules` 或 `vue`（vue junction 坑）**：
+  - **跨树共享 `node_modules` 会串树**：三个 SSR fixture 以相对路径 `link:../../../<pkg>` 依赖主仓包，pnpm 的 `.pnpm` 内部链接也含相对路径。若把 worktree 的 `node_modules`（或子目录 `node_modules`）junction 到主检出，`link:../../../ui` 等会解析回**主检出的 `packages/*`**，导致「在 worktree 重放，实际吃到主检出源码/产物」；跨 worktree 复用还会污染共享 `.pnpm` 虚拟存储状态。
+  - **手挂 `vue` junction / 双 Vue 实例**：实测主仓依赖图并存多套带 peer 后缀的 Vue（如 `.pnpm/vue@3.5.48_typescript@7.1.2` 与 `_typescript@7.1.2` 的 3.5.47），Nuxt fixture 还有自己独立 lockfile 的 `vue@3.5.44`（`packages/ssr/fixtures/nuxt/node_modules/.pnpm`）。从主仓手链接 `vue` 进 fixture/worktree 容易引入双 Vue 模块实例（运行时/响应式上下文分裂）或指向已清理的 `.pnpm` 路径。
+  - **根 `node_modules/vue` 悬空 junction 实例**：本次发布后审计实测根 `node_modules/vue` 是提升的传递依赖 junction（根 `package.json` 并未直接声明 `vue`），指向 `node_modules/.pnpm/vue@3.5.47_typescript@7.0.2/node_modules/vue` 且目标已不存在（`realpathSync` 报 `ENOENT`；实际 `.pnpm` 内现存 `_typescript@7.1.2` 的 3.5.47 与 3.5.48），而 VitePress 自身经 `.pnpm/vitepress@…/node_modules/vue` 解析到健康的 `3.5.48` 不受影响。叠加 `pnpm-workspace.yaml` 的 `verifyDepsBeforeRun: false`，`pnpm <script>` 不会自动检查/修复依赖链接——任何绕过根 `pnpm install --frozen-lockfile` 直接跑脚本（尤其经根路径 `require.resolve('vue')`）的 shortcut 都会撞 `MODULE_NOT_FOUND`。**不可省 rehearse 首步 install；脚本需解析 `vue` 时先验真实路径存在**。
+- **先跑便宜的预检再进全链（v2.7.3 返工实证）**：`pnpm lint:md` 排在 `testJob` 的第 31 步（最后一步）——若文档格式问题（如 MD012 段首连续空行）到这一步才修并产生新提交，HEAD 变为新 SHA，之前跑完的 e2e/SSR 层证据绑定旧 SHA 不复用，三层须对新 SHA 重跑（v2.7.3 定版后就因 MD012 产生 `e95f8693d` 补交并重跑全链）。定版提交前先在干净树上预跑 `pnpm lint:md`、`pnpm format:check`、`pnpm docs:check`、`pnpm release:check <版本号>`，全绿再提交定版并启动完整 rehearse。
 
 ### 第 2 层补充：WSL Linux 通道（可选增强层）
 
 `pnpm release:rehearse` 只在 Windows 上重放，OS 差异这一维结构性缺失——出现过「本地 rehearse 全绿、CI（Ubuntu）连红」的实发事故，根因是字体/排版这类只在 Linux 渲染栈下才暴露的差异。需要时用 `pnpm release:rehearse:wsl [--with-e2e --with-ssr-e2e]` 把同一套门禁搬进 WSL 发行版再跑一遍（内部执行 `pnpm release:rehearse <args>`，参数原样透传；脚本 `scripts/release/rehearse-wsl.mjs`）。
 
-- **定位**：可选增强层，不进发布必跑清单。未安装 WSL / 没有发行版 / 发行版缺 Linux 原生 node+pnpm → 打印一次性安装指引后 exit 0（SKIP：缺环境是「没测到」，不记为失败，Windows 侧结果仍作数）。
-- **证据协议不变**：WSL 经 `/mnt/<盘>/…` 写的是同一个 `<git-dir>/oas-release-rehearsal.json`，与 Windows 侧同文件、同格式；`verify-rehearsal` 只看「SHA 一致 + 三层 ok:true」，不区分证据来源，pre-push 无需任何改动。WSL 侧失败同样把该层记 `ok:false` 并覆盖 Windows 的全绿记录——有意的 fail closed：任一侧红都不放行。
-- **何时必须跑**：① 出现「本地全绿 / CI-only 红」时，先用它复现定位；② 本批改动了渲染、布局、字体、行尾、路径大小写敏感相关的代码或依赖；③ 发版前想补一层 OS 差异保险。
-- **前置守卫**：仅 Windows 可跑（需 `wsl.exe`）；工作树必须干净（与 rehearse 同口径，无绕过开关）；自动从 `git rev-parse --show-toplevel` 换算 `/mnt/...`，并校验 WSL 内 toplevel 与 HEAD 与 Windows 侧一致（防 `/mnt` 指向别的检出、把证据挂错树）。`--probe` 只探测环境（发行版 / 工具链 / 路径 / HEAD），不执行门禁。
-- **副作用**：跑的是同一份工作树，rehearse 里的 `pnpm install` 会重写共享 `node_modules`（Linux 原生二进制替换 Windows 的）——跑完回 Windows 侧重跑一次 `pnpm install`；`/mnt` 走 drvfs，全量 e2e 明显更慢属正常现象。
+- **定位与 SKIP 语义**：可选增强层，不进发布必跑清单。未安装 WSL / 没有发行版 / 发行版缺 Linux 原生 node+pnpm / 缺 wslc / 镜像拉不到 / `volume create` 失败 → 打印一次性安装指引后 **exit 0（SKIP）**，不记失败，Windows 侧结果仍作数；**例外**：显式 `--image <名:tag>` 指定镜像拉取失败按参数错误 exit 1（防写错镜像名被当成缺环境跳过）。
+- **三种模式互斥（`--distro` / `--container` / `--volume` 只传一个）与文件系统关系**（以 `scripts/release/rehearse-wsl.mjs` 头注与实现为准）：
 
-**容器模式（`--container`，2026-11-03 实测可用）**：`pnpm release:rehearse:wsl --container` 走 WSL 自带 OCI 容器 CLI（wslc，需 WSL ≥ 2.9.3）起一次性环境——镜像按 `.nvmrc` 推导（= CI 同款 Node，比发行版模式更对齐 CI 口径）、零发行版污染。全量验证推荐 **wslc 命名卷姿势**（原生 ext4，2026-11-03 实测 19 步全链 94 秒——当时清单口径，现清单已扩至 20 步）：`wslc volume create` → 双挂载容器 `cp -a` 播种 + install → 单容器（**须自带 `npm i -g pnpm`**——全局安装不跨 `--rm` 容器存活）显式 `--cpus 16 --memory 24G` 跑 `release:rehearse` → 证据 JSON 拷回 `.git/` → `volume remove`。三纪律：重播种前必须重建卷（`cp -a` 不清理残留，会触发干净树守卫）；调查辅助脚本勿放仓库目录；**必须显式给资源**——默认限额下全量 vitest 随机超时（step-5 三红、满资源全绿的实抓对照）。对照实证：同树 /mnt/d 挂载全量 14 红（13 条 wall-clock 伪影），原生卷全绿——OS 逻辑差异 vs 磁盘速度伪影的判别方法就是把盘换成原生 ext4。
+  | 模式 | 命令与执行环境 | 工作树与 `node_modules` | 证据落点 | 与运行中的 Windows dev 并存 |
+  | --- | --- | --- | --- | --- |
+  | 发行版模式（默认 / `--distro <名>`） | 已装 WSL 发行版（需自带 Linux node+pnpm），经 `/mnt/<盘>/…`（drvfs）访问 | **同一份工作树**；`pnpm install` 用 Linux 原生二进制重写共享 `node_modules` | 经 `/mnt` 直写同一物理 `.git/oas-release-rehearsal.json` | **不可直接并存**（撞构建锁 / 重写共享依赖） |
+  | 容器模式（`--container [--image …]`） | WSL 自带 `wslc` OCI 容器（需 WSL ≥ 2.9.3 且可拉镜像），容器内现装 pnpm（`npm i -g pnpm@…`） | `-v` 把主检出挂到容器 `/repo` 跑（9P/drvfs）；**同样重写共享 `node_modules`、共享 `dist`**，容器 `--rm` 只弃容器不还原工作树依赖 | 挂载同一 `/repo`，直写同一物理证据文件 | **不可直接并存**（不是隔离目录！） |
+  | 卷模式（`--volume [--image …] [--cpus N] [--memory M]`） | `wslc` 一次性容器 + 原生 ext4 命名卷 `/repo`（容器口径 + 原生文件系统计时） | 工作树**只读**挂 `/src:ro`，用 `tar` 排除 `node_modules`（含 `.git`）拷进卷，卷内 `pnpm install --frozen-lockfile` 原生重建；**不碰 Windows 的 `node_modules` / `dist`** | 写在卷内 `<git-dir>`，跑完由辅助容器**拷回真仓 `.git/oas-release-rehearsal.json`** | **可并存（Windows dev 不用停）** |
+
+- **证据协议不变**：`verify-rehearsal` 只看「SHA 一致 + 三层 `ok: true`」，不区分证据来自 Windows 本地还是 WSL——发行版/容器模式直写同一物理证据文件；卷模式拷回主仓 `.git/` 后同样在 pre-push 被核验。WSL 侧失败同样把该层记 `ok: false` 覆盖同 SHA 旧绿——有意的 fail closed。
+- **何时必须跑**：① 出现「本地全绿 / CI-only 红」时先用它复现定位；② 本批改动渲染、布局、字体、行尾、路径大小写敏感相关代码或依赖；③ 发版前补一层 OS 差异保险。
+- **前置守卫**：仅 Windows 可跑（`wsl.exe`；容器/卷模式另需 `wslc`）；除 `--probe`（只探测不跑门禁、不做干净树守卫）外，工作树必须干净（与 rehearse 同口径，无绕过开关），且校验 WSL/容器内 `HEAD` 与 Windows 一致（防挂错树/拷错树）。`pnpm release:rehearse:wsl` 经脚本白名单过滤透传参数，**禁止 `pnpm <script> -- --arg` 写法**（pnpm 12 会把 `--` 传给脚本）。
+- **共享树副作用（仅发行版 / `--container` 模式）**：跑完 Linux 二进制留在共享 `node_modules` 中，回到 Windows 使用前须重跑一次 `pnpm install` 恢复；且 `/mnt`（drvfs）与 `-v`（9P/drvfs）I/O 慢数倍，wall-clock 计时与全量 vitest 随机超时在挂载模式下不可靠——要计时可信结果用 `--volume`。
+
+**卷模式（`--volume`）细节与纪律（以 `rehearse-wsl.mjs` / `rehearse-wsl-lib.mjs` 实装为准）**：卷名固定 **`oas-rehearse`（单实例语义，同机不可并行两个卷模式实例）**，每次运行先 `volume remove` + `volume create`（先删后建，避免上轮残留触发干净树守卫）；播种用 **`tar -C /src --exclude=node_modules -cf - .`** 而非 `cp -a`（`cp -a` 在 drvfs 下拷 pnpm symlink/junction 会 `readlink EPERM`）；镜像默认按 `.nvmrc` 推导（须带 `git` 的非 slim 镜像）；真跑容器必须**新起容器现装 pnpm**（全局安装不跨 `--rm` 容器存活），资源默认显式 **`--cpus 8 --memory 12G --shm-size 2G`**（可用 `--cpus` / `--memory` 覆盖；早期默认限额下全量 vitest 曾随机超时）。主仓 `pnpm-workspace.yaml` 的 `.opencode/` 私有门禁目录也随 tar 拷入卷内（`node_modules` 排除、`.git/info/exclude` 同样随 `.git` 拷入），故卷内 `check-trace --all` 本地加严步可执行。
 
 ### 第 3 层：e2e 三套
 
-- `pnpm release:rehearse --with-e2e`：e2e 层 ← ci.yml `e2e` + `e2e-webkit` 两个 job 合并本地跑（= `pnpm test:e2e`，chromium + firefox + webkit 全量；CI 分 6 片，本地合并一次跑完）
+- `pnpm release:rehearse --with-e2e`：e2e 层覆盖 `ci.yml` 的 `e2e`（`docs-site` / `chromium` / `firefox` 三个 project，CI 分 6 片）与 `e2e-webkit`（`webkit` project，CI 分 4 片）两个 job 的测试范围，外加 `e2e` job shard 1 的两道 RTL 门禁。本地 rehearse 执行 **`pnpm test:e2e`（不带 `--project` 过滤 → 一次跑 config 全部 4 个 project：`docs-site` / `chromium` / `firefox` 抽样 / `webkit` 范围）+ `pnpm rtl:audit --no-shots` + `pnpm rtl:audit:interactive --no-shots`**（脚本 `rehearse.mjs` 中 e2e 层共 3 条命令；注意 `webkit` project 的 `testMatch` 是 `webkit.spec.ts` + `qa-regression/*` + `ssr-dsd-cross-engine.spec.ts` 且排除 `forced-colors.spec.ts`，并非全站每个 spec 跑 webkit）
 - `pnpm release:rehearse --with-ssr-e2e`：ssrE2e 层 ← ci.yml `ssr-fixtures` job 复刻——去重根 install/build（testJob 层已跑）、跳过 `playwright install --with-deps` 等浏览器安装步；保留 fixture 的 install/build（next/nuxt/astro）、typecheck（next/nuxt；astro 无 typecheck 脚本，ci.yml 亦不跑）与 ci.yml 四条 e2e（Next/Nuxt/Astro Chromium + Nuxt Firefox DSD，`SSR_FIXTURE` 经进程环境注入），并带同 job 的 telemetry 关闭 env。`playwright.ssr.config.ts` 的 webServer 只启动已构建产物、不做 install/build，fixture 步骤必须先跑；浏览器需本机已安装（`playwright install`，含 firefox），缺失时由 playwright 自身报错
 - 层映射小结：`testJob ← ci.yml test job`、`e2e ← e2e + e2e-webkit 合并本地跑`、`ssrE2e ← ssr-fixtures job（去重 + 跳过环境相关步骤）`
 - 两个开关可独立或同时给；**同 SHA 内按层累积**，不覆盖已跑层——可先跑第 2 层再分次补 e2e
@@ -308,7 +307,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 
 文档站是 Vitepress SSG，静态构建产物部署到 Cloudflare（Workers Static Assets，`wrangler deploy`），绑定自定义域名 `oas-ui.dev`（域名 DNS 托管到 Cloudflare，自动 HTTPS）。
 
-**双域策略**：`oas-ui.dev` 为主域（可发音、可传播，去连字符可读化）；`oas-ui.dev`（与包名逐字符一致）持作 301 跳转域——Cloudflare 后台 → Rules → Redirect Rules，单条规则把 `oas-ui.dev/*` 301 到 `oas-ui.dev` 对应路径（保路径跳转，不在 wrangler.jsonc 里声明）。
+**双域策略**：`oas-ui.dev` 为主域（与 `config.ts` 的 `SITE_URL` 默认值 `https://oas-ui.dev`、canonical / sitemap / README 链接一致）；`oasui.dev`（无连字符域）作 301 跳转域——Cloudflare 后台 → Rules → Redirect Rules 维护（不在 wrangler.jsonc 里声明）。发布后实测：`https://oasui.dev` 返回 `301` 且 `Location: https://oas-ui.dev/`，`https://oasui.dev/guide/ssr` 301 到 `https://oas-ui.dev/guide/ssr`，带查询串路径同样保留路径与 query 跳转到 `https://oas-ui.dev/...`，主域 `https://oas-ui.dev` 返回 `200`。
 
 仓库根已提供 `wrangler.jsonc`（Workers 静态资产配置，`assets.directory` 指向构建产物；`$schema` 是 IDE 提示，本地未装 wrangler 时无害）。
 
@@ -330,17 +329,17 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 ## 7. 代码规范
 
 - TypeScript strict；无 `any`（有理由时注释）
-- 组件对外类型集中导出：每个组件导出 `ButtonProps`（属性）与事件类型 `ButtonEventMap`
-- 无框架依赖：`packages/*` 浏览器端运行时零第三方依赖（devDependencies 允许工具）。**唯一例外**：Node 端 `@oas-ui/ssr` 依赖 `happy-dom`（首次渲染时把 DOM 全局装到 `globalThis`，供组件类求值与注册；不进浏览器产物）。例外清单以 `scripts/perf/size.mjs` 的 `EXTERNAL_IMPORT_ALLOW` 为准（`node:` 内建由同文件 `NODE_BUILTIN_PKGS` 单独声明；`next`/`nuxt` 适配器的 peer 依赖按包声明放行）——`pnpm perf:size` 扫描全部发布产物 JS（含两种适配器），出现未声明的裸导入即红灯（否则图遍历会跳过它、体积门禁少算而不报红）。
+- 组件对外类型经入口 `index.ts` 集中导出：组件类自身必有导出；属性/事件类型别名按各组件既有公开导出提供（如 `basic/button` 导出 `ButtonType` / `ButtonSize`；并非每个组件都统一定义 `ButtonProps` / `ButtonEventMap`——全库仅少数文件用这两个命名）。**API 表 `type` 列出现的命名类型必须能从对应公开子路径入口 import**（`package.json` 的 `./*` 映射到 `dist/<路径>/index.js` / `dist/types/<路径>/index.d.ts`，只有目录级入口才可达——内部兄弟文件如 `map-geometry.ts` 经 `foo/bar/map-geometry` 子路径映射不到自身；`type` 里用到的类型别名若是组件文件私有未导出 alias 也不应直接写进 API 说明类型列）
+- 无框架依赖：`packages/*` 浏览器端运行时零第三方依赖（devDependencies 允许工具）。**唯一例外**：Node 端 `@oas-ui/ssr` 依赖 `happy-dom`（`renderToString` 在计数作用域渲染窗口内使用 DOM 全局供组件类求值与注册：裸 Node 自建模式临时安装 17 项全局、计数归零恢复原描述符；宿主已有任一 DOM 核心全局时走收养模式、不替换宿主已有全局、仅补缺失并临时置 `__OAS_SSR__` 标记后还原；不进浏览器产物）。例外清单以 `scripts/perf/size.mjs` 的 `EXTERNAL_IMPORT_ALLOW` 为准（`node:` 内建由同文件 `NODE_BUILTIN_PKGS` 单独声明；`next`/`nuxt` 适配器的 peer 依赖按包声明放行）——`pnpm perf:size` 扫描全部发布产物 JS（含两种适配器），出现未声明的裸导入即红灯（否则图遍历会跳过它、体积门禁少算而不报红）。
 - 提交信息：conventional commits（`feat:` `fix:` `test:` `docs:` `refactor:`），中文描述
 - 不提交 secrets、不提交 node_modules/dist
 - CSS `!important` 只用于「语义硬不变量」：`hidden` 不渲染、visually-hidden 不可见、reduced-motion 停动画等宿主本就不该覆盖的声明——它是对外防御（宿主全局 reset/工具类），跨树级联中内层树 important 优先是规范预留通道。**视觉默认值**（颜色/间距/hover 等可被主题化的表现）绝不用；组件内部规则互抢时用 important 压是层级失控信号，先重构选择器/结构（如 slot 不出盒、flex 化内容器）
 
 ## Node 支持策略
 
-- 支持范围：处于维护期的全部 LTS 线。当前为 22.18+（维护期，EOL 2027-04-30）、24（活跃 LTS）、26+（活跃 LTS）。
-- 声明位置：各包 package.json 的 ngines.node = ^22.18.0 || ^24.0.0 || >=26.0.0；pnpm >= 12。
-- 验证方式：CI ode-compat job 用最老支持线（22.18.0）与上一 LTS（24.22.2）跑 test + build；主 job 用 .nvmrc（26.13.0）。
-- 移除策略：某条 LTS 线进入 EOL 后，在下一个 minor/major 发布中移除（engines 与 ode-compat 矩阵同步删条目），并在上一个发布说明中提前公告。
+- 支持范围：处于维护期的 LTS 兼容窗口。当前声明为 `22.18+`（EOL 2027-04-30）、`24.x`、`26+`（具体 Active/Maintenance 阶段随 Node 官方日程推进，以 `engines` 声明与 CI 矩阵为准）。
+- 声明位置：各包 `package.json` 的 `engines.node` = `^22.18.0 || ^24.0.0 || >=26.0.0`；`engines.pnpm` >= `12`（根另由 `packageManager` 固定 pnpm 版本）。
+- 验证方式：CI `node-compat` job 在 `22.18.0` 与 `24.22.2` 两条兼容线上各跑 `pnpm test` + `pnpm build`；主 job 用 `.nvmrc`（当前 `26.13.0`）。
+- 移除策略：某条 LTS 线进入 EOL 后，在下一个 minor/major 发布中移除（`engines` 与 `node-compat` 矩阵同步删条目），并在上一个发布说明中提前公告。
 - 当前计划：Node 22 EOL（2027-04-30）之后的第一个发布移除 22 支持。移除前不得提前缩支持范围；新增依赖必须兼容最老支持线。
-- 开发默认版本：.nvmrc（当前 26.13.0）。改引擎敏感代码时，可选手动用 22.18 跑 test + build 作缓解。
+- 开发默认版本：`.nvmrc`（当前 `26.13.0`）。改引擎敏感代码时，可选手动用 `22.18` 跑 `test` + `build` 作缓解。

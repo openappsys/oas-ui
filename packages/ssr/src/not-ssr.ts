@@ -10,10 +10,13 @@
  * - subcomponent：由父组件承载渲染，无独立 SSR 语义；
  * - imperative：命令式 API 动态创建，初始 DOM 中不存在实例；
  * - dev-tool：开发期工具，SSR 价值低；
- * - client-only：宿主受控的客户端浮层/容器；
+ * - client-only：宿主受控的客户端浮层/容器，或本质依赖浏览器运行时能力/DOM 状态（camera、canvas、本地文件、
+ *   元素引用等）的组件（详见下方 C 类定态口径与逐项 note）；
  * - enhancement：Light-DOM 增强型组件——服务端由组件包导出的专用纯渲染函数直出语义 DOM
  *   （客户端加载后原位接管），并非「客户端专属」；仅因不走 DSD 快照渲染器而登记于此。
- * - pending：SSR 尚未立项，后续可推进（scaffold 新建组件的默认登记原因）。
+ * - pending：历史枚举名（scaffold 新建组件的默认登记原因）；当前剩余 3 项 reason='pending' 条目
+ *   （map-drill / map-points / password-strength）已按定态口径归入 C 类——均因不可序列化 property/DOM 引用
+ *   而定态不 SSR，不再属于「后续可推进」的 A/B 候选（见下方定态口径第 30 行说明）。
  *
  * 不 SSR 定态口径（长尾审计 + sidenav 增强型新增，原 A 类 26 项分两批、B 类 2 项再一批全部转正后，
  * 全量 51 项 = A 0 / B 0 / C 50 / enhancement 1）：

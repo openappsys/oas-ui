@@ -15,31 +15,40 @@ description: 整包（最简单，注册全部组件）：cdn.js 是打包好的
 
 ## CDN 引入
 
-**整包（最简单，注册全部组件）**：`cdn.js` 是打包好的 IIFE 单文件，`<script>` 直接引入即可：
+**固定全量单文件（跨 v2.8.0 不变）**：`cdn.all.js` 是打包好的全量 11 族 IIFE 单文件（v2.7.3 起提供），`<script>` 直接引入即可：
 
 ```html
 <link rel="stylesheet" href="https://unpkg.com/@oas-ui/theme@2/index.css" />
-<script src="https://unpkg.com/@oas-ui/ui@2/dist/cdn.js"></script>
+<script src="https://unpkg.com/@oas-ui/ui@2/dist/cdn.all.js"></script>
 <oas-button type="primary">Hello OAS-UI</oas-button>
 ```
 
-> `dist/cdn.all.js` = 全量 11 族（v2.7.3 起；v2.8.0 起 cdn.js 将变为通用集，全量请固定用 cdn.all.js）：当前与 cdn.js 同为全量 IIFE 单文件，把上面示例中的 `cdn.js` 换成 `cdn.all.js` 即可。
+::: warning v2.8.0 `cdn.js` 语义翻转预告（已公告，v2.7.3 当前尚未翻转）
 
-**按族引入（体积与覆盖的折中）**：组件按功能分为 11 个族，每族一个独立 IIFE 文件（内置基座：运行时与 config-provider/app 两件，无需额外引入；主题编辑器 theme-editor 已改按需，不随其他族包附带——需要时再引入 `cdn/framework.js` 或 `@oas-ui/ui/framework/theme-editor` 子路径）：
+- **当前 v2.7.3**：`dist/cdn.all.js`（固定全量）与 `dist/cdn.js` 同为全量 11 族 IIFE（同入口同管线构建，浏览器实测均注册 256 个自定义元素并内置 57 个图标）。
+- **v2.8.0 起**：`dist/cdn.js` 将切换为**通用集**（= 全量 − `commerce` / `workbench` / `conversation` 三个场景族，即其余 8 族）；`dist/cdn.all.js` 继续固定全量 11 族。
+- **为什么现在就要留意**：`https://unpkg.com/@oas-ui/ui@2/dist/cdn.js` 这类 `@2`（或 `latest`）浮动 URL 会在 v2.8.0 发布后自动拿到新版 `cdn.js`。用到 `commerce` / `workbench` / `conversation` 组件的全量页面，请在升级前把 `src` 改为 `dist/cdn.all.js`。
+- **v2.8.0 迁移路径**：① 需要全量 → 改用 `dist/cdn.all.js`（v2.7.3 起即可切换，今天行为零变化）；② 只用通用 8 族 → 继续用 `dist/cdn.js`（无需动作，包体更小）；③ 用通用集加个别场景族 → 按迁移台账组合 `dist/cdn.js` + 所需 `dist/cdn/<族>.js`（如 `commerce.js` / `workbench.js` / `conversation.js`；场景族包不单独承担通用基座，不单独当通用全量页用）。结构化迁移说明见站点根 `/deprecations.json`（仓库 `docs/deprecations.json`）。
 
-| 族包 | 覆盖组件 |
+:::
+
+**按族引入（体积与覆盖的折中）**：组件按功能分为 11 个族，每族一个独立 IIFE 文件（内置基座：运行时、config-provider/app 两件，以及 57 个内置图标注册，无需额外图标脚本）。主题编辑器 `theme-editor` 自 v2.7.3 起在族包中只随 `cdn/framework.js` 附带，10 个非 framework 族包不再内联（需要时再引入 `cdn/framework.js` 或 `@oas-ui/ui/framework/theme-editor` 子路径；全量单文件含 framework 族）：
+
+下表列各族**代表组件**（每族另有基座与内部依赖顺带注册的组件，非完整 tag 枚举；完整覆盖以 `src/families/<族>.ts` 入口与各组件页为准）：
+
+| 族包 | 覆盖组件（代表项） |
 | --- | --- |
-| `cdn/basic.js` | 基础：button、icon、tag、badge、space、divider、link、typography、button-group、label、kbd、visually-hidden |
-| `cdn/layout.js` | 布局：layout、sidebar、container、grid、flex、splitter、scroll-area、masonry、aspect-ratio、safe-area、status-bar |
+| `cdn/basic.js` | 基础：button、icon、tag、badge、space、divider、link、typography、button-group、label、kbd、compact、visually-hidden 等 |
+| `cdn/layout.js` | 布局：layout、sidebar、container、grid、flex、splitter、scroll-area、masonry、aspect-ratio、safe-area、status-bar 等 |
 | `cdn/form.js` | 表单：input、textarea、checkbox、radio、switch、segmented、slider、input-number、rate、select、auto-complete、combobox、cascader、tree-select、mentions、date-picker、time-picker、calendar、upload、transfer、color-picker、toggle-button、toggle-group、pin-input、dynamic-input、dynamic-tags、editable、form 等 |
-| `cdn/feedback.js` | 反馈与浮层：tooltip、popover、hover-card、message、notification、toast、snackbar、backdrop、modal、confirm、drawer、popconfirm、alert、progress、loading-bar、spin、skeleton、empty、result、bottom-sheet、notice-bar、pull-refresh、offline、page-loading |
-| `cdn/overlay.js` | 浮层：share-sheet、curtain、drag |
-| `cdn/navigation.js` | 导航：menu、dropdown、contextmenu、command、menubar、navigation-menu、toolbar、breadcrumb、anchor、back-top、tour、tabs、bottom-navigation、pagination、steps、stepper、affix、page-header、float-button、speed-dial、app-bar、index-bar |
-| `cdn/data.js` | 数据展示：table、tree、virtual-list、card、avatar、avatar-group、image、qrcode、watermark、collapse、descriptions、timeline、list、carousel、statistic、countdown、ellipsis、chart、code、equation、log、marquee、number-animation、gradient-text、comment、rolling-text、barrage 等 |
-| `cdn/conversation.js` | 会话：bubble、attachment、message-scroller、marker、message-row |
-| `cdn/commerce.js` | 电商：price、submit-bar、goods-action、coupon、sku、time-select、address、invoice、ecard、category |
-| `cdn/workbench.js` | 工作台构件：titlebar、statusbar、inspector、action-bar |
-| `cdn/framework.js` | 框架级：config-provider、app、theme-editor |
+| `cdn/feedback.js` | 反馈与浮层：tooltip、popover、hover-card、message、notification、toast、snackbar、backdrop、modal、drawer、popconfirm、alert、progress、loading-bar、spin、skeleton、empty、result、bottom-sheet、notice-bar、pull-refresh、offline、page-loading 等（`confirm()` 为复用 modal 的命令式函数，页面对应 confirm 文档） |
+| `cdn/overlay.js` | 浮层包装与拖拽：share-sheet、curtain、drag 等 |
+| `cdn/navigation.js` | 导航：menu、sidenav、dropdown、contextmenu、command、menubar、navigation-menu、toolbar、breadcrumb、anchor、back-top、tour、tabs、bottom-navigation、pagination、steps、stepper、affix、page-header、float-button、speed-dial、app-bar、index-bar 等 |
+| `cdn/data.js` | 数据展示：table、map、tree、virtual-list、kanban、card、avatar、avatar-group、image、qrcode、watermark、collapse、descriptions、timeline、list、carousel、statistic、countdown、ellipsis、chart、code、equation、log、marquee、number-animation、gradient-text、comment、rolling-text、barrage 等（`oas-map-drill` / `oas-map-points` 不在全量/族包内，走独立 ESM 子路径） |
+| `cdn/conversation.js` | 会话：bubble、attachment、message-scroller、marker、message-row、citation、prompt-input、message-actions、tool-call 等 |
+| `cdn/commerce.js` | 电商：price、submit-bar、goods-action、coupon、sku、time-select、address、invoice、ecard、category、cart、goods-list、order-list、order-card、member-card、product-card、filter、search-bar、logistics 等 |
+| `cdn/workbench.js` | 工作台构件：titlebar、statusbar、inspector、action-bar、floating-panel 等 |
+| `cdn/framework.js` | 框架级：config-provider、app、theme-editor（族包中唯一附带 theme-editor 的族包） |
 
 只用基础族：
 
@@ -58,7 +67,7 @@ description: 整包（最简单，注册全部组件）：cdn.js 是打包好的
 <script src="https://unpkg.com/@oas-ui/ui@2/dist/cdn/feedback.js"></script>
 ```
 
-> **选型规则**：用到的组件 ≤ 2 个族时按族引族包（比全量小）；用到 ≥ 3 个族时直接引整包 `cdn.js` 更省——族包各自内联基座，多族叠加后基座重复成本超过全量单文件的优势。
+> **选型规则**：用到的组件 ≤ 2 个族时按族引族包（通常比单文件总包小）；用到 ≥ 3 个族时改用单文件总包更省——族包各自内联基座与图标，多族叠加后基座重复成本超过单文件的优势。总包选型：固定全量 11 族用 `cdn.all.js`；只用通用集（当前 `cdn.js`，v2.8.0 起正式切通用）用 `cdn.js`。
 
 **按需引入单个组件**：用 esm.sh 的短路径（自动解析依赖），只注册你用到的那一个：
 
@@ -69,7 +78,7 @@ description: 整包（最简单，注册全部组件）：cdn.js 是打包好的
 <oas-button type="primary">Hello OAS-UI</oas-button>
 ```
 
-多个组件逐个短路径即可——**只下载用到的组件及其依赖链**（如 button 链 ≈ 27KB gzip，含 core 运行时；按需模式**不含整套内置图标集**，用内置图名需 `import '@oas-ui/icons/register'`，见上），未用到的组件零开销：
+多个组件逐个短路径即可——**只下载用到的组件及其依赖链**（如 button 链基线实测 ≈ 22.8 KB gzip，含 core 运行时，以 `perf-baseline` 实测口径为准；ESM 按需模式**不含整套内置图标集**，用内置图名需 `import '@oas-ui/icons/register'`，见下；注意这与已内联 57 图标的 CDN IIFE 族包不同），未用到的组件零开销：
 
 ```html
 <script type="module">
@@ -78,7 +87,7 @@ description: 整包（最简单，注册全部组件）：cdn.js 是打包好的
 </script>
 ```
 
-> **CDN 路径入口说明**：组件目录下的 `oas-*.js` 是纯类定义（供打包器 tree-shaking），**不含注册副作用**；会执行 `customElements.define` 的是 `index.js`。CDN 直引请用上面的整包 `cdn.js` 或按需短路径（走 exports map 自动落到 `index.js`），**不要直引 `dist/basic/button/oas-button.js`**（import 成功但元素不注册、页面不渲染）。
+> **CDN 路径入口说明**：组件目录下的 `oas-*.js` 是纯类定义（供打包器 tree-shaking），**不含注册副作用**；会执行 `customElements.define` 的是 `index.js`。CDN 直引请用上面的总包 `cdn.all.js` / `cdn.js`、族包或按需短路径（走 exports map 自动落到 `index.js`），**不要直引 `dist/basic/button/oas-button.js`**（按 URL 直取文件可加载类定义但不含注册副作用；按包裸导入也会落到非预期的 `./*` 映射路径）。
 
 ### CDN 切换组件内置文案（i18n）
 
@@ -170,22 +179,26 @@ function Demo() {
 
 单事件场景用 `useOasEvent<Detail>(ref, 'oas-submit', handler)`。两个 hook 都会在重渲染后自动走最新闭包、在卸载时自动解绑；事件名必须带 `oas-` 前缀。完整说明见 `packages/react/README.md`。
 
-**能力子包（重型能力主路径默认内含）**：部分组件的重型可选能力拆成了独立子包，并已并入组件**主路径入口**——经 `@oas-ui/ui/<组>/<组件>` 任意主路径引入即默认含全部能力（import 即注册，无需额外 import）：
+**能力子包（两套主路径约定并存，按组件区分）**：以下 5 个组件有独立能力子路径，但**主路径入口是否默认含能力分两类**——`tabs` / `modal` / `popover` / `color-picker` 的主路径默认已含对应能力（与全量入口 `@oas-ui/ui`、CDN 族包一致，纯核瘦身才改引 `/core`）；**`table` 的主路径只含基础表格**，行内编辑需补引 `table/edit`：
 
-| 组件 | 主路径已内含能力 | 能力子包（core 补引用） |
-| ---- | ---------------- | ----------------------- |
-| `oas-table` | 行内编辑（`editable` / `editor` / `actions`） | `@oas-ui/ui/data/table/edit` |
-| `oas-tabs` | 双击重命名 / 右键菜单 / 拖拽排序（`editable` / `context-menu` / `sortable`） | `@oas-ui/ui/navigation/tabs/manager` |
-| `oas-modal` | 输入确认（`modal.prompt()`） | `@oas-ui/ui/feedback/modal/prompt` |
-| `oas-popover` | 右键光标定位 / 触屏长按 / `placement`·`size` 断点简写 | `@oas-ui/ui/feedback/popover/contextmenu` |
-| `oas-color-picker` | 2D 色域 / 渐变设计器（`mode="gradient"`） | `@oas-ui/ui/form/color-picker/designer` |
+| 组件 | 主路径（`@oas-ui/ui/<组>/<组件>`）默认形态 | 纯核瘦身入口（`/core`） | 单独能力子路径（配合 `/core` 补引；table 为按需必补） |
+| ---- | ---------------- | ----------------------- | ----------------------- |
+| `oas-table` | 基础表格（**不含**行内编辑） | 无（旧 `data/table/core` 别名已于 v2.6.5 移除） | `@oas-ui/ui/data/table/edit`（行内编辑：`editable` / `editor` / `actions`） |
+| `oas-tabs` | 已含 manager：双击重命名 / 右键菜单 / 拖拽排序（`editable` / `context-menu` / `sortable`） | `@oas-ui/ui/navigation/tabs/core` | `@oas-ui/ui/navigation/tabs/manager` |
+| `oas-modal` | 已含 prompt：输入确认（`modal.prompt()`） | `@oas-ui/ui/feedback/modal/core` | `@oas-ui/ui/feedback/modal/prompt` |
+| `oas-popover` | 已含 contextmenu：右键光标定位 / 触屏长按 / `placement`·`size` 断点简写 | `@oas-ui/ui/feedback/popover/core` | `@oas-ui/ui/feedback/popover/contextmenu` |
+| `oas-color-picker` | 已含 designer：2D 色域 / 渐变设计器（`mode="gradient"`） | `@oas-ui/ui/form/color-picker/core` | `@oas-ui/ui/form/color-picker/designer` |
 
 ```ts
-import '@oas-ui/ui/data/table' // 基础表格（不含行内编辑）
-import '@oas-ui/ui/data/table/edit' // 需要行内编辑时显式引入
+// table：主路径即基础形态，行内编辑显式补 table/edit（table/core 别名已移除，不要再用）
+import '@oas-ui/ui/data/table'
+import '@oas-ui/ui/data/table/edit'
+
+// tabs / modal / popover / color-picker：主路径已默认带能力；需要纯核瘦身时改引各自 /core
+import '@oas-ui/ui/navigation/tabs' // 默认含 manager；纯核改为 '@oas-ui/ui/navigation/tabs/core'
 ```
 
-自 v2.6.4 起默认入口只含基础形态，重型能力按需补引；旧别名 `@oas-ui/ui/data/table/core` 已于 v2.6.5 移除，迁移：把 `table/core` 改为 `table`（需要编辑时补 `table/edit`）。引入顺序随意：能力注册对**已挂载**的组件元素也会自动补齐（晚加入自愈）。全量入口 `@oas-ui/ui` 与 CDN 族包已内含全部能力，无需额外引用。
+旧别名 `@oas-ui/ui/data/table/core` 的迁移：改为 `@oas-ui/ui/data/table`（需要行内编辑时再补 `@oas-ui/ui/data/table/edit`）。能力包采用 import 即注册，晚补引的能力对已挂载的组件元素也会补齐（引入顺序灵活）。全量入口 `@oas-ui/ui` 与 CDN 总包/族包均已内含这些能力，无需额外引用。
 
 > 想看实际效果？仓库里有搭配使用 React / Vue 的 [Playground](https://github.com/openappsys/oas-ui/tree/main/packages/playground)，在 `packages/playground` 目录下 `pnpm dev:react` / `pnpm dev:vue` 即可本地运行（或在仓库根目录用 `pnpm --filter @oas-ui/playground dev:react`）。
 
