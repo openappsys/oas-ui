@@ -6,7 +6,8 @@ import { devWarn } from '../../shared/dev-warn.js'
 
 export type LinkType = 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info'
 export type LinkUnderline = 'always' | 'hover' | 'never'
-export type LinkSize = 'small' | 'medium' | 'large'
+/** 字号档位：`sm`/`md`/`lg` 为 `small`/`medium`/`large` 的等价别名 */
+export type LinkSize = 'small' | 'medium' | 'large' | 'sm' | 'md' | 'lg'
 
 /** 预设色板名（映射 --oas-preset-* token，color 属性支持按名引用；统一协议见 ui-spec §4.1） */
 export type LinkPresetColor =

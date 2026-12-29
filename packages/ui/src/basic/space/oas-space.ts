@@ -7,7 +7,8 @@ import { devWarn } from '../../shared/dev-warn.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 
 export type SpaceDirection = 'horizontal' | 'vertical'
-export type SpaceSize = 'xs' | 'small' | 'medium' | 'large' | 'xl' | number
+/** gap 尺寸：`sm`/`md`/`lg` 为 `small`/`medium`/`large` 的等价别名，亦支持数字（px） */
+export type SpaceSize = 'xs' | 'small' | 'medium' | 'large' | 'xl' | 'sm' | 'md' | 'lg' | number
 export type SpaceAlign = 'start' | 'center' | 'end' | 'baseline' | 'stretch'
 export type SpaceJustify = 'start' | 'center' | 'end' | 'space-between' | 'space-around' | 'space-evenly'
 

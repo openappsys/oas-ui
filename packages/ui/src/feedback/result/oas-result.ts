@@ -7,7 +7,8 @@ import { normalizeSizeStrict, normalizeSize, THREE_SIZES } from '../../shared/si
 import { devWarn } from '../../shared/dev-warn.js'
 
 export type ResultStatus = 'success' | 'error' | 'warning' | 'info' | '403' | '404' | '500'
-export type ResultSize = 'small' | 'medium' | 'large'
+/** 尺寸档位：`sm`/`md`/`lg` 为 `small`/`medium`/`large` 的等价别名 */
+export type ResultSize = 'small' | 'medium' | 'large' | 'sm' | 'md' | 'lg'
 
 const VALID_STATUSES: readonly string[] = ['success', 'error', 'warning', 'info', '403', '404', '500']
 

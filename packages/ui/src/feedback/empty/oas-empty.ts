@@ -4,7 +4,8 @@ import { lookupIcon } from '@oas-ui/icons/runtime'
 import { normalizeSizeStrict, normalizeSize, THREE_SIZES } from '../../shared/size.js'
 import { devWarn } from '../../shared/dev-warn.js'
 
-export type EmptySize = 'small' | 'medium' | 'large'
+/** 尺寸档位：`sm`/`md`/`lg` 为 `small`/`medium`/`large` 的等价别名 */
+export type EmptySize = 'small' | 'medium' | 'large' | 'sm' | 'md' | 'lg'
 export type EmptyAlign = 'center' | 'start' | 'end'
 export type EmptyVariant = '' | 'outlined' | 'filled'
 

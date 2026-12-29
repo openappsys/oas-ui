@@ -6,7 +6,8 @@ import { lookupIcon } from '@oas-ui/icons/runtime'
 import { devWarn } from '../../shared/dev-warn.js'
 
 export type TagType = 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info'
-export type TagSize = 'xs' | 'small' | 'medium' | 'large' | 'xl'
+/** size 档位：`sm`/`md`/`lg` 为 `small`/`medium`/`large` 的等价输入别名 */
+export type TagSize = 'xs' | 'small' | 'medium' | 'large' | 'xl' | 'sm' | 'md' | 'lg'
 /** variant 形态维度（正交 type 语义色）：outlined 描边 / filled 浅底 / solid 实心 */
 export type TagVariant = 'outlined' | 'filled' | 'solid'
 /** 预设色板名（映射 --oas-preset-* token，color 属性支持按名引用；非法名按普通色值处理） */
