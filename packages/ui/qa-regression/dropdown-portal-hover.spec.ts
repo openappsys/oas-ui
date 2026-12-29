@@ -88,6 +88,7 @@ test('dropdown 默认 portal + click hover：Esc 关闭后指针不动不得因�
   await page.mouse.move(itemPt!.x, itemPt!.y, { steps: 4 })
   await page.keyboard.press('Escape')
   await expect.poll(isOpen, { timeout: 4000 }).toBe(false)
+  // 等退场动画延时落 hidden 与 portal 回插后的显隐/计算样式（涉动画与回插重活，高负载下放宽至 10s）
   await page.waitForFunction(
     () => {
       const el = document.getElementById('ddp')!
@@ -98,7 +99,7 @@ test('dropdown 默认 portal + click hover：Esc 关闭后指针不动不得因�
       )
     },
     null,
-    { polling: 50, timeout: 4000 },
+    { polling: 50, timeout: 10000 },
   )
 
   // 2. 指针保持不动：跨过 hover-delay 与退场/回插时间窗连续采样保持关闭

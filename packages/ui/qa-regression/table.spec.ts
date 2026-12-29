@@ -6959,7 +6959,8 @@ test('table 分页条 zh 文案：landmark 可访问名回落「分页」+ 页�
   await page.goto('/components/table.html', { waitUntil: 'domcontentloaded' })
   const host = page.locator('#table-total')
   const pag = host.locator('.pagination oas-pagination')
-  await expect(pag).toBeAttached()
+  // 高负载 runner 上分页 demo 挂载可能超过默认 5s 断言超时，放宽挂载等待至 15s
+  await expect(pag).toBeAttached({ timeout: 15000 })
   // aria：oas-pagination 自身无 aria-label → 内部 navigation landmark 回落 locale 名「分页」（pagination.nav）
   await expect(
     pag.locator('[part="group"]'),

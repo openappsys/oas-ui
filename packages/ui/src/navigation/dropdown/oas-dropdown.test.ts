@@ -2175,6 +2175,78 @@ describe('OASDropdown 悬停关闭后合成 mouseenter 抑制', () => {
     btn.click()
     expect(el.hasAttribute('open'), '点击触发器应不受悬停抑制影响，立即打开').toBe(true)
   })
+
+  describe('悬停抑制时间盒（hover-hide-delay 宽限窗）', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('抑制未过期（hover-hide-delay 宽限窗内）：合成 mouseenter 仍被拦截', () => {
+      vi.useFakeTimers()
+      const el = mount({ trigger: 'click hover', 'hover-delay': '20', 'hover-hide-delay': '200' })
+      el.dispatchEvent(new MouseEvent('mouseenter'))
+      vi.advanceTimersByTime(40)
+      expect(el.hasAttribute('open'), '前置：悬停已展开').toBe(true)
+
+      el.removeAttribute('open')
+      expect(el.hasAttribute('open'), '前置：已关闭').toBe(false)
+
+      // 宽限窗内两次合成 mouseenter（均未派发 mouseleave）：都不得触发重开
+      el.dispatchEvent(new MouseEvent('mouseenter'))
+      vi.advanceTimersByTime(60)
+      expect(el.hasAttribute('open'), '宽限窗内首次合成 mouseenter 不得重开').toBe(false)
+      el.dispatchEvent(new MouseEvent('mouseenter'))
+      vi.advanceTimersByTime(60)
+      expect(el.hasAttribute('open'), '宽限窗内第二次合成 mouseenter 不得重开').toBe(false)
+    })
+
+    it('抑制超过 hover-hide-delay 后过期：未收到 leave 时 mouseenter 清除抑制并放行展开', () => {
+      vi.useFakeTimers()
+      const el = mount({ trigger: 'click hover', 'hover-delay': '20', 'hover-hide-delay': '80' })
+      el.dispatchEvent(new MouseEvent('mouseenter'))
+      vi.advanceTimersByTime(40)
+      expect(el.hasAttribute('open'), '前置：悬停已展开').toBe(true)
+
+      el.removeAttribute('open')
+      expect(el.hasAttribute('open'), '前置：已关闭').toBe(false)
+
+      // 宽限窗内先验证拦截仍生效（时间盒不误伤窗内抑制）
+      el.dispatchEvent(new MouseEvent('mouseenter', { clientX: 30, clientY: 12 }))
+      vi.advanceTimersByTime(40)
+      expect(el.hasAttribute('open'), '前置：宽限窗内仍抑制').toBe(false)
+
+      // 全程不派发 mouseleave，推进到宽限窗期满之后（距置位 100ms > 80ms），指针已回到触发器区域
+      vi.advanceTimersByTime(60)
+      el.dispatchEvent(new MouseEvent('mouseenter', { clientX: 30, clientY: 12 }))
+      expect(el.hasAttribute('open'), '过期放行仍受 hover-delay 防抖约束，不当帧立即打开').toBe(false)
+      vi.advanceTimersByTime(30)
+      expect(el.hasAttribute('open'), '抑制过期后合成 mouseenter 应清除抑制并恢复悬停展开').toBe(true)
+    })
+
+    it('指针仍在原面板区域内：超过 hover-hide-delay 晚到的合成 mouseenter 不重开，移到触发器区域后恢复', () => {
+      vi.useFakeTimers()
+      const el = mount({ trigger: 'click hover', 'hover-delay': '20', 'hover-hide-delay': '60' })
+      // happy-dom 无布局：显式给定面板矩形（top=40..130），触发器在其上方（y=12）
+      vi.spyOn(anchorEl(el), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 160, 90))
+      el.dispatchEvent(new MouseEvent('mouseenter', { clientX: 30, clientY: 12 }))
+      vi.advanceTimersByTime(30)
+      expect(el.hasAttribute('open'), '前置：悬停已展开').toBe(true)
+
+      el.removeAttribute('open')
+      expect(el.hasAttribute('open'), '前置：已关闭').toBe(false)
+
+      // 指针原地不动仍在面板坐标内，但合成 mouseenter 因事件延迟在宽限窗期满后才到达
+      vi.advanceTimersByTime(120)
+      el.dispatchEvent(new MouseEvent('mouseenter', { clientX: 80, clientY: 60, relatedTarget: null }))
+      vi.advanceTimersByTime(30)
+      expect(el.hasAttribute('open'), '指针仍在原面板区域内的迟到合成 mouseenter 不得因时间过期而重开菜单').toBe(false)
+
+      // 随后指针移到触发器区域（不派发 mouseleave），抑制已过期 → 清除并正常悬停展开
+      el.dispatchEvent(new MouseEvent('mouseenter', { clientX: 30, clientY: 12 }))
+      vi.advanceTimersByTime(30)
+      expect(el.hasAttribute('open'), '指针离开原面板区域且抑制过期后，不依赖 leave 也应恢复悬停展开').toBe(true)
+    })
+  })
 })
 
 describe('parseMenuChildLevel / menuChildLabel（子元素解析共享纯函数）', () => {

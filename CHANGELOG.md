@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(dropdown)：hover 抑制改「时间盒 + 原面板矩形」双判定——根治 Esc 后 hover 重开的引擎事件时序死锁（run 3071 webkit-4 红）**：原 suppress 仅靠面板 mouseleave 清除，webkit 未合成 enter 时无 leave → 抑制永久卡死重开永不发生；纯时间盒方案经 CPU 满载探针实证会被晚到合成 mouseenter（携带真实面板内坐标）打穿致菜单原地重开——最终双判定：指针在原面板矩形内继续拦截（不论时延），出矩形且过 hover-hide-delay 即过期放行；不新增定时器，复用既有 hover-delay 常量与清理路径；3 条可控时钟单测 + webkit 16 核满载 ×3 首过实证。附 table 分页条 landmark 用例 firefox 挂载超时 5s→15s（runner 饥饿第三起实证）
+
 - **fix(docs,a11y)：anchor「标题插槽」演示滚动框裁剪消除（obscured 3→0，CI 口径余量恢复 5-7）+ dropdown-portal-hover webkit 时序硬化（settle 根修 + 轮询 4s→10s）——修 run 3069 两片 e2e 红**：前者根因是 12-27 标题插槽 DemoBlock 落地时未重生成 a11y skipped 基线，240px 框恒定 3 个跨界/折下文本节点被判 partially obscured 吃光余量（CI 字体漂移即过线）；修复 = 框加高 440px + 间距 token 化 + 无文本底部占位（滚动语义保留 2 倍+，全部文字入首屏，折叠线落空白区，对字宽漂移免疫）+ 英文文案行数精简。后者根因是 Esc 关闭的 hoverSuppress 依赖 mouseleave 清除，webkit 对背靠背 mouse.move 事件合成乱序会永久吞 hover——面板外 settle 200ms 排空事件后再移回按钮（延续文件既有 evaluate+setTimeout 写法绕开 waitForTimeout 阈值顶格）；a11y 基线不动
 
 - **fix(a11y)：button 转发 aria-haspopup + popconfirm 锚点补 aria-haspopup="dialog"——修 axe idref 跨 shadow 解析引发的四红 a11y 单元（CI run 3065 main-1/2/3 + 本地第 4 红）**：ffb6bbf6e 转发 aria-controls/expanded 到内部原生按钮但缺 haspopup 一角，axe preCheck 对无 haspopup 元素走 serious fail（面板在 shadow/portal，getRootNode idref 必失败）；button 侧与 aria-controls 同模式镜像转发（水合/重连/链接模式全路径覆盖 + 2 用例），popconfirm 侧按 APG 三角补锚点 haspopup="dialog"（token 合法口径，面板 role=alertdialog 不变）→ 宿主与内部按钮同走 axe incomplete 分支，interactive-a11y 194/194 全首次过、陈旧豁免条目同步清除；SSR 快照三元组钉值断言同步（与既有 expanded/controls SSR 行为一致）

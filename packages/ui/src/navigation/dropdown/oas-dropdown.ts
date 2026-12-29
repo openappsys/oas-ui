@@ -317,8 +317,12 @@ export class OASDropdown extends OASElement {
   private menuLabelledbyWritten: string | null = null
   /** 本次打开是否来自 hover 通道（hover 展开不得移动焦点） */
   private openedByHover = false
-  /** 关闭后抑制合成 mouseenter 重开，直至指针离开悬停区或用户明确点击触发器 */
+  /** 关闭后抑制合成 mouseenter 重开：覆盖关闭后指针仍在原面板区域内的场景及 hover-hide-delay 宽限窗 */
   private hoverSuppress = false
+  /** hoverSuppress 置位时间戳（Date.now()）：指针离开原面板区域后，宽限窗（hover-hide-delay）期满即过期 */
+  private hoverSuppressAt = 0
+  /** 关闭瞬间的面板矩形快照（退场 hidden 后仍可用于判断指针是否仍在原面板区域） */
+  private hoverSuppressRect: { left: number; top: number; right: number; bottom: number } | null = null
   /** 本次打开是否应把焦点移入菜单（click/键盘/focus 触发；程序化 setAttribute 不移焦） */
   private focusOnOpen = false
   /** portal 会话：默认开启——anchor 壳移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
@@ -483,6 +487,7 @@ export class OASDropdown extends OASElement {
     this.hoverShowTimer = null
     this.hoverHideTimer = null
     this.closeAnimTimer = null
+    this.clearHoverSuppress()
     super.disconnectedCallback()
   }
 
@@ -598,7 +603,7 @@ export class OASDropdown extends OASElement {
   private toggle(): void {
     // 点击已明确表达开合意图：作废尚未触发的悬停待开定时器（防迟到定时器重开/污染打开来源）
     this.clearHoverShow()
-    this.hoverSuppress = false
+    this.clearHoverSuppress()
     // hover 已展开时吸收紧随的 click 切换回声（悬停展开后点击不反手关掉）；纯 click / 纯 hover 零影响
     if (this.hasAttr('open') && this.openedByHover && this.hasTrigger('click')) {
       this.openedByHover = false
@@ -717,10 +722,19 @@ export class OASDropdown extends OASElement {
     return this.hasTrigger('focus')
   }
 
-  private onHoverEnter = (): void => {
+  private onHoverEnter = (e: MouseEvent): void => {
     if (this.tapToggleOnCoarse()) return // 触屏降级：coarse 下 hover 展开停用（tap 切换接管）
     if (!this.isHoverTriggerEnabled()) return
-    if (this.hoverSuppress) return
+    if (this.hoverSuppress) {
+      // 指针仍在关闭时的面板区域内：面板还原/收起 reflow 引发的合成 mouseenter（含高负载下
+      // 晚于 hover-hide-delay 才补发、relatedTarget 为 null 的延迟合成事件）不是真实「离开后再进」，继续拦截
+      const r = this.hoverSuppressRect
+      if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return
+      // 指针已离开原面板区域：抑制只覆盖 hover-hide-delay 宽限窗，期满清除并放行（不依赖 leave 事件必达）
+      const graceMs = this.hoverDelayMs('hover-hide-delay', HOVER_HIDE_DELAY)
+      if (Date.now() - this.hoverSuppressAt < graceMs) return
+      this.clearHoverSuppress()
+    }
     this.clearHoverHide()
     this.hoverShowTimer = setTimeout(
       () => {
@@ -742,7 +756,7 @@ export class OASDropdown extends OASElement {
     if (this.tapToggleOnCoarse()) return
     // 指针移到浮层面板（shadow 内）或宿主 light DOM 内不关：悬停区域 = 宿主 + 面板
     if (this.hoverTargetInside(e.relatedTarget)) return
-    this.hoverSuppress = false
+    this.clearHoverSuppress()
     this.clearHoverShow()
     this.hoverHideTimer = setTimeout(() => this.setOpen(false), this.hoverDelayMs('hover-hide-delay', HOVER_HIDE_DELAY))
   }
@@ -758,7 +772,7 @@ export class OASDropdown extends OASElement {
     // 触屏降级：tap 合成的 mouseleave 不得关掉刚 tap 展开的菜单
     if (this.tapToggleOnCoarse()) return
     if (this.hoverTargetInside(e.relatedTarget)) return
-    this.hoverSuppress = false
+    this.clearHoverSuppress()
     this.hoverHideTimer = setTimeout(() => this.setOpen(false), this.hoverDelayMs('hover-hide-delay', HOVER_HIDE_DELAY))
   }
 
@@ -806,6 +820,13 @@ export class OASDropdown extends OASElement {
       clearTimeout(this.hoverShowTimer)
       this.hoverShowTimer = null
     }
+  }
+
+  /** 解除悬停重开抑制：标志、时间戳与面板矩形快照同步复位 */
+  private clearHoverSuppress(): void {
+    this.hoverSuppress = false
+    this.hoverSuppressAt = 0
+    this.hoverSuppressRect = null
   }
 
   private clearHoverHide(): void {
@@ -965,7 +986,7 @@ export class OASDropdown extends OASElement {
     this.prevOpen = open
     this.openFromHost = false
     if (open) {
-      this.hoverSuppress = false
+      this.clearHoverSuppress()
       // 含 leading 克隆节点的项无法 JSON 序列化：走 menu 的 items property 对象通道；纯数据仍走 JSON attribute
       if (this.itemsList.some((i) => i.leading && i.leading.length > 0)) {
         ;(this.menuEl as OASMenu).items = this.itemsList
@@ -996,8 +1017,14 @@ export class OASDropdown extends OASElement {
       this.openedByHover = false
       this.focusOnOpen = false
       if (this.wasOpen) {
-        // 真实由开到关：抑制面板收起引发的合成 mouseenter 重开
+        // 真实由开到关：抑制指针仍在原面板区域内的合成 mouseenter 重开（退场 hidden 前先快照面板矩形）
         this.hoverSuppress = true
+        this.hoverSuppressAt = Date.now()
+        const rect = this.anchorEl?.getBoundingClientRect()
+        this.hoverSuppressRect =
+          rect && rect.width > 0 && rect.height > 0
+            ? { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }
+            : null
         this.playClose()
       } else {
         this.anchorEl.hidden = true
