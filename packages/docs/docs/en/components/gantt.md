@@ -1203,10 +1203,10 @@ Enabled by default: hovering a name row in the left column highlights the matchi
 
 | Name | Description |
 | --- | --- |
-| `template[slot="empty"]` | Empty-state content (defaults to "No tasks") |
-| `template[slot="row"]` | Custom row-name template (cloned per row into .name; [data-task-name] gets the task name; may contain controls to render/edit custom fields such as an assignee; row drag/select does not hijack those controls) |
-| `template[slot="task"]` | Task bar label template (cloned into the bar; [data-task-name] nodes get the task name) |
-| `template[slot="tooltip"]` | Hover tooltip template ([data-task-name] / [data-task-range] / [data-task-progress] bind points) |
+| `empty` | Empty-state template: provide with `<template slot="empty">` (cloned content replaces the default "No tasks" text) |
+| `row` | Row-name column custom template: provide with `<template slot="row">` (cloned per row into .name; `[data-task-name]` auto-fills the task name; may contain controls to render/edit custom fields such as an assignee; row drag and selection do not hijack controls inside it) |
+| `task` | Task bar label template: provide with `<template slot="task">` (cloned into the bar; `[data-task-name]` nodes auto-fill the task name) |
+| `tooltip` | Hover tooltip template: provide with `<template slot="tooltip">` (cloned content overrides the default tooltip; `[data-task-name]` / `[data-task-range]` / `[data-task-progress]` bind points) |
 
 #### CSS Variables
 

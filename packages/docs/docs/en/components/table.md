@@ -3647,8 +3647,8 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | Name | Description |
 | --- | --- |
 | `caption` | Caption slot (rich content, takes precedence over the caption attribute) — rendered as the inner table's caption |
-| `template[slot="empty"]` | Rich empty-state content (takes precedence over empty-text and the default empty text) |
-| `template[slot="filter-icon"]` | Custom filter trigger icon in filterable column headers |
+| `empty` | Rich empty-state content: provide with `<template slot="empty">` or a child element with `slot="empty"` (cloned content takes precedence over empty-text and the built-in default empty text) |
+| `filter-icon` | Custom trigger icon in filterable column headers: provide with `<template slot="filter-icon">` or an element with `slot="filter-icon"` (cloned content replaces the built-in filter icon) |
 
 #### CSS Variables
 

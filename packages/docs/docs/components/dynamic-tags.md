@@ -228,9 +228,9 @@ onMounted(() => {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="prefix"]` | 前缀内容插槽 |
-| `template[slot="suffix"]` | 后缀内容插槽 |
-| `template[slot="tag"]` | 自定义标签（`[data-tag-label]` 绑定；删除按钮组件侧） |
+| `prefix` | 前缀内容模板：用 `<template slot="prefix">` 提供（克隆进输入框前的前缀容器） |
+| `suffix` | 后缀内容模板：用 `<template slot="suffix">` 提供（克隆进输入框后的后缀容器） |
+| `tag` | 自定义标签模板：用 `<template slot="tag">` 提供（克隆到标签容器，`[data-tag-label]` 绑定；删除按钮组件侧） |
 
 #### CSS 变量
 

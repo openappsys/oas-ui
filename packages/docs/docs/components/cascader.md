@@ -431,8 +431,8 @@ onMounted(() => {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="option"]` | 选项行自定义渲染模板，`[data-option-label]` 节点绑定选项文本 |
-| `template[slot="suffix-icon"]` | 自定义触发器后缀图标（替换默认箭头；loading 时让位 spinner） |
+| `option` | 选项行自定义渲染模板：用 `<template slot="option">` 提供（克隆到选项行），`[data-option-label]` 节点绑定选项文本 |
+| `suffix-icon` | 自定义后缀图标模板：用 `<template slot="suffix-icon">` 提供（替换默认箭头；loading 时让位 spinner） |
 
 #### CSS 变量
 

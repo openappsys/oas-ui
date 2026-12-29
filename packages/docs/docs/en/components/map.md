@@ -10,7 +10,7 @@ A choropleth data map. Self-developed pure SVG rendering with zero third-party d
 
 ## World Map
 
-The same default capability at world scope: region keys still come from the feature `properties.name` field (English country names here), and countries without injected values take the neutral no-data fill. Numbers are public **population magnitudes as demo data** (unit: millions, roughly 2023 levels rounded, not precise statistics). Legend endpoints and title values are formatted per the `locale` attribute — this demo uses `locale="de-DE"`; the German grouping separator makes `1,430` → `1.430` instantly recognizable (defaults to the global locale). Note: Web Mercator noticeably stretches areas at high latitudes (large high-latitude countries look especially distorted) — switch to Natural Earth in the "Projection options" section below to compare. Data source: world boundaries are simplified Natural Earth 110m; China country boundaries use the DataV.GeoAtlas China dataset (same source as the provincial demo above).
+The same default capability at world scope: region keys still come from the feature `properties.name` field (English country names here), and countries without injected values take the neutral no-data fill. Numbers are public **population magnitudes as demo data** (unit: millions, roughly 2023 levels rounded, not precise statistics). Legend endpoints and title values are formatted per the `locale` attribute — this demo uses `locale="de-DE"`; the German grouping separator makes `1,430` → `1.430` instantly recognizable (defaults to the global locale). Note: Web Mercator noticeably stretches areas at high latitudes (large high-latitude countries look especially distorted) — switch to Natural Earth in the "Projection options" section below to compare. Data source: world boundaries are simplified Natural Earth 110m; China country boundaries use the DataV.GeoAtlas China dataset (same source as the provincial demo below).
 
 <DemoBlock title="World map (population magnitudes)" :script="worldScript">
   <div style="width: 100%">
@@ -154,7 +154,7 @@ The print-map inset convention: when a region is too small at the main viewport 
 - Input tolerance: invalid `geojson` / `values` / `colors` each warn once in dev and fall back to a safe render, never throwing.
 - Non-finite values (NaN / Infinity) in `values` are treated as no data for coloring.
 - The legend only covers the numeric range (min–max / class ranges), not categorical legends (use the chart family for multi-series categories).
-- Colors only reference CSS variable tokens (with dark variants): the scale is a `color-mix(background → primary)` expression that follows dark / high-contrast automatically, with zero raw color values.
+- The default palette only references CSS variable tokens (with dark variants): the scale is a `color-mix(background → primary)` expression that follows dark / high-contrast automatically, with zero raw color values. The one exception is an explicitly injected `colors` property — its endpoint pair goes verbatim into the same `color-mix()` expression (hex / rgb / var all work; contrast is the host's responsibility); missing / invalid falls back to the token blue gradient.
 
 <script setup>
 import { onMounted } from 'vue'

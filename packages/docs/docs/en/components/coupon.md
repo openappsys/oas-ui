@@ -134,6 +134,13 @@ Multiple selection can layer two combination rules, both with explicit feedback 
   </div>
 </DemoBlock>
 
+## SSR boundary
+
+`coupon` is on the SSR whitelist; the `list` sheet form promises **closed-state output**: the visible trigger button and the hidden sheet skeleton (`hidden`) enter the snapshot, no portal is created, and an open-state snapshot is not promised — see [guide/ssr](/en/guide/ssr) for the full contract. Two usage boundaries:
+
+- The list selection is interactive in-memory state with **no attribute channel for pre-selection**: the `selected` attribute only marks a card as picked (for outer composition) and does not drive the list selection; an SSR snapshot never contains a "selected echo" — pre-selection happens only after client interaction or a host write following `update()`;
+- The trigger button label in the SSR snapshot is always the default (i18n `coupon.select`); the picked-amount echo is produced by client interaction. An explicit `trigger-text` value ships with the snapshot as-is.
+
 ## API
 
 ### oas-coupon
@@ -146,7 +153,7 @@ Multiple selection can layer two combination rules, both with explicit feedback 
 | `code` | Coupon identifier returned in event details | — | — |
 | `currency` | ISO 4217 currency, default `CNY` | `string` | `CNY` |
 | `end` | Validity end (`YYYY-MM-DD`) | — | — |
-| `list` | Selection list JSON array `[{ code, amount, threshold?, start?, end?, validity?, status?, reason? }]`; switches to the sheet form | `CouponData[] \| string` | — |
+| `list` | Selection list JSON array `[{ amount, code?, threshold?, start?, end?, validity?, status?, reason?, exclusiveGroup? }]` (only `amount` is required; defaults: `code` falls back to the amount string, `threshold` to 0, `status` to `available`); `exclusiveGroup` is the multi-select exclusive-group name (peers in the same group are mutually exclusive, and auto-deselected peer codes are reported in `removed` of `oas-select`); switches to the sheet form when `list` is present | `CouponInput[] \| string` | — |
 | `locale` | Amount and date formatting locale; defaults to the document `<html lang>`, then `en` | — | — |
 | `max-select` | Upper bound on selected coupons in multiple mode (positive integer; 0 / invalid = unlimited with one warning): further picks do not take effect (checkbox reverts, selection unchanged, `oas-select-invalid` fires); the trigger shows `n of m selected`. Ignored in single-select mode | `string` | — |
 | `multiple` | Multiple mode: options become checkboxes; every toggle dispatches an array detail `{ codes, coupons }` and the sheet stays open; default single-select unchanged | `boolean` | — |

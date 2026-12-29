@@ -431,8 +431,8 @@ On touch screens (coarse pointer) or narrow viewports (<768px), the multi-level 
 
 | Name | Description |
 | --- | --- |
-| `template[slot="option"]` | Custom option row template; `[data-option-label]` nodes bind the option text |
-| `template[slot="suffix-icon"]` | Custom trailing trigger icon (replaces the default arrow; yields to the spinner while loading) |
+| `option` | Custom option row template: provide with `<template slot="option">` (cloned into option rows); `[data-option-label]` binds the option text |
+| `suffix-icon` | Custom suffix icon template: provide with `<template slot="suffix-icon">` (replaces the default arrow; yields to the spinner while loading) |
 
 #### CSS Variables
 

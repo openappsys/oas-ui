@@ -1195,10 +1195,10 @@ expanded.forEach((t) => ganttEl.addTask(t)) // 喂回组件前按需自行合并
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="empty"]` | 空数据态内容（缺省「暂无任务」） |
-| `template[slot="row"]` | 行名列自定义模板（每行克隆进 .name；[data-task-name] 自动填任务名；可内含控件以渲染/编辑负责人等自定义字段，行拖拽与选中不会劫持其中控件） |
-| `template[slot="task"]` | 任务条标签模板（克隆进条身，[data-task-name] 节点自动填任务名） |
-| `template[slot="tooltip"]` | 悬停浮层模板（[data-task-name] / [data-task-range] / [data-task-progress] 绑定点） |
+| `empty` | 空数据态模板：用 `<template slot="empty">` 提供（克隆内容替换缺省「暂无任务」） |
+| `row` | 行名列自定义模板：用 `<template slot="row">` 提供（每行克隆进 .name；`[data-task-name]` 自动填任务名；可内含控件以渲染/编辑负责人等自定义字段，行拖拽与选中不会劫持其中控件） |
+| `task` | 任务条标签模板：用 `<template slot="task">` 提供（克隆进条身，`[data-task-name]` 节点自动填任务名） |
+| `tooltip` | 悬停浮层模板：用 `<template slot="tooltip">` 提供（克隆内容覆盖默认提示；`[data-task-name]` / `[data-task-range]` / `[data-task-progress]` 绑定点） |
 
 #### CSS 变量
 

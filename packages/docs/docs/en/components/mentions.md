@@ -352,7 +352,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `empty` | Empty-state content when nothing matches (replaces the default noMatch text) |
 | `footer` | Panel footer content |
 | `header` | Panel header content |
-| `template[slot="option"]` | Custom option template (`[data-option-label]` binding) |
+| `option` | Custom option template: provide with `<template slot="option">` (cloned into the option label container, `[data-option-label]` binds the option text) |
 
 #### CSS Variables
 

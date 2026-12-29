@@ -324,6 +324,20 @@ description: 基础按钮组件，原生 <button> 增强。
 
 点击「提交」按钮：表单触发原生 `submit`（demo 中已 `preventDefault` 并显示将提交的字段）；「重置」恢复输入初始值并触发 `reset`；「免校验提交」演示 `formnovalidate` 跳过必填校验 + `formaction`/`formmethod` 覆盖提交目标。
 
+## 弹出触发器语义（aria-haspopup 三元组）
+
+`aria-haspopup` / `aria-expanded` / `aria-controls` 在宿主 `<oas-button>` 上设置后，组件把三元组镜像同步到内部原生控件（`href` 链接模式下为 `<a>`）——读屏消费的是内部原生控件（宿主自身是无 role 的 generic 元素，不进读屏语义），宿主设值、移除、翻转都会原样同步。配合 `oas-popconfirm` / `oas-dropdown` 等浮层时组件会按需给触发器补 `dialog` / `menu`；宿主自管弹出面板时直接在按钮上写这三个属性即可。
+
+<DemoBlock title="aria-haspopup 三元组镜像同步（宿主设值 → 内部原生控件）">
+  <div style="display: flex; gap: var(--oas-space-2); flex-wrap: wrap; align-items: center">
+    <oas-button id="btn-haspopup" aria-haspopup="dialog" aria-controls="haspopup-panel" aria-expanded="false">打开确认面板</oas-button>
+    <oas-button id="btn-haspopup-toggle" size="small">翻转 aria-expanded</oas-button>
+  </div>
+  <p id="btn-haspopup-out" style="margin: var(--oas-space-2) 0 0; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); min-height: 20px"></p>
+</DemoBlock>
+
+点「翻转 aria-expanded」：宿主属性翻转后内部 `button[part="button"]` 的三元组同步变化，输出行实时镜像内部原生控件的三属性当前值。
+
 ## 自定义加载图标
 
 `slot="loading-icon"` 自定义加载态图标：插槽有内容时替换内置 spinner 环（定位沿用原 spinner，加载态宽度稳定等行为不变）；缺省回落内置 spinner。常配合 `oas-icon spin` 做主题化加载图标。
@@ -458,5 +472,24 @@ onMounted(() => {
     syncActive()
   })
   syncActive()
+
+  // aria-haspopup 三元组镜像 demo：读内部原生控件三属性回显（宿主设值/翻转 → 内部同步）
+  const hp = document.getElementById('btn-haspopup')
+  const hpToggle = document.getElementById('btn-haspopup-toggle')
+  const hpOut = document.getElementById('btn-haspopup-out')
+  const syncHaspopup = () => {
+    const inner = hp?.shadowRoot?.querySelector('[part="button"]')
+    if (!inner || !hpOut) return
+    hpOut.textContent =
+      `内部 ${inner.tagName.toLowerCase()}：aria-haspopup=${inner.getAttribute('aria-haspopup') ?? '（无）'}` +
+      ` / aria-expanded=${inner.getAttribute('aria-expanded') ?? '（无）'}` +
+      ` / aria-controls=${inner.getAttribute('aria-controls') ?? '（无）'}`
+  }
+  hpToggle?.addEventListener('oas-click', () => {
+    const cur = hp?.getAttribute('aria-expanded') === 'true'
+    hp?.setAttribute('aria-expanded', cur ? 'false' : 'true')
+    syncHaspopup()
+  })
+  customElements.whenDefined('oas-button').then(() => syncHaspopup())
 })
 </script>

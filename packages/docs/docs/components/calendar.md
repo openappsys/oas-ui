@@ -258,8 +258,8 @@ description: 日历组件，月/年两种模式，支持选中、禁用日期、
 
 | 名称 | 说明 |
 | --- | --- |
+| `cell` | 日单元格静态模板：用 `<template slot="cell">` 提供，克隆到每个日按钮；`[data-cell-date]` 节点自动绑定日期数字 |
 | `header` | 自定义头部，整体替换内置导航（不分发保持内置 prev/title/next/today） |
-| `template[slot="cell"]` | 日单元格静态模板，克隆到每个日按钮；`[data-cell-date]` 节点自动绑定日期数字 |
 
 键盘：`↑`/`↓`/`←`/`→` 在网格内移动（跨月自动翻页），`Home`/`End` 跳周首/周尾，`PageUp`/`PageDown` 翻上/下一月（`Shift` 翻年），`Enter`/`Space` 选中。
 

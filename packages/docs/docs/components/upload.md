@@ -633,10 +633,9 @@ form.rules = {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="item"]` | 自定义文件行/卡片（`[data-item-name]`/`[data-item-size]` 绑定；大小按 IEC `B`/`KiB`/`MiB`… 显示，`B` 档取整、非 `B` 档 1 位小数） |
-| `template[slot="tip"]` | 拖拽区提示富内容（tip 属性优先） |
-| `template[slot="trigger"]` | 自绘触发区模板（native slot 对 template 元素不生效，走克隆通道；zone 点击仍打开文件选择） |
-| `trigger` | 替换拖拽区内容（zone 语义保留） |
+| `item` | 自定义文件行/卡片模板：用 `<template slot="item">` 提供（克隆进每行，`[data-item-name]`/`[data-item-size]` 绑定；大小按 IEC `B`/`KiB`/`MiB`… 显示，`B` 档取整、非 `B` 档 1 位小数） |
+| `tip` | 拖拽区提示富内容模板：用 `<template slot="tip">` 提供（克隆进提示区；tip 属性文本优先） |
+| `trigger` | 替换拖拽区触发内容（zone 语义保留）：普通元素带 `slot="trigger"` 经原生 slot 分发；`<template slot="trigger">` 因原生 slot 不渲染 template 而走组件克隆通道（克隆为静态快照、不含模板节点上的事件监听；zone 点击仍打开文件选择） |
 
 #### CSS 变量
 

@@ -934,10 +934,10 @@ windowed 的本地能力边界：**本地 `filter` 与顶部全选（`check-all`
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="empty"]` | 自定义空态内容 |
-| `template[slot="node"]` | 节点行静态模板，克隆到每个节点 label 容器；`[data-node-label]` 节点自动绑定节点 label |
-| `template[slot="toggle"]` | 展开按钮静态模板，克隆到每个可展开节点的展开按钮内（替换默认 › 图标） |
-| `template[slot="toggle-loading"]` | 懒加载展开中的指示器（替换 spinner） |
+| `empty` | 自定义空态模板：用 `<template slot="empty">` 提供（克隆内容替换默认空态/无匹配文案） |
+| `node` | 节点行静态模板：用 `<template slot="node">` 提供，克隆到每个节点 label 容器；`[data-node-label]` 节点自动绑定节点 label |
+| `toggle` | 展开按钮静态模板：用 `<template slot="toggle">` 提供，克隆到每个可展开节点的展开按钮内（替换默认 › 图标） |
+| `toggle-loading` | 懒加载展开中的指示器模板：用 `<template slot="toggle-loading">` 提供（克隆内容替换 spinner） |
 
 #### CSS 变量
 

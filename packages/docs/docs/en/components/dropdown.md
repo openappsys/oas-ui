@@ -531,11 +531,11 @@ onMounted(() => {
 | `hide-on-click` | Close after selecting an item (default true; false keeps it open for multi-select) | `string` | `true` |
 | `hover-delay` | Open delay in ms on hover trigger (default 150) | — | — |
 | `hover-hide-delay` | Close delay in ms on hover trigger (default 100) | — | — |
-| `items` | Menu items JSON | `string` | `[]` |
+| `items` | Menu items JSON array (takes precedence over declarative child items when this attribute is explicitly present, even if `[]`; invalid JSON or non-array falls back to `[]`). Item schema: `[{ value, label?, type?, kind?, disabled?, loading?, icon?, iconColor?, danger?, href?, target?, rel?, shortcut?, children? }]` — every top-level item must carry a string `value` (parsing filters by `typeof value === 'string'`, so divider/group entries at the JSON top level need `value` too); `type` is `item` (default) / `group` / `divider`, `kind` is `radio` (default) / `action` / `checkbox`; `children` nests submenus recursively; `leading` rich media is not passed via JSON (use the child item `slot="leading"`) | `string` | `[]` |
 | `max-height` | Caps the menu panel height with internal scrolling (numbers get px) | `string` | — |
 | `offset` | Gap in px between popover and trigger (default 8) | — | — |
 | `open` | Controlled display (boolean attribute; expands when present) | `boolean` | — |
-| `placement` | Popup placement | `string` | `bottom` |
+| `placement` | Popup placement (12 directions, default `bottom`): four bases `top`/`bottom`/`left`/`right` plus optional cross-axis logical alignment suffix `-start`/`-end` (e.g. `bottom-start`; suffixes are logical start/end and mirror with writing direction in RTL); invalid values fall back to `bottom`. With default `auto-adjust-overflow` on, insufficient space flips along the main axis (keeping the alignment suffix) and avoids viewport edges; setting `"false"` strictly uses the requested placement without flipping or avoidance | `string` | `bottom` |
 | `portal` | Menu panel mounting: default `on` — the menu is portaled with its anchor shell to a body-level host when opened (escapes fixed containing-block capture by transform / filter / backdrop-filter / contain ancestors); `off` keeps it in place (host shadow). CSS variables and theme are forwarded by the facility | `string` | `on` |
 | `reserve-width` | Reserve the widest option width on the trigger (opt-in): measures the max text width of all menu item labels and writes it to the trigger min-width so switching values never jitters; re-measured automatically when items/children change; removing the attribute restores the trigger width | `boolean` | — |
 | `size` | Forwarded to the trigger oas-button size tiers (aliases normalized, invalid falls back to medium) | `string` | — |
@@ -556,7 +556,7 @@ onMounted(() => {
 
 | Name | Description |
 | --- | --- |
-| default | Dropdown menu content (items / groups) |
+| default | Trigger content: the default slot lives inside the internal split trigger container (`.split-group`) and holds the trigger element (the first direct child element acts as the positioning/interaction anchor, e.g. oas-button); in `split` mode it sits beside the arrow button, and outside `split` the container is `display: contents` with the arrow hidden. `<oas-dropdown-item>` / `<oas-dropdown-group>` / `<oas-dropdown-divider>` are `display: none` menu data carriers (not rendered via this slot; parsed by the host into the floating `oas-menu`, and ignored for menu data when `items` is explicitly set) |
 
 #### CSS Variables
 
@@ -593,7 +593,7 @@ onMounted(() => {
 | Name | Description |
 | --- | --- |
 | default | Dropdown item label content (default slot text); direct child `<oas-dropdown-item>` elements recursively become the submenu `children` |
-| `template[slot="leading"]` | Leading media template (or a direct child with slot="leading"): avatars/color chips/any rich leading content, rendered before the label and taking precedence over the icon attribute; replaced by the spinner in the loading state; declarative child channel only (not supported by the items JSON) |
+| `leading` | Leading media: place `<template slot="leading">` or a direct child with `slot="leading"` inside the data-carrier item (content is cloned and rendered before the label, taking precedence over the icon attribute; replaced by the spinner in loading state; declarative child channel only, not supported by the items JSON) |
 
 ### oas-dropdown-group
 

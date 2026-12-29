@@ -280,7 +280,7 @@ onMounted(() => {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="item"]` | 每项静态模板，克隆到每个可见项容器（可选） |
+| `item` | 每项静态模板：用 `<template slot="item">` 提供（克隆到每个可见项容器；可选，未提供时默认渲染 `String(item)`） |
 
 部件：`::part(viewport)` 滚动视口、`::part(inner)` 内容、`::part(padding-top)` / `::part(padding-bottom)` 占位、`::part(items)` 窗口项容器、`::part(item)` 单项。
 

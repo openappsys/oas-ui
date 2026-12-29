@@ -281,7 +281,7 @@ onMounted(() => {
 
 | Name | Description |
 | --- | --- |
-| `template[slot="item"]` | Static per-item template, cloned into each visible item container (optional) |
+| `item` | Static per-item template: provide with `<template slot="item">` (cloned into each visible item container; optional, defaults to `String(item)` when omitted) |
 
 Parts: `::part(viewport)` scroll viewport, `::part(inner)` content, `::part(padding-top)` / `::part(padding-bottom)` placeholders, `::part(items)` window item container, `::part(item)` a single item.
 

@@ -818,13 +818,13 @@ onMounted(() => {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="clear-icon"]` | 自定义清除按钮图标 |
-| `template[slot="empty"]` | 自定义空态（覆盖「暂无数据」与「无匹配选项」默认文案） |
-| `template[slot="option"]` | 选项行静态模板，克隆到每个选项 label 容器；`[data-option-label]` 节点自动绑定选项 label |
-| `template[slot="prefix"]` | 触发器前缀内容模板 |
-| `template[slot="suffix"]` | 触发器后缀内容模板 |
-| `template[slot="suffix-icon"]` | 自定义触发器后缀图标（替换默认箭头） |
-| `template[slot="tag"]` | 多选标签静态模板，克隆到每个 chip 的文本容器；`[data-tag-label]` 节点自动绑定标签 label |
+| `clear-icon` | 自定义清除按钮图标模板：用 `<template slot="clear-icon">` 提供（克隆替换默认 × 图标） |
+| `empty` | 自定义空态模板：用 `<template slot="empty">` 提供（克隆内容覆盖「暂无数据」与「无匹配选项」默认文案，两态共用） |
+| `option` | 选项行静态模板：用 `<template slot="option">` 提供，克隆到每个选项 label 容器；`[data-option-label]` 节点自动绑定选项 label |
+| `prefix` | 触发器前缀内容模板：用 `<template slot="prefix">` 提供（克隆进触发器前缀容器） |
+| `suffix` | 触发器后缀内容模板：用 `<template slot="suffix">` 提供（克隆进触发器后缀容器） |
+| `suffix-icon` | 自定义触发器后缀图标模板：用 `<template slot="suffix-icon">` 提供（替换默认箭头；loading 时让位 spinner） |
+| `tag` | 多选标签静态模板：用 `<template slot="tag">` 提供，克隆到每个 chip 的文本容器；`[data-tag-label]` 节点自动绑定标签 label |
 
 #### CSS 变量
 

@@ -177,6 +177,6 @@ onMounted(() => {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="row"]` | 自定义行内容（`[data-row-value]`/`[data-row-key]` 绑定；删除/排序按钮保留组件侧） |
+| `row` | 自定义行内容模板：用 `<template slot="row">` 提供（克隆进每行，`[data-row-value]`/`[data-row-key]` 绑定；删除/排序按钮保留组件侧） |
 
 受控：监听 `oas-change` 后设置 `modelValue` property（或 `model-value` 属性）回填即可。

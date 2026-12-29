@@ -352,7 +352,7 @@ onMounted(() => {
 | `empty` | 无匹配项时的空态内容（替代默认 noMatch 文案） |
 | `footer` | 建议面板底部内容 |
 | `header` | 建议面板顶部内容 |
-| `template[slot="option"]` | 自定义选项模板（`[data-option-label]` 绑定） |
+| `option` | 选项自定义模板：用 `<template slot="option">` 提供（克隆到选项 label 容器，`[data-option-label]` 绑定选项文本） |
 
 #### CSS 变量
 

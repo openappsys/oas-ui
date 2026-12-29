@@ -11,6 +11,10 @@ description: 站点导航链接树：Light-DOM 增强型文档/站点侧边导�
 服务端或构建期用纯渲染出口直出（裸 Node 可执行，零 DOM 依赖）：
 
 ```ts
+// 服务端先注册 items 用到的 item 图标（如 menu / organization）：renderSidenavHtml 按图标运行时查表，
+// 未注册的图标名不渲染图标位；客户端升级按 items 签名原位接管（签名一致不重建 DOM），SSR 缺的图标升级后也不会补
+import '@oas-ui/icons/register'
+
 import { renderSidenavHtml, renderSidenavStyleTag, type SidenavItem } from '@oas-ui/ui/navigation/sidenav/render'
 
 // items / expanded 由宿主提供（此处仅作类型声明），序列化为 attribute 随导航子树一起进入 SSR 输出流
@@ -93,7 +97,7 @@ const html =
 
 <DemoBlock title="items 数据驱动（文档目录分组 + 图标）">
   <div style="width: 260px">
-    <oas-sidenav id="sidenav-csr" items='[{"label":"指南","icon":"menu","children":[{"label":"安装","value":"install","href":"/guide/getting-started"},{"label":"主题与 Token","value":"tokens","href":"/guide/tokens"},{"label":"国际化","value":"i18n","href":"/guide/i18n"}]},{"label":"组件","value":"group-components","icon":"organization","children":[{"label":"导航","children":[{"label":"菜单","value":"menu","href":"/components/menu"},{"label":"站点导航 Sidenav","value":"sidenav","href":"/components/sidenav"},{"label":"面包屑","value":"breadcrumb","href":"/components/breadcrumb"}]},{"label":"数据表格","value":"table","href":"/components/table"}]},{"label":"发布日志","value":"changelog","href":"https://oas-ui.dev/changelog","target":"_blank","rel":"noopener noreferrer","icon":"external-link"}]' value="sidenav" expanded='["group-0","group-components","group-components-0"]'></oas-sidenav>
+    <oas-sidenav id="sidenav-csr" items='[{"label":"指南","icon":"menu","children":[{"label":"安装","value":"install","href":"/guide/getting-started"},{"label":"主题与 Token","value":"tokens","href":"/guide/tokens"},{"label":"国际化","value":"i18n","href":"/guide/faq#国际化-i18n"}]},{"label":"组件","value":"group-components","icon":"organization","children":[{"label":"导航","children":[{"label":"菜单","value":"menu","href":"/components/menu"},{"label":"站点导航 Sidenav","value":"sidenav","href":"/components/sidenav"},{"label":"面包屑","value":"breadcrumb","href":"/components/breadcrumb"}]},{"label":"数据表格","value":"table","href":"/components/table"}]},{"label":"发布日志","value":"changelog","href":"https://oas-ui.dev/changelog","target":"_blank","rel":"noopener noreferrer","icon":"external-link"}]' value="sidenav" expanded='["group-0","group-components","group-components-0"]'></oas-sidenav>
   </div>
 </DemoBlock>
 

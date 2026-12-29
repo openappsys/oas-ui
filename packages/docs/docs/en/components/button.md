@@ -324,6 +324,20 @@ On touch devices (`pointer: coarse`) the button minimum height grows to 44px (`-
 
 Clicking "Submit" fires the native `submit` event (the demo calls `preventDefault` and shows the fields about to be submitted); "Reset" restores the initial input values and fires `reset`; "No-validate submit" demonstrates `formnovalidate` skipping required validation plus `formaction`/`formmethod` overriding the submission target.
 
+## Popover trigger semantics (aria-haspopup trio)
+
+Once `aria-haspopup` / `aria-expanded` / `aria-controls` are set on the host `<oas-button>`, the component mirrors the trio onto the inner native control (an `<a>` in `href` link mode) — screen readers consume the inner native control (the host itself is a role-less generic element outside reading semantics), and host writes, removals, and toggles all sync verbatim. When paired with overlays such as `oas-popconfirm` / `oas-dropdown`, the component fills in `dialog` / `menu` on the trigger as needed; for host-managed panels, simply write the three attributes on the button.
+
+<DemoBlock title="aria-haspopup trio mirroring (host write → inner native control)">
+  <div style="display: flex; gap: var(--oas-space-2); flex-wrap: wrap; align-items: center">
+    <oas-button id="btn-haspopup" aria-haspopup="dialog" aria-controls="haspopup-panel" aria-expanded="false">Open confirm panel</oas-button>
+    <oas-button id="btn-haspopup-toggle" size="small">Toggle aria-expanded</oas-button>
+  </div>
+  <p id="btn-haspopup-out" style="margin: var(--oas-space-2) 0 0; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); min-height: 20px"></p>
+</DemoBlock>
+
+Click "Toggle aria-expanded": after the host attribute flips, the trio on the inner `button[part="button"]` follows, and the output line mirrors the inner control's three attribute values live.
+
 ## Custom Loading Icon
 
 `slot="loading-icon"` replaces the built-in spinner ring with custom content while loading (the spinner positioning is reused, so stable loading width etc. are unchanged); when absent, the built-in spinner shows. Commonly paired with `oas-icon spin` for a themed loading icon.
@@ -458,5 +472,24 @@ onMounted(() => {
     syncActive()
   })
   syncActive()
+
+  // aria-haspopup trio mirroring demo: echo the inner control's three attributes (host write/toggle → inner sync)
+  const hp = document.getElementById('btn-haspopup')
+  const hpToggle = document.getElementById('btn-haspopup-toggle')
+  const hpOut = document.getElementById('btn-haspopup-out')
+  const syncHaspopup = () => {
+    const inner = hp?.shadowRoot?.querySelector('[part="button"]')
+    if (!inner || !hpOut) return
+    hpOut.textContent =
+      `inner ${inner.tagName.toLowerCase()}: aria-haspopup=${inner.getAttribute('aria-haspopup') ?? '(none)'}` +
+      ` / aria-expanded=${inner.getAttribute('aria-expanded') ?? '(none)'}` +
+      ` / aria-controls=${inner.getAttribute('aria-controls') ?? '(none)'}`
+  }
+  hpToggle?.addEventListener('oas-click', () => {
+    const cur = hp?.getAttribute('aria-expanded') === 'true'
+    hp?.setAttribute('aria-expanded', cur ? 'false' : 'true')
+    syncHaspopup()
+  })
+  customElements.whenDefined('oas-button').then(() => syncHaspopup())
 })
 </script>

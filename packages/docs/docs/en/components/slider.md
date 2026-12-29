@@ -468,7 +468,7 @@ onMounted(() => {
 
 | Name | Description |
 | --- | --- |
-| `template[slot="custom-thumb"]` | Custom thumb content (icon/text): `template[slot="custom-thumb"]` (static template, cloned into every visible thumb — both thumbs in range mode) or a plain `[slot="custom-thumb"]` element |
+| `custom-thumb` | Custom thumb content (icon/text): use `<template slot="custom-thumb">` (static template, cloned into every visible thumb — both thumbs in range mode) or an element with `slot="custom-thumb"` |
 
 #### CSS Variables
 

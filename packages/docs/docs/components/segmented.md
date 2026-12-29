@@ -180,6 +180,6 @@ onMounted(() => {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="option"]` | 选项自定义模板（`<template slot="option">`） |
+| `option` | 选项自定义模板：用 `<template slot="option">` 提供（克隆到每个选项 label，`[data-option-label]` 节点绑定选项文本） |
 
 容器 `role="radiogroup"`；每项为原生 `<input type="radio">` 底座（label 自身无 `role` / `aria-checked`，选中态与可访问名由内部原生 radio 承载；`aria-disabled` 状态属性保留）。宿主可经 `aria-label` 命名整组（转发到 radiogroup），也可用 `aria-labelledby` 关联页内元素（引用元素经跨根解析写入组容器：支持 `ariaLabelledByElements` 的引擎写活引用，其余以引用文本快照写组 `aria-label` 兜底——idref 不跨 shadow 边界，纯镜像读屏解析不到；引用缺失时回落宿主 `aria-label` 通道，快照文本不随引用变化自动追踪）。

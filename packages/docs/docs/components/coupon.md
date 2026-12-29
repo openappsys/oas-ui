@@ -138,6 +138,13 @@ description: "优惠券组件：券面卡片（面额 / 使用门槛 / 有效期
   </div>
 </DemoBlock>
 
+## SSR 边界
+
+`coupon` 在 SSR 白名单内，`list` 弹层形态承诺**关闭态直出**：触发按钮与隐藏的弹层骨架（`hidden`）进入快照，不建 portal、open 态直出不承诺——完整口径见 [guide/ssr](/guide/ssr)。两条使用边界：
+
+- 列表选中集是交互内存态，**无 attribute 预选中通道**：`selected` 属性仅用于卡片选中标记（外层组合排版），不驱动列表选中；SSR 快照不会有「已选回显」，预选中要等客户端交互或 `update()` 后由宿主写入；
+- SSR 快照的触发按钮文案恒为缺省（i18n `coupon.select`，如「选择优惠券」）——已选面额回显由客户端交互后产生，`trigger-text` 显式写值时随快照直出。
+
 ## API
 
 ### oas-coupon
@@ -150,7 +157,7 @@ description: "优惠券组件：券面卡片（面额 / 使用门槛 / 有效期
 | `code` | 券标识（事件 detail 回传） | — | — |
 | `currency` | ISO 4217 币种，默认 `CNY` | `string` | `CNY` |
 | `end` | 有效期结束（`YYYY-MM-DD`） | — | — |
-| `list` | 选择列表 JSON 数组 `[{ code, amount, threshold?, start?, end?, validity?, status?, reason? }]`；在场时切换为弹层形态 | `CouponData[] \| string` | — |
+| `list` | 选择列表 JSON 数组 `[{ amount, code?, threshold?, start?, end?, validity?, status?, reason?, exclusiveGroup? }]`（仅 `amount` 必填，其余可选：code 缺省取面额字符串、threshold 缺省 0、status 缺省 `available`）；`exclusiveGroup` 为多选互斥组名（同组互斥，自动取消的同组券 code 随 `oas-select` 的 `removed` 回传）；`list` 在场时切换为弹层形态 | `CouponInput[] \| string` | — |
 | `locale` | 金额与日期格式化 locale；缺省取文档 `<html lang>`，再退回 `zh-CN` | — | — |
 | `max-select` | 多选已选张数上限（正整数；0 / 非法 = 不限并告警一次）：到达上限后再勾选不生效（勾选态回滚、已选集合不变、派发 `oas-select-invalid`）；触发按钮显示 `已选 n/m 张`。单选模式忽略 | `string` | — |
 | `multiple` | 多选模式：选项变 checkbox，每次勾选/取消派发数组 detail `{ codes, coupons }` 且弹层不自动关闭；缺省单选不变 | `boolean` | — |

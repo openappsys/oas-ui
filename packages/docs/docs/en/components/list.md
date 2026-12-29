@@ -786,8 +786,8 @@ ARIA in windowed mode: rows report `aria-setsize = total` and `aria-posinset = a
 | `empty` | Custom empty state, fully replacing the built-in icon + text |
 | `footer` | Footer area (statistics, actions) |
 | `header` | Header area (group titles, actions) |
+| `item` | Static skeleton template for each item in the data channel: provide with `<template slot="item">` (cloned per data item), bound with oas-item-render |
 | `load-more` | Tail "load more" area (button / loading placeholder) |
-| `template[slot="item"]` | Static skeleton cloned per data item, bound to data via oas-item-render |
 
 ### oas-list-item
 

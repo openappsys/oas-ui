@@ -385,7 +385,7 @@ onMounted(() => {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="empty"]` | 空态与无匹配共用自定义内容 |
-| `template[slot="item"]` | 自定义行（`[data-item-label]` 绑定，静态+虚拟行一致） |
+| `empty` | 空态自定义模板：用 `<template slot="empty">` 提供（克隆内容，空态与无匹配共用） |
+| `item` | 自定义行模板：用 `<template slot="item">` 提供（克隆进每行，`[data-item-label]` 绑定选项文本，静态+虚拟行一致） |
 
 键盘：聚焦面板列表后 `↑`/`↓` 移动选中，`Enter` 穿梭。

@@ -357,9 +357,9 @@ readonly 下面板可展开浏览、单元格可键盘导航，但点选 / 快�
 
 | 名称 | 说明 |
 | --- | --- |
+| `cell` | 日格静态模板：`<template slot="cell">` 内容克隆进每个日格，`[data-cell-date]` 自动绑定日期数字（与 `oas-cell-render` 双通道） |
 | `prefix-icon` | 触发器内前置图标（装饰位，点击穿透到触发器） |
 | `suffix-icon` | 触发器内后置图标（清除钮可见时让位，清空后恢复） |
-| `template[slot="cell"]` | `template[slot="cell"]` 克隆进每个日格，`[data-cell-date]` 自动绑定日期数字（与 `oas-cell-render` 双通道） |
 
 #### CSS 变量
 

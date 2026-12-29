@@ -386,7 +386,7 @@ onMounted(() => {
 
 | Name | Description |
 | --- | --- |
-| `template[slot="empty"]` | Custom content shared by empty and no-match states |
-| `template[slot="item"]` | Custom row (`[data-item-label]` binding, identical for static and virtual rows) |
+| `empty` | Custom empty-state template: provide with `<template slot="empty">` (cloned content, shared by empty and no-match states) |
+| `item` | Custom row template: provide with `<template slot="item">` (cloned per row, `[data-item-label]` binds option text; identical for static and virtual rows) |
 
 Keyboard: after focusing a panel list, `↑`/`↓` moves the selection, `Enter` shuttles.

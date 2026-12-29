@@ -57,6 +57,7 @@
     "perf:browser:selftest": "node --test scripts/perf/browser-bench.test.mjs",
     "perf:table": "node scripts/perf/table-bench.mjs",
     "check:md-anchors": "node scripts/check-md-anchors.mjs",
+    "check:md-anchors:test": "node --test scripts/check-md-anchors.test.mjs",
     "check:md-code": "node scripts/check-md-code.mjs",
     "docs:check": "node scripts/docs-sync/check.mjs",
     "docs:test": "node --test scripts/docs-sync/check.test.mjs",

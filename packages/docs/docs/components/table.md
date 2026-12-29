@@ -3611,8 +3611,8 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | 名称 | 说明 |
 | --- | --- |
 | `caption` | 表题插槽（富内容，优先于 caption 属性）——渲染为内部 table 的 caption |
-| `template[slot="empty"]` | 空态富内容（优先于 empty-text 与默认空态文案） |
-| `template[slot="filter-icon"]` | 自定义可过滤列表头的触发图标 |
+| `empty` | 空态富内容：用 `<template slot="empty">` 或带 `slot="empty"` 的子元素提供（克隆内容优先于 empty-text 与内置默认空态文案） |
+| `filter-icon` | 自定义可过滤列表头的触发图标：用 `<template slot="filter-icon">` 或带 `slot="filter-icon"` 的元素提供（克隆内容替换内置过滤图标） |
 
 #### CSS 变量
 

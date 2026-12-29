@@ -165,4 +165,4 @@ When the component is not upgraded (no JS), the light DOM content renders as pla
 | --- | --- |
 | default | Collapsible body content |
 | `header` | Rich trigger content slot, overrides the header attribute text |
-| `template[slot="toggle"]` | Custom toggle icon template (built-in arrow by default) |
+| `toggle` | Custom toggle icon template: provide with `<template slot="toggle">` (cloned to replace the default expand icon; built-in arrow by default) |

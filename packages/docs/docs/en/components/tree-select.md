@@ -564,9 +564,9 @@ Programmatic read/write of the current value goes through the public `value` pro
 
 | Name | Description |
 | --- | --- |
-| `template[slot="empty"]` | Custom empty-state content |
-| `template[slot="node"]` | Custom node template (`[data-node-label]` binds the label) |
-| `template[slot="suffix-icon"]` | Custom trailing trigger icon (replaces the default arrow) |
+| `empty` | Custom empty-state template: provide with `<template slot="empty">` (cloned content takes precedence over the empty attribute and built-in texts for no-match / no-data) |
+| `node` | Custom node template: provide with `<template slot="node">` (cloned into the node label container, `[data-node-label]` binds the label) |
+| `suffix-icon` | Custom suffix icon template: provide with `<template slot="suffix-icon">` (replaces the default arrow) |
 
 #### CSS Variables
 

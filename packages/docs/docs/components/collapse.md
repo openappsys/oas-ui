@@ -347,4 +347,4 @@ onMounted(async () => {
 | 默认 | 面板内容 |
 | `extra` | 面板头右侧操作区（内部点击不触发展开收起） |
 | `header` | 面板头富内容（与 header 属性互斥，slot 优先；标题内交互元素请自行 stopPropagation） |
-| `template[slot="toggle"]` | 自定义展开图标模板（缺省为内建箭头） |
+| `toggle` | 自定义展开图标模板：用 `<template slot="toggle">` 提供（克隆替换内建箭头 ›） |

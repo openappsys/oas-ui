@@ -228,9 +228,9 @@ onMounted(() => {
 
 | Name | Description |
 | --- | --- |
-| `template[slot="prefix"]` | Prefix content slot |
-| `template[slot="suffix"]` | Suffix content slot |
-| `template[slot="tag"]` | Custom tag (`[data-tag-label]` binding; remove button stays component-side) |
+| `prefix` | Prefix content template: provide with `<template slot="prefix">` (cloned into the prefix container before the input) |
+| `suffix` | Suffix content template: provide with `<template slot="suffix">` (cloned into the suffix container after the input) |
+| `tag` | Custom tag template: provide with `<template slot="tag">` (cloned into the tag container, `[data-tag-label]` binding; remove button component-side) |
 
 #### CSS Variables
 

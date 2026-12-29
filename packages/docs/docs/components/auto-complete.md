@@ -337,7 +337,7 @@ onMounted(() => {
 | `empty` | 自定义无匹配空态（替换默认文案） |
 | `footer` | 建议面板底部内容（如「查看全部」链接） |
 | `header` | 建议面板头部内容（如「输入试试 xx」提示条） |
-| `template[slot="option"]` | 自定义选项模板骨架，`[data-option-label]` 节点自动绑定选项文本 |
+| `option` | 自定义选项模板骨架：用 `<template slot="option">` 提供（克隆到选项行），`[data-option-label]` 节点自动绑定选项文本 |
 
 #### CSS 变量
 

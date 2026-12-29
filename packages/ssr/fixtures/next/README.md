@@ -22,6 +22,6 @@ Next App Router 里**不能**靠 layout 注入满足这个契约：框架会把 
 
 > `dev` 脚本仍是 `next dev`（不经过 `server.mjs`，因此无 head 注入）：现代引擎原生支持文档解析期 DSD，开发时页面与水合不受影响；严格顺序验收针对生产构建（`pnpm build` + `pnpm start`）。
 
-## Next 16 客户端注册限制
+## Next 16 客户端注册
 
-`@oas-ui/next` 的 `OasRegistry` 在模块顶层 `import '@oas-ui/ui'`；Next 16 会在 Client Component 的服务端渲染阶段求值该模块，导致 `HTMLElement is not defined`。本 fixture 按文档的临时写法（`app/oas-client-boot.tsx`：`useEffect` 内动态导入）规避。适配器本批不改，follow-up 见 `docs/ROADMAP.md`。
+`@oas-ui/next` 的 `OasRegistry` 已做 SSR 预渲染安全：模块求值期浏览器守卫动态导入（`if (typeof window !== 'undefined') void import('@oas-ui/ui')`）——Next 16 在 Client Component 的服务端渲染阶段求值该模块时守卫跳过（不再抛 `HTMLElement is not defined`）；客户端仍在模块求值期完成注册（早于水合，不延后到 `useEffect`）。fixture 的 `app/layout.tsx` 直接 `<OasRegistry>{children}</OasRegistry>`，无需任何规避写法。`app/oas-client-boot.tsx` 只承担非默认语言包的静态 `import` 同步注册兜底（见 `docs/ssr.md` Next 16 tip），不再是注册规避通道。

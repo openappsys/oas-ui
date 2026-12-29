@@ -177,6 +177,6 @@ onMounted(() => {
 
 | Name | Description |
 | --- | --- |
-| `template[slot="row"]` | Custom row content (`[data-row-value]`/`[data-row-key]` bindings; remove/sort buttons stay component-side) |
+| `row` | Custom row content template: provide with `<template slot="row">` (cloned per row; `[data-row-value]`/`[data-row-key]` bindings; remove/sort buttons stay component-side) |
 
 Controlled: listen to `oas-change` and set the `modelValue` property (or the `model-value` attribute) to write back.

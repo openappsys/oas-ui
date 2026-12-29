@@ -258,7 +258,7 @@ onMounted(() => {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="display"]` | 展示态自定义（`[data-display-value]`/`[data-display-placeholder]` 绑定） |
+| `display` | 展示态自定义模板：用 `<template slot="display">` 提供（克隆进展示容器，`[data-display-value]`/`[data-display-placeholder]` 绑定） |
 
 键盘：展示态 `Enter`/空格/点击进入编辑；编辑态 `Enter` 提交、`Esc` 还原失焦。
 

@@ -530,11 +530,11 @@ onMounted(() => {
 | `hide-on-click` | 选中项后是否关闭（默认 true；false 时选中不关闭，多选/勾选场景） | `string` | `true` |
 | `hover-delay` | hover 触发时展开延迟毫秒数（默认 150） | — | — |
 | `hover-hide-delay` | hover 触发时收起延迟毫秒数（默认 100） | — | — |
-| `items` | 菜单项 JSON | `string` | `[]` |
+| `items` | 菜单项 JSON 数组（显式设置本属性时优先于子元素声明式通道，即使值为空数组；非法 JSON 或非数组回落 `[]`）。项 schema：`[{ value, label?, type?, kind?, disabled?, loading?, icon?, iconColor?, danger?, href?, target?, rel?, shortcut?, children? }]`——顶层每项须含字符串 `value`（解析按 `typeof value === 'string'` 过滤，分隔线/分组在 JSON 顶层同样须给 `value`）；`type` 取 `item`（默认）/`group`/`divider`，`kind` 取 `radio`（默认）/`action`/`checkbox`；`children` 递归嵌套子菜单项；`leading` 富前置媒体不经 JSON 传入（用子项 `slot="leading"`） | `string` | `[]` |
 | `max-height` | 菜单面板限高滚动（数字补 px） | `string` | — |
 | `offset` | 浮层与触发器的间距像素（默认 8） | — | — |
 | `open` | 受控显示（布尔属性，存在即展开） | `boolean` | — |
-| `placement` | 浮层位置 | `string` | `bottom` |
+| `placement` | 浮层位置（12 向，默认 `bottom`）：四基向 `top`/`bottom`/`left`/`right` 加可选交叉轴逻辑对齐后缀 `-start`/`-end`（如 `bottom-start`；`-start`/`-end` 为逻辑起止侧，RTL 下按书写方向镜像）；非法值回落 `bottom`。默认 `auto-adjust-overflow` 开启时空间不足沿主轴翻转（保留对齐后缀）并做视口避让；设为 `"false"` 时严格按请求位置不翻转不避让 | `string` | `bottom` |
 | `portal` | 菜单面板挂载：默认 `on`——打开时菜单随锚点壳 portal 到 body 级宿主（规避 transform / filter / backdrop-filter / contain 祖先的 fixed 包含块捕获）；`off` 回退原位（宿主 shadow 内）。变量/主题经设施转发 | `string` | `on` |
 | `reserve-width` | 触发器预留最宽选项宽（opt-in）：量测全部菜单项 label 的最大文本宽写入触发器 min-width，切换选中值时触发器尺寸不抖动；items/子元素变化自动重测；移除属性恢复触发器原宽度 | `boolean` | — |
 | `size` | 透传触发器 oas-button 尺寸五档（别名归一，非法回落 medium） | `string` | — |
@@ -555,7 +555,7 @@ onMounted(() => {
 
 | 名称 | 说明 |
 | --- | --- |
-| 默认 | 下拉菜单内容（菜单项 / 分组） |
+| 默认 | 触发器内容：默认槽位于内部 split 触发器容器（`.split-group`）内，放触发元素（首个直系子元素作为定位/交互锚点，如 oas-button）；`split` 时与右侧箭头按钮并排，非 `split` 时容器为 `display: contents`、箭头隐藏。`<oas-dropdown-item>` / `<oas-dropdown-group>` / `<oas-dropdown-divider>` 是 `display: none` 的菜单数据载体（不在此槽渲染，由组件解析进浮层 `oas-menu`；显式设置 `items` 时子项数据被忽略） |
 
 #### CSS 变量
 
@@ -592,7 +592,7 @@ onMounted(() => {
 | 名称 | 说明 |
 | --- | --- |
 | 默认 | 下拉菜单项 label 内容（默认插槽文本）；直接子元素 `<oas-dropdown-item>` 递归为子菜单 children |
-| `template[slot="leading"]` | 前置媒体模板（或直接子元素加 slot="leading"）：头像/色块等任意前置内容，渲染在 label 前、优先于 icon 图标；loading 态由 spinner 替换；仅子元素声明式通道可用（items JSON 不支持） |
+| `leading` | 前置媒体：在数据载体子项内放 `<template slot="leading">` 或直接子元素加 `slot="leading"`（内容克隆渲染在 label 前、优先于 icon 图标；loading 态由 spinner 替换；仅子元素声明式通道可用，items JSON 不支持） |
 
 ### oas-dropdown-group
 

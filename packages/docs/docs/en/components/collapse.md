@@ -347,4 +347,4 @@ The container provides the imperative methods `expandAll()` / `collapseAll()`. I
 | default | Panel content |
 | `extra` | Panel header right-side action area (clicks inside do not toggle) |
 | `header` | Rich panel header (mutually exclusive with the header attribute, slot wins; interactive children should stopPropagation) |
-| `template[slot="toggle"]` | Custom expand icon template (built-in arrow by default) |
+| `toggle` | Custom expand icon template: provide with `<template slot="toggle">` (cloned to replace the built-in › arrow) |

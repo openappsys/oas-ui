@@ -467,7 +467,7 @@ onMounted(() => {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="custom-thumb"]` | 自定义滑块内容（图标/文字）：`template[slot="custom-thumb"]`（静态模板，克隆到每个可见滑块，范围模式两个滑块都会克隆）或普通 `[slot="custom-thumb"]` 元素 |
+| `custom-thumb` | 自定义滑块内容（图标/文字）：用 `<template slot="custom-thumb">`（静态模板，克隆到每个可见滑块，范围模式两个滑块都会克隆）或带 `slot="custom-thumb"` 的元素 |
 
 #### CSS 变量
 

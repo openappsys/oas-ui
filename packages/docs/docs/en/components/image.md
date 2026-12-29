@@ -480,9 +480,9 @@ onMounted(async () => {
 
 | Name | Description |
 | --- | --- |
-| `template[slot="error"]` | Custom error placeholder content (shared by the main image and gallery preview failures) |
-| `template[slot="placeholder"]` | Custom loading placeholder content (gray block + text by default) |
-| `template[slot="toolbar"]` | Custom preview toolbar content: cloned into the overlay toolbar area, replacing the default button group (defaults remain when absent). Emits oas-toolbar-render on clone and on every open (detail { element, actions }); action commands: zoomIn/zoomOut/rotateLeft/rotateRight/flipX/flipY/download/close/prev/next (prev/next are no-ops in single-image mode) |
+| `error` | Custom error placeholder content: use `<template slot="error">` or a direct child with `slot="error"` (cloned into the failure area; shared by main image and gallery preview failures) |
+| `placeholder` | Custom loading placeholder content: use `<template slot="placeholder">` or a direct child with `slot="placeholder"` (cloned into the placeholder area; defaults to a gray block + text) |
+| `toolbar` | Custom preview toolbar content: use `<template slot="toolbar">` or a direct child with `slot="toolbar"` (cloned into the overlay toolbar area, replacing the default button group; defaults remain when absent). Emits oas-toolbar-render on clone and on every open (detail { element, actions }); action commands: zoomIn/zoomOut/rotateLeft/rotateRight/flipX/flipY/download/close/prev/next (prev/next are no-ops in single-image mode) |
 
 #### Anti-patterns & boundaries
 
@@ -519,7 +519,7 @@ onMounted(async () => {
 | Name | Description |
 | --- | --- |
 | default | Gallery members (`oas-image`) |
-| `template[slot="toolbar"]` | Forwarded to the shared preview host: customizes the shared preview overlay toolbar (clone replaces the default button group + oas-toolbar-render command channel, same as oas-image) |
+| `toolbar` | Forwarded to the shared preview host: place `<template slot="toolbar">` inside the group to customize the shared preview toolbar (the template is forwarded and cloned by the inner image preview to replace the default buttons + oas-toolbar-render command channel, same as oas-image) |
 
 #### CSS Variables
 

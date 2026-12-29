@@ -634,10 +634,9 @@ These four behaviors are current by design (not pending fixes) — align expecta
 
 | Name | Description |
 | --- | --- |
-| `template[slot="item"]` | Custom file row/card (`[data-item-name]`/`[data-item-size]` bindings; IEC `B`/`KiB`/`MiB`… display, `B` tier rounds to an integer, other tiers use one decimal) |
-| `template[slot="tip"]` | Drop-zone tip rich content (tip attribute wins) |
-| `template[slot="trigger"]` | Self-drawn trigger-area template (native slot does not render template elements — cloned by the component; clicking the zone still opens the file picker) |
-| `trigger` | Replace the drop-zone content (zone semantics kept) |
+| `item` | Custom file row/card template: provide with `<template slot="item">` (cloned per row; `[data-item-name]`/`[data-item-size]` bindings; sizes shown in IEC `B`/`KiB`/`MiB`…, integer in `B`, 1 decimal otherwise) |
+| `tip` | Drop-zone tip rich content template: provide with `<template slot="tip">` (cloned into the tip area; the tip attribute text wins) |
+| `trigger` | Replaces the drop-zone trigger content (zone semantics kept): plain elements with `slot="trigger"` use native slot distribution; `<template slot="trigger">` uses the component clone channel because native slots do not render template elements (clones are a static snapshot without template-node listeners; clicking the zone still opens the file picker) |
 
 #### CSS Variables
 

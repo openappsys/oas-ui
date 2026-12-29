@@ -478,9 +478,9 @@ onMounted(async () => {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="error"]` | 自定义失败占位内容（主图与图集预览失败位复用） |
-| `template[slot="placeholder"]` | 自定义加载占位内容（缺省为浅灰占位 + 文案） |
-| `template[slot="toolbar"]` | 自定义预览工具栏内容：克隆进浮层工具栏区并替换默认按钮组（缺席维持默认）；克隆完成与每次打开预览派发 oas-toolbar-render（detail { element, actions }），actions 命令：zoomIn/zoomOut/rotateLeft/rotateRight/flipX/flipY/download/close/prev/next（单图模式 prev/next 无效） |
+| `error` | 自定义失败占位内容：用 `<template slot="error">` 或直接子元素加 `slot="error"`（克隆进失败占位区；主图与图集预览失败位复用） |
+| `placeholder` | 自定义加载占位内容：用 `<template slot="placeholder">` 或直接子元素加 `slot="placeholder"`（克隆进占位区；缺省为浅灰占位 + 文案） |
+| `toolbar` | 自定义预览工具栏内容：用 `<template slot="toolbar">` 或直接子元素加 `slot="toolbar"`（克隆进浮层工具栏区并替换默认按钮组，缺席维持默认）；克隆完成与每次打开预览派发 oas-toolbar-render（detail { element, actions }），actions 命令：zoomIn/zoomOut/rotateLeft/rotateRight/flipX/flipY/download/close/prev/next（单图模式 prev/next 无效） |
 
 #### 反模式与边界
 
@@ -517,7 +517,7 @@ onMounted(async () => {
 | 名称 | 说明 |
 | --- | --- |
 | 默认 | 图集成员（`oas-image`） |
-| `template[slot="toolbar"]` | 透传共享预览宿主：自定义共享预览浮层的工具栏（克隆替换默认按钮组 + oas-toolbar-render 命令通道，同 oas-image） |
+| `toolbar` | 透传共享预览宿主：在组图内放 `<template slot="toolbar">` 自定义共享预览浮层的工具栏（透传模板由内部图预览克隆替换默认按钮组 + oas-toolbar-render 命令通道，同 oas-image） |
 
 #### CSS 变量
 

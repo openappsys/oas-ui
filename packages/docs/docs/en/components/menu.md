@@ -543,7 +543,7 @@ The menu item `shortcut` field (items JSON) or the `<oas-menu-item shortcut="…
 | Name | Description |
 | --- | --- |
 | default | Menu item label content (default slot text); direct child `<oas-menu-item>`/`<oas-menu-group>`/`<oas-menu-divider>` elements recursively become the submenu `children` |
-| `template[slot="leading"]` | Leading media template (or a direct child with slot="leading"): avatars/color chips/any rich leading content, rendered before the label and taking precedence over the icon attribute; replaced by the spinner in the loading state; declarative child channel only (not supported by the items JSON) |
+| `leading` | Leading media: place `<template slot="leading">` or a direct child with `slot="leading"` inside the data-carrier item (content is cloned and rendered before the label, taking precedence over the icon attribute; replaced by the spinner in loading state; declarative child channel only, not supported by the items JSON) |
 
 ### oas-menu-group
 

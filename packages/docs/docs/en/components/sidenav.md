@@ -11,6 +11,12 @@ A **Light-DOM enhanced Web Component**: `<oas-sidenav>` extends `HTMLElement` di
 Render on the server or at build time with the pure render entry (plain-Node safe, zero DOM dependency):
 
 ```ts
+// Register the item icons used by items on the server first (e.g. menu / organization): renderSidenavHtml
+// resolves icons through the icon runtime, and unknown names render no icon slot; the client enhancement
+// takes over in place by the items signature (a matching signature never rebuilds the DOM), so icons
+// missing from the SSR output are not filled in after enhancement either
+import '@oas-ui/icons/register'
+
 import { renderSidenavHtml, renderSidenavStyleTag, type SidenavItem } from '@oas-ui/ui/navigation/sidenav/render'
 
 // items / expanded are supplied by the host (type declarations only here), serialized into attributes and shipped with the nav subtree
@@ -93,7 +99,7 @@ With an empty tag plus the `items` attribute, the first connection renders the s
 
 <DemoBlock title="items-driven (docs directory groups + icons)">
   <div style="width: 260px">
-    <oas-sidenav id="sidenav-csr" items='[{"label":"指南","icon":"menu","children":[{"label":"安装","value":"install","href":"/guide/getting-started"},{"label":"主题与 Token","value":"tokens","href":"/guide/tokens"},{"label":"国际化","value":"i18n","href":"/guide/i18n"}]},{"label":"组件","value":"group-components","icon":"organization","children":[{"label":"导航","children":[{"label":"菜单","value":"menu","href":"/components/menu"},{"label":"站点导航 Sidenav","value":"sidenav","href":"/components/sidenav"},{"label":"面包屑","value":"breadcrumb","href":"/components/breadcrumb"}]},{"label":"数据表格","value":"table","href":"/components/table"}]},{"label":"发布日志","value":"changelog","href":"https://oas-ui.dev/changelog","target":"_blank","rel":"noopener noreferrer","icon":"external-link"}]' value="sidenav" expanded='["group-0","group-components","group-components-0"]'></oas-sidenav>
+    <oas-sidenav id="sidenav-csr" items='[{"label":"Guides","icon":"menu","children":[{"label":"Install","value":"install","href":"/en/guide/getting-started"},{"label":"Theming","value":"tokens","href":"/en/guide/tokens"},{"label":"Internationalization","value":"i18n","href":"/en/guide/faq#internationalization-i18n"}]},{"label":"Components","value":"group-components","icon":"organization","children":[{"label":"Navigation","children":[{"label":"Menu","value":"menu","href":"/en/components/menu"},{"label":"Sidenav","value":"sidenav","href":"/en/components/sidenav"},{"label":"Breadcrumb","value":"breadcrumb","href":"/en/components/breadcrumb"}]},{"label":"Table","value":"table","href":"/en/components/table"}]},{"label":"Changelog","value":"changelog","href":"https://oas-ui.dev/en/changelog","target":"_blank","rel":"noopener noreferrer","icon":"external-link"}]' value="sidenav" expanded='["group-0","group-components","group-components-0"]'></oas-sidenav>
   </div>
 </DemoBlock>
 

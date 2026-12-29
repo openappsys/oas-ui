@@ -940,10 +940,10 @@ Disabled nodes carry `aria-disabled="true"` on their `treeitem` (node-level `dis
 
 | Name | Description |
 | --- | --- |
-| `template[slot="empty"]` | Custom empty-state content |
-| `template[slot="node"]` | Static row template cloned into each node label container; the `[data-node-label]` node is bound to the node label automatically |
-| `template[slot="toggle"]` | Static expand button template cloned into each expandable node's toggle button (replaces the default › icon) |
-| `template[slot="toggle-loading"]` | Lazy-expanding indicator (replaces the spinner) |
+| `empty` | Custom empty-state template: provide with `<template slot="empty">` (cloned content replaces the default empty / no-match text) |
+| `node` | Static row template: provide with `<template slot="node">`, cloned into each node label container; the `[data-node-label]` node auto-binds the node label |
+| `toggle` | Static expand-button template: provide with `<template slot="toggle">`, cloned into each expandable node's expand button (replaces the default › icon) |
+| `toggle-loading` | Loading indicator template for lazy expansion: provide with `<template slot="toggle-loading">` (cloned content replaces the spinner) |
 
 #### CSS Variables
 

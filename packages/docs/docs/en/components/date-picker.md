@@ -358,9 +358,9 @@ Programmatic read/write of the current value goes through the public `value` pro
 
 | Name | Description |
 | --- | --- |
+| `cell` | Day-cell static template: `<template slot="cell">` content is cloned into each day cell; `[data-cell-date]` binds the day number (dual channel with `oas-cell-render`) |
 | `prefix-icon` | Leading icon inside the trigger (decorative; clicks pass through) |
 | `suffix-icon` | Trailing icon inside the trigger (yields while the clear button is visible) |
-| `template[slot="cell"]` | `template[slot="cell"]` is cloned into each day cell; `[data-cell-date]` binds the day number (dual channel with `oas-cell-render`) |
 
 #### CSS Variables
 

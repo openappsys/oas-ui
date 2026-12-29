@@ -203,7 +203,7 @@ When `value` is empty, a "No content" placeholder is shown; when the content exc
 
 | Name | Description |
 | --- | --- |
-| `template[slot="status"]` | Custom status overlay content (built-in overlays per state by default) |
+| `status` | Custom status overlay template: provide with `<template slot="status">` (cloned content replaces the built-in overlays for expired/loading/scanned; active shows no overlay) |
 
 #### CSS Variables
 

@@ -165,4 +165,4 @@ onMounted(async () => {
 | --- | --- |
 | 默认 | 折叠体内容 |
 | `header` | 触发器富内容插槽，覆盖 header 属性文案 |
-| `template[slot="toggle"]` | 自定义展开图标模板（缺省为内建箭头） |
+| `toggle` | 自定义展开图标模板：用 `<template slot="toggle">` 提供（克隆替换默认展开图标，缺省为内建箭头） |

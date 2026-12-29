@@ -203,7 +203,7 @@ onMounted(() => {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="status"]` | 自定义状态覆盖层内容（缺省为各状态内建遮罩） |
+| `status` | 自定义状态覆盖层模板：用 `<template slot="status">` 提供（克隆内容替换 expired/loading/scanned 内建遮罩；active 不显示覆盖层） |
 
 #### CSS 变量
 

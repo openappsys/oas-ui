@@ -258,7 +258,7 @@ onMounted(() => {
 
 | Name | Description |
 | --- | --- |
-| `template[slot="display"]` | Custom display state (`[data-display-value]`/`[data-display-placeholder]` bindings) |
+| `display` | Custom display-state template: provide with `<template slot="display">` (cloned into the display container; `[data-display-value]`/`[data-display-placeholder]` bindings) |
 
 Keyboard: in display mode `Enter`/Space/click enters edit mode; in edit mode `Enter` submits, `Esc` reverts and blurs.
 

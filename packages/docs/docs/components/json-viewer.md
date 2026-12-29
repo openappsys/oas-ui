@@ -276,8 +276,8 @@ if (typeof window !== 'undefined') {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="toggle-collapsed"]` | 折叠态图标模板（文本 / SVG / 带框元素均可，未提供时用默认三角形） |
-| `template[slot="toggle-expanded"]` | 展开态图标模板（未提供时用默认三角形；叶节点不显示图标） |
+| `toggle-collapsed` | 折叠态图标模板：用 `<template slot="toggle-collapsed">` 提供（克隆内容：文本 / SVG / 带框元素均可，未提供时用默认三角形） |
+| `toggle-expanded` | 展开态图标模板：用 `<template slot="toggle-expanded">` 提供（克隆内容替换默认三角形；叶节点不显示图标） |
 
 #### CSS 变量
 

@@ -561,9 +561,9 @@ onMounted(() => {
 
 | 名称 | 说明 |
 | --- | --- |
-| `template[slot="empty"]` | 自定义空态内容 |
-| `template[slot="node"]` | 自定义节点模板（`[data-node-label]` 绑定标签） |
-| `template[slot="suffix-icon"]` | 自定义触发器后缀图标（替换默认箭头） |
+| `empty` | 自定义空态模板：用 `<template slot="empty">` 提供（克隆内容优先于 empty 属性与内置文案，覆盖过滤无匹配/无数据） |
+| `node` | 自定义节点模板：用 `<template slot="node">` 提供（克隆到节点 label 容器，`[data-node-label]` 绑定标签） |
+| `suffix-icon` | 自定义后缀图标模板：用 `<template slot="suffix-icon">` 提供（替换默认箭头） |
 
 #### CSS 变量
 

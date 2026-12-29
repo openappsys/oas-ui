@@ -258,8 +258,8 @@ With `readonly`, paging and panel drill-down stay available but picking dates / 
 
 | Name | Description |
 | --- | --- |
+| `cell` | Static template for day cells: provide with `<template slot="cell">`, cloned into each day button; the `[data-cell-date]` node auto-binds the day number |
 | `header` | Custom header replacing the built-in navigation (built-in kept when not distributed) |
-| `template[slot="cell"]` | Static template for day cells, cloned into each day button; the `[data-cell-date]` node is bound to the day number |
 
 Keyboard: `↑`/`↓`/`←`/`→` to move within the grid (auto-paging across months), `Home`/`End` to jump to the week start/end, `PageUp`/`PageDown` to move between months (`Shift` for years), `Enter`/`Space` to select.
 

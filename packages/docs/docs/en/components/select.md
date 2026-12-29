@@ -823,13 +823,13 @@ onMounted(() => {
 
 | Name | Description |
 | --- | --- |
-| `template[slot="clear-icon"]` | Custom clear-button icon |
-| `template[slot="empty"]` | Custom empty state (overrides both "no data" and "no match" defaults) |
-| `template[slot="option"]` | Static option row template, cloned into each option label container; `[data-option-label]` nodes get bound to the option label |
-| `template[slot="prefix"]` | Trigger prefix content template |
-| `template[slot="suffix"]` | Trigger suffix content template |
-| `template[slot="suffix-icon"]` | Custom trailing trigger icon (replaces the default arrow) |
-| `template[slot="tag"]` | Static multi-select tag template, cloned into each chip text container; `[data-tag-label]` nodes get bound to the tag label |
+| `clear-icon` | Custom clear-button icon template: provide with `<template slot="clear-icon">` (cloned to replace the default × icon) |
+| `empty` | Custom empty-state template: provide with `<template slot="empty">` (cloned content overrides both the no-data and no-match default texts, shared by both states) |
+| `option` | Static option row template: provide with `<template slot="option">`, cloned into each option label container; `[data-option-label]` nodes auto-bind the option label |
+| `prefix` | Trigger prefix content template: provide with `<template slot="prefix">` (cloned into the trigger prefix container) |
+| `suffix` | Trigger suffix content template: provide with `<template slot="suffix">` (cloned into the trigger suffix container) |
+| `suffix-icon` | Custom trailing trigger icon template: provide with `<template slot="suffix-icon">` (replaces the default arrow; yields to the spinner while loading) |
+| `tag` | Static multi-select tag template: provide with `<template slot="tag">`, cloned into each chip text container; `[data-tag-label]` nodes auto-bind the tag label |
 
 #### CSS Variables
 

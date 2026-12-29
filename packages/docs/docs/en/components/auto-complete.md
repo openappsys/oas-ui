@@ -337,7 +337,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `empty` | Custom no-match empty state (replaces the default text) |
 | `footer` | Suggestion panel footer content (e.g. a view-all link) |
 | `header` | Suggestion panel header content (e.g. a hint bar) |
-| `template[slot="option"]` | Custom option template skeleton; the `[data-option-label]` node auto-binds the option text |
+| `option` | Custom option template skeleton: provide with `<template slot="option">` (cloned into option rows); the `[data-option-label]` node auto-binds the option text |
 
 #### CSS Variables
 

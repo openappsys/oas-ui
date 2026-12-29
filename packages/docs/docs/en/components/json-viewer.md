@@ -276,8 +276,8 @@ The pure model helpers are also exported from `@oas-ui/ui/data/json-viewer` (or 
 
 | Name | Description |
 | --- | --- |
-| `template[slot="toggle-collapsed"]` | Collapsed icon template (text, SVG or boxed content; the default triangle is used when absent) |
-| `template[slot="toggle-expanded"]` | Expanded icon template (the default triangle is used when absent; leaf rows render no icon) |
+| `toggle-collapsed` | Collapsed icon template: provide with `<template slot="toggle-collapsed">` (cloned content: text, SVG or boxed content; defaults to a triangle when omitted) |
+| `toggle-expanded` | Expanded icon template: provide with `<template slot="toggle-expanded">` (cloned content replaces the default triangle; leaf rows render no icon) |
 
 #### CSS Variables
 

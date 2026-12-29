@@ -784,8 +784,8 @@ windowed 下行 `aria-setsize = total`、`aria-posinset = 绝对行号 + 1`。�
 | `empty` | 自定义空态，完全替换内置图标+文案 |
 | `footer` | 列表尾区域（统计信息、操作位） |
 | `header` | 列表头区域（分组标题、操作位） |
+| `item` | 数据通道每项静态骨架模板：用 `<template slot="item">` 提供（克隆到每个数据项），配合 oas-item-render 绑定数据 |
 | `load-more` | 列表尾「加载更多」区（按钮/加载中占位） |
-| `template[slot="item"]` | 数据通道每项克隆的静态骨架，配合 oas-item-render 绑定数据 |
 
 ### oas-list-item
 

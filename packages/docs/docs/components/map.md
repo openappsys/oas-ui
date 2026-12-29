@@ -10,7 +10,7 @@ description: 分区着色数据地图（choropleth，自研纯 SVG 渲染零第�
 
 ## 世界地图
 
-同一套缺省能力换世界尺度演示：区域键仍取要素 `properties.name`（此处的键是英文国家名），未注入数值的国家走无数据中性底色。数值为公开人口量级**示例数据**（单位：百万人，约 2023 年量级取整，非精确统计）。图例两端与 title 的数值按 `locale` 属性格式化——此演示用 `locale="de-DE"`，德语分组分隔符与中文的 `1,430` → `1.430` 一眼可辨（缺省跟随全局 locale）。注意：墨卡托投影下高纬地区面积有明显拉伸（高纬大国观感尤其失真），可用下方「投影选项」切换 Natural Earth 对照观感。数据源：世界国界 Natural Earth 110m 抽稀，中国国界采用 DataV.GeoAtlas 中国区划数据（与上方省级示例同源）。
+同一套缺省能力换世界尺度演示：区域键仍取要素 `properties.name`（此处的键是英文国家名），未注入数值的国家走无数据中性底色。数值为公开人口量级**示例数据**（单位：百万人，约 2023 年量级取整，非精确统计）。图例两端与 title 的数值按 `locale` 属性格式化——此演示用 `locale="de-DE"`，德语分组分隔符与中文的 `1,430` → `1.430` 一眼可辨（缺省跟随全局 locale）。注意：墨卡托投影下高纬地区面积有明显拉伸（高纬大国观感尤其失真），可用下方「投影选项」切换 Natural Earth 对照观感。数据源：世界国界 Natural Earth 110m 抽稀，中国国界采用 DataV.GeoAtlas 中国区划数据（与下方省级示例同源）。
 
 <DemoBlock title="世界地图（人口量级示例）" :script="worldScript">
   <div style="width: 100%">
@@ -156,7 +156,7 @@ if (el) {
 - 输入容错：非法 `geojson` / `values` / `colors` 均 devWarn 一次 + 回退渲染，不抛错。
 - `values` 的非有限数值（NaN / Infinity）按无数据参与着色。
 - 图例仅展示数值域（min–max / 分级区间），不承载分类图例（多系列分类请用图表族）。
-- 颜色只用 CSS 变量 token（含暗色变体）：色阶 = `color-mix(底色 → 主色)` 表达式，暗色 / 高对比自动跟随，无裸色值。
+- 缺省配色只用 CSS 变量 token（含暗色变体）：色阶 = `color-mix(底色 → 主色)` 表达式，暗色 / 高对比自动跟随，无裸色值。唯一例外是显式注入的 `colors` property 端点——按调用方给的颜色原样进入同一 `color-mix()` 表达式（hex / rgb / var 均可，宿主自管其对比度）；缺省 / 非法时回落 token 蓝系渐变。
 
 <script setup>
 import { onMounted } from 'vue'

@@ -181,6 +181,6 @@ onMounted(() => {
 
 | Name | Description |
 | --- | --- |
-| `template[slot="option"]` | Custom option template (`<template slot="option">`) |
+| `option` | Custom option template: provide with `<template slot="option">` (cloned into each option label; `[data-option-label]` nodes bind the option text) |
 
 The container is `role="radiogroup"`; each item is backed by a native `<input type="radio">` (the label itself has no `role` / `aria-checked`; checked state and accessible name come from the inner native radio, while the `aria-disabled` state attribute is kept). The host can name the whole group via `aria-label` (forwarded to the radiogroup) or reference in-page elements with `aria-labelledby` (the referenced elements are resolved across the shadow boundary and written into the group container: engines supporting `ariaLabelledByElements` get live references, others fall back to a reference-text snapshot on the group aria-label — idref does not cross the shadow boundary, so a bare mirror cannot be resolved; missing references fall back to the host aria-label channel, and the snapshot text is not auto-tracked on reference changes).
