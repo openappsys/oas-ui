@@ -263,7 +263,11 @@ function buildLlmsTxt() {
 
 /** 源 md 相对路径 → 规范站点 URL（cleanUrls：去 `.md`；`index` 收成目录） */
 function pageUrlFromRel(rel) {
-  const u = rel.replace(/\.md$/, '').replace(/(^|\/)index$/, '$1')
+  // Windows 下 path.join 产生的反斜杠统一归一为正斜杠，避免源标注 URL 混入路径分隔符
+  const u = rel
+    .replace(/\\/g, '/')
+    .replace(/\.md$/, '')
+    .replace(/(^|\/)index$/, '$1')
   return '/' + u
 }
 

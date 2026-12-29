@@ -375,7 +375,7 @@ export default function SsrDemoPage() {
 }
 ```
 
-客户端注册引导：`<OasRegistry>`（"use client"，以仅用于注册的 `import '@oas-ui/ui'` 完成全局注册）——整个应用的 `oas-*` 元素 upgrade 后由组件接管交互。**Next 16 请先看下方警告**（服务端求值限制与临时 `useEffect` 写法）：
+客户端注册引导：`<OasRegistry>`（`"use client"`，模块求值期浏览器守卫动态导入 `@oas-ui/ui` 完成全局注册，SSR 预渲染安全——见下方 tip）——整个应用的 `oas-*` 元素 upgrade 后由组件接管交互：
 
 ```tsx
 // app/layout.tsx
