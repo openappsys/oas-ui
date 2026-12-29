@@ -259,7 +259,7 @@
   ],
   "slots": [
     {
-      "name": "template[slot=\"custom-thumb\"]"
+      "name": "custom-thumb"
     }
   ],
   "parts": [

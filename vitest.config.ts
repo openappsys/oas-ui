@@ -109,6 +109,7 @@ const nodeOnlyTests = [
   'packages/ssr/src/locale-bootstrap-after.test.ts',
   'packages/ssr/src/locale-bootstrap-before.test.ts',
   'packages/ssr/src/shim-globals.test.ts',
+  'packages/ssr/src/slot-trigger-node.test.ts',
 ]
 
 export default defineConfig({

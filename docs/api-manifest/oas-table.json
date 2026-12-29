@@ -519,10 +519,10 @@
       "name": "caption"
     },
     {
-      "name": "template[slot=\"empty\"]"
+      "name": "empty"
     },
     {
-      "name": "template[slot=\"filter-icon\"]"
+      "name": "filter-icon"
     }
   ],
   "parts": [

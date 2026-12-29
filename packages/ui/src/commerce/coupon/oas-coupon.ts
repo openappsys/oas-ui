@@ -26,7 +26,7 @@ import { devWarn } from '../../shared/dev-warn.js'
  * - `reason`：不可用原因文案（`status="unavailable"` 时展示）
  * - `code`：券标识（事件 detail 回传）
  * - `selected`：选中态标记（供外层组合排版）
- * - `list`：JSON 数组——选择列表 `[{ code, amount, threshold?, start?, end?, validity?, status?, reason?, exclusiveGroup? }]`
+ * - `list`：JSON 数组——选择列表 `[{ amount, code?, threshold?, start?, end?, validity?, status?, reason?, exclusiveGroup? }]`（仅 `amount` 必填）
  * - `trigger-text`：触发按钮文案（缺省 i18n `coupon.select`；已选券时显示所选面额）
  * - `open`：弹层开合（受控：宿主写 attribute / property 即生效且静默；用户交互与命令式
  *   `openOverlay()` / `closeOverlay()` 改变开合时派发 `oas-open-change`）
@@ -47,8 +47,9 @@ import { devWarn } from '../../shared/dev-warn.js'
  * - `openOverlay()` / `closeOverlay()`：命令式开合（幂等；派发 `oas-open-change`）
  * - `clearSelection()`：清空已选券（静默，供宿主重置选择状态）
  *
- * property 通道：`list` 与 `open` 同时是读+写访问器（setter 接受数组 / 布尔或 JSON 字符串
- * 并反射 attribute），供框架把模板静态属性直接写成 property 时走同一份数据入口。
+ * property 通道：`list` 与 `open` 同时是读+写访问器（`list` setter 接受 `CouponInput[]` 或 JSON 字符串、
+ * getter 返回归一后的 `CouponData[]`；`open` setter 接受布尔或 JSON 字符串并反射 attribute），
+ * 供框架把模板静态属性直接写成 property 时走同一份数据入口。
  *
  * 事件（bubbles + composed）：
  * - `oas-select`：选中可用券派发。单选（默认）detail `{ code, coupon }` 并随后关闭弹层；
@@ -72,9 +73,26 @@ import { devWarn } from '../../shared/dev-warn.js'
 export type CouponStatus = 'available' | 'expired' | 'used' | 'unavailable'
 
 /**
- * 归一后的券数据（normalizeCoupon 补齐全部字段后的内部/事件模型，故接口字段均为必填）。
- * 注意：外部 JSON `list` 输入允许省略可选字段（status 默认 available 等）；当前 `list` setter/props 类型
- * 仍标为 CouponData[] | string，导致 TS 调用方直接赋最小输入 `{ code, amount }` 报缺字段（已知类型面待收窄）。
+ * 券列表输入项（`list` attribute JSON / `list` setter 数组入参）：仅 `amount` 必填，其余字段均可选
+ * （归一默认值见 `normalizeCoupon`：code 缺省取面额字符串、threshold 取 0、status 取 available、
+ * 日期/有效期/原因/互斥组取空串）。
+ */
+export interface CouponInput {
+  amount: number
+  code?: string
+  threshold?: number
+  start?: string
+  end?: string
+  validity?: string
+  status?: CouponStatus
+  reason?: string
+  /** 互斥组名（多选模式）：同组券互斥，选中一张会自动取消同组已选的其他券 */
+  exclusiveGroup?: string
+}
+
+/**
+ * 归一后的券数据（normalizeCoupon 补齐全部字段后的读/事件模型，故接口字段均为必填）。
+ * 外部 `list` 输入请用 `CouponInput`；getter 读取与事件 detail 回传均为 `CouponData`。
  */
 export interface CouponData {
   code: string
@@ -596,11 +614,11 @@ export class OASCoupon extends OASElement {
   // property 通道（框架把模板静态属性写成 property 时的数据入口）
   // -------------------------------------------------------------------------
 
-  /** 选择列表（读=归一后的券数据；写=接受数组或 JSON 字符串，反射 `list` attribute） */
+  /** 选择列表（读=归一后的券数据；写=接受 CouponInput 数组或 JSON 字符串，反射 `list` attribute） */
   get list(): CouponData[] {
     return this.parseList()
   }
-  set list(value: CouponData[] | string) {
+  set list(value: CouponInput[] | string) {
     this.setAttribute('list', typeof value === 'string' ? value : JSON.stringify(value))
   }
 

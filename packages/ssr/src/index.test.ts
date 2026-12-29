@@ -588,6 +588,9 @@ describe('@oas-ui/ssr renderToString', () => {
     await expect(renderToString('oas-notification')).rejects.toThrow(/oas-empty/)
     // theme-editor 为开发工具组件，评估后排除（无 SSR 意义）
     await expect(renderToString('oas-theme-editor')).rejects.toThrow(/oas-message|非白名单/)
+    // 报错文案不得把「非 renderToString 白名单」笼统说成「其余组件仍为客户端渲染」——oas-sidenav 支持 Light DOM SSR
+    await expect(renderToString('oas-sidenav')).rejects.toThrow(/renderSidenavHtml/)
+    await expect(renderToString('oas-sidenav')).rejects.not.toThrow(/其余组件仍为客户端渲染/)
   })
 
   it('attrs 值含引号/尖括号时正确转义', async () => {

@@ -205,13 +205,13 @@
   ],
   "slots": [
     {
+      "name": "cell"
+    },
+    {
       "name": "prefix-icon"
     },
     {
       "name": "suffix-icon"
-    },
-    {
-      "name": "template[slot=\"cell\"]"
     }
   ],
   "parts": [

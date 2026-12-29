@@ -269,7 +269,7 @@
       "empty": "Custom no-match empty state (replaces the default text)",
       "footer": "Suggestion panel footer content (e.g. a view-all link)",
       "header": "Suggestion panel header content (e.g. a hint bar)",
-      "template[slot=\"option\"]": "Custom option template skeleton; the `[data-option-label]` node auto-binds the option text"
+      "option": "Custom option template skeleton: provide with `<template slot=\"option\">` (cloned into option rows); the `[data-option-label]` node auto-binds the option text"
     },
     "props": {
       "value": "Current value: the visible text (the selected suggestion label after choosing); the `value` attribute is the `option.value`"
@@ -752,7 +752,7 @@
       "oas-panel-change": "Dispatched when the displayed panel month changes due to user paging/month picking/jumps, `detail: { date }` (date is the first day of the new page)"
     },
     "slots": {
-      "template[slot=\"cell\"]": "Static template for day cells, cloned into each day button; the `[data-cell-date]` node is bound to the day number",
+      "cell": "Static template for day cells: provide with `<template slot=\"cell\">`, cloned into each day button; the `[data-cell-date]` node auto-binds the day number",
       "header": "Custom header replacing the built-in navigation (built-in kept when not distributed)"
     },
     "props": {
@@ -870,8 +870,8 @@
       "oas-blur": "Dispatched on trigger blur; `detail.value` shares the oas-change shape (inner focus moves do not false-fire)"
     },
     "slots": {
-      "template[slot=\"option\"]": "Custom option row template; `[data-option-label]` nodes bind the option text",
-      "template[slot=\"suffix-icon\"]": "Custom trailing trigger icon (replaces the default arrow; yields to the spinner while loading)"
+      "option": "Custom option row template: provide with `<template slot=\"option\">` (cloned into option rows); `[data-option-label]` binds the option text",
+      "suffix-icon": "Custom suffix icon template: provide with `<template slot=\"suffix-icon\">` (replaces the default arrow; yields to the spinner while loading)"
     },
     "props": {
       "value": "Current value: the selected path array, or an array of selected paths when `multiple`"
@@ -1080,7 +1080,7 @@
     "slots": {
       "header": "Rich panel header (mutually exclusive with the header attribute, slot wins; interactive children should stopPropagation)",
       "extra": "Panel header right-side action area (clicks inside do not toggle)",
-      "template[slot=\"toggle\"]": "Custom expand icon template (built-in arrow by default)",
+      "toggle": "Custom expand icon template: provide with `<template slot=\"toggle\">` (cloned to replace the built-in › arrow)",
       "": "Panel content"
     }
   },
@@ -1097,7 +1097,7 @@
     "slots": {
       "": "Collapsible body content",
       "header": "Rich trigger content slot, overrides the header attribute text",
-      "template[slot=\"toggle\"]": "Custom toggle icon template (built-in arrow by default)"
+      "toggle": "Custom toggle icon template: provide with `<template slot=\"toggle\">` (cloned to replace the default expand icon; built-in arrow by default)"
     },
     "methods": {
       "isDisabled": "Effective disabled state (explicit disabled attribute; a global disable injected by config-provider also applies)"
@@ -1371,7 +1371,7 @@
     "events": {},
     "slots": {
       "": "Context-menu item label content (default slot text); direct child `<oas-context-menu-item>` elements recursively become the submenu `children`",
-      "template[slot=\"leading\"]": "Leading media template (or a direct child with slot=\"leading\"): avatars/color chips/any rich leading content, rendered before the label and taking precedence over the icon attribute; replaced by the spinner in the loading state; declarative child channel only (not supported by the items JSON)"
+      "leading": "Leading media: place `<template slot=\"leading\">` or a direct child with `slot=\"leading\"` inside the data-carrier item (content is cloned and rendered before the label, taking precedence over the icon attribute; replaced by the spinner in loading state; declarative child channel only, not supported by the items JSON)"
     }
   },
   "oas-countdown": {
@@ -1411,7 +1411,7 @@
       "reason": "Reason text shown when `status=\"unavailable\"`",
       "code": "Coupon identifier returned in event details",
       "selected": "Selected marker for outer layout composition",
-      "list": "Selection list JSON array `[{ code, amount, threshold?, start?, end?, validity?, status?, reason? }]`; switches to the sheet form",
+      "list": "Selection list JSON array `[{ amount, code?, threshold?, start?, end?, validity?, status?, reason?, exclusiveGroup? }]` (only `amount` is required; defaults: `code` falls back to the amount string, `threshold` to 0, `status` to `available`); `exclusiveGroup` is the multi-select exclusive-group name (peers in the same group are mutually exclusive, and auto-deselected peer codes are reported in `removed` of `oas-select`); switches to the sheet form when `list` is present",
       "trigger-text": "Trigger label (defaults to i18n `coupon.select`; shows the selected amount once picked)",
       "open": "Sheet open state (controlled: host attribute / property writes are silent; user interaction and openOverlay() / closeOverlay() dispatch oas-open-change)",
       "z-index": "Overlay stacking level (numeric value added on top of `--oas-z-index-base`; default keeps the `--oas-z-modal` step, same shape as modal / drawer)",
@@ -1503,7 +1503,7 @@
       "oas-open-change": "Open state change, `detail: { open }`; host-written `open` attributes do not echo back (avoids two-way binding loops)"
     },
     "slots": {
-      "template[slot=\"cell\"]": "`template[slot=\"cell\"]` is cloned into each day cell; `[data-cell-date]` binds the day number (dual channel with `oas-cell-render`)",
+      "cell": "Day-cell static template: `<template slot=\"cell\">` content is cloned into each day cell; `[data-cell-date]` binds the day number (dual channel with `oas-cell-render`)",
       "prefix-icon": "Leading icon inside the trigger (decorative; clicks pass through)",
       "suffix-icon": "Trailing icon inside the trigger (yields while the clear button is visible)"
     },
@@ -1656,9 +1656,9 @@
       "arrow": "Whether to show the arrow pointing at the trigger (`arrow=\"false\"` hides it; the skeleton is kept)",
       "arrow-point-at-center": "The arrow always tracks the trigger center projection with panel-edge safe clamping (it keeps following the trigger after viewport-avoidance shifts or `-start`/`-end` suffix alignment); kept for compatibility, behaving identically whether set or not",
       "auto-adjust-overflow": "Auto-flip/avoid when there is not enough viewport space (`auto-adjust-overflow=\"false\"` disables it; the panel may overflow the viewport)",
-      "items": "Menu items JSON",
+      "items": "Menu items JSON array (takes precedence over declarative child items when this attribute is explicitly present, even if `[]`; invalid JSON or non-array falls back to `[]`). Item schema: `[{ value, label?, type?, kind?, disabled?, loading?, icon?, iconColor?, danger?, href?, target?, rel?, shortcut?, children? }]` — every top-level item must carry a string `value` (parsing filters by `typeof value === 'string'`, so divider/group entries at the JSON top level need `value` too); `type` is `item` (default) / `group` / `divider`, `kind` is `radio` (default) / `action` / `checkbox`; `children` nests submenus recursively; `leading` rich media is not passed via JSON (use the child item `slot=\"leading\"`)",
       "open": "Controlled display (boolean attribute; expands when present)",
-      "placement": "Popup placement",
+      "placement": "Popup placement (12 directions, default `bottom`): four bases `top`/`bottom`/`left`/`right` plus optional cross-axis logical alignment suffix `-start`/`-end` (e.g. `bottom-start`; suffixes are logical start/end and mirror with writing direction in RTL); invalid values fall back to `bottom`. With default `auto-adjust-overflow` on, insufficient space flips along the main axis (keeping the alignment suffix) and avoids viewport edges; setting `\"false\"` strictly uses the requested placement without flipping or avoidance",
       "split": "Split button mode (boolean attribute): main button + arrow button; arrow opens the menu, main button fires oas-action",
       "value": "Current selected value",
       "trigger": "Trigger: `click` (default) / `hover` / `focus`; space-separated for multiple (e.g. `\"click hover\"`). With `hover`, touch devices (coarse pointer) automatically degrade to tap toggling: tap to open, tap again or tap outside to close; desktop hover behavior unchanged",
@@ -1680,7 +1680,7 @@
       "oas-open-change": "Emitted for internal-interaction open/close changes, `detail: { open: boolean }`; host-written `open` attributes are absorbed silently"
     },
     "slots": {
-      "": "Dropdown menu content (items / groups)"
+      "": "Trigger content: the default slot lives inside the internal split trigger container (`.split-group`) and holds the trigger element (the first direct child element acts as the positioning/interaction anchor, e.g. oas-button); in `split` mode it sits beside the arrow button, and outside `split` the container is `display: contents` with the arrow hidden. `<oas-dropdown-item>` / `<oas-dropdown-group>` / `<oas-dropdown-divider>` are `display: none` menu data carriers (not rendered via this slot; parsed by the host into the floating `oas-menu`, and ignored for menu data when `items` is explicitly set)"
     }
   },
   "oas-dropdown-divider": {
@@ -1717,7 +1717,7 @@
     "events": {},
     "slots": {
       "": "Dropdown item label content (default slot text); direct child `<oas-dropdown-item>` elements recursively become the submenu `children`",
-      "template[slot=\"leading\"]": "Leading media template (or a direct child with slot=\"leading\"): avatars/color chips/any rich leading content, rendered before the label and taking precedence over the icon attribute; replaced by the spinner in the loading state; declarative child channel only (not supported by the items JSON)"
+      "leading": "Leading media: place `<template slot=\"leading\">` or a direct child with `slot=\"leading\"` inside the data-carrier item (content is cloned and rendered before the label, taking precedence over the icon attribute; replaced by the spinner in loading state; declarative child channel only, not supported by the items JSON)"
     }
   },
   "oas-dynamic-input": {
@@ -1745,7 +1745,7 @@
       "oas-remove": "Row removed, `detail: { index, value }`"
     },
     "slots": {
-      "template[slot=\"row\"]": "Custom row content (`[data-row-value]`/`[data-row-key]` bindings; remove/sort buttons stay component-side)"
+      "row": "Custom row content template: provide with `<template slot=\"row\">` (cloned per row; `[data-row-value]`/`[data-row-key]` bindings; remove/sort buttons stay component-side)"
     },
     "props": {
       "value": "Current value: array of row values (`string[]` for input preset, `{ key, value }[]` for pair preset)"
@@ -1781,9 +1781,9 @@
       "oas-edit": "Tag edit committed, `detail: { index, value, oldValue }` (double-click or focused Enter to edit)"
     },
     "slots": {
-      "template[slot=\"tag\"]": "Custom tag (`[data-tag-label]` binding; remove button stays component-side)",
-      "template[slot=\"prefix\"]": "Prefix content slot",
-      "template[slot=\"suffix\"]": "Suffix content slot"
+      "tag": "Custom tag template: provide with `<template slot=\"tag\">` (cloned into the tag container, `[data-tag-label]` binding; remove button component-side)",
+      "prefix": "Prefix content template: provide with `<template slot=\"prefix\">` (cloned into the prefix container before the input)",
+      "suffix": "Suffix content template: provide with `<template slot=\"suffix\">` (cloned into the suffix container after the input)"
     },
     "props": {
       "value": "Current value: array of tag strings"
@@ -1833,7 +1833,7 @@
       "oas-editing": "Fires on entering/exiting editing, `detail: { editing }`"
     },
     "slots": {
-      "template[slot=\"display\"]": "Custom display state (`[data-display-value]`/`[data-display-placeholder]` bindings)"
+      "display": "Custom display-state template: provide with `<template slot=\"display\">` (cloned into the display container; `[data-display-value]`/`[data-display-placeholder]` bindings)"
     },
     "props": {
       "value": "Current value: the input text while editing, otherwise the `value` attribute"
@@ -2125,10 +2125,10 @@
       "oas-level": "Emitted before avoidance results are applied (levelConflicts with actual movement; zero moves emit nothing), detail: { moved, unresolved, truncated } (moved = final state of shifted tasks [{ id, start, end }], already applied by the call; unresolved = conflict pairs remaining in the final check; truncated = maxIter cap reached). Event order: oas-level → oas-tasks-change; in reassign mode, moved entries carry resources (the full reassigned array)"
     },
     "slots": {
-      "template[slot=\"empty\"]": "Empty-state content (defaults to \"No tasks\")",
-      "template[slot=\"task\"]": "Task bar label template (cloned into the bar; [data-task-name] nodes get the task name)",
-      "template[slot=\"tooltip\"]": "Hover tooltip template ([data-task-name] / [data-task-range] / [data-task-progress] bind points)",
-      "template[slot=\"row\"]": "Custom row-name template (cloned per row into .name; [data-task-name] gets the task name; may contain controls to render/edit custom fields such as an assignee; row drag/select does not hijack those controls)"
+      "empty": "Empty-state template: provide with `<template slot=\"empty\">` (cloned content replaces the default \"No tasks\" text)",
+      "task": "Task bar label template: provide with `<template slot=\"task\">` (cloned into the bar; `[data-task-name]` nodes auto-fill the task name)",
+      "tooltip": "Hover tooltip template: provide with `<template slot=\"tooltip\">` (cloned content overrides the default tooltip; `[data-task-name]` / `[data-task-range]` / `[data-task-progress]` bind points)",
+      "row": "Row-name column custom template: provide with `<template slot=\"row\">` (cloned per row into .name; `[data-task-name]` auto-fills the task name; may contain controls to render/edit custom fields such as an assignee; row drag and selection do not hijack controls inside it)"
     },
     "props": {
       "tasks": "Gantt tasks (`GanttTask[]`): `el.tasks` reads (copy; nested input already flattened to parent pointers); `el.tasks = [...]` writes (syncs the tasks attribute + re-renders + dispatches oas-tasks-change)",
@@ -2342,9 +2342,9 @@
       "oas-toolbar-render": "Custom toolbar render notification (fired on clone and on every preview open; host re-binding is idempotent), detail { element, actions }: element is the cloned toolbar container, actions is the viewer command set"
     },
     "slots": {
-      "template[slot=\"placeholder\"]": "Custom loading placeholder content (gray block + text by default)",
-      "template[slot=\"error\"]": "Custom error placeholder content (shared by the main image and gallery preview failures)",
-      "template[slot=\"toolbar\"]": "Custom preview toolbar content: cloned into the overlay toolbar area, replacing the default button group (defaults remain when absent). Emits oas-toolbar-render on clone and on every open (detail { element, actions }); action commands: zoomIn/zoomOut/rotateLeft/rotateRight/flipX/flipY/download/close/prev/next (prev/next are no-ops in single-image mode)"
+      "placeholder": "Custom loading placeholder content: use `<template slot=\"placeholder\">` or a direct child with `slot=\"placeholder\"` (cloned into the placeholder area; defaults to a gray block + text)",
+      "error": "Custom error placeholder content: use `<template slot=\"error\">` or a direct child with `slot=\"error\"` (cloned into the failure area; shared by main image and gallery preview failures)",
+      "toolbar": "Custom preview toolbar content: use `<template slot=\"toolbar\">` or a direct child with `slot=\"toolbar\"` (cloned into the overlay toolbar area, replacing the default button group; defaults remain when absent). Emits oas-toolbar-render on clone and on every open (detail { element, actions }); action commands: zoomIn/zoomOut/rotateLeft/rotateRight/flipX/flipY/download/close/prev/next (prev/next are no-ops in single-image mode)"
     },
     "methods": {
       "previewGoTo": "Jump the gallery to item index (only while the preview is open; no-op when closed or there is no gallery, out-of-range values are clamped)",
@@ -2397,7 +2397,7 @@
       "oas-change": "Gallery page changed, `detail: { current, prev }`"
     },
     "slots": {
-      "template[slot=\"toolbar\"]": "Forwarded to the shared preview host: customizes the shared preview overlay toolbar (clone replaces the default button group + oas-toolbar-render command channel, same as oas-image)",
+      "toolbar": "Forwarded to the shared preview host: place `<template slot=\"toolbar\">` inside the group to customize the shared preview toolbar (the template is forwarded and cloned by the inner image preview to replace the default buttons + oas-toolbar-render command channel, same as oas-image)",
       "": "Gallery members (`oas-image`)"
     }
   },
@@ -2736,8 +2736,8 @@
       "copyJson": "Copy the subtree JSON (strings stay quoted)"
     },
     "slots": {
-      "template[slot=\"toggle-collapsed\"]": "Collapsed icon template (text, SVG or boxed content; the default triangle is used when absent)",
-      "template[slot=\"toggle-expanded\"]": "Expanded icon template (the default triangle is used when absent; leaf rows render no icon)"
+      "toggle-collapsed": "Collapsed icon template: provide with `<template slot=\"toggle-collapsed\">` (cloned content: text, SVG or boxed content; defaults to a triangle when omitted)",
+      "toggle-expanded": "Expanded icon template: provide with `<template slot=\"toggle-expanded\">` (cloned content replaces the default triangle; leaf rows render no icon)"
     },
     "cssVars": {
       "--oas-json-viewer-height": "Viewport height (default 360px; used when the height attribute is absent)",
@@ -2915,7 +2915,7 @@
       "footer": "Footer area (statistics, actions)",
       "header": "Header area (group titles, actions)",
       "load-more": "Tail \"load more\" area (button / loading placeholder)",
-      "template[slot=\"item\"]": "Static skeleton cloned per data item, bound to data via oas-item-render"
+      "item": "Static skeleton template for each item in the data channel: provide with `<template slot=\"item\">` (cloned per data item), bound with oas-item-render"
     },
     "methods": {
       "setData": "Data write (property channel). The public type stays `unknown[]` (accurate API docs), while at runtime JSON strings are tolerated through `parseJsonArray`"
@@ -3132,7 +3132,7 @@
     "slots": {
       "header": "Panel header content",
       "footer": "Panel footer content",
-      "template[slot=\"option\"]": "Custom option template (`[data-option-label]` binding)",
+      "option": "Custom option template: provide with `<template slot=\"option\">` (cloned into the option label container, `[data-option-label]` binds the option text)",
       "empty": "Empty-state content when nothing matches (replaces the default noMatch text)"
     },
     "props": {
@@ -3200,7 +3200,7 @@
     "events": {},
     "slots": {
       "": "Menu item label content (default slot text); direct child `<oas-menu-item>`/`<oas-menu-group>`/`<oas-menu-divider>` elements recursively become the submenu `children`",
-      "template[slot=\"leading\"]": "Leading media template (or a direct child with slot=\"leading\"): avatars/color chips/any rich leading content, rendered before the label and taking precedence over the icon attribute; replaced by the spinner in the loading state; declarative child channel only (not supported by the items JSON)"
+      "leading": "Leading media: place `<template slot=\"leading\">` or a direct child with `slot=\"leading\"` inside the data-carrier item (content is cloned and rendered before the label, taking precedence over the icon attribute; replaced by the spinner in loading state; declarative child channel only, not supported by the items JSON)"
     }
   },
   "oas-menubar": {
@@ -4082,7 +4082,7 @@
       "oas-refresh": "Fired when the refresh button is clicked in expired state; the host reassigns content and switches back to `active`"
     },
     "slots": {
-      "template[slot=\"status\"]": "Custom status overlay content (built-in overlays per state by default)"
+      "status": "Custom status overlay template: provide with `<template slot=\"status\">` (cloned content replaces the built-in overlays for expired/loading/scanned; active shows no overlay)"
     },
     "methods": {
       "download": "Download the current QR code as PNG (off-screen rasterize: the SVG-only rendering architecture adds no persistent canvas)"
@@ -4451,7 +4451,7 @@
       "oas-change": "Switched, `detail: { value }`"
     },
     "slots": {
-      "template[slot=\"option\"]": "Custom option template (`<template slot=\"option\">`)"
+      "option": "Custom option template: provide with `<template slot=\"option\">` (cloned into each option label; `[data-option-label]` nodes bind the option text)"
     },
     "props": {
       "value": "Current value: the selected option value string"
@@ -4510,13 +4510,13 @@
       "oas-create": "Dispatched when allow-create creates a new option, `detail: { value, label }`"
     },
     "slots": {
-      "template[slot=\"option\"]": "Static option row template, cloned into each option label container; `[data-option-label]` nodes get bound to the option label",
-      "template[slot=\"tag\"]": "Static multi-select tag template, cloned into each chip text container; `[data-tag-label]` nodes get bound to the tag label",
-      "template[slot=\"empty\"]": "Custom empty state (overrides both \"no data\" and \"no match\" defaults)",
-      "template[slot=\"clear-icon\"]": "Custom clear-button icon",
-      "template[slot=\"suffix-icon\"]": "Custom trailing trigger icon (replaces the default arrow)",
-      "template[slot=\"prefix\"]": "Trigger prefix content template",
-      "template[slot=\"suffix\"]": "Trigger suffix content template"
+      "option": "Static option row template: provide with `<template slot=\"option\">`, cloned into each option label container; `[data-option-label]` nodes auto-bind the option label",
+      "tag": "Static multi-select tag template: provide with `<template slot=\"tag\">`, cloned into each chip text container; `[data-tag-label]` nodes auto-bind the tag label",
+      "empty": "Custom empty-state template: provide with `<template slot=\"empty\">` (cloned content overrides both the no-data and no-match default texts, shared by both states)",
+      "clear-icon": "Custom clear-button icon template: provide with `<template slot=\"clear-icon\">` (cloned to replace the default × icon)",
+      "suffix-icon": "Custom trailing trigger icon template: provide with `<template slot=\"suffix-icon\">` (replaces the default arrow; yields to the spinner while loading)",
+      "prefix": "Trigger prefix content template: provide with `<template slot=\"prefix\">` (cloned into the trigger prefix container)",
+      "suffix": "Trigger suffix content template: provide with `<template slot=\"suffix\">` (cloned into the trigger suffix container)"
     },
     "props": {
       "value": "Current value: the selected value string, or an array of selected values when `multiple` (equivalent to reading the `value` attribute)"
@@ -4826,7 +4826,7 @@
       "oas-input": "While dragging / after debounced typing commit, `detail: { value }` (single number; `[lo, hi]` array in `range` mode)"
     },
     "slots": {
-      "template[slot=\"custom-thumb\"]": "Custom thumb content (icon/text): `template[slot=\"custom-thumb\"]` (static template, cloned into every visible thumb — both thumbs in range mode) or a plain `[slot=\"custom-thumb\"]` element"
+      "custom-thumb": "Custom thumb content (icon/text): use `<template slot=\"custom-thumb\">` (static template, cloned into every visible thumb — both thumbs in range mode) or an element with `slot=\"custom-thumb\"`"
     },
     "props": {
       "value": "Current value: a number for a single thumb, or an array of numbers for multiple thumbs",
@@ -5315,8 +5315,8 @@
       "oas-cell-context": "Cell context-menu request (composition: the table only dispatches; the host builds the menu with oas-context-menu, which wraps oas-menu). detail = { rowKey, rowIndex, columnIndex, columnId, cell, row, anchor:{x,y,width,height}, pointer:{x,y}|null, placeholder }: mouse right-click carries pointer, keyboard Shift+F10 / ContextMenu carries null with anchor = focused cell; hitting an unloaded windowed slice or virtual-scroll padding yields placeholder=true and row=null. Mouse triggers never call preventDefault (the native menu survives without a host menu); on keyboard triggers the host can call preventDefault on the event to suppress the native menu."
     },
     "slots": {
-      "template[slot=\"empty\"]": "Rich empty-state content (takes precedence over empty-text and the default empty text)",
-      "template[slot=\"filter-icon\"]": "Custom filter trigger icon in filterable column headers",
+      "empty": "Rich empty-state content: provide with `<template slot=\"empty\">` or a child element with `slot=\"empty\"` (cloned content takes precedence over empty-text and the built-in default empty text)",
+      "filter-icon": "Custom trigger icon in filterable column headers: provide with `<template slot=\"filter-icon\">` or an element with `slot=\"filter-icon\"` (cloned content replaces the built-in filter icon)",
       "caption": "Caption slot (rich content, takes precedence over the caption attribute) — rendered as the inner table's caption"
     },
     "methods": {
@@ -6134,8 +6134,8 @@
       "oas-scroll": "List scroll event `{ side, direction, scrollTop, reachBottom }` (lazy-load channel)"
     },
     "slots": {
-      "template[slot=\"empty\"]": "Custom content shared by empty and no-match states",
-      "template[slot=\"item\"]": "Custom row (`[data-item-label]` binding, identical for static and virtual rows)"
+      "empty": "Custom empty-state template: provide with `<template slot=\"empty\">` (cloned content, shared by empty and no-match states)",
+      "item": "Custom row template: provide with `<template slot=\"item\">` (cloned per row, `[data-item-label]` binds option text; identical for static and virtual rows)"
     },
     "props": {
       "value": "Current value: array of target-side keys"
@@ -6209,10 +6209,10 @@
       "oas-window-request": "Emitted in windowed mode when the expected root window is not covered by the loaded range; detail: { start, end, reason } (half-open, absolute root indices; reason is init / scroll / resize / data). The same expected window is not emitted twice"
     },
     "slots": {
-      "template[slot=\"node\"]": "Static row template cloned into each node label container; the `[data-node-label]` node is bound to the node label automatically",
-      "template[slot=\"toggle\"]": "Static expand button template cloned into each expandable node's toggle button (replaces the default › icon)",
-      "template[slot=\"empty\"]": "Custom empty-state content",
-      "template[slot=\"toggle-loading\"]": "Lazy-expanding indicator (replaces the spinner)"
+      "node": "Static row template: provide with `<template slot=\"node\">`, cloned into each node label container; the `[data-node-label]` node auto-binds the node label",
+      "toggle": "Static expand-button template: provide with `<template slot=\"toggle\">`, cloned into each expandable node's expand button (replaces the default › icon)",
+      "empty": "Custom empty-state template: provide with `<template slot=\"empty\">` (cloned content replaces the default empty / no-match text)",
+      "toggle-loading": "Loading indicator template for lazy expansion: provide with `<template slot=\"toggle-loading\">` (cloned content replaces the spinner)"
     },
     "props": {
       "load": "Lazy-load function (property channel, `(node) => Promise<children>`)"
@@ -6274,9 +6274,9 @@
       "oas-input-value-change": "Dispatched on search-text change, `detail: { value }`"
     },
     "slots": {
-      "template[slot=\"empty\"]": "Custom empty-state content",
-      "template[slot=\"node\"]": "Custom node template (`[data-node-label]` binds the label)",
-      "template[slot=\"suffix-icon\"]": "Custom trailing trigger icon (replaces the default arrow)"
+      "empty": "Custom empty-state template: provide with `<template slot=\"empty\">` (cloned content takes precedence over the empty attribute and built-in texts for no-match / no-data)",
+      "node": "Custom node template: provide with `<template slot=\"node\">` (cloned into the node label container, `[data-node-label]` binds the label)",
+      "suffix-icon": "Custom suffix icon template: provide with `<template slot=\"suffix-icon\">` (replaces the default arrow)"
     },
     "props": {
       "value": "Current value: a value for single; an array of values for multiple"
@@ -6327,10 +6327,9 @@
       "oas-crop": "Crop confirmed, `detail: { file, blob }` (file = original file, blob = offscreen canvas result)"
     },
     "slots": {
-      "trigger": "Replace the drop-zone content (zone semantics kept)",
-      "template[slot=\"item\"]": "Custom file row/card (`[data-item-name]`/`[data-item-size]` bindings; IEC `B`/`KiB`/`MiB`… display, `B` tier rounds to an integer, other tiers use one decimal)",
-      "template[slot=\"tip\"]": "Drop-zone tip rich content (tip attribute wins)",
-      "template[slot=\"trigger\"]": "Self-drawn trigger-area template (native slot does not render template elements — cloned by the component; clicking the zone still opens the file picker)"
+      "trigger": "Replaces the drop-zone trigger content (zone semantics kept): plain elements with `slot=\"trigger\"` use native slot distribution; `<template slot=\"trigger\">` uses the component clone channel because native slots do not render template elements (clones are a static snapshot without template-node listeners; clicking the zone still opens the file picker)",
+      "item": "Custom file row/card template: provide with `<template slot=\"item\">` (cloned per row; `[data-item-name]`/`[data-item-size]` bindings; sizes shown in IEC `B`/`KiB`/`MiB`…, integer in `B`, 1 decimal otherwise)",
+      "tip": "Drop-zone tip rich content template: provide with `<template slot=\"tip\">` (cloned into the tip area; the tip attribute text wins)"
     },
     "props": {
       "files": "Controlled file list (property channel; assigning re-renders)",
@@ -6365,7 +6364,7 @@
       "oas-active-change": "Active row changed (keyboard/focus), detail: { index, item }; host writes to active-index do not echo"
     },
     "slots": {
-      "template[slot=\"item\"]": "Static per-item template, cloned into each visible item container (optional)"
+      "item": "Static per-item template: provide with `<template slot=\"item\">` (cloned into each visible item container; optional, defaults to `String(item)` when omitted)"
     },
     "methods": {
       "scrollToIndex": "Scroll to the item at the given index (public contract for embedded consumers such as list/tree, without querying internal DOM)"

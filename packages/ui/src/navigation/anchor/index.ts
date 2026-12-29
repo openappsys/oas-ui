@@ -1,7 +1,7 @@
 import { registerDefaultMessages } from '@oas-ui/i18n/registry'
 import { navigationMessages } from '@oas-ui/i18n/slices/navigation'
 registerDefaultMessages(navigationMessages)
-import { OASAnchor, type AnchorItem } from './oas-anchor.js'
+import { OASAnchor, type AnchorItem, type ScrollBlock } from './oas-anchor.js'
 import { OASAnchorItem } from './oas-anchor-item.js'
 import { OASAnchorTarget } from './oas-anchor-target.js'
 
@@ -15,4 +15,4 @@ if (!customElements.get('oas-anchor-item')) {
   customElements.define('oas-anchor-item', OASAnchorItem)
 }
 
-export { OASAnchor, OASAnchorItem, OASAnchorTarget, type AnchorItem }
+export { OASAnchor, OASAnchorItem, OASAnchorTarget, type AnchorItem, type ScrollBlock }

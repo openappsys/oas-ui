@@ -103,7 +103,7 @@
   ],
   "slots": [
     {
-      "name": "template[slot=\"item\"]"
+      "name": "item"
     }
   ],
   "parts": [

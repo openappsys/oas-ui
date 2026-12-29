@@ -8272,7 +8272,7 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"custom-thumb\"]"
+              "name": "custom-thumb"
             }
           ],
           "parts": [
@@ -9640,25 +9640,25 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"clear-icon\"]"
+              "name": "clear-icon"
             },
             {
-              "name": "template[slot=\"empty\"]"
+              "name": "empty"
             },
             {
-              "name": "template[slot=\"option\"]"
+              "name": "option"
             },
             {
-              "name": "template[slot=\"suffix-icon\"]"
+              "name": "suffix-icon"
             },
             {
-              "name": "template[slot=\"tag\"]"
+              "name": "tag"
             },
             {
-              "name": "template[slot=\"prefix\"]"
+              "name": "prefix"
             },
             {
-              "name": "template[slot=\"suffix\"]"
+              "name": "suffix"
             }
           ],
           "parts": [
@@ -10067,7 +10067,7 @@
               "name": "header"
             },
             {
-              "name": "template[slot=\"option\"]"
+              "name": "option"
             }
           ],
           "parts": [
@@ -10622,10 +10622,10 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"option\"]"
+              "name": "option"
             },
             {
-              "name": "template[slot=\"suffix-icon\"]"
+              "name": "suffix-icon"
             }
           ],
           "parts": [
@@ -11048,13 +11048,13 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"empty\"]"
+              "name": "empty"
             },
             {
-              "name": "template[slot=\"node\"]"
+              "name": "node"
             },
             {
-              "name": "template[slot=\"suffix-icon\"]"
+              "name": "suffix-icon"
             }
           ],
           "parts": [
@@ -11418,7 +11418,7 @@
               "name": "header"
             },
             {
-              "name": "template[slot=\"option\"]"
+              "name": "option"
             }
           ],
           "parts": [
@@ -12868,10 +12868,10 @@
           ],
           "slots": [
             {
-              "name": "header"
+              "name": "cell"
             },
             {
-              "name": "template[slot=\"cell\"]"
+              "name": "header"
             }
           ],
           "parts": [
@@ -13188,13 +13188,13 @@
           ],
           "slots": [
             {
+              "name": "cell"
+            },
+            {
               "name": "prefix-icon"
             },
             {
               "name": "suffix-icon"
-            },
-            {
-              "name": "template[slot=\"cell\"]"
             }
           ],
           "parts": [
@@ -13827,13 +13827,10 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"item\"]"
+              "name": "item"
             },
             {
-              "name": "template[slot=\"tip\"]"
-            },
-            {
-              "name": "template[slot=\"trigger\"]"
+              "name": "tip"
             },
             {
               "name": "trigger"
@@ -14097,10 +14094,10 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"empty\"]"
+              "name": "empty"
             },
             {
-              "name": "template[slot=\"item\"]"
+              "name": "item"
             }
           ],
           "parts": [
@@ -15321,7 +15318,7 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"row\"]"
+              "name": "row"
             }
           ],
           "parts": [
@@ -15714,13 +15711,13 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"prefix\"]"
+              "name": "prefix"
             },
             {
-              "name": "template[slot=\"suffix\"]"
+              "name": "suffix"
             },
             {
-              "name": "template[slot=\"tag\"]"
+              "name": "tag"
             }
           ],
           "parts": [
@@ -15912,7 +15909,7 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"display\"]"
+              "name": "display"
             }
           ],
           "parts": [
@@ -16045,7 +16042,7 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"option\"]"
+              "name": "option"
             }
           ],
           "parts": [
@@ -23395,7 +23392,7 @@
               "name": ""
             },
             {
-              "name": "template[slot=\"leading\"]"
+              "name": "leading"
             }
           ],
           "members": [
@@ -23792,7 +23789,7 @@
               "name": ""
             },
             {
-              "name": "template[slot=\"leading\"]"
+              "name": "leading"
             }
           ],
           "members": [
@@ -24072,7 +24069,7 @@
               "name": ""
             },
             {
-              "name": "template[slot=\"leading\"]"
+              "name": "leading"
             }
           ],
           "members": [
@@ -30314,13 +30311,13 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"error\"]"
+              "name": "error"
             },
             {
-              "name": "template[slot=\"placeholder\"]"
+              "name": "placeholder"
             },
             {
-              "name": "template[slot=\"toolbar\"]"
+              "name": "toolbar"
             }
           ],
           "parts": [
@@ -30461,7 +30458,7 @@
               "name": ""
             },
             {
-              "name": "template[slot=\"toolbar\"]"
+              "name": "toolbar"
             }
           ],
           "parts": [
@@ -30629,7 +30626,7 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"status\"]"
+              "name": "status"
             }
           ],
           "parts": [
@@ -31428,7 +31425,7 @@
               "name": "header"
             },
             {
-              "name": "template[slot=\"toggle\"]"
+              "name": "toggle"
             }
           ],
           "parts": [
@@ -31559,7 +31556,7 @@
               "name": "header"
             },
             {
-              "name": "template[slot=\"toggle\"]"
+              "name": "toggle"
             }
           ],
           "parts": [
@@ -32266,10 +32263,10 @@
               "name": "header"
             },
             {
-              "name": "load-more"
+              "name": "item"
             },
             {
-              "name": "template[slot=\"item\"]"
+              "name": "load-more"
             }
           ],
           "parts": [
@@ -33468,16 +33465,16 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"empty\"]"
+              "name": "empty"
             },
             {
-              "name": "template[slot=\"row\"]"
+              "name": "row"
             },
             {
-              "name": "template[slot=\"task\"]"
+              "name": "task"
             },
             {
-              "name": "template[slot=\"tooltip\"]"
+              "name": "tooltip"
             }
           ],
           "parts": [
@@ -34795,16 +34792,16 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"empty\"]"
+              "name": "empty"
             },
             {
-              "name": "template[slot=\"node\"]"
+              "name": "node"
             },
             {
-              "name": "template[slot=\"toggle\"]"
+              "name": "toggle"
             },
             {
-              "name": "template[slot=\"toggle-loading\"]"
+              "name": "toggle-loading"
             }
           ],
           "parts": [
@@ -35442,10 +35439,10 @@
               "name": "caption"
             },
             {
-              "name": "template[slot=\"empty\"]"
+              "name": "empty"
             },
             {
-              "name": "template[slot=\"filter-icon\"]"
+              "name": "filter-icon"
             }
           ],
           "parts": [
@@ -35912,7 +35909,7 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"item\"]"
+              "name": "item"
             }
           ],
           "parts": [
@@ -36123,10 +36120,10 @@
           ],
           "slots": [
             {
-              "name": "template[slot=\"toggle-collapsed\"]"
+              "name": "toggle-collapsed"
             },
             {
-              "name": "template[slot=\"toggle-expanded\"]"
+              "name": "toggle-expanded"
             }
           ],
           "parts": [
@@ -40956,7 +40953,7 @@
               "kind": "field",
               "name": "list",
               "type": {
-                "text": "CouponData[] | string"
+                "text": "CouponInput[] | string"
               },
               "privacy": "public"
             },

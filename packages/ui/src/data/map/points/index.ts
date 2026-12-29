@@ -8,4 +8,4 @@ if (!customElements.get('oas-map-points')) {
 
 export { OASMapPoints }
 export type { MapPoint } from './points-radius.js'
-export type { MapRenderDetail } from '../oas-map.js'
+export type { MapRenderDetail, OASMap } from '../oas-map.js'

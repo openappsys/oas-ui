@@ -439,16 +439,16 @@
   ],
   "slots": [
     {
-      "name": "template[slot=\"empty\"]"
+      "name": "empty"
     },
     {
-      "name": "template[slot=\"row\"]"
+      "name": "row"
     },
     {
-      "name": "template[slot=\"task\"]"
+      "name": "task"
     },
     {
-      "name": "template[slot=\"tooltip\"]"
+      "name": "tooltip"
     }
   ],
   "parts": [

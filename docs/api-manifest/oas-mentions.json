@@ -193,7 +193,7 @@
       "name": "header"
     },
     {
-      "name": "template[slot=\"option\"]"
+      "name": "option"
     }
   ],
   "parts": [

@@ -48,7 +48,7 @@
       "name": ""
     },
     {
-      "name": "template[slot=\"toolbar\"]"
+      "name": "toolbar"
     }
   ],
   "parts": [

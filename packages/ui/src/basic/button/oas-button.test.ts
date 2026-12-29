@@ -662,6 +662,55 @@ describe('新增能力：icon-end / loading 宽度稳定 / loading-text / loadin
     el.remove()
   })
 
+  it('addEventListener 包装从元素自身原型链取原生方法：全局 EventTarget 为异源品牌校验实现时不误捕', async () => {
+    // 模拟裸 Node 原生全局 EventTarget 与 happy-dom 元素异源：对非本类实例抛品牌校验 TypeError
+    class ForeignEventTarget {
+      addEventListener(this: unknown): void {
+        if (!(this instanceof ForeignEventTarget)) throw new TypeError('Value of "this" must be of type EventTarget')
+      }
+      removeEventListener(this: unknown): void {
+        if (!(this instanceof ForeignEventTarget)) throw new TypeError('Value of "this" must be of type EventTarget')
+      }
+    }
+    vi.stubGlobal('EventTarget', ForeignEventTarget)
+    try {
+      const el = mount({ loading: 'auto' }, '保存')
+      let plainHits = 0
+      const onPlain = () => {
+        plainHits++
+      }
+      el.addEventListener('custom-ping', onPlain)
+      el.dispatchEvent(new CustomEvent('custom-ping'))
+      expect(plainHits).toBe(1)
+      el.removeEventListener('custom-ping', onPlain)
+      el.dispatchEvent(new CustomEvent('custom-ping'))
+      expect(plainHits).toBe(1)
+
+      let resolveFn!: () => void
+      let autoHits = 0
+      const onAuto = () => {
+        autoHits++
+        return new Promise<void>((r) => {
+          resolveFn = r
+        })
+      }
+      el.addEventListener('oas-click', onAuto)
+      shadowBtn(el).click()
+      expect(autoHits).toBe(1)
+      expect(shadowBtn(el).disabled).toBe(true)
+      resolveFn()
+      await flush()
+      await flush()
+      expect(shadowBtn(el).disabled).toBe(false)
+
+      // 反查解绑 wrappedListeners 包装函数
+      el.removeEventListener('oas-click', onAuto)
+      el.remove()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   // —— disabled-focusable ——
   it('disabled-focusable：不设原生 disabled（可聚焦/可 hover）、aria-disabled=true、带 disabled-focusable class', async () => {
     const el = mount({ 'disabled-focusable': '' }, '登录后可操作')

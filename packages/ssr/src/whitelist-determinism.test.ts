@@ -7,7 +7,8 @@ import { renderToString, WHITELIST, type WhiteListTag } from './index.js'
  * 计数（uid/seq/Counter）写进快照都会在此红。
  *
  * 分工：light DOM 子项通道的组件（avatar-group / tabs / stepper——id 派生种子来自
- * 子元素外征）由 `index.test.ts` 的表驱动 slot 用例覆盖（本文件 slotHTML 恒空），
+ * 子元素外征）由 `index.test.ts` 的表驱动 slot 用例覆盖（本文件默认 slotHTML 为空，
+ * 仅 `SAMPLE_SLOTS` 为需覆盖触发器交互绑定路径的浮层组件登记非空 slotHTML 样本），
  * 两套互补构成完整确定性门禁。
  *
  * 新增白名单组件时本用例自动纳入（WHITELIST 驱动）；若新组件最小形态不触发其
@@ -43,6 +44,7 @@ const SAMPLE_ATTRS: Partial<Record<WhiteListTag, Record<string, string>>> = {
       '[{"label":"产品","value":"products","children":[{"label":"组件","value":"components","href":"/c"}]},{"label":"定价","value":"pricing","href":"/p"}]',
     'keep-mounted': '',
   },
+  'oas-dropdown': { items: '[{"label":"A","value":"a"}]' },
   'oas-popover': { title: 'T', content: 'C' },
   'oas-tooltip': { content: 'TIP' },
   'oas-popconfirm': { title: '确认？' },
@@ -192,18 +194,29 @@ const SAMPLE_ATTRS: Partial<Record<WhiteListTag, Record<string, string>>> = {
   'oas-page-loading': { open: '', mode: 'progress', text: '数据加载中', value: '64' },
 }
 
+/** 非空 slotHTML 触发器样本：覆盖父组件向插槽 oas-button 绑定监听的渲染路径，防只测空 slot 漏检 */
+const SAMPLE_SLOTS: Partial<Record<WhiteListTag, string>> = {
+  'oas-dropdown': '<oas-button type="primary">打开</oas-button>',
+  'oas-popconfirm': '<oas-button type="primary">删除</oas-button>',
+  'oas-popover': '<oas-button type="primary">悬浮</oas-button>',
+  'oas-tooltip': '<oas-button type="primary">提示</oas-button>',
+}
+
 describe('全白名单快照确定性（穷尽实测）', () => {
   // timeout 30s：207 tag × 两次最小渲染是全 CPU 型串行工作，空闲 ~1.4s，但全量套件并发负载下
   // 5s 阈值反复超时（rehearse 实抓）——本测试断言快照确定性而非性能（性能有 perf 系列门禁），
   // 阈值只防挂死。
-  it('每个白名单 tag 最小渲染两次逐字节一致（207 tag 穷尽）', { timeout: 30_000 }, async () => {
+  it('每个白名单 tag 最小渲染两次逐字节一致（207 tag 穷尽，含 SAMPLE_SLOTS 触发器样本）', {
+    timeout: 30_000,
+  }, async () => {
     const nondeterministic: string[] = []
     for (const tag of WHITELIST) {
       const attrs = SAMPLE_ATTRS[tag] ?? {}
-      const first = await renderToString(tag, attrs, '')
-      const second = await renderToString(tag, attrs, '')
+      const slotHTML = SAMPLE_SLOTS[tag] ?? ''
+      const first = await renderToString(tag, attrs, slotHTML)
+      const second = await renderToString(tag, attrs, slotHTML)
       if (first !== second) nondeterministic.push(tag)
     }
-    expect(nondeterministic, '同属性两次渲染必须逐字节一致（自增计数进快照即违例）').toEqual([])
+    expect(nondeterministic, '同属性与 slotHTML 两次渲染必须逐字节一致（自增计数进快照即违例）').toEqual([])
   })
 })

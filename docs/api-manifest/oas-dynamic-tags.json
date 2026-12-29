@@ -139,13 +139,13 @@
   ],
   "slots": [
     {
-      "name": "template[slot=\"prefix\"]"
+      "name": "prefix"
     },
     {
-      "name": "template[slot=\"suffix\"]"
+      "name": "suffix"
     },
     {
-      "name": "template[slot=\"tag\"]"
+      "name": "tag"
     }
   ],
   "parts": [

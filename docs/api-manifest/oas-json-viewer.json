@@ -176,10 +176,10 @@
   ],
   "slots": [
     {
-      "name": "template[slot=\"toggle-collapsed\"]"
+      "name": "toggle-collapsed"
     },
     {
-      "name": "template[slot=\"toggle-expanded\"]"
+      "name": "toggle-expanded"
     }
   ],
   "parts": [

@@ -21,7 +21,7 @@ import './basic/label/index.js'
 import './basic/kbd/index.js'
 import './basic/visually-hidden/index.js'
 export { OASButton } from './basic/button/oas-button.js'
-export type { ButtonType, ButtonSize } from './basic/button/oas-button.js'
+export type { ButtonType, ButtonSize, ButtonVariant, ButtonHtmlType } from './basic/button/oas-button.js'
 export { OASIcon, registerIcon, registerIconAlias, registerIconLibrary, lookupIcon } from './basic/icon/oas-icon.js'
 export type { IconLibraryOptions } from './basic/icon/oas-icon.js'
 export { OASTag } from './basic/tag/oas-tag.js'
@@ -441,6 +441,7 @@ export {
   OASAnchorItem,
   OASAnchorTarget,
   type AnchorItem,
+  type ScrollBlock,
 } from './navigation/anchor/index.js'
 export { OASTour, type TourStep } from './navigation/tour/index.js'
 export {
@@ -703,7 +704,7 @@ export type {
   ChartOptions,
 } from './data/chart/oas-chart.js'
 export { OASMap } from './data/map/index.js'
-export type { MapRegionClickDetail, MapValues } from './data/map/index.js'
+export type { MapRegionClickDetail, MapValues, GeoFeatureCollection, MapInsetConfig } from './data/map/index.js'
 export { OASCode, highlightLine } from './data/code/index.js'
 export type { CodeLanguage } from './data/code/oas-code.js'
 export { OASEquation, renderLatex } from './data/equation/index.js'
@@ -784,6 +785,7 @@ export type {
 export { OASCoupon } from './commerce/coupon/oas-coupon.js'
 export type {
   CouponData,
+  CouponInput,
   CouponOpenChangeDetail,
   CouponSelectDetail,
   CouponStatus,

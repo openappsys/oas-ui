@@ -11,6 +11,7 @@ if (!customElements.get('oas-coupon')) {
 export { OASCoupon }
 export type {
   CouponData,
+  CouponInput,
   CouponOpenChangeDetail,
   CouponSelectDetail,
   CouponStatus,

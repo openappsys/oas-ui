@@ -14,8 +14,8 @@ import { ensureShim, enterShimScope, exitShimScope } from './shim.js'
  * 契约：
  * 1. 渲染（含冷装载与并发在途窗口）期间 shim 全局完整就位（组件 `new CustomEvent` 与
  *    happy-dom `dispatchEvent` 同域，`class extends HTMLElement` 与注册表同域）；
- * 2. 在途 `renderToString` 归零后，17 个注入项的原始属性描述符逐项精确恢复（原生 Event/CustomEvent/
- *    navigator 复原，Node 原生没有的 window/document/HTMLElement 恢复为未定义）；
+ * 2. 在途 `renderToString` 归零后，18 个注入项的原始属性描述符逐项精确恢复（原生 Event/CustomEvent/
+ *    EventTarget/navigator 复原，Node 原生没有的 window/document/HTMLElement 恢复为未定义）；
  * 3. 恢复后原生 EventTarget 用 `new Event('close')` 派发零异常；渲染产物与并发 locale 语义不变。
  */
 const SHIM_GLOBAL_NAMES = [
@@ -30,6 +30,7 @@ const SHIM_GLOBAL_NAMES = [
   'DocumentFragment',
   'CustomEvent',
   'Event',
+  'EventTarget',
   'MutationObserver',
   'navigator',
   'getComputedStyle',
@@ -53,11 +54,12 @@ describe('@oas-ui/ssr shim 全局作用域隔离（裸 Node）', () => {
     vi.restoreAllMocks()
   })
 
-  it('裸 Node 起始无 window/document/HTMLElement，渲染后 17 项全局描述符恢复且原生 EventTarget 派发不抛', async () => {
+  it('裸 Node 起始无 window/document/HTMLElement，渲染后 18 项全局描述符恢复且原生 EventTarget 派发不抛', async () => {
     expect(Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement')).toBeUndefined()
     expect(Object.getOwnPropertyDescriptor(globalThis, 'window')).toBeUndefined()
     expect(Object.getOwnPropertyDescriptor(globalThis, 'document')).toBeUndefined()
     const nativeEvent = globalThis.Event
+    const nativeEventTarget = globalThis.EventTarget
     const before = snapshotDescriptors()
 
     const html = await renderToString('oas-button', { type: 'primary' }, '提交', { locale: 'zh-CN' })
@@ -66,6 +68,7 @@ describe('@oas-ui/ssr shim 全局作用域隔离（裸 Node）', () => {
 
     expectDescriptorsRestored(before)
     expect(globalThis.Event).toBe(nativeEvent)
+    expect(globalThis.EventTarget).toBe(nativeEventTarget)
     expect((globalThis as { window?: unknown }).window).toBeUndefined()
     expect((globalThis as { document?: unknown }).document).toBeUndefined()
     expect((globalThis as { HTMLElement?: unknown }).HTMLElement).toBeUndefined()
@@ -101,11 +104,17 @@ describe('@oas-ui/ssr shim 全局作用域隔离（裸 Node）', () => {
     const shim = ensureShim()
     const before = snapshotDescriptors()
     const originalCreateElement = shim.document.createElement.bind(shim.document)
-    const seen: Array<{ docIsShim: boolean; eventIsShim: boolean; winIsShim: boolean }> = []
+    const seen: Array<{
+      docIsShim: boolean
+      eventIsShim: boolean
+      eventTargetIsShim: boolean
+      winIsShim: boolean
+    }> = []
     const spy = vi.spyOn(shim.document, 'createElement').mockImplementation(((tagName: string, options?: unknown) => {
       seen.push({
         docIsShim: (globalThis as { document?: unknown }).document === shim.document,
         eventIsShim: (globalThis.Event as unknown) === (shim.window.Event as unknown),
+        eventTargetIsShim: (globalThis.EventTarget as unknown) === (shim.window.EventTarget as unknown),
         winIsShim: (globalThis as { window?: unknown }).window === shim.window,
       })
       return (originalCreateElement as (t: string, o?: unknown) => HTMLElement)(tagName, options)
@@ -114,7 +123,7 @@ describe('@oas-ui/ssr shim 全局作用域隔离（裸 Node）', () => {
     const html = await renderToString('oas-tag', { closable: 'true' }, '标签', { locale: 'zh-CN' })
     expect(html).toContain('标签')
     expect(seen.length).toBeGreaterThan(0)
-    expect(seen.every((s) => s.docIsShim && s.eventIsShim && s.winIsShim)).toBe(true)
+    expect(seen.every((s) => s.docIsShim && s.eventIsShim && s.eventTargetIsShim && s.winIsShim)).toBe(true)
     spy.mockRestore()
     expectDescriptorsRestored(before)
   })
@@ -164,16 +173,25 @@ describe('@oas-ui/ssr shim 全局作用域跨模块实例共享（防双实例�
     return [m1, m2]
   }
 
+  const describeBaseline = snapshotDescriptors()
+  const describeMarkerDesc = Object.getOwnPropertyDescriptor(globalThis, '__OAS_SSR__')
+
   afterEach(() => {
-    // 测试隔离兜底：即便 RED 断言中途抛错，也把 17 项全局与共享计数恢复干净，不串后续用例
-    for (const name of SHIM_GLOBAL_NAMES) Reflect.deleteProperty(globalThis, name)
+    // 测试隔离兜底：即便 RED 断言中途抛错，也把 18 项全局（含原生 Event/EventTarget/navigator）与共享计数恢复干净
     const st = (globalThis as unknown as Record<symbol, { depth?: number; snapshot?: unknown } | undefined>)[
       Symbol.for('@oas-ui/ssr/shim-scope/v1')
     ]
     if (st) {
+      while ((st.depth ?? 0) > 0) exitShimScope()
       st.depth = 0
       st.snapshot = null
     }
+    for (const [name, desc] of describeBaseline) {
+      if (desc) Object.defineProperty(globalThis, name, desc)
+      else Reflect.deleteProperty(globalThis, name)
+    }
+    if (describeMarkerDesc) Object.defineProperty(globalThis, '__OAS_SSR__', describeMarkerDesc)
+    else Reflect.deleteProperty(globalThis, '__OAS_SSR__')
   })
 
   it('非嵌套交错 enter A → enter B → exit A → exit B：共享同一 shim 域与计数，B 在途不误恢复、B 最后退出精确还原原生快照', async () => {
@@ -341,6 +359,7 @@ describe('@oas-ui/ssr shim 全局作用域：宿主已有 DOM 环境收养模式
       expect(readGlobal('HTMLElement')).toBe(winA.HTMLElement)
       expect(readGlobal('Event')).toBe(winA.Event)
       expect(readGlobal('CustomEvent')).toBe(winA.CustomEvent)
+      expect(readGlobal('EventTarget'), '宿主已有同源 EventTarget 时不得替换').toBe(winA.EventTarget)
 
       const shim = ensureShim()
       expect(shim.document, 'shim.document 应收养宿主 document').toBe(winA.document)
@@ -459,6 +478,42 @@ describe('@oas-ui/ssr shim 全局作用域：宿主已有 DOM 环境收养模式
     expect(Object.getOwnPropertyDescriptor(globalThis, 'window')).toBeUndefined()
     expect(Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement')).toBeUndefined()
     expect(Object.getOwnPropertyDescriptor(globalThis, 'Event')).toEqual(nativeEventDesc)
+  })
+
+  it('收养模式 EventTarget：宿主已有原生 EventTarget（与 winA 不同源）时不替换，退出恢复原描述符', () => {
+    const winA = makeWindow()
+    mountAmbientWindow(winA, 'vitest-global')
+    const nativeEventTargetDesc = before.get('EventTarget')
+    expect(nativeEventTargetDesc).toBeDefined()
+
+    Object.defineProperty(globalThis, 'EventTarget', nativeEventTargetDesc!)
+    const withNativeEtBefore = snapshotDescriptors()
+    enterShimScope()
+    try {
+      expect(readGlobal('EventTarget'), '宿主已有的 EventTarget 身份在收养模式下不得改变').toBe(
+        nativeEventTargetDesc!.value,
+      )
+      expect(ensureShim().document, 'shim 仍收养宿主 document').toBe(winA.document)
+    } finally {
+      exitShimScope()
+    }
+    expectDescriptorsRestored(withNativeEtBefore)
+  })
+
+  it('收养模式 EventTarget：独立宿主 Window 挂载下缺失 EventTarget 时从该宿主 Window 补齐，退出恢复为未定义', () => {
+    const winA = makeWindow()
+    mountAmbientWindow(winA, 'raw-window')
+    expect(Reflect.deleteProperty(globalThis, 'EventTarget')).toBe(true)
+    const missingEtBefore = snapshotDescriptors()
+
+    enterShimScope()
+    try {
+      expect(readGlobal('EventTarget'), '缺失的 EventTarget 应从宿主 Window 同域补齐').toBe(winA.EventTarget)
+    } finally {
+      exitShimScope()
+    }
+    expectDescriptorsRestored(missingEtBefore)
+    expect(Object.getOwnPropertyDescriptor(globalThis, 'EventTarget')).toBeUndefined()
   })
 
   it('收养模式下跨副本共享计数交错退出：B 未退出前不提前恢复全局与 __OAS_SSR__ 标记', async () => {

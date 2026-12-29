@@ -1,5 +1,12 @@
 # Changelog
 
+## [未发布]
+
+- **fix(ssr)：裸 Node SSR 下浮层组件插槽触发器 EventTarget 品牌校验错误根治——v2.7.3 及更早版本缺陷**（发布后审计实抓）：`renderToString` 给 dropdown/popconfirm/popover/tooltip 传 `<oas-button>` 插槽触发器时首渲抛 `Value of "this" must be of type EventTarget`（shim 17 项全局缺 EventTarget + button 监听包装捕获全局原生方法遇跨 realm 品牌校验）；修法 = shim 补第 18 项同域 EventTarget（自建/收养双模式）+ patchEventListener 改从元素自身原型链取原生方法（跨 realm 免疫）；新增裸 Node 环境 4 组件带触发器渲染/逐字节确定性回归并纳入 determinism 门禁（219 子进程扫掠全过）；非白名单报错文案改准（oas-sidenav 可 SSR 形态指引 renderSidenavHtml）；guide/skill 的临时 workaround 段改版本无关历史表述
+- **fix(types)：公开类型导出面补齐 + scanner 插槽名归一 + 语料修正——发布后审计 TS 负向探针 5/5 转绿**：`CouponInput` 收窄 `list` 入参（仅 amount 必填；`CouponData` 留读/事件契约）；包入口补导出 `ButtonVariant`/`ButtonHtmlType`/`GeoFeatureCollection`/`MapInsetConfig`/`MapValues`/`OASMap`/`ScrollBlock`/`CouponInput`；7 个公开 `*Size` 类型补 `sm/md/lg` 等价（全库 27 个逐一核查）；scanner 把 `template[slot="x"]` 选择器串归一为裸槽名（28 manifest 变更），52 条语料键同步重写 + coupon list schema 补 `exclusiveGroup?` + dropdown 默认槽/placement/items 语料改准（items 顶层按 value 过滤的实测行为固化）
+- **docs(components)：sidenav 死链修复（JSON href 是锚点门禁盲区真因）+ map 措辞 + coupon SSR 边界节 + button aria-haspopup 三元组 DemoBlock**（zh/en）；**锚点门禁加固**：跨页目标不存在不再静默跳过（白名单机制）+ 补 JSON 冒号形态 href 正则，sidenav 类死链漏检路径闭环
+- **docs(archive)：docs/ssr.md 七处与实测对齐**（嵌套 DSD 真实规则/coupon-filter 拆开/useEffect 残句/收养模式）+ next fixture README 口径更新 + **ROADMAP 图例「已实现待发布」→「已完成」+ CDN 双形态行拆分**（2.7.3 段 ✅ 链 CHANGELOG + 新增「未定版规划（2.8.0 方向）」组 🚧 链 PRD）
+
 ## [2.7.3] - 2026-12-29
 
 - **fix(dropdown)：hover 抑制改「时间盒 + 原面板矩形」双判定——根治 Esc 后 hover 重开的引擎事件时序死锁（run 3071 webkit-4 红）**：原 suppress 仅靠面板 mouseleave 清除，webkit 未合成 enter 时无 leave → 抑制永久卡死重开永不发生；纯时间盒方案经 CPU 满载探针实证会被晚到合成 mouseenter（携带真实面板内坐标）打穿致菜单原地重开——最终双判定：指针在原面板矩形内继续拦截（不论时延），出矩形且过 hover-hide-delay 即过期放行；不新增定时器，复用既有 hover-delay 常量与清理路径；3 条可控时钟单测 + webkit 16 核满载 ×3 首过实证。附 table 分页条 landmark 用例 firefox 挂载超时 5s→15s（runner 饥饿第三起实证）

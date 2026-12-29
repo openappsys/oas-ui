@@ -9,7 +9,8 @@ import { hintUnresolvedIcon } from '../../shared/icon-hint.js'
 import { devWarn } from '../../shared/dev-warn.js'
 
 export type ButtonType = 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'text'
-export type ButtonSize = 'xs' | 'small' | 'medium' | 'large' | 'xl'
+/** size 档位：`sm`/`md`/`lg` 为 `small`/`medium`/`large` 的等价输入别名（运行时归一为全称） */
+export type ButtonSize = 'xs' | 'small' | 'medium' | 'large' | 'xl' | 'sm' | 'md' | 'lg'
 /** variant 形态维度（正交 type 语义色）：solid 实底 / outlined 描边 / dashed 虚线描边 / filled 浅底 / text 文字 / link 链接 */
 export type ButtonVariant = 'solid' | 'outlined' | 'dashed' | 'filled' | 'text' | 'link'
 /** 原生表单行为（html-type）：button 默认无表单行为 / submit 提交 / reset 重置 */
@@ -986,11 +987,28 @@ export class OASButton extends OASElement {
    * 包装宿主 addEventListener/removeEventListener（仅 oas-click 生效）：捕获宿主监听器
    * 返回的 Promise，供 loading="auto" 自动 loading 使用。其余事件原样透传；
    * 走原型方法避免递归（自身已被重写）。
+   *
+   * 原生方法取自元素自身原型链最上层的自有定义（即所属 realm 的 `EventTarget.prototype`），
+   * 不读全局 `EventTarget.prototype`：裸 Node SSR 或宿主全局 `EventTarget` 与元素异源时，
+   * 全局原型方法可能是 Node 原生品牌校验实现，作用于 happy-dom 元素会抛
+   * `Value of "this" must be of type EventTarget`。沿原型链取到 null 前最后一次自有定义，
+   * 既避开实例自身已定义属性与中间子类覆写，也与元素内部槽归属同一 realm。
    */
   private patchEventListener(): void {
     const self = this
-    const addOriginal = EventTarget.prototype.addEventListener
-    const removeOriginal = EventTarget.prototype.removeEventListener
+    let addOriginal: EventTarget['addEventListener'] | undefined
+    let removeOriginal: EventTarget['removeEventListener'] | undefined
+    let proto: object | null = Object.getPrototypeOf(this)
+    while (proto) {
+      const addDesc = Object.getOwnPropertyDescriptor(proto, 'addEventListener')
+      if (addDesc && typeof addDesc.value === 'function') addOriginal = addDesc.value
+      const removeDesc = Object.getOwnPropertyDescriptor(proto, 'removeEventListener')
+      if (removeDesc && typeof removeDesc.value === 'function') removeOriginal = removeDesc.value
+      proto = Object.getPrototypeOf(proto)
+    }
+    // 原型链极端异常兜底：退回改写前实例解析到的监听方法
+    const addMethod = addOriginal ?? this.addEventListener
+    const removeMethod = removeOriginal ?? this.removeEventListener
 
     Object.defineProperty(this, 'addEventListener', {
       configurable: true,
@@ -1015,9 +1033,9 @@ export class OASButton extends OASElement {
             }
             self.wrappedListeners.set(fn, wrapper)
           }
-          return addOriginal.call(this, type, wrapper, options)
+          return addMethod.call(this, type, wrapper, options)
         }
-        return addOriginal.call(this, type, listener, options)
+        return addMethod.call(this, type, listener, options)
       },
     })
 
@@ -1034,9 +1052,9 @@ export class OASButton extends OASElement {
           const fn = listener as EventListener
           const wrapped = self.wrappedListeners.get(fn)
           if (wrapped) self.wrappedListeners.delete(fn)
-          return removeOriginal.call(this, type, wrapped ?? listener, options)
+          return removeMethod.call(this, type, wrapped ?? listener, options)
         }
-        return removeOriginal.call(this, type, listener, options)
+        return removeMethod.call(this, type, listener, options)
       },
     })
   }

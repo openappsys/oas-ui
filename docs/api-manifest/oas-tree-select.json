@@ -263,13 +263,13 @@
   ],
   "slots": [
     {
-      "name": "template[slot=\"empty\"]"
+      "name": "empty"
     },
     {
-      "name": "template[slot=\"node\"]"
+      "name": "node"
     },
     {
-      "name": "template[slot=\"suffix-icon\"]"
+      "name": "suffix-icon"
     }
   ],
   "parts": [

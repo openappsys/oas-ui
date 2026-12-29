@@ -10,7 +10,8 @@
  *   - props：get/set 访问器（富类型 property，取 setter 形参注解）+ 公共字段类型注解
  *   - events：this.emit(...)（事件名自动加 oas- 前缀）+ new CustomEvent('oas-...')
  *   - slots：render() 模板字符串里的 <slot> / <slot name="...">，以及
- *     `template[slot="..."]` 子模板选择器引用（宿主侧命名插槽）
+ *     `template[slot="..."]` 子模板选择器引用（宿主侧命名插槽；统一归一为插槽名，
+ *     如 `template[slot="leading"]` 记为 `leading`，不输出选择器串）
  *   - parts：模板里静态 `part="..."` 部件名 + 由 shadow 选择器静态推导的 visualProps
  *     （`:host([attr]) .part`、部件复合选择器上的 `[data-attr]` 镜像条件；仅保留公开属性名）
  *   - cssVars：组件出口 var(--oas-*) + 机器可读元数据：visibility（public/private，仅在
@@ -564,7 +565,7 @@ const EXCLUDE_ATTRS = {
 
 // 插槽补录：模板字符串动态拼装/克隆通道导致 AST 探不到的 slot
 const SUPPLEMENT_SLOTS = {
-  'oas-select': ['template[slot="prefix"]', 'template[slot="suffix"]'],
+  'oas-select': ['prefix', 'suffix'],
 }
 
 const SUPPLEMENT_ATTRS = {
@@ -1350,23 +1351,24 @@ function scanSlotsInHtml(html, names) {
 
 // `<template slot="x">` 选择器引用（如 virtual-list 的 itemTemplate() 查宿主子模板）：
 // 命名插槽写在宿主侧子模板上而非 <slot name="...">，仍属该组件暴露的插槽 API。
-// 名字按 doc 约定取完整选择器 `template[slot="x"]`（与语料/手写表 key 一致）。
-function scanTemplateSlotRefs(text, names) {
+// 插槽名统一记为裸槽名 `x`（不记选择器串 `template[slot="x"]`），与 shadow <slot name="x">、
+// `[slot="x"]` 标记式槽位同一命名空间；使用形式（template 克隆 / 原生分发）由语料说明承载。
+export function scanTemplateSlotRefs(text, names) {
   if (!text) return
   const re = /template\[slot=(?:"([^"]+)"|'([^']+)')\]/g
   let m
   while ((m = re.exec(text))) {
     const name = m[1] ?? m[2]
     // 模板表达式插值的动态名（如 slot="${src.slotName}" 被部分截获为 ${slot}）不是真实槽位，跳过
-    if (name && !name.includes('${')) names.add(`template[slot="${name}"]`)
+    if (name && !name.includes('${')) names.add(name)
   }
 }
 
 // light-DOM 标记式插槽：组件用 querySelector('[slot="x"]') 读取（或动态 createElement('slot') 建槽）的
-// 宿主子元素槽位，不走 shadow <slot>。同一槽已有归一形式 `template[slot="x"]` 时不再收裸名（避免重复行）。
+// 宿主子元素槽位，不走 shadow <slot>。与 template 选择器引用同为裸名 x，由 Set 按槽名去重（同一槽位不双行）。
 // 排除：动态插值名、内部保留标记。
 const MARKER_SLOT_DENY = new Set(['oas-popover-stash'])
-function scanMarkerSlots(text, names) {
+export function scanMarkerSlots(text, names) {
   if (!text) return
   const re = /\[slot\s*=\s*['"]([^'"]+)['"]\]/g
   let m
@@ -1375,7 +1377,6 @@ function scanMarkerSlots(text, names) {
     if (before && before[0] === 'template') continue
     const name = m[1]
     if (!name || name.includes('${') || name === '...' || MARKER_SLOT_DENY.has(name)) continue
-    if (names.has(`template[slot="${name}"]`)) continue
     names.add(name)
   }
 }
@@ -1383,8 +1384,7 @@ function scanMarkerSlots(text, names) {
 // `getAttribute('slot') === 'x'` / `.slot === 'x'` / 取槽 helper 调用 `…Slot…Child(el, 'x')`：
 // 组件按宿主子元素 slot 名识别槽位（写在代码而非模板里）。helper 形态按名字模式识别——
 // 含 "Slot" 且以 "Child" 结尾的调用、第二参数为字符串字面量 slot 名（如取面板插槽子元素的
-// 私有 helper），不绑定具体组件名或单一 helper 名。同一槽已有归一形式 `template[slot="x"]`
-// 时不再收裸名（避免同一槽位两种形式双行——与 scanMarkerSlots 同规）。
+// 私有 helper），不绑定具体组件名或单一 helper 名。同样归一为裸槽名 `x`，Set 去重避免同槽双行。
 export function scanSlotAttrRefs(text, names) {
   if (!text) return
   const re =
@@ -1393,7 +1393,6 @@ export function scanSlotAttrRefs(text, names) {
   while ((m = re.exec(text))) {
     const name = m[1] ?? m[2] ?? m[3]
     if (!name || name.includes('${')) continue
-    if (names.has(`template[slot="${name}"]`)) continue
     names.add(name)
   }
 }
@@ -1410,7 +1409,7 @@ function extractSlots(cls) {
     scanSlotsInHtml(t, names)
     scanTemplateSlotRefs(t, names)
   }
-  // 归一扫描之后跑：已有 template[slot="x"] 的槽不再重复收裸名
+  // 三类来源均已归一为裸插槽名，Set 自动去重
   for (const t of texts) scanMarkerSlots(t, names)
   // 代码式判定（跨字符串，需整类源码）
   scanSlotAttrRefs(cls.getText(), names)

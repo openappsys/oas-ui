@@ -116,7 +116,7 @@
   ],
   "slots": [
     {
-      "name": "template[slot=\"row\"]"
+      "name": "row"
     }
   ],
   "parts": [

@@ -103,7 +103,7 @@
   ],
   "slots": [
     {
-      "name": "template[slot=\"status\"]"
+      "name": "status"
     }
   ],
   "parts": [

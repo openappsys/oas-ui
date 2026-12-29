@@ -5,4 +5,4 @@ if (!customElements.get('oas-button')) {
 }
 
 export { OASButton }
-export type { ButtonType, ButtonSize } from './oas-button.js'
+export type { ButtonType, ButtonSize, ButtonVariant, ButtonHtmlType } from './oas-button.js'

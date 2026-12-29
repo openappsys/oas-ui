@@ -23,7 +23,9 @@ const ROOT = resolve(SCRIPT_DIR, '..', '..')
 
 const { buildTagSection, formatState, renderAccessibilityMatrix, renderAntiPatterns, rewriteSection, tagRows } =
   await import('./gen.mjs')
-const { publishedCssVarsFromMarkdown, scanSlotAttrRefs } = await import('./scan.mjs')
+const { publishedCssVarsFromMarkdown, scanSlotAttrRefs, scanTemplateSlotRefs, scanMarkerSlots } = await import(
+  './scan.mjs'
+)
 
 /** 最小 tagRows 结果 fixture（attrs/events/slots/cssVars 与新增字段） */
 function fixture(extra = {}) {
@@ -374,12 +376,54 @@ test("代码式取槽 helper 调用识别：scanSlotAttrRefs 覆盖 …Slot…Ch
   const dyn = new Set()
   scanSlotAttrRefs('this.panelSlotChild(panel, `${slot}`)', dyn)
   assert.equal(dyn.size, 0, '动态插值名不识别')
-  // 归一去重：template[slot="x"] 已在场时不收裸名（与 scanMarkerSlots 同规）
-  const dedup = new Set(['template[slot="label"]'])
+  // 归一去重：插槽名统一为裸名（label），同槽多通道只留一条
+  const dedup = new Set(['label'])
   scanSlotAttrRefs("this.panelSlotChild(panel, 'label')", dedup)
-  assert.ok(!dedup.has('label'), '已有 template[slot=x] 归一形式时不再收裸名')
+  assert.deepEqual([...dedup], ['label'], '同名插槽重复扫描只保留一个裸槽名')
   // 非 Slot*Child 形态不误伤（如内部 shadow 插槽内容同步 helper）
   const safe = new Set()
   scanSlotAttrRefs("this.syncSlotContent(box, 'error')", safe)
   assert.equal(safe.size, 0, '非取槽 helper 调用不识别')
+})
+
+test('插槽名归一：template[slot="x"] 选择器引用归一为插槽名 x（非选择器串），多通道去重且不丢动态过滤', () => {
+  const names = new Set()
+  scanTemplateSlotRefs(
+    'this.querySelector(\'template[slot="leading"]\'); const s = `template[slot="${dynName}"]`',
+    names,
+  )
+  scanTemplateSlotRefs('this.querySelector("template[slot=\'suffix-icon\']")', names)
+  assert.ok(names.has('leading'), '双引号选择器引用应产出裸插槽名 leading')
+  assert.ok(names.has('suffix-icon'), "单引号选择器引用 template[slot='suffix-icon'] 应产出裸插槽名 suffix-icon")
+  assert.ok(![...names].some((n) => n.startsWith('template[')), '不得把 template[slot=...] 选择器串当作插槽名')
+  assert.ok(![...names].some((n) => n.includes('${')), '动态插值名仍须跳过')
+
+  // 同一插槽同时被 template 选择器、[slot="x"] 标记与代码式判定命中 → 仅一个裸名
+  scanMarkerSlots(`const el = this.querySelector('[slot="leading"]')`, names)
+  scanSlotAttrRefs(`if (el.getAttribute('slot') === 'leading') use(el)`, names)
+  assert.equal([...names].filter((n) => n === 'leading').length, 1, '同名插槽跨通道去重')
+  assert.deepEqual([...names].sort(), ['leading', 'suffix-icon'], '三通道合并后仅剩两个裸插槽名')
+
+  // 动态插值与内部保留标记仍排除
+  const guard = new Set()
+  scanMarkerSlots('this.querySelector(\'[slot="${dynamicSlot}"]\')', guard)
+  assert.equal(guard.size, 0, '动态 [slot="${...}"] 不识别')
+})
+
+test('插槽名归一集成：manifest 与语料对齐（dropdown-item 为裸 leading，select 补录 prefix/suffix 亦为裸名）', () => {
+  const itemSlots = tagRows('oas-dropdown-item', 'zh').slots
+  const leading = itemSlots.find((s) => s.name === 'leading')
+  assert.ok(leading, 'oas-dropdown-item 插槽表应含裸名 leading')
+  assert.equal(typeof leading.desc, 'string', 'leading 应有说明（manifest 与语料键一致、无正向缺口）')
+  assert.ok(!itemSlots.some((s) => s.name.includes('template[')), 'oas-dropdown-item 插槽表不得再出现选择器串键')
+
+  const selectSlots = tagRows('oas-select', 'zh').slots.map((s) => s.name)
+  assert.ok(
+    selectSlots.includes('prefix') && selectSlots.includes('suffix'),
+    'oas-select 补录槽亦归一为 prefix / suffix',
+  )
+  assert.ok(!selectSlots.some((n) => n.includes('template[')), 'oas-select 插槽表不得含 template[...] 选择器串')
+
+  const enItemSlots = tagRows('oas-dropdown-item', 'en').slots
+  assert.ok(enItemSlots.find((s) => s.name === 'leading')?.desc, '英文语料同样以裸名 leading 对齐')
 })

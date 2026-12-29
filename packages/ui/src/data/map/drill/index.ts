@@ -16,3 +16,4 @@ if (!customElements.get('oas-map-drill')) {
 export { OASMapDrill }
 export type { MapDrillRegionClickDetail, MapLoadLevel } from './oas-map-drill.js'
 export type { DrillLevel } from './drill-levels.js'
+export type { GeoFeatureCollection, MapInsetConfig, MapValues } from '../oas-map.js'

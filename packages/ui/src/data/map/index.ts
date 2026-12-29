@@ -10,4 +10,4 @@ if (!customElements.get('oas-map')) {
 }
 
 export { OASMap }
-export type { MapRegionClickDetail, MapValues } from './oas-map.js'
+export type { MapRegionClickDetail, MapValues, GeoFeatureCollection, MapInsetConfig } from './oas-map.js'

@@ -854,9 +854,7 @@ function devWarn(message: string): void {
  * @param attrs 宿主 attributes（kebab-case 键），值在序列化时做 & " < > 完整 HTML 转义
  * @param slotHTML 注入 light DOM 的 HTML 片段（默认插槽内容）；内部已 upgrade 且 shadow 非空的
  *   子元素会被递归序列化为嵌套 DSD（shadowRoot innerHTML + 指纹 meta 包成 template 插到内容最前）；
- *   无 shadow / 未 upgrade 子元素保留普通标记。另注：当前 shim GLOBALS 未含 EventTarget，
- *   slotHTML 内嵌 `<oas-button>` 作为需要挂宿主监听组件（dropdown/popconfirm/popover/tooltip）的触发器时
- *   会触发按钮 addEventListener 包装捕获 Node 原生 EventTarget 方法的 ERR_INVALID_THIS（已知缺陷）。
+ *   无 shadow / 未 upgrade 子元素保留普通标记。
  * @param opts 选项（locale 为内置语言名或已注册的自定义 locale 名；未注册时 devWarn 并回退 en）
  */
 export async function renderToString(
@@ -867,7 +865,10 @@ export async function renderToString(
 ): Promise<string> {
   if (!WHITELIST_SET.has(tag)) {
     throw new Error(
-      `[oas-ui/ssr] 非白名单 tag「${tag}」：renderToString 仅支持 ${WHITELIST.join('、')}，其余组件仍为客户端渲染`,
+      `[oas-ui/ssr] 非白名单 tag「${tag}」：renderToString 仅支持 ${WHITELIST.join('、')}。` +
+        '非白名单组件并非全部只能客户端渲染：子组件标签由父组件承载渲染（嵌套在 light DOM 时按 shadow 非空规则递归序列化），' +
+        '命令式与浏览器运行时专属组件不做服务端快照；oas-sidenav 支持 SSR（Light DOM 增强型，不走 DSD renderToString），' +
+        '请改用 @oas-ui/ui/navigation/sidenav/render 的 renderSidenavHtml 与 renderSidenavStyleTag 服务端直出',
     )
   }
 

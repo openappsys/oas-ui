@@ -305,16 +305,16 @@
   ],
   "slots": [
     {
-      "name": "template[slot=\"empty\"]"
+      "name": "empty"
     },
     {
-      "name": "template[slot=\"node\"]"
+      "name": "node"
     },
     {
-      "name": "template[slot=\"toggle\"]"
+      "name": "toggle"
     },
     {
-      "name": "template[slot=\"toggle-loading\"]"
+      "name": "toggle-loading"
     }
   ],
   "parts": [

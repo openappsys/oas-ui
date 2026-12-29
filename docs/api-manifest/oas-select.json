@@ -266,25 +266,25 @@
   ],
   "slots": [
     {
-      "name": "template[slot=\"clear-icon\"]"
+      "name": "clear-icon"
     },
     {
-      "name": "template[slot=\"empty\"]"
+      "name": "empty"
     },
     {
-      "name": "template[slot=\"option\"]"
+      "name": "option"
     },
     {
-      "name": "template[slot=\"suffix-icon\"]"
+      "name": "suffix-icon"
     },
     {
-      "name": "template[slot=\"tag\"]"
+      "name": "tag"
     },
     {
-      "name": "template[slot=\"prefix\"]"
+      "name": "prefix"
     },
     {
-      "name": "template[slot=\"suffix\"]"
+      "name": "suffix"
     }
   ],
   "parts": [

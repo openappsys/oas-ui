@@ -199,7 +199,8 @@ nav.horizontal .heading {
 `
 
 /** 滚动落点对齐方式 */
-type ScrollBlock = 'start' | 'center' | 'end' | 'nearest'
+/** `block` 属性滚动落点对齐方式 */
+export type ScrollBlock = 'start' | 'center' | 'end' | 'nearest'
 
 export class OASAnchor extends OASElement {
   static override get observedAttributes(): string[] {

@@ -264,7 +264,7 @@
       "empty": "自定义无匹配空态（替换默认文案）",
       "footer": "建议面板底部内容（如「查看全部」链接）",
       "header": "建议面板头部内容（如「输入试试 xx」提示条）",
-      "template[slot=\"option\"]": "自定义选项模板骨架，`[data-option-label]` 节点自动绑定选项文本"
+      "option": "自定义选项模板骨架：用 `<template slot=\"option\">` 提供（克隆到选项行），`[data-option-label]` 节点自动绑定选项文本"
     },
     "props": {
       "value": "当前值：可见文本（选中建议后为该项 label）；`value` 属性为 `option.value`"
@@ -740,7 +740,7 @@
       "oas-panel-change": "用户翻页/选月/跳月使面板所在月份变化时派发，`detail: { date }`（date 为变化后面板首日）"
     },
     "slots": {
-      "template[slot=\"cell\"]": "日单元格静态模板，克隆到每个日按钮；`[data-cell-date]` 节点自动绑定日期数字",
+      "cell": "日单元格静态模板：用 `<template slot=\"cell\">` 提供，克隆到每个日按钮；`[data-cell-date]` 节点自动绑定日期数字",
       "header": "自定义头部，整体替换内置导航（不分发保持内置 prev/title/next/today）"
     },
     "props": {
@@ -853,8 +853,8 @@
       "oas-blur": "触发器失焦时派发，`detail.value` 与 oas-change 同形状（组件内焦点转移不误报）"
     },
     "slots": {
-      "template[slot=\"option\"]": "选项行自定义渲染模板，`[data-option-label]` 节点绑定选项文本",
-      "template[slot=\"suffix-icon\"]": "自定义触发器后缀图标（替换默认箭头；loading 时让位 spinner）"
+      "option": "选项行自定义渲染模板：用 `<template slot=\"option\">` 提供（克隆到选项行），`[data-option-label]` 节点绑定选项文本",
+      "suffix-icon": "自定义后缀图标模板：用 `<template slot=\"suffix-icon\">` 提供（替换默认箭头；loading 时让位 spinner）"
     },
     "props": {
       "value": "当前值：单选取选中路径数组，`multiple` 时取选中路径集合数组"
@@ -1052,7 +1052,7 @@
     "slots": {
       "header": "面板头富内容（与 header 属性互斥，slot 优先；标题内交互元素请自行 stopPropagation）",
       "extra": "面板头右侧操作区（内部点击不触发展开收起）",
-      "template[slot=\"toggle\"]": "自定义展开图标模板（缺省为内建箭头）",
+      "toggle": "自定义展开图标模板：用 `<template slot=\"toggle\">` 提供（克隆替换内建箭头 ›）",
       "": "面板内容"
     }
   },
@@ -1069,7 +1069,7 @@
     "slots": {
       "": "折叠体内容",
       "header": "触发器富内容插槽，覆盖 header 属性文案",
-      "template[slot=\"toggle\"]": "自定义展开图标模板（缺省为内建箭头）"
+      "toggle": "自定义展开图标模板：用 `<template slot=\"toggle\">` 提供（克隆替换默认展开图标，缺省为内建箭头）"
     }
   },
   "oas-color-picker": {
@@ -1328,7 +1328,7 @@
     "events": {},
     "slots": {
       "": "右键菜单项 label 内容（默认插槽文本）；直接子元素 `<oas-context-menu-item>` 递归为子菜单 children",
-      "template[slot=\"leading\"]": "前置媒体模板（或直接子元素加 slot=\"leading\"）：头像/色块等任意前置内容，渲染在 label 前、优先于 icon 图标；loading 态由 spinner 替换；仅子元素声明式通道可用（items JSON 不支持）"
+      "leading": "前置媒体：在数据载体子项内放 `<template slot=\"leading\">` 或直接子元素加 `slot=\"leading\"`（内容克隆渲染在 label 前、优先于 icon 图标；loading 态由 spinner 替换；仅子元素声明式通道可用，items JSON 不支持）"
     }
   },
   "oas-countdown": {
@@ -1365,7 +1365,7 @@
       "reason": "不可用原因文案（`status=\"unavailable\"` 时展示）",
       "code": "券标识（事件 detail 回传）",
       "selected": "选中态标记（供外层组合排版）",
-      "list": "选择列表 JSON 数组 `[{ code, amount, threshold?, start?, end?, validity?, status?, reason? }]`；在场时切换为弹层形态",
+      "list": "选择列表 JSON 数组 `[{ amount, code?, threshold?, start?, end?, validity?, status?, reason?, exclusiveGroup? }]`（仅 `amount` 必填，其余可选：code 缺省取面额字符串、threshold 缺省 0、status 缺省 `available`）；`exclusiveGroup` 为多选互斥组名（同组互斥，自动取消的同组券 code 随 `oas-select` 的 `removed` 回传）；`list` 在场时切换为弹层形态",
       "trigger-text": "触发按钮文案（缺省 i18n `coupon.select`；已选券时显示所选面额）",
       "open": "弹层开合（受控：宿主写 attribute / property 静默生效；用户交互与 `openOverlay()` / `closeOverlay()` 改变开合时派发 `oas-open-change`）",
       "z-index": "浮层层级（数值叠加在 `--oas-z-index-base` 之上；缺省沿用 `--oas-z-modal` 层叠阶梯，与 modal / drawer 同形态）",
@@ -1457,7 +1457,7 @@
       "oas-open-change": "开合变化，`detail: { open }`；宿主直接写 open 属性吸收状态不回派（防双向绑定回环）"
     },
     "slots": {
-      "template[slot=\"cell\"]": "`template[slot=\"cell\"]` 克隆进每个日格，`[data-cell-date]` 自动绑定日期数字（与 `oas-cell-render` 双通道）",
+      "cell": "日格静态模板：`<template slot=\"cell\">` 内容克隆进每个日格，`[data-cell-date]` 自动绑定日期数字（与 `oas-cell-render` 双通道）",
       "prefix-icon": "触发器内前置图标（装饰位，点击穿透到触发器）",
       "suffix-icon": "触发器内后置图标（清除钮可见时让位，清空后恢复）"
     },
@@ -1606,9 +1606,9 @@
       "arrow": "是否显示指向触发元素的箭头（`arrow=\"false\"` 隐藏，骨架保留）",
       "arrow-point-at-center": "箭头始终对准触发器中心投影并做面板边缘安全夹取（视口避让偏移或 `-start`/`-end` 后缀对齐后仍跟随触发器）；本属性为兼容保留，设与不设行为一致",
       "auto-adjust-overflow": "视口空间不足时自动翻转/避让（`auto-adjust-overflow=\"false\"` 关闭，面板可越出视口）",
-      "items": "菜单项 JSON",
+      "items": "菜单项 JSON 数组（显式设置本属性时优先于子元素声明式通道，即使值为空数组；非法 JSON 或非数组回落 `[]`）。项 schema：`[{ value, label?, type?, kind?, disabled?, loading?, icon?, iconColor?, danger?, href?, target?, rel?, shortcut?, children? }]`——顶层每项须含字符串 `value`（解析按 `typeof value === 'string'` 过滤，分隔线/分组在 JSON 顶层同样须给 `value`）；`type` 取 `item`（默认）/`group`/`divider`，`kind` 取 `radio`（默认）/`action`/`checkbox`；`children` 递归嵌套子菜单项；`leading` 富前置媒体不经 JSON 传入（用子项 `slot=\"leading\"`）",
       "open": "受控显示（布尔属性，存在即展开）",
-      "placement": "浮层位置",
+      "placement": "浮层位置（12 向，默认 `bottom`）：四基向 `top`/`bottom`/`left`/`right` 加可选交叉轴逻辑对齐后缀 `-start`/`-end`（如 `bottom-start`；`-start`/`-end` 为逻辑起止侧，RTL 下按书写方向镜像）；非法值回落 `bottom`。默认 `auto-adjust-overflow` 开启时空间不足沿主轴翻转（保留对齐后缀）并做视口避让；设为 `\"false\"` 时严格按请求位置不翻转不避让",
       "split": "拆分下拉按钮（布尔属性）：主按钮 + 箭头按钮，点箭头开菜单、主按钮派发 oas-action",
       "value": "当前选中值",
       "trigger": "触发方式：`click`（默认）/ `hover` / `focus`，空格分隔可多选（如 `\"click hover\"`）。含 `hover` 时触屏（coarse pointer）自动降级为点按切换：点按展开、再点按/外点关闭，桌面 hover 行为不变",
@@ -1630,7 +1630,7 @@
       "oas-open-change": "内部交互导致的开合派发，`detail: { open: boolean }`；宿主直接写 open 属性静默不回派"
     },
     "slots": {
-      "": "下拉菜单内容（菜单项 / 分组）"
+      "": "触发器内容：默认槽位于内部 split 触发器容器（`.split-group`）内，放触发元素（首个直系子元素作为定位/交互锚点，如 oas-button）；`split` 时与右侧箭头按钮并排，非 `split` 时容器为 `display: contents`、箭头隐藏。`<oas-dropdown-item>` / `<oas-dropdown-group>` / `<oas-dropdown-divider>` 是 `display: none` 的菜单数据载体（不在此槽渲染，由组件解析进浮层 `oas-menu`；显式设置 `items` 时子项数据被忽略）"
     }
   },
   "oas-dropdown-divider": {
@@ -1667,7 +1667,7 @@
     "events": {},
     "slots": {
       "": "下拉菜单项 label 内容（默认插槽文本）；直接子元素 `<oas-dropdown-item>` 递归为子菜单 children",
-      "template[slot=\"leading\"]": "前置媒体模板（或直接子元素加 slot=\"leading\"）：头像/色块等任意前置内容，渲染在 label 前、优先于 icon 图标；loading 态由 spinner 替换；仅子元素声明式通道可用（items JSON 不支持）"
+      "leading": "前置媒体：在数据载体子项内放 `<template slot=\"leading\">` 或直接子元素加 `slot=\"leading\"`（内容克隆渲染在 label 前、优先于 icon 图标；loading 态由 spinner 替换；仅子元素声明式通道可用，items JSON 不支持）"
     }
   },
   "oas-dynamic-input": {
@@ -1695,7 +1695,7 @@
       "oas-remove": "移除行，`detail: { index, value }`"
     },
     "slots": {
-      "template[slot=\"row\"]": "自定义行内容（`[data-row-value]`/`[data-row-key]` 绑定；删除/排序按钮保留组件侧）"
+      "row": "自定义行内容模板：用 `<template slot=\"row\">` 提供（克隆进每行，`[data-row-value]`/`[data-row-key]` 绑定；删除/排序按钮保留组件侧）"
     },
     "props": {
       "value": "当前值：行值数组（input 预设 `string[]`，pair 预设 `{ key, value }[]`）"
@@ -1731,9 +1731,9 @@
       "oas-edit": "编辑标签提交，`detail: { index, value, oldValue }`（双击或聚焦 Enter 进编辑）"
     },
     "slots": {
-      "template[slot=\"tag\"]": "自定义标签（`[data-tag-label]` 绑定；删除按钮组件侧）",
-      "template[slot=\"prefix\"]": "前缀内容插槽",
-      "template[slot=\"suffix\"]": "后缀内容插槽"
+      "tag": "自定义标签模板：用 `<template slot=\"tag\">` 提供（克隆到标签容器，`[data-tag-label]` 绑定；删除按钮组件侧）",
+      "prefix": "前缀内容模板：用 `<template slot=\"prefix\">` 提供（克隆进输入框前的前缀容器）",
+      "suffix": "后缀内容模板：用 `<template slot=\"suffix\">` 提供（克隆进输入框后的后缀容器）"
     },
     "props": {
       "value": "当前值：标签字符串数组"
@@ -1783,7 +1783,7 @@
       "oas-editing": "进入/退出编辑态各派一次，`detail: { editing }`"
     },
     "slots": {
-      "template[slot=\"display\"]": "展示态自定义（`[data-display-value]`/`[data-display-placeholder]` 绑定）"
+      "display": "展示态自定义模板：用 `<template slot=\"display\">` 提供（克隆进展示容器，`[data-display-value]`/`[data-display-placeholder]` 绑定）"
     },
     "props": {
       "value": "当前值：编辑中读输入框文本，否则读 `value` 属性"
@@ -2066,10 +2066,10 @@
       "oas-level": "超配避让应用前派发（levelConflicts 有实际移动时；零移动零事件），detail: { moved, unresolved, truncated }（moved 为被移动任务终态 [{ id, start, end }]，已随本次调用应用；unresolved 为终检残留冲突对；truncated 为达 maxIter 截断）。事件序：oas-level → oas-tasks-change；reassign 模式下 moved 条目带 resources（改派后的完整资源数组）"
     },
     "slots": {
-      "template[slot=\"empty\"]": "空数据态内容（缺省「暂无任务」）",
-      "template[slot=\"task\"]": "任务条标签模板（克隆进条身，[data-task-name] 节点自动填任务名）",
-      "template[slot=\"tooltip\"]": "悬停浮层模板（[data-task-name] / [data-task-range] / [data-task-progress] 绑定点）",
-      "template[slot=\"row\"]": "行名列自定义模板（每行克隆进 .name；[data-task-name] 自动填任务名；可内含控件以渲染/编辑负责人等自定义字段，行拖拽与选中不会劫持其中控件）"
+      "empty": "空数据态模板：用 `<template slot=\"empty\">` 提供（克隆内容替换缺省「暂无任务」）",
+      "task": "任务条标签模板：用 `<template slot=\"task\">` 提供（克隆进条身，`[data-task-name]` 节点自动填任务名）",
+      "tooltip": "悬停浮层模板：用 `<template slot=\"tooltip\">` 提供（克隆内容覆盖默认提示；`[data-task-name]` / `[data-task-range]` / `[data-task-progress]` 绑定点）",
+      "row": "行名列自定义模板：用 `<template slot=\"row\">` 提供（每行克隆进 .name；`[data-task-name]` 自动填任务名；可内含控件以渲染/编辑负责人等自定义字段，行拖拽与选中不会劫持其中控件）"
     },
     "props": {
       "tasks": "甘特任务（`GanttTask[]`）：`el.tasks` 读（拷贝，嵌套输入已拍平为 parent 指针）；`el.tasks = [...]` 写（同步 tasks 属性 + 重渲染 + 派发 oas-tasks-change）",
@@ -2265,9 +2265,9 @@
       "oas-toolbar-render": "自定义工具栏渲染通知（克隆完成与每次打开预览均派发，宿主重复绑定幂等），detail { element, actions }：element 为克隆后的工具栏容器，actions 为查看器命令集合"
     },
     "slots": {
-      "template[slot=\"placeholder\"]": "自定义加载占位内容（缺省为浅灰占位 + 文案）",
-      "template[slot=\"error\"]": "自定义失败占位内容（主图与图集预览失败位复用）",
-      "template[slot=\"toolbar\"]": "自定义预览工具栏内容：克隆进浮层工具栏区并替换默认按钮组（缺席维持默认）；克隆完成与每次打开预览派发 oas-toolbar-render（detail { element, actions }），actions 命令：zoomIn/zoomOut/rotateLeft/rotateRight/flipX/flipY/download/close/prev/next（单图模式 prev/next 无效）"
+      "placeholder": "自定义加载占位内容：用 `<template slot=\"placeholder\">` 或直接子元素加 `slot=\"placeholder\"`（克隆进占位区；缺省为浅灰占位 + 文案）",
+      "error": "自定义失败占位内容：用 `<template slot=\"error\">` 或直接子元素加 `slot=\"error\"`（克隆进失败占位区；主图与图集预览失败位复用）",
+      "toolbar": "自定义预览工具栏内容：用 `<template slot=\"toolbar\">` 或直接子元素加 `slot=\"toolbar\"`（克隆进浮层工具栏区并替换默认按钮组，缺席维持默认）；克隆完成与每次打开预览派发 oas-toolbar-render（detail { element, actions }），actions 命令：zoomIn/zoomOut/rotateLeft/rotateRight/flipX/flipY/download/close/prev/next（单图模式 prev/next 无效）"
     },
     "antiPatterns": [
       "需要拖拽平移/捏合缩放的预览里默认开启点图关闭：默认 `none` 正是为避免拖拽或捏合收尾误关浮层；确需点图关闭时用于纯看图场景，并依赖 4px 位移与多指守卫兜底。",
@@ -2315,7 +2315,7 @@
       "oas-change": "图集切换，`detail: { current, prev }`"
     },
     "slots": {
-      "template[slot=\"toolbar\"]": "透传共享预览宿主：自定义共享预览浮层的工具栏（克隆替换默认按钮组 + oas-toolbar-render 命令通道，同 oas-image）",
+      "toolbar": "透传共享预览宿主：在组图内放 `<template slot=\"toolbar\">` 自定义共享预览浮层的工具栏（透传模板由内部图预览克隆替换默认按钮组 + oas-toolbar-render 命令通道，同 oas-image）",
       "": "图集成员（`oas-image`）"
     }
   },
@@ -2646,8 +2646,8 @@
       "copyJson": "复制子树 JSON（字符串带引号）"
     },
     "slots": {
-      "template[slot=\"toggle-collapsed\"]": "折叠态图标模板（文本 / SVG / 带框元素均可，未提供时用默认三角形）",
-      "template[slot=\"toggle-expanded\"]": "展开态图标模板（未提供时用默认三角形；叶节点不显示图标）"
+      "toggle-collapsed": "折叠态图标模板：用 `<template slot=\"toggle-collapsed\">` 提供（克隆内容：文本 / SVG / 带框元素均可，未提供时用默认三角形）",
+      "toggle-expanded": "展开态图标模板：用 `<template slot=\"toggle-expanded\">` 提供（克隆内容替换默认三角形；叶节点不显示图标）"
     },
     "cssVars": {
       "--oas-json-viewer-height": "视口高度（默认 360px；未设置 height 属性时生效）",
@@ -2820,7 +2820,7 @@
       "footer": "列表尾区域（统计信息、操作位）",
       "header": "列表头区域（分组标题、操作位）",
       "load-more": "列表尾「加载更多」区（按钮/加载中占位）",
-      "template[slot=\"item\"]": "数据通道每项克隆的静态骨架，配合 oas-item-render 绑定数据"
+      "item": "数据通道每项静态骨架模板：用 `<template slot=\"item\">` 提供（克隆到每个数据项），配合 oas-item-render 绑定数据"
     },
     "methods": {
       "setData": "数据写入（property 通道）。公开类型保持 `unknown[]`（API 文档类型准确），运行时经 `parseJsonArray` 容忍 JSON 字符串"
@@ -3026,7 +3026,7 @@
     "slots": {
       "header": "建议面板顶部内容",
       "footer": "建议面板底部内容",
-      "template[slot=\"option\"]": "自定义选项模板（`[data-option-label]` 绑定）",
+      "option": "选项自定义模板：用 `<template slot=\"option\">` 提供（克隆到选项 label 容器，`[data-option-label]` 绑定选项文本）",
       "empty": "无匹配项时的空态内容（替代默认 noMatch 文案）"
     },
     "props": {
@@ -3091,7 +3091,7 @@
     "events": {},
     "slots": {
       "": "菜单项 label 内容（默认插槽文本）；直接子元素 `<oas-menu-item>`/`<oas-menu-group>`/`<oas-menu-divider>` 递归为子菜单 children",
-      "template[slot=\"leading\"]": "前置媒体模板（或直接子元素加 slot=\"leading\"）：头像/色块等任意前置内容，渲染在 label 前、优先于 icon 图标；loading 态由 spinner 替换；仅子元素声明式通道可用（items JSON 不支持）"
+      "leading": "前置媒体：在数据载体子项内放 `<template slot=\"leading\">` 或直接子元素加 `slot=\"leading\"`（内容克隆渲染在 label 前、优先于 icon 图标；loading 态由 spinner 替换；仅子元素声明式通道可用，items JSON 不支持）"
     }
   },
   "oas-menubar": {
@@ -3924,7 +3924,7 @@
       "oas-refresh": "过期态点击刷新按钮时派发，宿主重新赋值内容后切回 `active`"
     },
     "slots": {
-      "template[slot=\"status\"]": "自定义状态覆盖层内容（缺省为各状态内建遮罩）"
+      "status": "自定义状态覆盖层模板：用 `<template slot=\"status\">` 提供（克隆内容替换 expired/loading/scanned 内建遮罩；active 不显示覆盖层）"
     }
   },
   "oas-questionnaire": {
@@ -4266,7 +4266,7 @@
       "oas-change": "切换，`detail: { value }`"
     },
     "slots": {
-      "template[slot=\"option\"]": "选项自定义模板（`<template slot=\"option\">`）"
+      "option": "选项自定义模板：用 `<template slot=\"option\">` 提供（克隆到每个选项 label，`[data-option-label]` 节点绑定选项文本）"
     },
     "props": {
       "value": "当前值：选中项值字符串"
@@ -4325,13 +4325,13 @@
       "oas-create": "allow-create 创建新选项时派发，`detail: { value, label }`"
     },
     "slots": {
-      "template[slot=\"option\"]": "选项行静态模板，克隆到每个选项 label 容器；`[data-option-label]` 节点自动绑定选项 label",
-      "template[slot=\"tag\"]": "多选标签静态模板，克隆到每个 chip 的文本容器；`[data-tag-label]` 节点自动绑定标签 label",
-      "template[slot=\"empty\"]": "自定义空态（覆盖「暂无数据」与「无匹配选项」默认文案）",
-      "template[slot=\"clear-icon\"]": "自定义清除按钮图标",
-      "template[slot=\"suffix-icon\"]": "自定义触发器后缀图标（替换默认箭头）",
-      "template[slot=\"prefix\"]": "触发器前缀内容模板",
-      "template[slot=\"suffix\"]": "触发器后缀内容模板"
+      "option": "选项行静态模板：用 `<template slot=\"option\">` 提供，克隆到每个选项 label 容器；`[data-option-label]` 节点自动绑定选项 label",
+      "tag": "多选标签静态模板：用 `<template slot=\"tag\">` 提供，克隆到每个 chip 的文本容器；`[data-tag-label]` 节点自动绑定标签 label",
+      "empty": "自定义空态模板：用 `<template slot=\"empty\">` 提供（克隆内容覆盖「暂无数据」与「无匹配选项」默认文案，两态共用）",
+      "clear-icon": "自定义清除按钮图标模板：用 `<template slot=\"clear-icon\">` 提供（克隆替换默认 × 图标）",
+      "suffix-icon": "自定义触发器后缀图标模板：用 `<template slot=\"suffix-icon\">` 提供（替换默认箭头；loading 时让位 spinner）",
+      "prefix": "触发器前缀内容模板：用 `<template slot=\"prefix\">` 提供（克隆进触发器前缀容器）",
+      "suffix": "触发器后缀内容模板：用 `<template slot=\"suffix\">` 提供（克隆进触发器后缀容器）"
     },
     "props": {
       "value": "当前值：单选取选中值字符串，`multiple` 时取选中值数组（等价读 `value` 属性）"
@@ -4634,7 +4634,7 @@
       "oas-input": "拖动中/输入防抖提交，`detail: { value }`（单值数字；`range` 模式为 `[lo, hi]` 数组）"
     },
     "slots": {
-      "template[slot=\"custom-thumb\"]": "自定义滑块内容（图标/文字）：`template[slot=\"custom-thumb\"]`（静态模板，克隆到每个可见滑块，范围模式两个滑块都会克隆）或普通 `[slot=\"custom-thumb\"]` 元素"
+      "custom-thumb": "自定义滑块内容（图标/文字）：用 `<template slot=\"custom-thumb\">`（静态模板，克隆到每个可见滑块，范围模式两个滑块都会克隆）或带 `slot=\"custom-thumb\"` 的元素"
     },
     "props": {
       "value": "当前值：单把手为数值，多把手为数值数组",
@@ -5119,8 +5119,8 @@
       "exportRows": "`exportRows(rows, options?): string`：导出宿主传入的数据集（server / infinite 模式导出全量通道——宿主经 oas-rows-request 自行取回全量数据后调用，与导出当前展示集的 exportData 互不干扰）。列取当前有效列（与页面导出口径一致），行序 = 传入数组序；options.format 缺省 'csv'（'excel' 走 SpreadsheetML 下载，'clipboard' 生成 TSV 写系统剪贴板——剪贴板不可用时静默降级、仍返回文本由宿主自行处理）；options.filename 配文件名（csv / excel 通道，缺省取 export-file-name / export）；派发 oas-export（clipboard 通道 fileName 为空串）"
     },
     "slots": {
-      "template[slot=\"empty\"]": "空态富内容（优先于 empty-text 与默认空态文案）",
-      "template[slot=\"filter-icon\"]": "自定义可过滤列表头的触发图标",
+      "empty": "空态富内容：用 `<template slot=\"empty\">` 或带 `slot=\"empty\"` 的子元素提供（克隆内容优先于 empty-text 与内置默认空态文案）",
+      "filter-icon": "自定义可过滤列表头的触发图标：用 `<template slot=\"filter-icon\">` 或带 `slot=\"filter-icon\"` 的元素提供（克隆内容替换内置过滤图标）",
       "caption": "表题插槽（富内容，优先于 caption 属性）——渲染为内部 table 的 caption"
     },
     "antiPatterns": [
@@ -5896,8 +5896,8 @@
       "oas-scroll": "列表滚动事件，`detail: { side, direction, scrollTop, reachBottom }`（懒加载通道）"
     },
     "slots": {
-      "template[slot=\"empty\"]": "空态与无匹配共用自定义内容",
-      "template[slot=\"item\"]": "自定义行（`[data-item-label]` 绑定，静态+虚拟行一致）"
+      "empty": "空态自定义模板：用 `<template slot=\"empty\">` 提供（克隆内容，空态与无匹配共用）",
+      "item": "自定义行模板：用 `<template slot=\"item\">` 提供（克隆进每行，`[data-item-label]` 绑定选项文本，静态+虚拟行一致）"
     },
     "props": {
       "value": "当前值：目标侧 key 数组"
@@ -5971,10 +5971,10 @@
       "oas-window-request": "windowed 模式下期望根节点窗口未被已装载区间覆盖时派发，detail: { start, end, reason }（半开区间、绝对根序号；reason 为 init / scroll / resize / data）；同一期望区间不重复派发"
     },
     "slots": {
-      "template[slot=\"node\"]": "节点行静态模板，克隆到每个节点 label 容器；`[data-node-label]` 节点自动绑定节点 label",
-      "template[slot=\"toggle\"]": "展开按钮静态模板，克隆到每个可展开节点的展开按钮内（替换默认 › 图标）",
-      "template[slot=\"empty\"]": "自定义空态内容",
-      "template[slot=\"toggle-loading\"]": "懒加载展开中的指示器（替换 spinner）"
+      "node": "节点行静态模板：用 `<template slot=\"node\">` 提供，克隆到每个节点 label 容器；`[data-node-label]` 节点自动绑定节点 label",
+      "toggle": "展开按钮静态模板：用 `<template slot=\"toggle\">` 提供，克隆到每个可展开节点的展开按钮内（替换默认 › 图标）",
+      "empty": "自定义空态模板：用 `<template slot=\"empty\">` 提供（克隆内容替换默认空态/无匹配文案）",
+      "toggle-loading": "懒加载展开中的指示器模板：用 `<template slot=\"toggle-loading\">` 提供（克隆内容替换 spinner）"
     },
     "props": {
       "load": "懒加载函数（property 通道，`(node) => Promise<children>`）"
@@ -6029,9 +6029,9 @@
       "oas-input-value-change": "搜索词变化时派发，`detail: { value }`"
     },
     "slots": {
-      "template[slot=\"empty\"]": "自定义空态内容",
-      "template[slot=\"node\"]": "自定义节点模板（`[data-node-label]` 绑定标签）",
-      "template[slot=\"suffix-icon\"]": "自定义触发器后缀图标（替换默认箭头）"
+      "empty": "自定义空态模板：用 `<template slot=\"empty\">` 提供（克隆内容优先于 empty 属性与内置文案，覆盖过滤无匹配/无数据）",
+      "node": "自定义节点模板：用 `<template slot=\"node\">` 提供（克隆到节点 label 容器，`[data-node-label]` 绑定标签）",
+      "suffix-icon": "自定义后缀图标模板：用 `<template slot=\"suffix-icon\">` 提供（替换默认箭头）"
     },
     "props": {
       "value": "当前值：单选为值；多选为值数组"
@@ -6079,10 +6079,9 @@
       "oas-crop": "裁剪确认时派发，`detail: { file, blob }`（file 原文件，blob 裁剪结果）"
     },
     "slots": {
-      "trigger": "替换拖拽区内容（zone 语义保留）",
-      "template[slot=\"item\"]": "自定义文件行/卡片（`[data-item-name]`/`[data-item-size]` 绑定；大小按 IEC `B`/`KiB`/`MiB`… 显示，`B` 档取整、非 `B` 档 1 位小数）",
-      "template[slot=\"tip\"]": "拖拽区提示富内容（tip 属性优先）",
-      "template[slot=\"trigger\"]": "自绘触发区模板（native slot 对 template 元素不生效，走克隆通道；zone 点击仍打开文件选择）"
+      "trigger": "替换拖拽区触发内容（zone 语义保留）：普通元素带 `slot=\"trigger\"` 经原生 slot 分发；`<template slot=\"trigger\">` 因原生 slot 不渲染 template 而走组件克隆通道（克隆为静态快照、不含模板节点上的事件监听；zone 点击仍打开文件选择）",
+      "item": "自定义文件行/卡片模板：用 `<template slot=\"item\">` 提供（克隆进每行，`[data-item-name]`/`[data-item-size]` 绑定；大小按 IEC `B`/`KiB`/`MiB`… 显示，`B` 档取整、非 `B` 档 1 位小数）",
+      "tip": "拖拽区提示富内容模板：用 `<template slot=\"tip\">` 提供（克隆进提示区；tip 属性文本优先）"
     },
     "props": {
       "files": "受控文件列表（property 通道，写回即同步渲染）",
@@ -6114,7 +6113,7 @@
       "oas-active-change": "活动行变化（键盘/焦点），detail: { index, item }；宿主写 active-index 不回声"
     },
     "slots": {
-      "template[slot=\"item\"]": "每项静态模板，克隆到每个可见项容器（可选）"
+      "item": "每项静态模板：用 `<template slot=\"item\">` 提供（克隆到每个可见项容器；可选，未提供时默认渲染 `String(item)`）"
     }
   },
   "oas-visually-hidden": {

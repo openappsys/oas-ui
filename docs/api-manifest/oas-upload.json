@@ -240,13 +240,10 @@
   ],
   "slots": [
     {
-      "name": "template[slot=\"item\"]"
+      "name": "item"
     },
     {
-      "name": "template[slot=\"tip\"]"
-    },
-    {
-      "name": "template[slot=\"trigger\"]"
+      "name": "tip"
     },
     {
       "name": "trigger"

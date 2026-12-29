@@ -14,8 +14,8 @@
  *   作为可选扩展字段读写，旧结构状态对象在首次使用时懒补齐，无需 bump 版本。
  * - 两种作用域模式（共享计数 0→1 时判定一次，计数 > 0 期间保持不变）：
  *   1. 自建模式（`window`/`document`/`customElements`/`HTMLElement` 全部缺失的裸 Node SSR）：
- *      复用进程内自建 happy-dom `Window` 单例，把 17 项全局安装到 `globalThis`（含覆盖 Node 原生
- *      `Event`/`CustomEvent`/`navigator` 保证同域），计数归零后按快照精确恢复原描述符。
+ *      复用进程内自建 happy-dom `Window` 单例，把 18 项全局安装到 `globalThis`（含覆盖 Node 原生
+ *      `Event`/`CustomEvent`/`EventTarget`/`navigator` 保证同域），计数归零后按快照精确恢复原描述符。
  *   2. 收养模式（任一 DOM 关键项已存在的宿主环境，如 vitest happy-dom、jsdom 或半成品 DOM 环境）：
  *      **不替换宿主已存在的全局**（customElements 注册表身份不变，在途客户端动态 import 与
  *      SSR 装载始终注册进同一注册表，不被拆进两个 Window 注册表），`shim.window/document/customElements`
@@ -28,18 +28,17 @@
 import { Window } from 'happy-dom'
 
 /**
- * 需要装到 globalThis 的最小全局集。
+ * 需要装到 globalThis 的最小全局集（18 项）。
  * - 组件类求值：HTMLElement、customElements
  * - 组件 render()/update() 实例执行：document、ShadowRoot 相关、CustomEvent/Event、MutationObserver
  * - config-context 的 instanceof 判定：Node、Element、ShadowRoot
  * - tree → virtual-list 依赖图：HTMLTemplateElement（slot item 模板判定）
+ * - 事件目标同域：EventTarget——Node 原生 `EventTarget.prototype` 方法有品牌校验，直接作用于
+ *   happy-dom 元素会抛 `Value of "this" must be of type EventTarget`；自建模式安装 shim 同源
+ *   EventTarget 保证同域一致，收养模式在宿主已有 EventTarget 时不替换（仅缺失才按宿主 Window 补齐）。
  * - 实例期可选的浏览器 API（happy-dom 均有）：navigator、getComputedStyle、requestAnimationFrame、
  *   cancelAnimationFrame、ResizeObserver
  */
-// 注意：当前清单未含 EventTarget（17 项）。裸 Node 自建模式下全局 EventTarget.prototype.addEventListener
-// 仍为 Node 原生品牌校验方法，而元素属 happy-dom；若组件在渲染段从全局 EventTarget.prototype 取方法（如
-// oas-button patchEventListener）并作用于 happy-dom 元素，会抛 ERR_INVALID_THIS。补齐 EventTarget 属待修代码项，
-// 本注释如实记录当前边界，不代表该缺口为有意设计。
 const GLOBALS = [
   'window',
   'document',
@@ -52,6 +51,7 @@ const GLOBALS = [
   'DocumentFragment',
   'CustomEvent',
   'Event',
+  'EventTarget',
   'MutationObserver',
   'navigator',
   'getComputedStyle',
@@ -295,7 +295,7 @@ function defineValue(target: object, name: string, value: unknown): void {
 
 /**
  * 安装全局并逐项登记真实安装的描述符到共享快照。
- * - `onlyMissing=false`（自建模式）：安装全部 17 项（含覆盖 Node 原生 Event/CustomEvent/navigator）；
+ * - `onlyMissing=false`（自建模式）：安装全部 18 项（含覆盖 Node 原生 Event/CustomEvent/EventTarget/navigator）；
  * - `onlyMissing=true`（收养模式）：已存在对象/函数的全局跳过不替换，仅补齐缺失项。
  */
 function installGlobals(win: object, onlyMissing: boolean, fallbackWindow?: object): void {
